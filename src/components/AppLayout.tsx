@@ -1,0 +1,84 @@
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
+import { LayoutDashboard, Users, Stethoscope, BedDouble, Scissors, ListTree, LogOut, Menu, X } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth, useRoles } from "@/hooks/use-auth";
+
+const navItems = [
+  { to: "/dashboard", label: "Tableau de bord", icon: LayoutDashboard },
+  { to: "/patients", label: "Patients", icon: Users },
+  { to: "/consultations", label: "Consultations", icon: Stethoscope },
+  { to: "/hospitalisations", label: "Hospitalisations", icon: BedDouble },
+  { to: "/interventions", label: "Interventions", icon: Scissors },
+  { to: "/pathologies", label: "Pathologies", icon: ListTree },
+] as const;
+
+export function AppLayout({ children }: { children: ReactNode }) {
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const { roles } = useRoles(user?.id);
+  const [open, setOpen] = useState(false);
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+
+  const handleSignOut = async () => {
+    await supabase.auth.signOut();
+    navigate({ to: "/auth", replace: true });
+  };
+
+  return (
+    <div className="flex min-h-screen bg-background">
+      {/* Sidebar */}
+      <aside className={`fixed inset-y-0 left-0 z-40 w-64 transform border-r bg-sidebar text-sidebar-foreground transition-transform lg:static lg:translate-x-0 ${open ? "translate-x-0" : "-translate-x-full"}`}>
+        <div className="flex h-16 items-center justify-between border-b border-sidebar-border px-5">
+          <Link to="/dashboard" className="flex items-center gap-2" onClick={() => setOpen(false)}>
+            <div className="flex h-9 w-9 items-center justify-center rounded-md bg-primary text-primary-foreground">
+              <Stethoscope className="h-5 w-5" />
+            </div>
+            <div>
+              <div className="text-sm font-semibold leading-tight">CHIRPED</div>
+              <div className="text-[10px] text-muted-foreground">Chirurgie Pédiatrique</div>
+            </div>
+          </Link>
+          <button className="lg:hidden" onClick={() => setOpen(false)} aria-label="Fermer le menu"><X className="h-5 w-5" /></button>
+        </div>
+        <nav className="flex flex-col gap-1 p-3">
+          {navItems.map((item) => {
+            const active = pathname === item.to || pathname.startsWith(item.to + "/");
+            return (
+              <Link
+                key={item.to}
+                to={item.to}
+                onClick={() => setOpen(false)}
+                className={`flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition ${active ? "bg-sidebar-accent text-sidebar-accent-foreground" : "text-sidebar-foreground/80 hover:bg-sidebar-accent/60"}`}
+              >
+                <item.icon className="h-4 w-4" />
+                {item.label}
+              </Link>
+            );
+          })}
+        </nav>
+        <div className="absolute inset-x-0 bottom-0 border-t border-sidebar-border p-3">
+          <div className="px-2 pb-2">
+            <div className="truncate text-sm font-medium">{user?.email}</div>
+            <div className="text-xs text-muted-foreground capitalize">{roles[0] ?? "—"}</div>
+          </div>
+          <button onClick={handleSignOut} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm text-sidebar-foreground/80 hover:bg-sidebar-accent">
+            <LogOut className="h-4 w-4" /> Déconnexion
+          </button>
+        </div>
+      </aside>
+
+      {/* Overlay */}
+      {open && <div className="fixed inset-0 z-30 bg-black/40 lg:hidden" onClick={() => setOpen(false)} />}
+
+      {/* Main */}
+      <div className="flex min-h-screen flex-1 flex-col">
+        <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b bg-card/80 px-5 backdrop-blur lg:px-8">
+          <button className="lg:hidden" onClick={() => setOpen(true)} aria-label="Ouvrir le menu"><Menu className="h-5 w-5" /></button>
+          <div className="text-sm text-muted-foreground">Service de Chirurgie Pédiatrique</div>
+        </header>
+        <main className="flex-1 px-5 py-6 lg:px-8 lg:py-8">{children}</main>
+      </div>
+    </div>
+  );
+}
