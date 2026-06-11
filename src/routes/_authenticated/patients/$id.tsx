@@ -2,8 +2,9 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { calculerAge, formatDate, DEVENIRS, STRUCTURES_REFERENCE } from "@/lib/medical";
-import { ArrowLeft, Plus, Stethoscope, BedDouble, Scissors, Trash2 } from "lucide-react";
+import { ArrowLeft, Plus, Stethoscope, BedDouble, Scissors, Trash2, FileImage, FileText, Download, Pencil, Eye, Upload, Printer } from "lucide-react";
 import { toast } from "sonner";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 
 export const Route = createFileRoute("/_authenticated/patients/$id")({
   head: () => ({ meta: [{ title: "Dossier patient — CHIRPED" }] }),
@@ -22,24 +23,35 @@ type Patient = {
   devenir: string | null; devenir_date: string | null; devenir_commentaire: string | null;
 };
 
-type Tab = "infos" | "consultations" | "hospitalisations" | "interventions";
+type Tab = "infos" | "consultations" | "hospitalisations" | "interventions" | "examens";
+
+const EXAMEN_TYPES = [
+  { value: "radiographie", label: "Radiographie" },
+  { value: "scanner", label: "Scanner" },
+  { value: "irm", label: "IRM" },
+  { value: "echographie", label: "Échographie" },
+  { value: "laboratoire", label: "Laboratoire" },
+  { value: "ecg", label: "ECG" },
+  { value: "autre", label: "Autre" },
+] as const;
 
 function PatientDetail() {
   const { id } = Route.useParams();
   const navigate = useNavigate();
   const [patient, setPatient] = useState<Patient | null>(null);
   const [tab, setTab] = useState<Tab>("infos");
-  const [counts, setCounts] = useState({ c: 0, h: 0, i: 0 });
+  const [counts, setCounts] = useState({ c: 0, h: 0, i: 0, e: 0 });
 
   const reload = useCallback(async () => {
     const { data } = await supabase.from("patients").select("*").eq("id", id).single();
     setPatient(data as Patient | null);
-    const [c, h, i] = await Promise.all([
+    const [c, h, i, e] = await Promise.all([
       supabase.from("consultations").select("id", { count: "exact", head: true }).eq("patient_id", id),
       supabase.from("hospitalisations").select("id", { count: "exact", head: true }).eq("patient_id", id),
       supabase.from("interventions").select("id", { count: "exact", head: true }).eq("patient_id", id),
+      supabase.from("examens").select("id", { count: "exact", head: true }).eq("patient_id", id),
     ]);
-    setCounts({ c: c.count ?? 0, h: h.count ?? 0, i: i.count ?? 0 });
+    setCounts({ c: c.count ?? 0, h: h.count ?? 0, i: i.count ?? 0, e: e.count ?? 0 });
   }, [id]);
 
   useEffect(() => { reload(); }, [reload]);
@@ -73,9 +85,14 @@ function PatientDetail() {
             </div>
           </div>
         </div>
-        <button onClick={onDelete} className="inline-flex items-center gap-2 rounded-md border border-destructive/30 px-3 py-2 text-sm text-destructive hover:bg-destructive/10">
-          <Trash2 className="h-4 w-4" /> Supprimer
-        </button>
+        <div className="flex gap-2">
+          <Link to="/patients/$id/dossier" params={{ id }} className="inline-flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm hover:bg-accent">
+            <Printer className="h-4 w-4" /> Dossier complet
+          </Link>
+          <button onClick={onDelete} className="inline-flex items-center gap-2 rounded-md border border-destructive/30 px-3 py-2 text-sm text-destructive hover:bg-destructive/10">
+            <Trash2 className="h-4 w-4" /> Supprimer
+          </button>
+        </div>
       </div>
 
       <div className="flex gap-1 overflow-x-auto border-b">
@@ -84,6 +101,7 @@ function PatientDetail() {
           ["consultations", `Consultations (${counts.c})`],
           ["hospitalisations", `Hospitalisations (${counts.h})`],
           ["interventions", `Interventions (${counts.i})`],
+          ["examens", `Examens (${counts.e})`],
         ] as [Tab, string][]).map(([t, label]) => (
           <button key={t} onClick={() => setTab(t)} className={`whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-medium transition ${tab === t ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>{label}</button>
         ))}
@@ -93,6 +111,7 @@ function PatientDetail() {
       {tab === "consultations" && <ConsultationsTab patientId={id} onChange={reload} />}
       {tab === "hospitalisations" && <HospitalisationsTab patientId={id} onChange={reload} />}
       {tab === "interventions" && <InterventionsTab patientId={id} onChange={reload} />}
+      {tab === "examens" && <ExamensTab patientId={id} onChange={reload} />}
     </div>
   );
 }
@@ -186,13 +205,16 @@ function InfosTab({ patient, structureLabel, onDevenirSaved }: { patient: Patien
 }
 
 // ============ CONSULTATIONS ============
+type Consult = { id: string; date_consultation: string; motif: string | null; plaintes: string | null; examen_clinique: string | null; diagnostic_principal: string | null; conduite_a_tenir: string | null };
+
 function ConsultationsTab({ patientId, onChange }: { patientId: string; onChange: () => void }) {
-  const [items, setItems] = useState<Array<{ id: string; date_consultation: string; motif: string | null; diagnostic_principal: string | null }>>([]);
+  const [items, setItems] = useState<Consult[]>([]);
   const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<Consult | null>(null);
 
   const load = useCallback(async () => {
-    const { data } = await supabase.from("consultations").select("id,date_consultation,motif,diagnostic_principal").eq("patient_id", patientId).order("date_consultation", { ascending: false });
-    setItems(data ?? []);
+    const { data } = await supabase.from("consultations").select("id,date_consultation,motif,plaintes,examen_clinique,diagnostic_principal,conduite_a_tenir").eq("patient_id", patientId).order("date_consultation", { ascending: false });
+    setItems((data ?? []) as Consult[]);
   }, [patientId]);
 
   useEffect(() => { load(); }, [load]);
@@ -202,24 +224,29 @@ function ConsultationsTab({ patientId, onChange }: { patientId: string; onChange
       <div className="flex justify-end">
         <button onClick={() => setAdding(true)} className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Plus className="h-4 w-4" />Nouvelle consultation</button>
       </div>
-      {adding && <NouvelleConsultation patientId={patientId} onClose={() => { setAdding(false); load(); onChange(); }} />}
+      {adding && <ConsultationForm patientId={patientId} onClose={() => { setAdding(false); load(); onChange(); }} />}
       {items.length === 0 && !adding && <div className="rounded-lg border bg-card p-8 text-center text-sm text-muted-foreground"><Stethoscope className="mx-auto mb-2 h-6 w-6" />Aucune consultation enregistrée.</div>}
       <div className="space-y-2">
         {items.map((c) => (
-          <div key={c.id} className="rounded-lg border bg-card p-4 shadow-sm">
+          <button key={c.id} type="button" onClick={() => setEditing(c)} className="w-full rounded-lg border bg-card p-4 text-left shadow-sm transition hover:border-primary/50 hover:bg-accent/30">
             <div className="flex items-center justify-between">
               <div className="text-sm font-medium">{formatDate(c.date_consultation)}</div>
-              <div className="text-xs text-muted-foreground">{c.diagnostic_principal ?? "Diagnostic non renseigné"}</div>
+              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                <span>{c.diagnostic_principal ?? "Diagnostic non renseigné"}</span>
+                <Eye className="h-3.5 w-3.5" />
+              </div>
             </div>
             {c.motif && <div className="mt-1 text-sm text-muted-foreground"><span className="font-medium text-foreground">Motif : </span>{c.motif}</div>}
-          </div>
+          </button>
         ))}
       </div>
+
+      {editing && <ConsultationEditDialog consult={editing} onClose={(changed) => { setEditing(null); if (changed) { load(); onChange(); } }} />}
     </div>
   );
 }
 
-function NouvelleConsultation({ patientId, onClose }: { patientId: string; onClose: () => void }) {
+function ConsultationForm({ patientId, onClose }: { patientId: string; onClose: () => void }) {
   const [f, setF] = useState({ date_consultation: new Date().toISOString().slice(0, 10), motif: "", plaintes: "", examen_clinique: "", diagnostic_principal: "", conduite_a_tenir: "" });
   const [saving, setSaving] = useState(false);
   const save = async () => {
@@ -250,42 +277,143 @@ function NouvelleConsultation({ patientId, onClose }: { patientId: string; onClo
   );
 }
 
+function ConsultationEditDialog({ consult, onClose }: { consult: Consult; onClose: (changed: boolean) => void }) {
+  const [f, setF] = useState({
+    date_consultation: consult.date_consultation,
+    motif: consult.motif ?? "",
+    plaintes: consult.plaintes ?? "",
+    examen_clinique: consult.examen_clinique ?? "",
+    diagnostic_principal: consult.diagnostic_principal ?? "",
+    conduite_a_tenir: consult.conduite_a_tenir ?? "",
+  });
+  const [editMode, setEditMode] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  const save = async () => {
+    setSaving(true);
+    const { error } = await supabase.from("consultations").update({
+      date_consultation: f.date_consultation,
+      motif: f.motif || null,
+      plaintes: f.plaintes || null,
+      examen_clinique: f.examen_clinique || null,
+      diagnostic_principal: f.diagnostic_principal || null,
+      conduite_a_tenir: f.conduite_a_tenir || null,
+    }).eq("id", consult.id);
+    setSaving(false);
+    if (error) return toast.error(error.message);
+    toast.success("Consultation mise à jour");
+    onClose(true);
+  };
+
+  const remove = async () => {
+    if (!confirm("Supprimer cette consultation ?")) return;
+    const { error } = await supabase.from("consultations").delete().eq("id", consult.id);
+    if (error) return toast.error(error.message);
+    toast.success("Consultation supprimée");
+    onClose(true);
+  };
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose(false)}>
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="flex items-center justify-between">
+            <span>Consultation du {formatDate(f.date_consultation)}</span>
+            {!editMode && (
+              <button onClick={() => setEditMode(true)} className="inline-flex items-center gap-1.5 rounded-md border bg-card px-3 py-1.5 text-xs font-normal hover:bg-accent">
+                <Pencil className="h-3.5 w-3.5" /> Modifier
+              </button>
+            )}
+          </DialogTitle>
+        </DialogHeader>
+
+        {!editMode ? (
+          <div className="space-y-3 text-sm">
+            <Row k="Date" v={formatDate(f.date_consultation)} />
+            <Row k="Motif" v={f.motif} />
+            <Row k="Plaintes" v={f.plaintes} />
+            <Row k="Examen clinique" v={f.examen_clinique} />
+            <Row k="Diagnostic principal" v={f.diagnostic_principal} />
+            <Row k="Conduite à tenir" v={f.conduite_a_tenir} />
+          </div>
+        ) : (
+          <div className="grid gap-3 md:grid-cols-2">
+            <Input label="Date *" type="date" value={f.date_consultation} onChange={(v) => setF({ ...f, date_consultation: v })} />
+            <Input label="Motif" value={f.motif} onChange={(v) => setF({ ...f, motif: v })} />
+            <Textarea label="Plaintes et symptômes" value={f.plaintes} onChange={(v) => setF({ ...f, plaintes: v })} className="md:col-span-2" />
+            <Textarea label="Examen clinique" value={f.examen_clinique} onChange={(v) => setF({ ...f, examen_clinique: v })} className="md:col-span-2" />
+            <Input label="Diagnostic principal" value={f.diagnostic_principal} onChange={(v) => setF({ ...f, diagnostic_principal: v })} className="md:col-span-2" />
+            <Textarea label="Conduite à tenir" value={f.conduite_a_tenir} onChange={(v) => setF({ ...f, conduite_a_tenir: v })} className="md:col-span-2" />
+          </div>
+        )}
+
+        <DialogFooter className="gap-2 sm:justify-between">
+          <button onClick={remove} className="inline-flex items-center gap-2 rounded-md border border-destructive/30 px-3 py-2 text-sm text-destructive hover:bg-destructive/10"><Trash2 className="h-4 w-4" />Supprimer</button>
+          <div className="flex gap-2">
+            <button onClick={() => onClose(false)} className="rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent">Fermer</button>
+            {editMode && <button onClick={save} disabled={saving} className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60">{saving ? "…" : "Enregistrer"}</button>}
+          </div>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 // ============ HOSPITALISATIONS ============
+type Hospi = { id: string; date_entree: string; date_sortie: string | null; service: string | null; lit: string | null; motif: string | null; diagnostic_entree: string | null; diagnostic_sortie: string | null; observations: string | null; devenir: string | null; devenir_commentaire: string | null };
+
 function HospitalisationsTab({ patientId, onChange }: { patientId: string; onChange: () => void }) {
-  const [items, setItems] = useState<Array<{ id: string; date_entree: string; date_sortie: string | null; service: string | null; diagnostic_entree: string | null }>>([]);
+  const [items, setItems] = useState<Hospi[]>([]);
   const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<Hospi | null>(null);
+
   const load = useCallback(async () => {
-    const { data } = await supabase.from("hospitalisations").select("id,date_entree,date_sortie,service,diagnostic_entree").eq("patient_id", patientId).order("date_entree", { ascending: false });
-    setItems(data ?? []);
+    const { data } = await supabase.from("hospitalisations").select("*").eq("patient_id", patientId).order("date_entree", { ascending: false });
+    setItems((data ?? []) as unknown as Hospi[]);
   }, [patientId]);
   useEffect(() => { load(); }, [load]);
+
   return (
     <div className="space-y-4">
       <div className="flex justify-end"><button onClick={() => setAdding(true)} className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Plus className="h-4 w-4" />Nouvelle hospitalisation</button></div>
-      {adding && <NouvelleHospi patientId={patientId} onClose={() => { setAdding(false); load(); onChange(); }} />}
+      {adding && <HospiForm patientId={patientId} onClose={() => { setAdding(false); load(); onChange(); }} />}
       {items.length === 0 && !adding && <div className="rounded-lg border bg-card p-8 text-center text-sm text-muted-foreground"><BedDouble className="mx-auto mb-2 h-6 w-6" />Aucune hospitalisation.</div>}
       <div className="space-y-2">
-        {items.map((h) => (
-          <div key={h.id} className="rounded-lg border bg-card p-4 shadow-sm">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="text-sm font-medium">{formatDate(h.date_entree)} → {formatDate(h.date_sortie)}</div>
-              <div className="text-xs text-muted-foreground">{h.service ?? "Service —"}</div>
-            </div>
-            {h.diagnostic_entree && <div className="mt-1 text-sm text-muted-foreground"><span className="font-medium text-foreground">Diag. entrée : </span>{h.diagnostic_entree}</div>}
-          </div>
-        ))}
+        {items.map((h) => {
+          const dev = DEVENIRS.find((d) => d.value === h.devenir)?.label;
+          return (
+            <button key={h.id} type="button" onClick={() => setEditing(h)} className="w-full rounded-lg border bg-card p-4 text-left shadow-sm transition hover:border-primary/50 hover:bg-accent/30">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-sm font-medium">{formatDate(h.date_entree)} → {h.date_sortie ? formatDate(h.date_sortie) : <span className="text-success">En cours</span>}</div>
+                <div className="flex items-center gap-2">
+                  {dev && <Badge tone={h.devenir === "decede" ? "default" : "success"}>{dev}</Badge>}
+                  <span className="text-xs text-muted-foreground">{h.service ?? "Service —"}</span>
+                </div>
+              </div>
+              {h.diagnostic_entree && <div className="mt-1 text-sm text-muted-foreground"><span className="font-medium text-foreground">Diag. entrée : </span>{h.diagnostic_entree}</div>}
+            </button>
+          );
+        })}
       </div>
+      {editing && <HospiEditDialog hospi={editing} onClose={(changed) => { setEditing(null); if (changed) { load(); onChange(); } }} />}
     </div>
   );
 }
 
-function NouvelleHospi({ patientId, onClose }: { patientId: string; onClose: () => void }) {
-  const [f, setF] = useState({ date_entree: new Date().toISOString().slice(0, 10), date_sortie: "", motif: "", diagnostic_entree: "", diagnostic_sortie: "", service: "", lit: "", observations: "" });
+function HospiForm({ patientId, onClose }: { patientId: string; onClose: () => void }) {
+  const [f, setF] = useState({ date_entree: new Date().toISOString().slice(0, 10), date_sortie: "", motif: "", diagnostic_entree: "", diagnostic_sortie: "", service: "", lit: "", observations: "", devenir: "" as string, devenir_commentaire: "" });
   const [saving, setSaving] = useState(false);
   const save = async () => {
     setSaving(true);
     const { data: u } = await supabase.auth.getUser();
-    const { error } = await supabase.from("hospitalisations").insert({ ...f, date_sortie: f.date_sortie || null, patient_id: patientId, created_by: u.user?.id });
+    const { error } = await supabase.from("hospitalisations").insert({
+      ...f,
+      date_sortie: f.date_sortie || null,
+      devenir: (f.devenir || null) as "gueri" | "ameliore" | "stable" | "refere" | "transfere" | "decede" | "perdu_de_vue" | null,
+      devenir_commentaire: f.devenir_commentaire || null,
+      patient_id: patientId,
+      created_by: u.user?.id,
+    });
     setSaving(false);
     if (error) return toast.error(error.message);
     toast.success("Hospitalisation ajoutée");
@@ -302,6 +430,14 @@ function NouvelleHospi({ patientId, onClose }: { patientId: string; onClose: () 
         <Input label="Motif" value={f.motif} onChange={(v) => setF({ ...f, motif: v })} className="md:col-span-2" />
         <Input label="Diagnostic d'entrée" value={f.diagnostic_entree} onChange={(v) => setF({ ...f, diagnostic_entree: v })} />
         <Input label="Diagnostic de sortie" value={f.diagnostic_sortie} onChange={(v) => setF({ ...f, diagnostic_sortie: v })} />
+        <label className="block">
+          <span className="mb-1.5 block text-sm font-medium">Devenir du patient</span>
+          <select value={f.devenir} onChange={(e) => setF({ ...f, devenir: e.target.value })} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
+            <option value="">—</option>
+            {DEVENIRS.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
+          </select>
+        </label>
+        <Input label="Commentaire devenir" value={f.devenir_commentaire} onChange={(v) => setF({ ...f, devenir_commentaire: v })} />
         <Textarea label="Observations" value={f.observations} onChange={(v) => setF({ ...f, observations: v })} className="md:col-span-2" />
       </div>
       <div className="mt-4 flex justify-end gap-2">
@@ -309,6 +445,106 @@ function NouvelleHospi({ patientId, onClose }: { patientId: string; onClose: () 
         <button onClick={save} disabled={saving} className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60">{saving ? "…" : "Enregistrer"}</button>
       </div>
     </div>
+  );
+}
+
+function HospiEditDialog({ hospi, onClose }: { hospi: Hospi; onClose: (changed: boolean) => void }) {
+  const [f, setF] = useState({
+    date_entree: hospi.date_entree,
+    date_sortie: hospi.date_sortie ?? "",
+    motif: hospi.motif ?? "",
+    diagnostic_entree: hospi.diagnostic_entree ?? "",
+    diagnostic_sortie: hospi.diagnostic_sortie ?? "",
+    service: hospi.service ?? "",
+    lit: hospi.lit ?? "",
+    observations: hospi.observations ?? "",
+    devenir: hospi.devenir ?? "",
+    devenir_commentaire: hospi.devenir_commentaire ?? "",
+  });
+  const [editMode, setEditMode] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  const save = async () => {
+    setSaving(true);
+    const { error } = await supabase.from("hospitalisations").update({
+      date_entree: f.date_entree,
+      date_sortie: f.date_sortie || null,
+      motif: f.motif || null,
+      diagnostic_entree: f.diagnostic_entree || null,
+      diagnostic_sortie: f.diagnostic_sortie || null,
+      service: f.service || null,
+      lit: f.lit || null,
+      observations: f.observations || null,
+      devenir: (f.devenir || null) as "gueri" | "ameliore" | "stable" | "refere" | "transfere" | "decede" | "perdu_de_vue" | null,
+      devenir_commentaire: f.devenir_commentaire || null,
+    }).eq("id", hospi.id);
+    setSaving(false);
+    if (error) return toast.error(error.message);
+    toast.success("Hospitalisation mise à jour");
+    onClose(true);
+  };
+
+  const remove = async () => {
+    if (!confirm("Supprimer cette hospitalisation ?")) return;
+    const { error } = await supabase.from("hospitalisations").delete().eq("id", hospi.id);
+    if (error) return toast.error(error.message);
+    toast.success("Supprimée");
+    onClose(true);
+  };
+
+  const devLabel = DEVENIRS.find((d) => d.value === f.devenir)?.label ?? "—";
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose(false)}>
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="flex items-center justify-between">
+            <span>Hospitalisation du {formatDate(f.date_entree)}</span>
+            {!editMode && <button onClick={() => setEditMode(true)} className="inline-flex items-center gap-1.5 rounded-md border bg-card px-3 py-1.5 text-xs font-normal hover:bg-accent"><Pencil className="h-3.5 w-3.5" /> Modifier</button>}
+          </DialogTitle>
+        </DialogHeader>
+        {!editMode ? (
+          <div className="space-y-1 text-sm">
+            <Row k="Entrée" v={formatDate(f.date_entree)} />
+            <Row k="Sortie" v={f.date_sortie ? formatDate(f.date_sortie) : "En cours"} />
+            <Row k="Service" v={f.service} />
+            <Row k="Lit" v={f.lit} />
+            <Row k="Motif" v={f.motif} />
+            <Row k="Diagnostic d'entrée" v={f.diagnostic_entree} />
+            <Row k="Diagnostic de sortie" v={f.diagnostic_sortie} />
+            <Row k="Devenir" v={devLabel} />
+            <Row k="Commentaire devenir" v={f.devenir_commentaire} />
+            <Row k="Observations" v={f.observations} />
+          </div>
+        ) : (
+          <div className="grid gap-3 md:grid-cols-2">
+            <Input label="Date d'entrée *" type="date" value={f.date_entree} onChange={(v) => setF({ ...f, date_entree: v })} />
+            <Input label="Date de sortie" type="date" value={f.date_sortie} onChange={(v) => setF({ ...f, date_sortie: v })} />
+            <Input label="Service" value={f.service} onChange={(v) => setF({ ...f, service: v })} />
+            <Input label="Lit" value={f.lit} onChange={(v) => setF({ ...f, lit: v })} />
+            <Input label="Motif" value={f.motif} onChange={(v) => setF({ ...f, motif: v })} className="md:col-span-2" />
+            <Input label="Diagnostic d'entrée" value={f.diagnostic_entree} onChange={(v) => setF({ ...f, diagnostic_entree: v })} />
+            <Input label="Diagnostic de sortie" value={f.diagnostic_sortie} onChange={(v) => setF({ ...f, diagnostic_sortie: v })} />
+            <label className="block">
+              <span className="mb-1.5 block text-sm font-medium">Devenir du patient</span>
+              <select value={f.devenir} onChange={(e) => setF({ ...f, devenir: e.target.value })} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
+                <option value="">—</option>
+                {DEVENIRS.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
+              </select>
+            </label>
+            <Input label="Commentaire devenir" value={f.devenir_commentaire} onChange={(v) => setF({ ...f, devenir_commentaire: v })} />
+            <Textarea label="Observations" value={f.observations} onChange={(v) => setF({ ...f, observations: v })} className="md:col-span-2" />
+          </div>
+        )}
+        <DialogFooter className="gap-2 sm:justify-between">
+          <button onClick={remove} className="inline-flex items-center gap-2 rounded-md border border-destructive/30 px-3 py-2 text-sm text-destructive hover:bg-destructive/10"><Trash2 className="h-4 w-4" />Supprimer</button>
+          <div className="flex gap-2">
+            <button onClick={() => onClose(false)} className="rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent">Fermer</button>
+            {editMode && <button onClick={save} disabled={saving} className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60">{saving ? "…" : "Enregistrer"}</button>}
+          </div>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -380,6 +616,145 @@ function NouvelleInterv({ patientId, onClose }: { patientId: string; onClose: ()
       <div className="mt-4 flex justify-end gap-2">
         <button onClick={onClose} className="rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent">Annuler</button>
         <button onClick={save} disabled={saving} className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60">{saving ? "…" : "Enregistrer"}</button>
+      </div>
+    </div>
+  );
+}
+
+// ============ EXAMENS ============
+type Examen = { id: string; date_examen: string; type: string; titre: string; description: string | null; fichier_path: string | null; fichier_nom: string | null; fichier_mime: string | null };
+
+function ExamensTab({ patientId, onChange }: { patientId: string; onChange: () => void }) {
+  const [items, setItems] = useState<Examen[]>([]);
+  const [adding, setAdding] = useState(false);
+
+  const load = useCallback(async () => {
+    const { data } = await supabase.from("examens" as never).select("*").eq("patient_id", patientId).order("date_examen", { ascending: false });
+    setItems(((data ?? []) as unknown) as Examen[]);
+  }, [patientId]);
+
+  useEffect(() => { load(); }, [load]);
+
+  const download = async (ex: Examen) => {
+    if (!ex.fichier_path) return;
+    const { data, error } = await supabase.storage.from("examens").createSignedUrl(ex.fichier_path, 300);
+    if (error || !data) return toast.error("Impossible d'ouvrir le fichier");
+    window.open(data.signedUrl, "_blank");
+  };
+
+  const remove = async (ex: Examen) => {
+    if (!confirm("Supprimer cet examen ?")) return;
+    if (ex.fichier_path) await supabase.storage.from("examens").remove([ex.fichier_path]);
+    const { error } = await supabase.from("examens" as never).delete().eq("id", ex.id);
+    if (error) return toast.error(error.message);
+    toast.success("Examen supprimé");
+    load(); onChange();
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex justify-end">
+        <button onClick={() => setAdding(true)} className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Plus className="h-4 w-4" />Nouvel examen</button>
+      </div>
+      {adding && <ExamenForm patientId={patientId} onClose={() => { setAdding(false); load(); onChange(); }} />}
+      {items.length === 0 && !adding && <div className="rounded-lg border bg-card p-8 text-center text-sm text-muted-foreground"><FileImage className="mx-auto mb-2 h-6 w-6" />Aucun examen complémentaire.</div>}
+      <div className="grid gap-3 md:grid-cols-2">
+        {items.map((ex) => {
+          const typeLabel = EXAMEN_TYPES.find((t) => t.value === ex.type)?.label ?? ex.type;
+          const isImage = ex.fichier_mime?.startsWith("image/");
+          return (
+            <div key={ex.id} className="rounded-lg border bg-card p-4 shadow-sm">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge>{typeLabel}</Badge>
+                    <span className="text-xs text-muted-foreground">{formatDate(ex.date_examen)}</span>
+                  </div>
+                  <div className="mt-1.5 font-medium truncate">{ex.titre}</div>
+                  {ex.description && <div className="mt-1 text-sm text-muted-foreground">{ex.description}</div>}
+                </div>
+                <button onClick={() => remove(ex)} className="rounded-md p-1.5 text-destructive hover:bg-destructive/10"><Trash2 className="h-4 w-4" /></button>
+              </div>
+              {ex.fichier_path && (
+                <div className="mt-3 flex items-center justify-between rounded-md border bg-secondary/40 p-2 text-xs">
+                  <div className="flex min-w-0 items-center gap-2">
+                    {isImage ? <FileImage className="h-4 w-4 shrink-0" /> : <FileText className="h-4 w-4 shrink-0" />}
+                    <span className="truncate">{ex.fichier_nom}</span>
+                  </div>
+                  <button onClick={() => download(ex)} className="inline-flex items-center gap-1 rounded border bg-card px-2 py-1 hover:bg-accent"><Download className="h-3 w-3" />Ouvrir</button>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function ExamenForm({ patientId, onClose }: { patientId: string; onClose: () => void }) {
+  const [f, setF] = useState({ date_examen: new Date().toISOString().slice(0, 10), type: "radiographie", titre: "", description: "" });
+  const [file, setFile] = useState<File | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const save = async () => {
+    if (!f.titre.trim()) return toast.error("Le titre est requis");
+    setSaving(true);
+    try {
+      let fichier_path: string | null = null, fichier_nom: string | null = null, fichier_mime: string | null = null;
+      if (file) {
+        const ext = file.name.split(".").pop() ?? "bin";
+        fichier_path = `${patientId}/${crypto.randomUUID()}.${ext}`;
+        fichier_nom = file.name;
+        fichier_mime = file.type || "application/octet-stream";
+        const { error: upErr } = await supabase.storage.from("examens").upload(fichier_path, file, { contentType: fichier_mime });
+        if (upErr) throw upErr;
+      }
+      const { data: u } = await supabase.auth.getUser();
+      const { error } = await supabase.from("examens" as never).insert({
+        patient_id: patientId,
+        date_examen: f.date_examen,
+        type: f.type,
+        titre: f.titre,
+        description: f.description || null,
+        fichier_path, fichier_nom, fichier_mime,
+        created_by: u.user?.id,
+      } as never);
+      if (error) throw error;
+      toast.success("Examen ajouté");
+      onClose();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Erreur");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="rounded-lg border bg-card p-5 shadow-sm">
+      <h3 className="mb-3 font-semibold">Nouvel examen</h3>
+      <div className="grid gap-3 md:grid-cols-2">
+        <Input label="Date *" type="date" value={f.date_examen} onChange={(v) => setF({ ...f, date_examen: v })} />
+        <label className="block">
+          <span className="mb-1.5 block text-sm font-medium">Type *</span>
+          <select value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
+            {EXAMEN_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+          </select>
+        </label>
+        <Input label="Titre *" value={f.titre} onChange={(v) => setF({ ...f, titre: v })} className="md:col-span-2" />
+        <Textarea label="Description / résultat" value={f.description} onChange={(v) => setF({ ...f, description: v })} className="md:col-span-2" />
+        <label className="block md:col-span-2">
+          <span className="mb-1.5 block text-sm font-medium">Fichier (image ou PDF)</span>
+          <div className="flex items-center gap-3 rounded-md border bg-background p-3">
+            <Upload className="h-4 w-4 text-muted-foreground" />
+            <input type="file" accept="image/*,application/pdf" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="text-sm" />
+            {file && <span className="text-xs text-muted-foreground">{(file.size / 1024).toFixed(0)} Ko</span>}
+          </div>
+        </label>
+      </div>
+      <div className="mt-4 flex justify-end gap-2">
+        <button onClick={onClose} className="rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent">Annuler</button>
+        <button onClick={save} disabled={saving} className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60">{saving ? "Téléversement…" : "Enregistrer"}</button>
       </div>
     </div>
   );
