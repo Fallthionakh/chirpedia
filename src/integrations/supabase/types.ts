@@ -525,6 +525,137 @@ export type Database = {
         }
         Relationships: []
       }
+      programmation_interventions: {
+        Row: {
+          chirurgien: string | null
+          commentaire: string | null
+          created_at: string
+          created_by: string | null
+          date_prevue: string
+          heure_prevue: string | null
+          id: string
+          intervention_id: string | null
+          patient_id: string
+          salle: string | null
+          statut: Database["public"]["Enums"]["prog_statut"]
+          type_intervention: string
+          updated_at: string
+        }
+        Insert: {
+          chirurgien?: string | null
+          commentaire?: string | null
+          created_at?: string
+          created_by?: string | null
+          date_prevue: string
+          heure_prevue?: string | null
+          id?: string
+          intervention_id?: string | null
+          patient_id: string
+          salle?: string | null
+          statut?: Database["public"]["Enums"]["prog_statut"]
+          type_intervention: string
+          updated_at?: string
+        }
+        Update: {
+          chirurgien?: string | null
+          commentaire?: string | null
+          created_at?: string
+          created_by?: string | null
+          date_prevue?: string
+          heure_prevue?: string | null
+          id?: string
+          intervention_id?: string | null
+          patient_id?: string
+          salle?: string | null
+          statut?: Database["public"]["Enums"]["prog_statut"]
+          type_intervention?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "programmation_interventions_intervention_id_fkey"
+            columns: ["intervention_id"]
+            isOneToOne: false
+            referencedRelation: "interventions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "programmation_interventions_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      rendez_vous: {
+        Row: {
+          commentaire: string | null
+          created_at: string
+          created_by: string | null
+          date_rdv: string
+          heure_rdv: string | null
+          id: string
+          motif: string | null
+          patient_id: string
+          statut: Database["public"]["Enums"]["rdv_statut"]
+          type: Database["public"]["Enums"]["rdv_type"]
+          updated_at: string
+        }
+        Insert: {
+          commentaire?: string | null
+          created_at?: string
+          created_by?: string | null
+          date_rdv: string
+          heure_rdv?: string | null
+          id?: string
+          motif?: string | null
+          patient_id: string
+          statut?: Database["public"]["Enums"]["rdv_statut"]
+          type?: Database["public"]["Enums"]["rdv_type"]
+          updated_at?: string
+        }
+        Update: {
+          commentaire?: string | null
+          created_at?: string
+          created_by?: string | null
+          date_rdv?: string
+          heure_rdv?: string | null
+          id?: string
+          motif?: string | null
+          patient_id?: string
+          statut?: Database["public"]["Enums"]["rdv_statut"]
+          type?: Database["public"]["Enums"]["rdv_type"]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rendez_vous_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      types_interventions: {
+        Row: {
+          created_at: string
+          id: string
+          nom: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          nom: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          nom?: string
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           created_at: string
@@ -580,6 +711,9 @@ export type Database = {
         | "laboratoire"
         | "ecg"
         | "autre"
+      prog_statut: "programme" | "annule" | "reporte" | "realise"
+      rdv_statut: "prevu" | "annule" | "reporte" | "honore"
+      rdv_type: "consultation" | "hospitalisation" | "intervention" | "autre"
       sexe_type: "M" | "F"
       structure_reference:
         | "poste_sante"
@@ -734,6 +868,9 @@ export const Constants = {
         "ecg",
         "autre",
       ],
+      prog_statut: ["programme", "annule", "reporte", "realise"],
+      rdv_statut: ["prevu", "annule", "reporte", "honore"],
+      rdv_type: ["consultation", "hospitalisation", "intervention", "autre"],
       sexe_type: ["M", "F"],
       structure_reference: [
         "poste_sante",
