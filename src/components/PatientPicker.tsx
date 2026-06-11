@@ -1,0 +1,74 @@
+import { useEffect, useRef, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { Search, X } from "lucide-react";
+
+export type PickedPatient = { id: string; prenom: string; nom: string; numero_dossier: string; ancien_numero_dossier: string | null; telephone_parent: string | null };
+
+export function PatientPicker({ value, onChange, label = "Patient *" }: { value: PickedPatient | null; onChange: (p: PickedPatient | null) => void; label?: string }) {
+  const [q, setQ] = useState("");
+  const [items, setItems] = useState<PickedPatient[]>([]);
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (value) return;
+    const t = setTimeout(async () => {
+      const term = q.trim();
+      let req = supabase.from("patients").select("id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent").order("date_enregistrement", { ascending: false }).limit(20);
+      if (term) {
+        const like = `%${term}%`;
+        req = req.or(`prenom.ilike.${like},nom.ilike.${like},numero_dossier.ilike.${like},ancien_numero_dossier.ilike.${like},telephone_parent.ilike.${like},telephone_urgence.ilike.${like}`);
+      }
+      const { data } = await req;
+      setItems((data ?? []) as PickedPatient[]);
+    }, 200);
+    return () => clearTimeout(t);
+  }, [q, value]);
+
+  useEffect(() => {
+    const onDoc = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener("mousedown", onDoc);
+    return () => document.removeEventListener("mousedown", onDoc);
+  }, []);
+
+  return (
+    <div ref={ref}>
+      <span className="mb-1.5 block text-sm font-medium">{label}</span>
+      {value ? (
+        <div className="flex items-center justify-between rounded-md border bg-background px-3 py-2">
+          <div className="text-sm">
+            <div className="font-medium">{value.prenom} {value.nom}</div>
+            <div className="text-xs font-mono text-muted-foreground">{value.numero_dossier}{value.ancien_numero_dossier ? ` · ancien ${value.ancien_numero_dossier}` : ""}</div>
+          </div>
+          <button type="button" onClick={() => onChange(null)} className="rounded p-1 hover:bg-accent"><X className="h-4 w-4" /></button>
+        </div>
+      ) : (
+        <div className="rounded-md border bg-background">
+          <div className="relative flex items-center">
+            <Search className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-muted-foreground" />
+            <input
+              value={q}
+              onChange={(e) => { setQ(e.target.value); setOpen(true); }}
+              onFocus={() => setOpen(true)}
+              placeholder="Nom, prénom, n° dossier, téléphone…"
+              className="w-full bg-transparent py-2 pl-8 pr-3 text-sm outline-none"
+            />
+          </div>
+          {open && (
+            <div className="max-h-72 overflow-y-auto border-t">
+              {items.length === 0 && <div className="px-3 py-2 text-sm text-muted-foreground">Aucun patient.</div>}
+              {items.map((p) => (
+                <button type="button" key={p.id} onClick={() => { onChange(p); setOpen(false); setQ(""); }} className="flex w-full items-center justify-between px-3 py-2 text-left hover:bg-accent">
+                  <div>
+                    <div className="text-sm font-medium">{p.prenom} {p.nom}</div>
+                    <div className="text-xs text-muted-foreground">N° {p.numero_dossier}{p.telephone_parent ? ` · ${p.telephone_parent}` : ""}</div>
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
