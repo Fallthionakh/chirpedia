@@ -1,5 +1,5 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
-import { LayoutDashboard, Users, Stethoscope, BedDouble, Scissors, ListTree, LogOut, Menu, X } from "lucide-react";
+import { LayoutDashboard, Users, Stethoscope, BedDouble, Scissors, ListTree, LogOut, Menu, X, FileBarChart2, ClipboardList } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth, useRoles } from "@/hooks/use-auth";
@@ -11,6 +11,8 @@ const navItems = [
   { to: "/hospitalisations", label: "Hospitalisations", icon: BedDouble },
   { to: "/interventions", label: "Interventions", icon: Scissors },
   { to: "/pathologies", label: "Pathologies", icon: ListTree },
+  { to: "/rapports/consultations", label: "Rapport consultations", icon: ClipboardList },
+  { to: "/rapports/hospitalisations", label: "Rapport hospitalisations", icon: FileBarChart2 },
 ] as const;
 
 export function AppLayout({ children }: { children: ReactNode }) {

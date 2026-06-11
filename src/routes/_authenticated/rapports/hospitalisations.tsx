@@ -1,0 +1,234 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useMemo, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Button } from "@/components/ui/button";
+import { Download, FileSpreadsheet } from "lucide-react";
+import {
+  TRANCHES_CONS,
+  trancheAtDate,
+  normalizeDiag,
+  joursEntre,
+  downloadCSV,
+  type TrancheCons,
+} from "@/lib/rapports";
+
+export const Route = createFileRoute("/_authenticated/rapports/hospitalisations")({
+  component: RapportHospi,
+});
+
+type Row = {
+  diag: string;
+  M: number;
+  F: number;
+  age: Record<TrancheCons, number>;
+  mldes: number;
+  journees: number;
+  deces: Record<TrancheCons, number>;
+  totDC: number;
+};
+
+function firstOfMonth() {
+  const d = new Date();
+  return new Date(d.getFullYear(), d.getMonth(), 1).toISOString().slice(0, 10);
+}
+function today() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function RapportHospi() {
+  const [from, setFrom] = useState(firstOfMonth());
+  const [to, setTo] = useState(today());
+  const [lits, setLits] = useState<number>(30);
+  const [loading, setLoading] = useState(false);
+  const [rows, setRows] = useState<Row[]>([]);
+
+  useEffect(() => { void load(); /* eslint-disable-next-line */ }, [from, to]);
+
+  async function load() {
+    setLoading(true);
+    const { data: hospi } = await supabase
+      .from("hospitalisations")
+      .select("id, date_entree, date_sortie, diagnostic_sortie, diagnostic_entree, patient_id, patients(date_naissance, sexe, devenir, devenir_date)")
+      .gte("date_entree", from)
+      .lte("date_entree", to)
+      .order("date_entree", { ascending: true });
+
+    const map = new Map<string, Row>();
+    for (const h of (hospi ?? []) as any[]) {
+      const diag = normalizeDiag(h.diagnostic_sortie || h.diagnostic_entree);
+      let r = map.get(diag);
+      if (!r) {
+        r = {
+          diag, M: 0, F: 0,
+          age: { "0-11m": 0, "12-23m": 0, "2-4a": 0, "5-15a": 0, hors: 0 },
+          mldes: 0, journees: 0,
+          deces: { "0-11m": 0, "12-23m": 0, "2-4a": 0, "5-15a": 0, hors: 0 },
+          totDC: 0,
+        };
+        map.set(diag, r);
+      }
+      const sx = h.patients?.sexe;
+      if (sx === "M" || sx === "masculin") r.M++;
+      else if (sx === "F" || sx === "feminin") r.F++;
+      const tr = trancheAtDate(h.patients?.date_naissance, h.date_entree);
+      r.age[tr]++;
+      r.mldes++;
+      r.journees += joursEntre(h.date_entree, h.date_sortie);
+      const dev = h.patients?.devenir;
+      const dDate = h.patients?.devenir_date;
+      if (dev === "decede" && dDate && dDate >= h.date_entree && (!h.date_sortie || dDate <= h.date_sortie)) {
+        r.deces[tr]++;
+        r.totDC++;
+      }
+    }
+    setRows(Array.from(map.values()).sort((a, b) => a.diag.localeCompare(b.diag)));
+    setLoading(false);
+  }
+
+  const totals = useMemo(() => {
+    const t: Row = {
+      diag: "TOTAL", M: 0, F: 0,
+      age: { "0-11m": 0, "12-23m": 0, "2-4a": 0, "5-15a": 0, hors: 0 },
+      mldes: 0, journees: 0,
+      deces: { "0-11m": 0, "12-23m": 0, "2-4a": 0, "5-15a": 0, hors: 0 }, totDC: 0,
+    };
+    for (const r of rows) {
+      t.M += r.M; t.F += r.F; t.mldes += r.mldes; t.journees += r.journees; t.totDC += r.totDC;
+      TRANCHES_CONS.forEach((x) => { t.age[x.key] += r.age[x.key]; t.deces[x.key] += r.deces[x.key]; });
+    }
+    return t;
+  }, [rows]);
+
+  const indicateurs = useMemo(() => {
+    const jours = Math.max(1, joursEntre(from, to) + 1);
+    const capacite = lits * jours;
+    const dms = totals.mldes > 0 ? totals.journees / totals.mldes : 0;
+    const tom = capacite > 0 ? totals.journees / capacite : 0;
+    const irl = lits > 0 && totals.mldes > 0 ? (capacite - totals.journees) / totals.mldes : 0;
+    const pctDC = totals.mldes > 0 ? totals.totDC / totals.mldes : 0;
+    return { dms, tom, irl, pctDC, jours };
+  }, [totals, from, to, lits]);
+
+  function exportCSV() {
+    const header = [
+      "Affection",
+      "Sexe M", "Sexe F",
+      ...TRANCHES_CONS.map((t) => "Age " + t.label),
+      "Mldes hospi", "Journées hosp",
+      ...TRANCHES_CONS.map((t) => "Décès " + t.label),
+      "Total DC",
+    ];
+    const body = rows.map((r) => [
+      r.diag, r.M, r.F,
+      ...TRANCHES_CONS.map((t) => r.age[t.key]),
+      r.mldes, r.journees,
+      ...TRANCHES_CONS.map((t) => r.deces[t.key]),
+      r.totDC,
+    ]);
+    const tot = [
+      totals.diag, totals.M, totals.F,
+      ...TRANCHES_CONS.map((t) => totals.age[t.key]),
+      totals.mldes, totals.journees,
+      ...TRANCHES_CONS.map((t) => totals.deces[t.key]),
+      totals.totDC,
+    ];
+    const ind = [
+      ["DMS", indicateurs.dms.toFixed(2)],
+      ["IRL", indicateurs.irl.toFixed(2)],
+      ["TOM", (indicateurs.tom * 100).toFixed(2) + " %"],
+      ["% Décès", (indicateurs.pctDC * 100).toFixed(2) + " %"],
+    ];
+    downloadCSV(`rapport-hospitalisations_${from}_${to}.csv`, [header, ...body, tot, [], ...ind]);
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Rapport des hospitalisations</h1>
+          <p className="text-sm text-muted-foreground">Affections, sexe, âge, journées d'hospitalisation et décès.</p>
+        </div>
+        <div className="flex flex-wrap items-end gap-3">
+          <div><Label htmlFor="from" className="text-xs">Du</Label><Input id="from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="h-9" /></div>
+          <div><Label htmlFor="to" className="text-xs">Au</Label><Input id="to" type="date" value={to} onChange={(e) => setTo(e.target.value)} className="h-9" /></div>
+          <div><Label htmlFor="lits" className="text-xs">Lits</Label><Input id="lits" type="number" min={1} value={lits} onChange={(e) => setLits(Number(e.target.value) || 0)} className="h-9 w-20" /></div>
+          <Button variant="outline" size="sm" onClick={exportCSV}><Download className="mr-1 h-4 w-4" /> CSV</Button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {[
+          { label: "DMS (jours)", value: indicateurs.dms.toFixed(2), hint: "Durée moyenne de séjour" },
+          { label: "IRL (jours)", value: indicateurs.irl.toFixed(2), hint: "Intervalle de rotation des lits" },
+          { label: "TOM", value: (indicateurs.tom * 100).toFixed(1) + " %", hint: "Taux d'occupation moyen" },
+          { label: "% Décès", value: (indicateurs.pctDC * 100).toFixed(1) + " %", hint: `${totals.totDC} / ${totals.mldes} hospi.` },
+        ].map((k) => (
+          <Card key={k.label}><CardContent className="p-4">
+            <div className="text-xs text-muted-foreground">{k.label}</div>
+            <div className="mt-1 text-2xl font-semibold tracking-tight">{k.value}</div>
+            <div className="text-[11px] text-muted-foreground">{k.hint}</div>
+          </CardContent></Card>
+        ))}
+      </div>
+
+      <Card>
+        <CardHeader className="flex flex-row items-center gap-2 pb-3">
+          <FileSpreadsheet className="h-4 w-4 text-primary" />
+          <CardTitle className="text-base">Tableau récapitulatif</CardTitle>
+        </CardHeader>
+        <CardContent className="overflow-x-auto p-0">
+          <table className="w-full border-collapse text-xs">
+            <thead>
+              <tr className="bg-muted/60 text-muted-foreground">
+                <th rowSpan={2} className="sticky left-0 z-10 border bg-muted/60 px-3 py-2 text-left">Affection</th>
+                <th colSpan={2} className="border px-2 py-1">Sexe</th>
+                <th colSpan={TRANCHES_CONS.length} className="border px-2 py-1">Âge</th>
+                <th rowSpan={2} className="border px-2 py-1">Mldes hospi</th>
+                <th rowSpan={2} className="border px-2 py-1">Journées hosp</th>
+                <th colSpan={TRANCHES_CONS.length} className="border px-2 py-1">Nbre décès</th>
+                <th rowSpan={2} className="border px-2 py-1">Total DC</th>
+              </tr>
+              <tr className="bg-muted/40">
+                <th className="border px-2 py-1">M</th>
+                <th className="border px-2 py-1">F</th>
+                {TRANCHES_CONS.map((t) => <th key={"a"+t.key} className="border px-2 py-1">{t.label}</th>)}
+                {TRANCHES_CONS.map((t) => <th key={"d"+t.key} className="border px-2 py-1">{t.label}</th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {loading && (<tr><td colSpan={20} className="px-3 py-6 text-center text-muted-foreground">Chargement…</td></tr>)}
+              {!loading && rows.length === 0 && (<tr><td colSpan={20} className="px-3 py-6 text-center text-muted-foreground">Aucune hospitalisation sur la période.</td></tr>)}
+              {rows.map((r) => (
+                <tr key={r.diag} className="hover:bg-muted/30">
+                  <td className="sticky left-0 z-10 border bg-card px-3 py-1.5 text-left font-medium">{r.diag}</td>
+                  <td className="border px-2 py-1 text-center">{r.M || ""}</td>
+                  <td className="border px-2 py-1 text-center">{r.F || ""}</td>
+                  {TRANCHES_CONS.map((t) => <td key={"a"+t.key} className="border px-2 py-1 text-center">{r.age[t.key] || ""}</td>)}
+                  <td className="border px-2 py-1 text-center font-medium">{r.mldes || ""}</td>
+                  <td className="border px-2 py-1 text-center">{r.journees || ""}</td>
+                  {TRANCHES_CONS.map((t) => <td key={"d"+t.key} className="border px-2 py-1 text-center">{r.deces[t.key] || ""}</td>)}
+                  <td className="border px-2 py-1 text-center font-semibold">{r.totDC || ""}</td>
+                </tr>
+              ))}
+              {rows.length > 0 && (
+                <tr className="bg-primary/10 font-semibold">
+                  <td className="sticky left-0 z-10 border bg-primary/10 px-3 py-2 text-left">TOTAL</td>
+                  <td className="border px-2 py-1 text-center">{totals.M}</td>
+                  <td className="border px-2 py-1 text-center">{totals.F}</td>
+                  {TRANCHES_CONS.map((t) => <td key={"a"+t.key} className="border px-2 py-1 text-center">{totals.age[t.key]}</td>)}
+                  <td className="border px-2 py-1 text-center">{totals.mldes}</td>
+                  <td className="border px-2 py-1 text-center">{totals.journees}</td>
+                  {TRANCHES_CONS.map((t) => <td key={"d"+t.key} className="border px-2 py-1 text-center">{totals.deces[t.key]}</td>)}
+                  <td className="border px-2 py-1 text-center">{totals.totDC}</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
