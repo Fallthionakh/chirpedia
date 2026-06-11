@@ -23,9 +23,11 @@ type Doublon = { id: string; prenom: string; nom: string; numero_dossier: string
 
 function NouveauPatient() {
   const navigate = useNavigate();
+  const search = Route.useSearch();
   const [saving, setSaving] = useState(false);
   const [doublons, setDoublons] = useState<Doublon[] | null>(null);
   const [createdId, setCreatedId] = useState<string | null>(null);
+  const [rdvCreated, setRdvCreated] = useState(false);
   const [form, setForm] = useState({
     ancien_numero_dossier: "",
     prenom: "",
