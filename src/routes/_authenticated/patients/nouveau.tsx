@@ -1,16 +1,16 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { z } from "zod";
-import { zodValidator, fallback } from "@tanstack/zod-adapter";
+import { zodValidator } from "@tanstack/zod-adapter";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { ArrowLeft, Save, AlertTriangle, Stethoscope, BedDouble, Check, CalendarPlus } from "lucide-react";
 import { STRUCTURES_REFERENCE } from "@/lib/medical";
 
 const searchSchema = z.object({
-  rdv_date: fallback(z.string().optional(), undefined),
-  rdv_heure: fallback(z.string().optional(), undefined),
-  rdv_type: fallback(z.enum(["consultation", "hospitalisation", "intervention", "autre"]).optional(), undefined),
+  rdv_date: z.string().optional(),
+  rdv_heure: z.string().optional(),
+  rdv_type: z.enum(["consultation", "hospitalisation", "intervention", "autre"]).optional(),
 });
 
 export const Route = createFileRoute("/_authenticated/patients/nouveau")({

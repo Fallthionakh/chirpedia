@@ -1,14 +1,14 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { z } from "zod";
-import { zodValidator, fallback } from "@tanstack/zod-adapter";
+import { zodValidator } from "@tanstack/zod-adapter";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { ArrowLeft, Save } from "lucide-react";
 import { PatientPicker, type PickedPatient } from "@/components/PatientPicker";
 import { DiagnosticsPicker, type Pathologie, saveConsultDiagnostics } from "@/components/DiagnosticsPicker";
 
-const schema = z.object({ patient_id: fallback(z.string().optional(), undefined) });
+const schema = z.object({ patient_id: z.string().optional() });
 
 export const Route = createFileRoute("/_authenticated/consultations/nouveau")({
   head: () => ({ meta: [{ title: "Nouvelle consultation — CHIRPED" }] }),
