@@ -5,7 +5,9 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Eye, EyeOff, Trash2, UserPlus, ShieldAlert } from "lucide-react";
 import { useAuth, useRoles } from "@/hooks/use-auth";
-import { listAppUsers, createAppUser, updateUserRole, deleteAppUser } from "@/lib/admin-users.functions";
+import { listAppUsers, createAppUser, updateUserRole, updateAppUser, deleteAppUser } from "@/lib/admin-users.functions";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Pencil } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/admin/utilisateurs")({
   head: () => ({ meta: [{ title: "Utilisateurs — CHIRPED" }] }),
