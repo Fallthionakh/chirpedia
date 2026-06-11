@@ -47,10 +47,10 @@ function Dashboard() {
   }, [periode]);
 
   const cards = [
-    { label: "Patients enregistrés", value: stats.patients, icon: Users, color: "text-primary bg-primary/10" },
-    { label: "Consultations", value: stats.consultations, icon: Stethoscope, color: "text-success bg-success/10" },
-    { label: "Hospitalisations", value: stats.hospitalisations, icon: BedDouble, color: "text-chart-3 bg-chart-3/10" },
-    { label: "Interventions", value: stats.interventions, icon: Scissors, color: "text-chart-4 bg-chart-4/10" },
+    { label: "Patients enregistrés", value: stats.patients, icon: Users, color: "text-primary bg-primary/10", to: "/patients" as const },
+    { label: "Consultations", value: stats.consultations, icon: Stethoscope, color: "text-success bg-success/10", to: "/consultations" as const },
+    { label: "Hospitalisations", value: stats.hospitalisations, icon: BedDouble, color: "text-chart-3 bg-chart-3/10", to: "/hospitalisations" as const },
+    { label: "Interventions", value: stats.interventions, icon: Scissors, color: "text-chart-4 bg-chart-4/10", to: "/interventions" as const },
   ];
 
   return (
@@ -75,7 +75,7 @@ function Dashboard() {
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {cards.map((c) => (
-          <div key={c.label} className="rounded-lg border bg-card p-5 shadow-sm">
+          <Link key={c.label} to={c.to} className="rounded-lg border bg-card p-5 shadow-sm transition hover:border-primary/50 hover:shadow-md">
             <div className="flex items-start justify-between">
               <div className={`flex h-10 w-10 items-center justify-center rounded-md ${c.color}`}>
                 <c.icon className="h-5 w-5" />
@@ -84,9 +84,10 @@ function Dashboard() {
             </div>
             <div className="mt-4 text-3xl font-semibold">{c.value}</div>
             <div className="text-sm text-muted-foreground">{c.label}</div>
-          </div>
+          </Link>
         ))}
       </div>
+
 
       <div className="rounded-lg border bg-card shadow-sm">
         <div className="flex items-center justify-between border-b px-5 py-4">

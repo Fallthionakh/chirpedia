@@ -22,7 +22,7 @@ function PatientsList() {
       let req = supabase.from("patients").select("id,numero_dossier,prenom,nom,sexe,date_naissance,date_enregistrement").order("date_enregistrement", { ascending: false }).limit(200);
       if (q.trim()) {
         const term = `%${q.trim()}%`;
-        req = req.or(`prenom.ilike.${term},nom.ilike.${term},numero_dossier.ilike.${term}`);
+        req = req.or(`prenom.ilike.${term},nom.ilike.${term},numero_dossier.ilike.${term},ancien_numero_dossier.ilike.${term},telephone_parent.ilike.${term},telephone_urgence.ilike.${term}`);
       }
       const { data } = await req;
       setPatients(data ?? []);
@@ -30,6 +30,7 @@ function PatientsList() {
     }, 200);
     return () => clearTimeout(t);
   }, [q]);
+
 
   return (
     <div className="space-y-5">
@@ -48,7 +49,7 @@ function PatientsList() {
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Rechercher par nom, prénom ou numéro de dossier…"
+          placeholder="Rechercher par nom, prénom, n° de dossier ou téléphone…"
           className="w-full rounded-md border bg-card py-2.5 pl-9 pr-3 text-sm outline-none focus:border-ring focus:ring-2 focus:ring-ring"
         />
       </div>

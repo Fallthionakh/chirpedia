@@ -2,7 +2,7 @@ import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { ArrowLeft, Save } from "lucide-react";
+import { ArrowLeft, Save, AlertTriangle, Stethoscope, BedDouble, Check } from "lucide-react";
 import { STRUCTURES_REFERENCE } from "@/lib/medical";
 
 export const Route = createFileRoute("/_authenticated/patients/nouveau")({
@@ -10,9 +10,13 @@ export const Route = createFileRoute("/_authenticated/patients/nouveau")({
   component: NouveauPatient,
 });
 
+type Doublon = { id: string; prenom: string; nom: string; numero_dossier: string; personne_a_contacter: string | null; telephone_parent: string | null };
+
 function NouveauPatient() {
   const navigate = useNavigate();
   const [saving, setSaving] = useState(false);
+  const [doublons, setDoublons] = useState<Doublon[] | null>(null);
+  const [createdId, setCreatedId] = useState<string | null>(null);
   const [form, setForm] = useState({
     ancien_numero_dossier: "",
     prenom: "",
@@ -36,8 +40,7 @@ function NouveauPatient() {
 
   const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => setForm((f) => ({ ...f, [k]: v }));
 
-  const onSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const doInsert = async (forceBis: boolean) => {
     setSaving(true);
     try {
       const { data: userRes } = await supabase.auth.getUser();
@@ -47,16 +50,53 @@ function NouveauPatient() {
         ancien_numero_dossier: form.ancien_numero_dossier || null,
         created_by: userRes.user?.id,
       };
-      const { data, error } = await supabase.from("patients").insert(payload).select("id").single();
+      const { data, error } = await supabase.from("patients").insert(payload).select("id,numero_dossier").single();
       if (error) throw error;
+      if (forceBis) {
+        const nouveau = `${data.numero_dossier}-bis`;
+        await supabase.from("patients").update({ numero_dossier: nouveau }).eq("id", data.id);
+      }
       toast.success("Patient enregistré");
-      navigate({ to: "/patients/$id", params: { id: data.id } });
+      setCreatedId(data.id);
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Erreur lors de l'enregistrement");
     } finally {
       setSaving(false);
     }
   };
+
+  const onSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const contact = form.personne_a_contacter.trim();
+    if (contact && !doublons) {
+      const { data } = await supabase.from("patients")
+        .select("id,prenom,nom,numero_dossier,personne_a_contacter,telephone_parent")
+        .ilike("personne_a_contacter", contact)
+        .limit(10);
+      if (data && data.length > 0) {
+        setDoublons(data as Doublon[]);
+        return;
+      }
+    }
+    doInsert(false);
+  };
+
+  if (createdId) {
+    return (
+      <div className="mx-auto max-w-2xl space-y-5 text-center">
+        <div className="rounded-lg border bg-card p-8 shadow-sm">
+          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-success/15 text-success"><Check className="h-6 w-6" /></div>
+          <h1 className="text-xl font-semibold">Patient enregistré</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Souhaitez-vous poursuivre par une consultation ou une hospitalisation ?</p>
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
+            <Link to="/patients/$id" params={{ id: createdId }} className="rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent">Voir le dossier</Link>
+            <Link to="/consultations/nouveau" search={{ patient_id: createdId }} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Stethoscope className="h-4 w-4" /> Consultation</Link>
+            <Link to="/hospitalisations/nouveau" search={{ patient_id: createdId }} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><BedDouble className="h-4 w-4" /> Hospitalisation</Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-4xl space-y-5">
@@ -68,6 +108,30 @@ function NouveauPatient() {
         </div>
       </div>
 
+      {doublons && doublons.length > 0 && (
+        <div className="rounded-lg border border-warning/40 bg-warning/5 p-4">
+          <div className="mb-3 flex items-center gap-2 text-sm font-medium text-warning-foreground">
+            <AlertTriangle className="h-4 w-4 text-warning" />
+            Doublon possible : un ou plusieurs patients ont la même personne à contacter.
+          </div>
+          <ul className="divide-y rounded-md border bg-card">
+            {doublons.map((d) => (
+              <li key={d.id} className="flex items-center justify-between gap-3 p-3 text-sm">
+                <div>
+                  <div className="font-medium">{d.prenom} {d.nom}</div>
+                  <div className="text-xs text-muted-foreground">N° {d.numero_dossier} · Contact : {d.personne_a_contacter ?? "—"}{d.telephone_parent ? ` · ${d.telephone_parent}` : ""}</div>
+                </div>
+                <button type="button" onClick={() => navigate({ to: "/patients/$id", params: { id: d.id } })} className="rounded-md border bg-card px-3 py-1.5 text-xs hover:bg-accent">Choisir</button>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-3 flex justify-end gap-2">
+            <button type="button" onClick={() => setDoublons(null)} className="rounded-md border bg-card px-3 py-2 text-sm hover:bg-accent">Annuler</button>
+            <button type="button" disabled={saving} onClick={() => doInsert(true)} className="rounded-md bg-warning px-3 py-2 text-sm font-medium text-warning-foreground hover:opacity-90 disabled:opacity-60">Forcer l'ajout (n° bis)</button>
+          </div>
+        </div>
+      )}
+
       <form onSubmit={onSubmit} className="space-y-6">
         <Section title="Informations administratives">
           <Grid>
@@ -78,7 +142,7 @@ function NouveauPatient() {
             <F label="Date de naissance *" type="date" value={form.date_naissance} onChange={(v) => set("date_naissance", v)} required />
             <F label="Téléphone parent / tuteur" value={form.telephone_parent} onChange={(v) => set("telephone_parent", v)} />
             <F label="Adresse" value={form.adresse} onChange={(v) => set("adresse", v)} className="md:col-span-2" />
-            <F label="Personne à contacter" value={form.personne_a_contacter} onChange={(v) => set("personne_a_contacter", v)} />
+            <F label="Personne à contacter" value={form.personne_a_contacter} onChange={(v) => { set("personne_a_contacter", v); setDoublons(null); }} />
             <F label="Téléphone urgence" value={form.telephone_urgence} onChange={(v) => set("telephone_urgence", v)} />
             <F label="Couverture médicale" value={form.couverture_medicale} onChange={(v) => set("couverture_medicale", v)} />
             <Select label="Structure de référence" value={form.structure_reference} onChange={(v) => set("structure_reference", v)} options={[{ value: "", label: "—" }, ...STRUCTURES_REFERENCE.map((s) => ({ value: s.value, label: s.label }))]} />

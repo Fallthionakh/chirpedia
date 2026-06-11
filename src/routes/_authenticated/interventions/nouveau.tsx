@@ -1,0 +1,107 @@
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { z } from "zod";
+import { zodValidator, fallback } from "@tanstack/zod-adapter";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
+import { ArrowLeft, Save } from "lucide-react";
+import { PatientPicker, type PickedPatient } from "@/components/PatientPicker";
+
+const schema = z.object({ patient_id: fallback(z.string().optional(), undefined) });
+
+export const Route = createFileRoute("/_authenticated/interventions/nouveau")({
+  head: () => ({ meta: [{ title: "Nouvelle intervention — CHIRPED" }] }),
+  validateSearch: zodValidator(schema),
+  component: Page,
+});
+
+function Page() {
+  const search = Route.useSearch();
+  const navigate = useNavigate();
+  const [patient, setPatient] = useState<PickedPatient | null>(null);
+  const [f, setF] = useState({ date_operatoire: new Date().toISOString().slice(0, 10), diagnostic_preop: "", diagnostic_postop: "", type_intervention: "", chirurgien: "", aide_operatoire: "", anesthesiste: "", type_anesthesie: "", compte_rendu: "", evolution: "" as "" | "favorable" | "defavorable", complications: "", observation_postop: "" });
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!search.patient_id) return;
+    (async () => {
+      const { data } = await supabase.from("patients").select("id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent").eq("id", search.patient_id!).maybeSingle();
+      if (data) setPatient(data as PickedPatient);
+    })();
+  }, [search.patient_id]);
+
+  useEffect(() => {
+    if (!patient) return;
+    (async () => {
+      const { data } = await supabase.from("consultations").select("diagnostic_principal,examen_clinique").eq("patient_id", patient.id).order("date_consultation", { ascending: false }).limit(1).maybeSingle();
+      if (!data) return;
+      setF((prev) => ({
+        ...prev,
+        diagnostic_preop: prev.diagnostic_preop || data.diagnostic_principal || "",
+        compte_rendu: prev.compte_rendu || (data.examen_clinique ? `Examen clinique préopératoire :\n${data.examen_clinique}` : ""),
+      }));
+    })();
+  }, [patient]);
+
+  const save = async () => {
+    if (!patient) return toast.error("Sélectionnez un patient");
+    setSaving(true);
+    try {
+      const { data: u } = await supabase.auth.getUser();
+      const { error } = await supabase.from("interventions").insert({
+        ...f,
+        evolution: (f.evolution || null) as "favorable" | "defavorable" | null,
+        patient_id: patient.id,
+        created_by: u.user?.id,
+      });
+      if (error) throw error;
+      toast.success("Intervention ajoutée");
+      navigate({ to: "/patients/$id", params: { id: patient.id } });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Erreur");
+    } finally { setSaving(false); }
+  };
+
+  return (
+    <div className="mx-auto max-w-4xl space-y-5">
+      <div className="flex items-center gap-3">
+        <Link to="/interventions" className="inline-flex h-9 w-9 items-center justify-center rounded-md border bg-card hover:bg-accent"><ArrowLeft className="h-4 w-4" /></Link>
+        <h1 className="text-2xl font-semibold tracking-tight">Nouvelle intervention</h1>
+      </div>
+      <div className="rounded-lg border bg-card p-5 shadow-sm"><PatientPicker value={patient} onChange={setPatient} /></div>
+      <div className="rounded-lg border bg-card p-5 shadow-sm">
+        {patient && <p className="mb-3 text-xs text-muted-foreground">Pré-remplissage depuis la dernière consultation (modifiable).</p>}
+        <div className="grid gap-4 md:grid-cols-2">
+          <Input label="Date opératoire *" type="date" value={f.date_operatoire} onChange={(v) => setF({ ...f, date_operatoire: v })} />
+          <Input label="Type d'intervention" value={f.type_intervention} onChange={(v) => setF({ ...f, type_intervention: v })} />
+          <Input label="Diagnostic préopératoire" value={f.diagnostic_preop} onChange={(v) => setF({ ...f, diagnostic_preop: v })} />
+          <Input label="Diagnostic postopératoire" value={f.diagnostic_postop} onChange={(v) => setF({ ...f, diagnostic_postop: v })} />
+          <Input label="Chirurgien" value={f.chirurgien} onChange={(v) => setF({ ...f, chirurgien: v })} />
+          <Input label="Aide opératoire" value={f.aide_operatoire} onChange={(v) => setF({ ...f, aide_operatoire: v })} />
+          <Input label="Anesthésiste" value={f.anesthesiste} onChange={(v) => setF({ ...f, anesthesiste: v })} />
+          <Input label="Type d'anesthésie" value={f.type_anesthesie} onChange={(v) => setF({ ...f, type_anesthesie: v })} />
+          <Textarea label="Compte rendu opératoire" value={f.compte_rendu} onChange={(v) => setF({ ...f, compte_rendu: v })} className="md:col-span-2" />
+          <label className="block">
+            <span className="mb-1.5 block text-sm font-medium">Évolution post-opératoire</span>
+            <select value={f.evolution} onChange={(e) => setF({ ...f, evolution: e.target.value as "" | "favorable" | "defavorable" })} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
+              <option value="">—</option><option value="favorable">Favorable</option><option value="defavorable">Défavorable</option>
+            </select>
+          </label>
+          <Input label="Complications" value={f.complications} onChange={(v) => setF({ ...f, complications: v })} />
+          <Textarea label="Observation post-opératoire" value={f.observation_postop} onChange={(v) => setF({ ...f, observation_postop: v })} className="md:col-span-2" />
+        </div>
+        <div className="mt-5 flex justify-end gap-2">
+          <Link to="/interventions" className="rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent">Annuler</Link>
+          <button onClick={save} disabled={saving || !patient} className="inline-flex items-center gap-2 rounded-md bg-primary px-5 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60"><Save className="h-4 w-4" />{saving ? "…" : "Enregistrer"}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Input({ label, value, onChange, type = "text", className }: { label: string; value: string; onChange: (v: string) => void; type?: string; className?: string }) {
+  return (<label className={`block ${className ?? ""}`}><span className="mb-1.5 block text-sm font-medium">{label}</span><input type={type} value={value} onChange={(e) => onChange(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>);
+}
+function Textarea({ label, value, onChange, className }: { label: string; value: string; onChange: (v: string) => void; className?: string }) {
+  return (<label className={`block ${className ?? ""}`}><span className="mb-1.5 block text-sm font-medium">{label}</span><textarea value={value} onChange={(e) => onChange(e.target.value)} rows={3} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>);
+}

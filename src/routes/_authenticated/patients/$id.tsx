@@ -5,6 +5,8 @@ import { calculerAge, formatDate, DEVENIRS, STRUCTURES_REFERENCE } from "@/lib/m
 import { ArrowLeft, Plus, Stethoscope, BedDouble, Scissors, Trash2, FileImage, FileText, Download, Pencil, Eye, Upload, Printer } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { DiagnosticsPicker, type Pathologie, loadConsultDiagnostics, saveConsultDiagnostics } from "@/components/DiagnosticsPicker";
+
 
 export const Route = createFileRoute("/_authenticated/patients/$id")({
   head: () => ({ meta: [{ title: "Dossier patient — CHIRPED" }] }),
@@ -247,12 +249,21 @@ function ConsultationsTab({ patientId, onChange }: { patientId: string; onChange
 }
 
 function ConsultationForm({ patientId, onClose }: { patientId: string; onClose: () => void }) {
-  const [f, setF] = useState({ date_consultation: new Date().toISOString().slice(0, 10), motif: "", plaintes: "", examen_clinique: "", diagnostic_principal: "", conduite_a_tenir: "" });
+  const [f, setF] = useState({ date_consultation: new Date().toISOString().slice(0, 10), motif: "", plaintes: "", examen_clinique: "", conduite_a_tenir: "" });
+  const [principal, setPrincipal] = useState<Pathologie[]>([]);
+  const [secondaire, setSecondaire] = useState<Pathologie[]>([]);
   const [saving, setSaving] = useState(false);
   const save = async () => {
     setSaving(true);
     const { data: u } = await supabase.auth.getUser();
-    const { error } = await supabase.from("consultations").insert({ ...f, patient_id: patientId, created_by: u.user?.id });
+    const { data, error } = await supabase.from("consultations").insert({
+      ...f,
+      patient_id: patientId,
+      created_by: u.user?.id,
+      diagnostic_principal: principal.map((p) => p.nom).join(", ") || null,
+      diagnostic_principal_pathologie_id: principal[0]?.id ?? null,
+    }).select("id").single();
+    if (!error && data) await saveConsultDiagnostics(data.id, principal, secondaire);
     setSaving(false);
     if (error) return toast.error(error.message);
     toast.success("Consultation ajoutée");
@@ -266,7 +277,8 @@ function ConsultationForm({ patientId, onClose }: { patientId: string; onClose: 
         <Input label="Motif" value={f.motif} onChange={(v) => setF({ ...f, motif: v })} />
         <Textarea label="Plaintes et symptômes" value={f.plaintes} onChange={(v) => setF({ ...f, plaintes: v })} />
         <Textarea label="Examen clinique" value={f.examen_clinique} onChange={(v) => setF({ ...f, examen_clinique: v })} />
-        <Input label="Diagnostic principal" value={f.diagnostic_principal} onChange={(v) => setF({ ...f, diagnostic_principal: v })} className="md:col-span-2" />
+        <div className="md:col-span-2"><DiagnosticsPicker label="Diagnostic principal" value={principal} onChange={setPrincipal} /></div>
+        <div className="md:col-span-2"><DiagnosticsPicker label="Diagnostic(s) secondaire(s)" value={secondaire} onChange={setSecondaire} /></div>
         <Textarea label="Conduite à tenir" value={f.conduite_a_tenir} onChange={(v) => setF({ ...f, conduite_a_tenir: v })} className="md:col-span-2" />
       </div>
       <div className="mt-4 flex justify-end gap-2">
@@ -276,6 +288,7 @@ function ConsultationForm({ patientId, onClose }: { patientId: string; onClose: 
     </div>
   );
 }
+
 
 function ConsultationEditDialog({ consult, onClose }: { consult: Consult; onClose: (changed: boolean) => void }) {
   const [f, setF] = useState({
@@ -288,6 +301,12 @@ function ConsultationEditDialog({ consult, onClose }: { consult: Consult; onClos
   });
   const [editMode, setEditMode] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [principal, setPrincipal] = useState<Pathologie[]>([]);
+  const [secondaire, setSecondaire] = useState<Pathologie[]>([]);
+
+  useEffect(() => {
+    loadConsultDiagnostics(consult.id).then(({ principal, secondaire }) => { setPrincipal(principal); setSecondaire(secondaire); });
+  }, [consult.id]);
 
   const save = async () => {
     setSaving(true);
@@ -296,9 +315,11 @@ function ConsultationEditDialog({ consult, onClose }: { consult: Consult; onClos
       motif: f.motif || null,
       plaintes: f.plaintes || null,
       examen_clinique: f.examen_clinique || null,
-      diagnostic_principal: f.diagnostic_principal || null,
+      diagnostic_principal: principal.map((p) => p.nom).join(", ") || f.diagnostic_principal || null,
+      diagnostic_principal_pathologie_id: principal[0]?.id ?? null,
       conduite_a_tenir: f.conduite_a_tenir || null,
     }).eq("id", consult.id);
+    if (!error) await saveConsultDiagnostics(consult.id, principal, secondaire);
     setSaving(false);
     if (error) return toast.error(error.message);
     toast.success("Consultation mise à jour");
@@ -312,6 +333,9 @@ function ConsultationEditDialog({ consult, onClose }: { consult: Consult; onClos
     toast.success("Consultation supprimée");
     onClose(true);
   };
+
+  const principalLabels = principal.map((p) => p.nom).join(", ") || f.diagnostic_principal;
+  const secondaireLabels = secondaire.map((p) => p.nom).join(", ");
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose(false)}>
@@ -333,7 +357,8 @@ function ConsultationEditDialog({ consult, onClose }: { consult: Consult; onClos
             <Row k="Motif" v={f.motif} />
             <Row k="Plaintes" v={f.plaintes} />
             <Row k="Examen clinique" v={f.examen_clinique} />
-            <Row k="Diagnostic principal" v={f.diagnostic_principal} />
+            <Row k="Diagnostic principal" v={principalLabels} />
+            <Row k="Diagnostic(s) secondaire(s)" v={secondaireLabels} />
             <Row k="Conduite à tenir" v={f.conduite_a_tenir} />
           </div>
         ) : (
@@ -342,10 +367,12 @@ function ConsultationEditDialog({ consult, onClose }: { consult: Consult; onClos
             <Input label="Motif" value={f.motif} onChange={(v) => setF({ ...f, motif: v })} />
             <Textarea label="Plaintes et symptômes" value={f.plaintes} onChange={(v) => setF({ ...f, plaintes: v })} className="md:col-span-2" />
             <Textarea label="Examen clinique" value={f.examen_clinique} onChange={(v) => setF({ ...f, examen_clinique: v })} className="md:col-span-2" />
-            <Input label="Diagnostic principal" value={f.diagnostic_principal} onChange={(v) => setF({ ...f, diagnostic_principal: v })} className="md:col-span-2" />
+            <div className="md:col-span-2"><DiagnosticsPicker label="Diagnostic principal" value={principal} onChange={setPrincipal} /></div>
+            <div className="md:col-span-2"><DiagnosticsPicker label="Diagnostic(s) secondaire(s)" value={secondaire} onChange={setSecondaire} /></div>
             <Textarea label="Conduite à tenir" value={f.conduite_a_tenir} onChange={(v) => setF({ ...f, conduite_a_tenir: v })} className="md:col-span-2" />
           </div>
         )}
+
 
         <DialogFooter className="gap-2 sm:justify-between">
           <button onClick={remove} className="inline-flex items-center gap-2 rounded-md border border-destructive/30 px-3 py-2 text-sm text-destructive hover:bg-destructive/10"><Trash2 className="h-4 w-4" />Supprimer</button>
