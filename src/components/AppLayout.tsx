@@ -19,7 +19,7 @@ const navItems = [
 export function AppLayout({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { roles } = useRoles(user?.id);
+  const { roles, isAdmin } = useRoles(user?.id);
   const [open, setOpen] = useState(false);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
 
