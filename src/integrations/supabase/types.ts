@@ -153,6 +153,59 @@ export type Database = {
           },
         ]
       }
+      examens: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          date_examen: string
+          description: string | null
+          fichier_mime: string | null
+          fichier_nom: string | null
+          fichier_path: string | null
+          id: string
+          patient_id: string
+          titre: string
+          type: Database["public"]["Enums"]["examen_type"]
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          date_examen?: string
+          description?: string | null
+          fichier_mime?: string | null
+          fichier_nom?: string | null
+          fichier_path?: string | null
+          id?: string
+          patient_id: string
+          titre: string
+          type?: Database["public"]["Enums"]["examen_type"]
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          date_examen?: string
+          description?: string | null
+          fichier_mime?: string | null
+          fichier_nom?: string | null
+          fichier_path?: string | null
+          id?: string
+          patient_id?: string
+          titre?: string
+          type?: Database["public"]["Enums"]["examen_type"]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "examens_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       groupes_diagnostiques: {
         Row: {
           created_at: string
@@ -180,6 +233,8 @@ export type Database = {
           created_by: string | null
           date_entree: string
           date_sortie: string | null
+          devenir: Database["public"]["Enums"]["devenir_patient"] | null
+          devenir_commentaire: string | null
           diagnostic_entree: string | null
           diagnostic_sortie: string | null
           id: string
@@ -195,6 +250,8 @@ export type Database = {
           created_by?: string | null
           date_entree: string
           date_sortie?: string | null
+          devenir?: Database["public"]["Enums"]["devenir_patient"] | null
+          devenir_commentaire?: string | null
           diagnostic_entree?: string | null
           diagnostic_sortie?: string | null
           id?: string
@@ -210,6 +267,8 @@ export type Database = {
           created_by?: string | null
           date_entree?: string
           date_sortie?: string | null
+          devenir?: Database["public"]["Enums"]["devenir_patient"] | null
+          devenir_commentaire?: string | null
           diagnostic_entree?: string | null
           diagnostic_sortie?: string | null
           id?: string
@@ -509,6 +568,14 @@ export type Database = {
         | "decede"
         | "perdu_de_vue"
       evolution_postop: "favorable" | "defavorable"
+      examen_type:
+        | "radiographie"
+        | "scanner"
+        | "irm"
+        | "echographie"
+        | "laboratoire"
+        | "ecg"
+        | "autre"
       sexe_type: "M" | "F"
       structure_reference:
         | "poste_sante"
@@ -653,6 +720,15 @@ export const Constants = {
         "perdu_de_vue",
       ],
       evolution_postop: ["favorable", "defavorable"],
+      examen_type: [
+        "radiographie",
+        "scanner",
+        "irm",
+        "echographie",
+        "laboratoire",
+        "ecg",
+        "autre",
+      ],
       sexe_type: ["M", "F"],
       structure_reference: [
         "poste_sante",
