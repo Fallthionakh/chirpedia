@@ -51,6 +51,7 @@ export type Database = {
           diagnostic_libre: string | null
           id: string
           pathologie_id: string | null
+          type: Database["public"]["Enums"]["diagnostic_type"]
         }
         Insert: {
           consultation_id: string
@@ -58,6 +59,7 @@ export type Database = {
           diagnostic_libre?: string | null
           id?: string
           pathologie_id?: string | null
+          type?: Database["public"]["Enums"]["diagnostic_type"]
         }
         Update: {
           consultation_id?: string
@@ -65,6 +67,7 @@ export type Database = {
           diagnostic_libre?: string | null
           id?: string
           pathologie_id?: string | null
+          type?: Database["public"]["Enums"]["diagnostic_type"]
         }
         Relationships: [
           {
@@ -567,6 +570,7 @@ export type Database = {
         | "transfere"
         | "decede"
         | "perdu_de_vue"
+      diagnostic_type: "principal" | "secondaire"
       evolution_postop: "favorable" | "defavorable"
       examen_type:
         | "radiographie"
@@ -719,6 +723,7 @@ export const Constants = {
         "decede",
         "perdu_de_vue",
       ],
+      diagnostic_type: ["principal", "secondaire"],
       evolution_postop: ["favorable", "defavorable"],
       examen_type: [
         "radiographie",
