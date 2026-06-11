@@ -50,6 +50,13 @@ function AdminUsersPage() {
     onSuccess: () => { toast.success("Utilisateur supprimé"); qc.invalidateQueries({ queryKey: ["admin-users"] }); },
     onError: (e: Error) => toast.error(e.message),
   });
+  const editMut = useMutation({
+    mutationFn: (vars: { userId: string; email?: string; password?: string; prenom?: string; nom?: string; role?: Role }) => updUser({ data: vars }),
+    onSuccess: () => { toast.success("Utilisateur mis à jour"); qc.invalidateQueries({ queryKey: ["admin-users"] }); setEditing(null); },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const [editing, setEditing] = useState<null | { id: string; email: string; prenom: string; nom: string; role: Role; password: string; showPwd: boolean }>(null);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
