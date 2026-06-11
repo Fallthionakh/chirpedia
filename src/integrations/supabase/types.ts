@@ -14,16 +14,507 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      audit_log: {
+        Row: {
+          action: string
+          created_at: string
+          details: Json | null
+          id: string
+          row_id: string | null
+          table_name: string
+          user_id: string | null
+        }
+        Insert: {
+          action: string
+          created_at?: string
+          details?: Json | null
+          id?: string
+          row_id?: string | null
+          table_name: string
+          user_id?: string | null
+        }
+        Update: {
+          action?: string
+          created_at?: string
+          details?: Json | null
+          id?: string
+          row_id?: string | null
+          table_name?: string
+          user_id?: string | null
+        }
+        Relationships: []
+      }
+      consultation_diagnostics: {
+        Row: {
+          consultation_id: string
+          created_at: string
+          diagnostic_libre: string | null
+          id: string
+          pathologie_id: string | null
+        }
+        Insert: {
+          consultation_id: string
+          created_at?: string
+          diagnostic_libre?: string | null
+          id?: string
+          pathologie_id?: string | null
+        }
+        Update: {
+          consultation_id?: string
+          created_at?: string
+          diagnostic_libre?: string | null
+          id?: string
+          pathologie_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "consultation_diagnostics_consultation_id_fkey"
+            columns: ["consultation_id"]
+            isOneToOne: false
+            referencedRelation: "consultations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "consultation_diagnostics_pathologie_id_fkey"
+            columns: ["pathologie_id"]
+            isOneToOne: false
+            referencedRelation: "pathologies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      consultations: {
+        Row: {
+          conduite_a_tenir: string | null
+          created_at: string
+          created_by: string | null
+          date_consultation: string
+          diagnostic_principal: string | null
+          diagnostic_principal_pathologie_id: string | null
+          examen_clinique: string | null
+          groupe_diagnostique_id: string | null
+          id: string
+          motif: string | null
+          patient_id: string
+          plaintes: string | null
+          updated_at: string
+        }
+        Insert: {
+          conduite_a_tenir?: string | null
+          created_at?: string
+          created_by?: string | null
+          date_consultation?: string
+          diagnostic_principal?: string | null
+          diagnostic_principal_pathologie_id?: string | null
+          examen_clinique?: string | null
+          groupe_diagnostique_id?: string | null
+          id?: string
+          motif?: string | null
+          patient_id: string
+          plaintes?: string | null
+          updated_at?: string
+        }
+        Update: {
+          conduite_a_tenir?: string | null
+          created_at?: string
+          created_by?: string | null
+          date_consultation?: string
+          diagnostic_principal?: string | null
+          diagnostic_principal_pathologie_id?: string | null
+          examen_clinique?: string | null
+          groupe_diagnostique_id?: string | null
+          id?: string
+          motif?: string | null
+          patient_id?: string
+          plaintes?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "consultations_diagnostic_principal_pathologie_id_fkey"
+            columns: ["diagnostic_principal_pathologie_id"]
+            isOneToOne: false
+            referencedRelation: "pathologies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "consultations_groupe_diagnostique_id_fkey"
+            columns: ["groupe_diagnostique_id"]
+            isOneToOne: false
+            referencedRelation: "groupes_diagnostiques"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "consultations_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      groupes_diagnostiques: {
+        Row: {
+          created_at: string
+          description: string | null
+          id: string
+          nom: string
+        }
+        Insert: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          nom: string
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          nom?: string
+        }
+        Relationships: []
+      }
+      hospitalisations: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          date_entree: string
+          date_sortie: string | null
+          diagnostic_entree: string | null
+          diagnostic_sortie: string | null
+          id: string
+          lit: string | null
+          motif: string | null
+          observations: string | null
+          patient_id: string
+          service: string | null
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          date_entree: string
+          date_sortie?: string | null
+          diagnostic_entree?: string | null
+          diagnostic_sortie?: string | null
+          id?: string
+          lit?: string | null
+          motif?: string | null
+          observations?: string | null
+          patient_id: string
+          service?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          date_entree?: string
+          date_sortie?: string | null
+          diagnostic_entree?: string | null
+          diagnostic_sortie?: string | null
+          id?: string
+          lit?: string | null
+          motif?: string | null
+          observations?: string | null
+          patient_id?: string
+          service?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hospitalisations_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      interventions: {
+        Row: {
+          aide_operatoire: string | null
+          anesthesiste: string | null
+          chirurgien: string | null
+          complications: string | null
+          compte_rendu: string | null
+          created_at: string
+          created_by: string | null
+          date_operatoire: string
+          diagnostic_postop: string | null
+          diagnostic_preop: string | null
+          evolution: Database["public"]["Enums"]["evolution_postop"] | null
+          hospitalisation_id: string | null
+          id: string
+          observation_postop: string | null
+          patient_id: string
+          type_anesthesie: string | null
+          type_intervention: string | null
+          updated_at: string
+        }
+        Insert: {
+          aide_operatoire?: string | null
+          anesthesiste?: string | null
+          chirurgien?: string | null
+          complications?: string | null
+          compte_rendu?: string | null
+          created_at?: string
+          created_by?: string | null
+          date_operatoire: string
+          diagnostic_postop?: string | null
+          diagnostic_preop?: string | null
+          evolution?: Database["public"]["Enums"]["evolution_postop"] | null
+          hospitalisation_id?: string | null
+          id?: string
+          observation_postop?: string | null
+          patient_id: string
+          type_anesthesie?: string | null
+          type_intervention?: string | null
+          updated_at?: string
+        }
+        Update: {
+          aide_operatoire?: string | null
+          anesthesiste?: string | null
+          chirurgien?: string | null
+          complications?: string | null
+          compte_rendu?: string | null
+          created_at?: string
+          created_by?: string | null
+          date_operatoire?: string
+          diagnostic_postop?: string | null
+          diagnostic_preop?: string | null
+          evolution?: Database["public"]["Enums"]["evolution_postop"] | null
+          hospitalisation_id?: string | null
+          id?: string
+          observation_postop?: string | null
+          patient_id?: string
+          type_anesthesie?: string | null
+          type_intervention?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "interventions_hospitalisation_id_fkey"
+            columns: ["hospitalisation_id"]
+            isOneToOne: false
+            referencedRelation: "hospitalisations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "interventions_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pathologies: {
+        Row: {
+          created_at: string
+          description: string | null
+          groupe_id: string | null
+          id: string
+          nom: string
+        }
+        Insert: {
+          created_at?: string
+          description?: string | null
+          groupe_id?: string | null
+          id?: string
+          nom: string
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          groupe_id?: string | null
+          id?: string
+          nom?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pathologies_groupe_id_fkey"
+            columns: ["groupe_id"]
+            isOneToOne: false
+            referencedRelation: "groupes_diagnostiques"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      patients: {
+        Row: {
+          adresse: string | null
+          ancien_numero_dossier: string | null
+          atcd_allergiques: string | null
+          atcd_chirurgicaux: string | null
+          atcd_familiaux_autres: string | null
+          atcd_familiaux_hereditaires: string | null
+          atcd_familiaux_malformations: string | null
+          atcd_medicamenteux: string | null
+          atcd_medicaux: string | null
+          couverture_medicale: string | null
+          created_at: string
+          created_by: string | null
+          date_enregistrement: string
+          date_naissance: string
+          devenir: Database["public"]["Enums"]["devenir_patient"] | null
+          devenir_commentaire: string | null
+          devenir_date: string | null
+          id: string
+          nom: string
+          numero_dossier: string
+          personne_a_contacter: string | null
+          prenom: string
+          sexe: Database["public"]["Enums"]["sexe_type"]
+          structure_reference:
+            | Database["public"]["Enums"]["structure_reference"]
+            | null
+          telephone_parent: string | null
+          telephone_urgence: string | null
+          updated_at: string
+        }
+        Insert: {
+          adresse?: string | null
+          ancien_numero_dossier?: string | null
+          atcd_allergiques?: string | null
+          atcd_chirurgicaux?: string | null
+          atcd_familiaux_autres?: string | null
+          atcd_familiaux_hereditaires?: string | null
+          atcd_familiaux_malformations?: string | null
+          atcd_medicamenteux?: string | null
+          atcd_medicaux?: string | null
+          couverture_medicale?: string | null
+          created_at?: string
+          created_by?: string | null
+          date_enregistrement?: string
+          date_naissance: string
+          devenir?: Database["public"]["Enums"]["devenir_patient"] | null
+          devenir_commentaire?: string | null
+          devenir_date?: string | null
+          id?: string
+          nom: string
+          numero_dossier?: string
+          personne_a_contacter?: string | null
+          prenom: string
+          sexe: Database["public"]["Enums"]["sexe_type"]
+          structure_reference?:
+            | Database["public"]["Enums"]["structure_reference"]
+            | null
+          telephone_parent?: string | null
+          telephone_urgence?: string | null
+          updated_at?: string
+        }
+        Update: {
+          adresse?: string | null
+          ancien_numero_dossier?: string | null
+          atcd_allergiques?: string | null
+          atcd_chirurgicaux?: string | null
+          atcd_familiaux_autres?: string | null
+          atcd_familiaux_hereditaires?: string | null
+          atcd_familiaux_malformations?: string | null
+          atcd_medicamenteux?: string | null
+          atcd_medicaux?: string | null
+          couverture_medicale?: string | null
+          created_at?: string
+          created_by?: string | null
+          date_enregistrement?: string
+          date_naissance?: string
+          devenir?: Database["public"]["Enums"]["devenir_patient"] | null
+          devenir_commentaire?: string | null
+          devenir_date?: string | null
+          id?: string
+          nom?: string
+          numero_dossier?: string
+          personne_a_contacter?: string | null
+          prenom?: string
+          sexe?: Database["public"]["Enums"]["sexe_type"]
+          structure_reference?:
+            | Database["public"]["Enums"]["structure_reference"]
+            | null
+          telephone_parent?: string | null
+          telephone_urgence?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      profiles: {
+        Row: {
+          created_at: string
+          email: string | null
+          id: string
+          nom: string | null
+          prenom: string | null
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          email?: string | null
+          id: string
+          nom?: string | null
+          prenom?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          email?: string | null
+          id?: string
+          nom?: string | null
+          prenom?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      user_roles: {
+        Row: {
+          created_at: string
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
+      is_admin: { Args: { _user_id: string }; Returns: boolean }
     }
     Enums: {
-      [_ in never]: never
+      app_role: "administrateur" | "chirurgien" | "infirmier" | "secretaire"
+      devenir_patient:
+        | "gueri"
+        | "ameliore"
+        | "stable"
+        | "refere"
+        | "transfere"
+        | "decede"
+        | "perdu_de_vue"
+      evolution_postop: "favorable" | "defavorable"
+      sexe_type: "M" | "F"
+      structure_reference:
+        | "poste_sante"
+        | "centre_sante"
+        | "hopital"
+        | "lui_meme"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -150,6 +641,25 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      app_role: ["administrateur", "chirurgien", "infirmier", "secretaire"],
+      devenir_patient: [
+        "gueri",
+        "ameliore",
+        "stable",
+        "refere",
+        "transfere",
+        "decede",
+        "perdu_de_vue",
+      ],
+      evolution_postop: ["favorable", "defavorable"],
+      sexe_type: ["M", "F"],
+      structure_reference: [
+        "poste_sante",
+        "centre_sante",
+        "hopital",
+        "lui_meme",
+      ],
+    },
   },
 } as const
