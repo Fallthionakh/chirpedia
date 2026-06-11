@@ -43,7 +43,7 @@ function NouveauPatient() {
       const { data: userRes } = await supabase.auth.getUser();
       const payload = {
         ...form,
-        structure_reference: form.structure_reference || null,
+        structure_reference: (form.structure_reference || null) as "poste_sante" | "centre_sante" | "hopital" | "lui_meme" | null,
         ancien_numero_dossier: form.ancien_numero_dossier || null,
         created_by: userRes.user?.id,
       };
