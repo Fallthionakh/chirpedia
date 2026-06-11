@@ -257,9 +257,15 @@ function NouveauRdv({ dateISO, onCancel, onCreated }: { dateISO: string; onCance
     setSaving(true);
     const { data: u } = await supabase.auth.getUser();
     const { error } = await supabase.from("rendez_vous").insert({ patient_id: patient.id, date_rdv: dateISO, heure_rdv: heure || null, motif: motif || null, type, created_by: u.user?.id });
+    if (!error && type === "intervention") {
+      await supabase.from("programmation_interventions").insert({
+        patient_id: patient.id, date_prevue: dateISO, heure_prevue: heure || null,
+        type_intervention: motif || "À préciser", created_by: u.user?.id,
+      });
+    }
     setSaving(false);
     if (error) return toast.error(error.message);
-    toast.success("Rendez-vous ajouté"); onCreated();
+    toast.success(type === "intervention" ? "Rendez-vous ajouté + programme opératoire" : "Rendez-vous ajouté"); onCreated();
   };
   return (
     <div className="space-y-3">
