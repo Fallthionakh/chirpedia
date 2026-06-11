@@ -45,7 +45,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
           <button className="lg:hidden" onClick={() => setOpen(false)} aria-label="Fermer le menu"><X className="h-5 w-5" /></button>
         </div>
         <nav className="flex flex-col gap-1 p-3">
-          {navItems.map((item) => {
+          {navItems.filter((i) => !i.adminOnly || isAdmin).map((item) => {
             const active = pathname === item.to || pathname.startsWith(item.to + "/");
             return (
               <Link
