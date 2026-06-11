@@ -1,8 +1,12 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { Users, Stethoscope, BedDouble, Scissors, TrendingUp } from "lucide-react";
-import { formatDate, calculerAge } from "@/lib/medical";
+import { Users, Stethoscope, BedDouble, Scissors, ChevronLeft, ChevronRight, Plus, X, CalendarPlus } from "lucide-react";
+import { formatDate } from "@/lib/medical";
+import { ymd, moisGrille, MOIS_FR, JOURS_FR } from "@/lib/agenda";
+import { PatientPicker, type PickedPatient } from "@/components/PatientPicker";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({ meta: [{ title: "Tableau de bord — CHIRPED" }] }),
@@ -10,39 +14,34 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
 });
 
 type Periode = "jour" | "semaine" | "mois" | "annee";
-
 function debutPeriode(p: Periode): Date {
-  const d = new Date();
-  d.setHours(0, 0, 0, 0);
+  const d = new Date(); d.setHours(0, 0, 0, 0);
   if (p === "jour") return d;
   if (p === "semaine") { d.setDate(d.getDate() - 7); return d; }
   if (p === "mois") { d.setMonth(d.getMonth() - 1); return d; }
-  d.setFullYear(d.getFullYear() - 1);
-  return d;
+  d.setFullYear(d.getFullYear() - 1); return d;
 }
+
+type Rdv = {
+  id: string; patient_id: string; date_rdv: string; heure_rdv: string | null;
+  motif: string | null; type: string; statut: string; commentaire: string | null;
+  patient: { id: string; prenom: string; nom: string; numero_dossier: string } | null;
+};
 
 function Dashboard() {
   const [periode, setPeriode] = useState<Periode>("mois");
   const [stats, setStats] = useState({ patients: 0, consultations: 0, hospitalisations: 0, interventions: 0 });
-  const [derniers, setDerniers] = useState<Array<{ id: string; numero_dossier: string; prenom: string; nom: string; date_naissance: string; created_at: string }>>([]);
 
   useEffect(() => {
     const since = debutPeriode(periode).toISOString();
     (async () => {
-      const [p, c, h, i, recent] = await Promise.all([
+      const [p, c, h, i] = await Promise.all([
         supabase.from("patients").select("id", { count: "exact", head: true }).gte("created_at", since),
         supabase.from("consultations").select("id", { count: "exact", head: true }).gte("created_at", since),
         supabase.from("hospitalisations").select("id", { count: "exact", head: true }).gte("created_at", since),
         supabase.from("interventions").select("id", { count: "exact", head: true }).gte("created_at", since),
-        supabase.from("patients").select("id,numero_dossier,prenom,nom,date_naissance,created_at").order("created_at", { ascending: false }).limit(8),
       ]);
-      setStats({
-        patients: p.count ?? 0,
-        consultations: c.count ?? 0,
-        hospitalisations: h.count ?? 0,
-        interventions: i.count ?? 0,
-      });
-      setDerniers(recent.data ?? []);
+      setStats({ patients: p.count ?? 0, consultations: c.count ?? 0, hospitalisations: h.count ?? 0, interventions: i.count ?? 0 });
     })();
   }, [periode]);
 
@@ -53,6 +52,32 @@ function Dashboard() {
     { label: "Interventions", value: stats.interventions, icon: Scissors, color: "text-chart-4 bg-chart-4/10", to: "/interventions" as const },
   ];
 
+  // Agenda
+  const today = new Date();
+  const [annee, setAnnee] = useState(today.getFullYear());
+  const [mois, setMois] = useState(today.getMonth());
+  const [rdvMois, setRdvMois] = useState<Rdv[]>([]);
+  const [dateSel, setDateSel] = useState<string | null>(null);
+  const [reload, setReload] = useState(0);
+  const grille = useMemo(() => moisGrille(annee, mois), [annee, mois]);
+
+  useEffect(() => {
+    const debut = ymd(new Date(annee, mois, 1));
+    const fin = ymd(new Date(annee, mois + 1, 0));
+    (async () => {
+      const { data } = await supabase.from("rendez_vous").select("id,patient_id,date_rdv,heure_rdv,motif,type,statut,commentaire,patient:patients(id,prenom,nom,numero_dossier)").gte("date_rdv", debut).lte("date_rdv", fin).order("heure_rdv", { ascending: true });
+      setRdvMois((data ?? []) as unknown as Rdv[]);
+    })();
+  }, [annee, mois, reload]);
+
+  const compteParJour = useMemo(() => {
+    const m = new Map<string, number>();
+    rdvMois.forEach((r) => { if (r.statut !== "annule") m.set(r.date_rdv, (m.get(r.date_rdv) ?? 0) + 1); });
+    return m;
+  }, [rdvMois]);
+
+  const rdvJour = useMemo(() => rdvMois.filter((r) => r.date_rdv === dateSel), [rdvMois, dateSel]);
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -62,13 +87,7 @@ function Dashboard() {
         </div>
         <div className="flex rounded-md border bg-card p-1 text-sm">
           {(["jour", "semaine", "mois", "annee"] as Periode[]).map((p) => (
-            <button
-              key={p}
-              onClick={() => setPeriode(p)}
-              className={`rounded px-3 py-1.5 capitalize transition ${periode === p ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
-            >
-              {p === "annee" ? "Année" : p}
-            </button>
+            <button key={p} onClick={() => setPeriode(p)} className={`rounded px-3 py-1.5 capitalize transition ${periode === p ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}>{p === "annee" ? "Année" : p}</button>
           ))}
         </div>
       </div>
@@ -77,10 +96,7 @@ function Dashboard() {
         {cards.map((c) => (
           <Link key={c.label} to={c.to} className="rounded-lg border bg-card p-5 shadow-sm transition hover:border-primary/50 hover:shadow-md">
             <div className="flex items-start justify-between">
-              <div className={`flex h-10 w-10 items-center justify-center rounded-md ${c.color}`}>
-                <c.icon className="h-5 w-5" />
-              </div>
-              <TrendingUp className="h-4 w-4 text-muted-foreground" />
+              <div className={`flex h-10 w-10 items-center justify-center rounded-md ${c.color}`}><c.icon className="h-5 w-5" /></div>
             </div>
             <div className="mt-4 text-3xl font-semibold">{c.value}</div>
             <div className="text-sm text-muted-foreground">{c.label}</div>
@@ -88,25 +104,160 @@ function Dashboard() {
         ))}
       </div>
 
-
       <div className="rounded-lg border bg-card shadow-sm">
         <div className="flex items-center justify-between border-b px-5 py-4">
-          <h2 className="font-semibold">Derniers patients enregistrés</h2>
-          <Link to="/patients" className="text-sm text-primary hover:underline">Voir tous</Link>
+          <div className="flex items-center gap-3">
+            <h2 className="font-semibold">Agenda des rendez-vous</h2>
+            <span className="text-sm text-muted-foreground">{MOIS_FR[mois]} {annee}</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <button onClick={() => { const d = new Date(annee, mois - 1, 1); setAnnee(d.getFullYear()); setMois(d.getMonth()); }} className="rounded-md border p-1.5 hover:bg-accent"><ChevronLeft className="h-4 w-4" /></button>
+            <button onClick={() => { const d = new Date(); setAnnee(d.getFullYear()); setMois(d.getMonth()); }} className="rounded-md border px-3 py-1.5 text-xs hover:bg-accent">Aujourd'hui</button>
+            <button onClick={() => { const d = new Date(annee, mois + 1, 1); setAnnee(d.getFullYear()); setMois(d.getMonth()); }} className="rounded-md border p-1.5 hover:bg-accent"><ChevronRight className="h-4 w-4" /></button>
+          </div>
         </div>
-        <div className="divide-y">
-          {derniers.length === 0 && <div className="p-6 text-center text-sm text-muted-foreground">Aucun patient enregistré.</div>}
-          {derniers.map((p) => (
-            <Link key={p.id} to="/patients/$id" params={{ id: p.id }} className="flex items-center justify-between px-5 py-3 hover:bg-accent/40">
-              <div>
-                <div className="font-medium">{p.prenom} {p.nom}</div>
-                <div className="text-xs text-muted-foreground">N° {p.numero_dossier} · {calculerAge(p.date_naissance)}</div>
-              </div>
-              <div className="text-xs text-muted-foreground">{formatDate(p.created_at)}</div>
-            </Link>
-          ))}
+        <div className="p-3">
+          <div className="grid grid-cols-7 gap-1 text-center text-xs font-medium text-muted-foreground">
+            {JOURS_FR.map((j) => <div key={j} className="py-1">{j}</div>)}
+          </div>
+          <div className="grid grid-cols-7 gap-1">
+            {grille.map((d) => {
+              const key = ymd(d);
+              const horsMois = d.getMonth() !== mois;
+              const auj = ymd(new Date()) === key;
+              const n = compteParJour.get(key) ?? 0;
+              return (
+                <button key={key} onClick={() => setDateSel(key)} className={`relative aspect-square rounded-md border text-left p-1.5 transition hover:border-primary ${horsMois ? "bg-muted/30 text-muted-foreground" : "bg-background"} ${auj ? "ring-2 ring-primary" : ""}`}>
+                  <div className="text-xs font-medium">{d.getDate()}</div>
+                  {n > 0 && <div className="absolute bottom-1 right-1 rounded-full bg-primary px-1.5 text-[10px] font-semibold text-primary-foreground">{n}</div>}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
+
+      {dateSel && <DialogJour dateISO={dateSel} rdvs={rdvJour} onClose={() => setDateSel(null)} onChange={() => setReload((x) => x + 1)} />}
+    </div>
+  );
+}
+
+function DialogJour({ dateISO, rdvs, onClose, onChange }: { dateISO: string; rdvs: Rdv[]; onClose: () => void; onChange: () => void }) {
+  const [mode, setMode] = useState<"liste" | "nouveau">(rdvs.length === 0 ? "nouveau" : "liste");
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>{formatDate(dateISO)} — {rdvs.filter(r => r.statut !== "annule").length} rendez-vous</DialogTitle>
+        </DialogHeader>
+        {mode === "liste" ? (
+          <div className="space-y-2 max-h-96 overflow-y-auto">
+            {rdvs.length === 0 && <p className="text-sm text-muted-foreground">Aucun rendez-vous.</p>}
+            {rdvs.map((r) => <RdvCard key={r.id} rdv={r} onChange={onChange} />)}
+            <button onClick={() => setMode("nouveau")} className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-md border border-dashed py-2 text-sm hover:bg-accent"><Plus className="h-4 w-4" />Nouveau rendez-vous</button>
+          </div>
+        ) : (
+          <NouveauRdv dateISO={dateISO} onCancel={() => (rdvs.length ? setMode("liste") : onClose())} onCreated={() => { onChange(); setMode("liste"); }} />
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function RdvCard({ rdv, onChange }: { rdv: Rdv; onChange: () => void }) {
+  const navigate = useNavigate();
+  const [menu, setMenu] = useState(false);
+  const [reprog, setReprog] = useState(false);
+  const [newDate, setNewDate] = useState(rdv.date_rdv);
+
+  const annuler = async () => {
+    const { error } = await supabase.from("rendez_vous").update({ statut: "annule" }).eq("id", rdv.id);
+    if (error) return toast.error(error.message);
+    toast.success("Rendez-vous annulé"); onChange();
+  };
+  const supprimer = async () => {
+    if (!confirm("Supprimer définitivement ?")) return;
+    const { error } = await supabase.from("rendez_vous").delete().eq("id", rdv.id);
+    if (error) return toast.error(error.message);
+    toast.success("Supprimé"); onChange();
+  };
+  const reprogrammer = async () => {
+    const { error } = await supabase.from("rendez_vous").update({ date_rdv: newDate, statut: "reporte" }).eq("id", rdv.id);
+    if (error) return toast.error(error.message);
+    toast.success("Reprogrammé"); setReprog(false); onChange();
+  };
+  const aller = (to: "/consultations/nouveau" | "/hospitalisations/nouveau" | "/interventions/nouveau") => {
+    if (rdv.patient) navigate({ to, search: { patient_id: rdv.patient.id } });
+  };
+
+  return (
+    <div className={`rounded-md border p-3 ${rdv.statut === "annule" ? "opacity-50" : ""}`}>
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            {rdv.heure_rdv && <span className="rounded bg-secondary px-2 py-0.5 text-xs font-mono">{rdv.heure_rdv.slice(0, 5)}</span>}
+            <button onClick={() => setMenu((m) => !m)} className="font-medium hover:text-primary">{rdv.patient?.prenom} {rdv.patient?.nom}</button>
+            <span className="text-xs text-muted-foreground">{rdv.patient?.numero_dossier}</span>
+          </div>
+          <div className="mt-1 text-xs text-muted-foreground">{rdv.type} {rdv.motif ? `· ${rdv.motif}` : ""}</div>
+          {rdv.statut !== "prevu" && <div className="mt-1 text-xs font-medium">{rdv.statut}</div>}
+          {menu && (
+            <div className="mt-2 flex flex-wrap gap-2">
+              <button onClick={() => aller("/consultations/nouveau")} className="rounded border px-2 py-1 text-xs hover:bg-accent">→ Consultation</button>
+              <button onClick={() => aller("/hospitalisations/nouveau")} className="rounded border px-2 py-1 text-xs hover:bg-accent">→ Hospitalisation</button>
+              <button onClick={() => aller("/interventions/nouveau")} className="rounded border px-2 py-1 text-xs hover:bg-accent">→ Intervention</button>
+            </div>
+          )}
+          {reprog && (
+            <div className="mt-2 flex items-center gap-2">
+              <input type="date" value={newDate} onChange={(e) => setNewDate(e.target.value)} className="rounded border px-2 py-1 text-sm" />
+              <button onClick={reprogrammer} className="rounded bg-primary px-2 py-1 text-xs text-primary-foreground">OK</button>
+              <button onClick={() => setReprog(false)} className="rounded border px-2 py-1 text-xs">Annuler</button>
+            </div>
+          )}
+        </div>
+        <div className="flex flex-col gap-1">
+          {rdv.statut !== "annule" && <button onClick={annuler} className="rounded border px-2 py-0.5 text-xs hover:bg-accent">Annuler</button>}
+          <button onClick={() => setReprog((r) => !r)} className="rounded border px-2 py-0.5 text-xs hover:bg-accent">Reprogrammer</button>
+          <button onClick={supprimer} className="rounded border px-2 py-0.5 text-xs text-destructive hover:bg-destructive/10"><X className="h-3 w-3" /></button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function NouveauRdv({ dateISO, onCancel, onCreated }: { dateISO: string; onCancel: () => void; onCreated: () => void }) {
+  const [patient, setPatient] = useState<PickedPatient | null>(null);
+  const [heure, setHeure] = useState("");
+  const [motif, setMotif] = useState("");
+  const [type, setType] = useState<"consultation" | "hospitalisation" | "intervention" | "autre">("consultation");
+  const [saving, setSaving] = useState(false);
+  const save = async () => {
+    if (!patient) return toast.error("Sélectionnez un patient");
+    setSaving(true);
+    const { data: u } = await supabase.auth.getUser();
+    const { error } = await supabase.from("rendez_vous").insert({ patient_id: patient.id, date_rdv: dateISO, heure_rdv: heure || null, motif: motif || null, type, created_by: u.user?.id });
+    setSaving(false);
+    if (error) return toast.error(error.message);
+    toast.success("Rendez-vous ajouté"); onCreated();
+  };
+  return (
+    <div className="space-y-3">
+      <div className="text-sm font-medium flex items-center gap-2"><CalendarPlus className="h-4 w-4" />Nouveau rendez-vous · {formatDate(dateISO)}</div>
+      <PatientPicker value={patient} onChange={setPatient} />
+      <div className="grid grid-cols-2 gap-3">
+        <label className="block"><span className="mb-1 block text-xs font-medium">Heure</span><input type="time" value={heure} onChange={(e) => setHeure(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
+        <label className="block"><span className="mb-1 block text-xs font-medium">Type</span>
+          <select value={type} onChange={(e) => setType(e.target.value as typeof type)} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
+            <option value="consultation">Consultation</option><option value="hospitalisation">Hospitalisation</option><option value="intervention">Intervention</option><option value="autre">Autre</option>
+          </select>
+        </label>
+      </div>
+      <label className="block"><span className="mb-1 block text-xs font-medium">Motif</span><input value={motif} onChange={(e) => setMotif(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
+      <DialogFooter>
+        <button onClick={onCancel} className="rounded-md border px-4 py-2 text-sm">Annuler</button>
+        <button onClick={save} disabled={saving} className="rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground disabled:opacity-60">{saving ? "…" : "Ajouter rendez-vous"}</button>
+      </DialogFooter>
     </div>
   );
 }
