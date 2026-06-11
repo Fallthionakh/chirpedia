@@ -80,7 +80,27 @@ function AuthPage() {
               </div>
             )}
             <Field label="Email" type="email" value={email} onChange={setEmail} required />
-            <Field label="Mot de passe" type="password" value={password} onChange={setPassword} required minLength={6} />
+            <label className="block">
+              <span className="mb-1.5 block text-sm font-medium text-foreground">Mot de passe</span>
+              <div className="relative">
+                <input
+                  type={showPwd ? "text" : "password"}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                  minLength={6}
+                  className="w-full rounded-md border bg-background px-3 py-2 pr-10 text-sm outline-none ring-ring focus:border-ring focus:ring-2"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPwd((s) => !s)}
+                  aria-label={showPwd ? "Masquer le mot de passe" : "Afficher le mot de passe"}
+                  className="absolute inset-y-0 right-2 flex items-center text-muted-foreground hover:text-foreground"
+                >
+                  {showPwd ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+            </label>
             <button
               type="submit"
               disabled={loading}
