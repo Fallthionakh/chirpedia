@@ -17,6 +17,7 @@ function AuthPage() {
   const [prenom, setPrenom] = useState("");
   const [nom, setNom] = useState("");
   const [loading, setLoading] = useState(false);
+  const [showPwd, setShowPwd] = useState(false);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
