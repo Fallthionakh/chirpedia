@@ -73,6 +73,42 @@ export const updateUserRole = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+export const updateAppUser = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { userId: string; email?: string; password?: string; prenom?: string; nom?: string; role?: Role }) => {
+    if (input.password && input.password.length < 6) throw new Error("Mot de passe : 6 caractères minimum");
+    if (input.role && !["administrateur", "chirurgien", "infirmier", "secretaire"].includes(input.role)) throw new Error("Rôle invalide");
+    return input;
+  })
+  .handler(async ({ context, data }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    const authUpdate: { email?: string; password?: string } = {};
+    if (data.email) authUpdate.email = data.email;
+    if (data.password) authUpdate.password = data.password;
+    if (Object.keys(authUpdate).length > 0) {
+      const { error } = await supabaseAdmin.auth.admin.updateUserById(data.userId, { ...authUpdate, email_confirm: true });
+      if (error) throw new Error(error.message);
+    }
+
+    const profileUpdate: { email?: string; prenom?: string; nom?: string } = {};
+    if (data.email) profileUpdate.email = data.email;
+    if (data.prenom !== undefined) profileUpdate.prenom = data.prenom;
+    if (data.nom !== undefined) profileUpdate.nom = data.nom;
+    if (Object.keys(profileUpdate).length > 0) {
+      const { error } = await supabaseAdmin.from("profiles").update(profileUpdate).eq("id", data.userId);
+      if (error) throw new Error(error.message);
+    }
+
+    if (data.role) {
+      await supabaseAdmin.from("user_roles").delete().eq("user_id", data.userId);
+      const { error } = await supabaseAdmin.from("user_roles").insert({ user_id: data.userId, role: data.role });
+      if (error) throw new Error(error.message);
+    }
+    return { ok: true };
+  });
+
 export const deleteAppUser = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { userId: string }) => input)

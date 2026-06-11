@@ -5,7 +5,9 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Eye, EyeOff, Trash2, UserPlus, ShieldAlert } from "lucide-react";
 import { useAuth, useRoles } from "@/hooks/use-auth";
-import { listAppUsers, createAppUser, updateUserRole, deleteAppUser } from "@/lib/admin-users.functions";
+import { listAppUsers, createAppUser, updateUserRole, updateAppUser, deleteAppUser } from "@/lib/admin-users.functions";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Pencil } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/admin/utilisateurs")({
   head: () => ({ meta: [{ title: "Utilisateurs — CHIRPED" }] }),
@@ -23,6 +25,7 @@ function AdminUsersPage() {
   const list = useServerFn(listAppUsers);
   const create = useServerFn(createAppUser);
   const updRole = useServerFn(updateUserRole);
+  const updUser = useServerFn(updateAppUser);
   const del = useServerFn(deleteAppUser);
   const qc = useQueryClient();
 
@@ -47,6 +50,13 @@ function AdminUsersPage() {
     onSuccess: () => { toast.success("Utilisateur supprimé"); qc.invalidateQueries({ queryKey: ["admin-users"] }); },
     onError: (e: Error) => toast.error(e.message),
   });
+  const editMut = useMutation({
+    mutationFn: (vars: { userId: string; email?: string; password?: string; prenom?: string; nom?: string; role?: Role }) => updUser({ data: vars }),
+    onSuccess: () => { toast.success("Utilisateur mis à jour"); qc.invalidateQueries({ queryKey: ["admin-users"] }); setEditing(null); },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const [editing, setEditing] = useState<null | { id: string; email: string; prenom: string; nom: string; role: Role; password: string; showPwd: boolean }>(null);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -122,22 +132,32 @@ function AdminUsersPage() {
                     <td className="px-4 py-2">{u.email}</td>
                     <td className="px-4 py-2">{[u.prenom, u.nom].filter(Boolean).join(" ") || "—"}</td>
                     <td className="px-4 py-2">
-                      <select
-                        value={u.roles[0] ?? "secretaire"}
-                        onChange={(e) => roleMut.mutate({ userId: u.id, role: e.target.value as Role })}
-                        className="rounded-md border bg-background px-2 py-1 text-xs"
-                      >
-                        {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
-                      </select>
+                      <span className="rounded-md border bg-muted/40 px-2 py-1 text-xs">{u.roles[0] ?? "—"}</span>
                     </td>
                     <td className="px-4 py-2 text-right">
-                      <button
-                        onClick={() => { if (confirm(`Supprimer ${u.email} ?`)) delMut.mutate(u.id); }}
-                        disabled={u.id === user?.id}
-                        className="inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs text-destructive hover:bg-destructive/10 disabled:opacity-40"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" /> Supprimer
-                      </button>
+                      <div className="inline-flex items-center gap-2">
+                        <button
+                          onClick={() => setEditing({
+                            id: u.id,
+                            email: u.email ?? "",
+                            prenom: u.prenom ?? "",
+                            nom: u.nom ?? "",
+                            role: (u.roles[0] as Role) ?? "secretaire",
+                            password: "",
+                            showPwd: false,
+                          })}
+                          className="inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs hover:bg-muted"
+                        >
+                          <Pencil className="h-3.5 w-3.5" /> Modifier
+                        </button>
+                        <button
+                          onClick={() => { if (confirm(`Supprimer ${u.email} ?`)) delMut.mutate(u.id); }}
+                          disabled={u.id === user?.id}
+                          className="inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs text-destructive hover:bg-destructive/10 disabled:opacity-40"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" /> Supprimer
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -146,6 +166,67 @@ function AdminUsersPage() {
           </div>
         )}
       </div>
+
+      <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Modifier l'utilisateur</DialogTitle>
+          </DialogHeader>
+          {editing && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                editMut.mutate({
+                  userId: editing.id,
+                  email: editing.email,
+                  prenom: editing.prenom,
+                  nom: editing.nom,
+                  role: editing.role,
+                  ...(editing.password ? { password: editing.password } : {}),
+                });
+              }}
+              className="grid grid-cols-1 gap-3 md:grid-cols-2"
+            >
+              <Field label="Prénom" value={editing.prenom} onChange={(v) => setEditing({ ...editing, prenom: v })} />
+              <Field label="Nom" value={editing.nom} onChange={(v) => setEditing({ ...editing, nom: v })} />
+              <Field label="Email" type="email" value={editing.email} onChange={(v) => setEditing({ ...editing, email: v })} required />
+              <label className="block">
+                <span className="mb-1.5 block text-sm font-medium">Nouveau mot de passe (optionnel)</span>
+                <div className="relative">
+                  <input
+                    type={editing.showPwd ? "text" : "password"}
+                    value={editing.password}
+                    onChange={(e) => setEditing({ ...editing, password: e.target.value })}
+                    minLength={6}
+                    placeholder="Laisser vide pour conserver"
+                    className="w-full rounded-md border bg-background px-3 py-2 pr-10 text-sm outline-none focus:ring-2 focus:ring-ring"
+                  />
+                  <button type="button" onClick={() => setEditing({ ...editing, showPwd: !editing.showPwd })} className="absolute inset-y-0 right-2 flex items-center text-muted-foreground hover:text-foreground">
+                    {editing.showPwd ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+              </label>
+              <label className="block md:col-span-2">
+                <span className="mb-1.5 block text-sm font-medium">Rôle</span>
+                <select
+                  value={editing.role}
+                  onChange={(e) => setEditing({ ...editing, role: e.target.value as Role })}
+                  className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                >
+                  {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
+                </select>
+                <span className="mt-1 block text-xs text-muted-foreground">L'ancien rôle est remplacé par le nouveau.</span>
+              </label>
+              <DialogFooter className="md:col-span-2">
+                <button type="button" onClick={() => setEditing(null)} className="rounded-md border px-4 py-2 text-sm">Annuler</button>
+                <button type="submit" disabled={editMut.isPending} className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60">
+                  {editMut.isPending ? "Enregistrement…" : "Enregistrer"}
+                </button>
+              </DialogFooter>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
