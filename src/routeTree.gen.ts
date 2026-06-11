@@ -13,11 +13,11 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedPathologiesRouteImport } from './routes/_authenticated/pathologies'
-import { Route as AuthenticatedInterventionsRouteImport } from './routes/_authenticated/interventions'
-import { Route as AuthenticatedHospitalisationsRouteImport } from './routes/_authenticated/hospitalisations'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
-import { Route as AuthenticatedConsultationsRouteImport } from './routes/_authenticated/consultations'
 import { Route as AuthenticatedPatientsIndexRouteImport } from './routes/_authenticated/patients/index'
+import { Route as AuthenticatedInterventionsIndexRouteImport } from './routes/_authenticated/interventions/index'
+import { Route as AuthenticatedHospitalisationsIndexRouteImport } from './routes/_authenticated/hospitalisations/index'
+import { Route as AuthenticatedConsultationsIndexRouteImport } from './routes/_authenticated/consultations/index'
 import { Route as AuthenticatedRapportsHospitalisationsRouteImport } from './routes/_authenticated/rapports/hospitalisations'
 import { Route as AuthenticatedRapportsConsultationsRouteImport } from './routes/_authenticated/rapports/consultations'
 import { Route as AuthenticatedPatientsNouveauRouteImport } from './routes/_authenticated/patients/nouveau'
@@ -48,33 +48,33 @@ const AuthenticatedPathologiesRoute =
     path: '/pathologies',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const AuthenticatedInterventionsRoute =
-  AuthenticatedInterventionsRouteImport.update({
-    id: '/interventions',
-    path: '/interventions',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedHospitalisationsRoute =
-  AuthenticatedHospitalisationsRouteImport.update({
-    id: '/hospitalisations',
-    path: '/hospitalisations',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
 const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AuthenticatedConsultationsRoute =
-  AuthenticatedConsultationsRouteImport.update({
-    id: '/consultations',
-    path: '/consultations',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
 const AuthenticatedPatientsIndexRoute =
   AuthenticatedPatientsIndexRouteImport.update({
     id: '/patients/',
     path: '/patients/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedInterventionsIndexRoute =
+  AuthenticatedInterventionsIndexRouteImport.update({
+    id: '/interventions/',
+    path: '/interventions/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedHospitalisationsIndexRoute =
+  AuthenticatedHospitalisationsIndexRouteImport.update({
+    id: '/hospitalisations/',
+    path: '/hospitalisations/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedConsultationsIndexRoute =
+  AuthenticatedConsultationsIndexRouteImport.update({
+    id: '/consultations/',
+    path: '/consultations/',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedRapportsHospitalisationsRoute =
@@ -102,21 +102,21 @@ const AuthenticatedPatientsIdRoute = AuthenticatedPatientsIdRouteImport.update({
 } as any)
 const AuthenticatedInterventionsNouveauRoute =
   AuthenticatedInterventionsNouveauRouteImport.update({
-    id: '/nouveau',
-    path: '/nouveau',
-    getParentRoute: () => AuthenticatedInterventionsRoute,
+    id: '/interventions/nouveau',
+    path: '/interventions/nouveau',
+    getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedHospitalisationsNouveauRoute =
   AuthenticatedHospitalisationsNouveauRouteImport.update({
-    id: '/nouveau',
-    path: '/nouveau',
-    getParentRoute: () => AuthenticatedHospitalisationsRoute,
+    id: '/hospitalisations/nouveau',
+    path: '/hospitalisations/nouveau',
+    getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedConsultationsNouveauRoute =
   AuthenticatedConsultationsNouveauRouteImport.update({
-    id: '/nouveau',
-    path: '/nouveau',
-    getParentRoute: () => AuthenticatedConsultationsRoute,
+    id: '/consultations/nouveau',
+    path: '/consultations/nouveau',
+    getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedAdminUtilisateursRoute =
   AuthenticatedAdminUtilisateursRouteImport.update({
@@ -134,10 +134,7 @@ const AuthenticatedPatientsIdDossierRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
-  '/consultations': typeof AuthenticatedConsultationsRouteWithChildren
   '/dashboard': typeof AuthenticatedDashboardRoute
-  '/hospitalisations': typeof AuthenticatedHospitalisationsRouteWithChildren
-  '/interventions': typeof AuthenticatedInterventionsRouteWithChildren
   '/pathologies': typeof AuthenticatedPathologiesRoute
   '/admin/utilisateurs': typeof AuthenticatedAdminUtilisateursRoute
   '/consultations/nouveau': typeof AuthenticatedConsultationsNouveauRoute
@@ -147,16 +144,16 @@ export interface FileRoutesByFullPath {
   '/patients/nouveau': typeof AuthenticatedPatientsNouveauRoute
   '/rapports/consultations': typeof AuthenticatedRapportsConsultationsRoute
   '/rapports/hospitalisations': typeof AuthenticatedRapportsHospitalisationsRoute
+  '/consultations/': typeof AuthenticatedConsultationsIndexRoute
+  '/hospitalisations/': typeof AuthenticatedHospitalisationsIndexRoute
+  '/interventions/': typeof AuthenticatedInterventionsIndexRoute
   '/patients/': typeof AuthenticatedPatientsIndexRoute
   '/patients/$id/dossier': typeof AuthenticatedPatientsIdDossierRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
-  '/consultations': typeof AuthenticatedConsultationsRouteWithChildren
   '/dashboard': typeof AuthenticatedDashboardRoute
-  '/hospitalisations': typeof AuthenticatedHospitalisationsRouteWithChildren
-  '/interventions': typeof AuthenticatedInterventionsRouteWithChildren
   '/pathologies': typeof AuthenticatedPathologiesRoute
   '/admin/utilisateurs': typeof AuthenticatedAdminUtilisateursRoute
   '/consultations/nouveau': typeof AuthenticatedConsultationsNouveauRoute
@@ -166,6 +163,9 @@ export interface FileRoutesByTo {
   '/patients/nouveau': typeof AuthenticatedPatientsNouveauRoute
   '/rapports/consultations': typeof AuthenticatedRapportsConsultationsRoute
   '/rapports/hospitalisations': typeof AuthenticatedRapportsHospitalisationsRoute
+  '/consultations': typeof AuthenticatedConsultationsIndexRoute
+  '/hospitalisations': typeof AuthenticatedHospitalisationsIndexRoute
+  '/interventions': typeof AuthenticatedInterventionsIndexRoute
   '/patients': typeof AuthenticatedPatientsIndexRoute
   '/patients/$id/dossier': typeof AuthenticatedPatientsIdDossierRoute
 }
@@ -174,10 +174,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
-  '/_authenticated/consultations': typeof AuthenticatedConsultationsRouteWithChildren
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
-  '/_authenticated/hospitalisations': typeof AuthenticatedHospitalisationsRouteWithChildren
-  '/_authenticated/interventions': typeof AuthenticatedInterventionsRouteWithChildren
   '/_authenticated/pathologies': typeof AuthenticatedPathologiesRoute
   '/_authenticated/admin/utilisateurs': typeof AuthenticatedAdminUtilisateursRoute
   '/_authenticated/consultations/nouveau': typeof AuthenticatedConsultationsNouveauRoute
@@ -187,6 +184,9 @@ export interface FileRoutesById {
   '/_authenticated/patients/nouveau': typeof AuthenticatedPatientsNouveauRoute
   '/_authenticated/rapports/consultations': typeof AuthenticatedRapportsConsultationsRoute
   '/_authenticated/rapports/hospitalisations': typeof AuthenticatedRapportsHospitalisationsRoute
+  '/_authenticated/consultations/': typeof AuthenticatedConsultationsIndexRoute
+  '/_authenticated/hospitalisations/': typeof AuthenticatedHospitalisationsIndexRoute
+  '/_authenticated/interventions/': typeof AuthenticatedInterventionsIndexRoute
   '/_authenticated/patients/': typeof AuthenticatedPatientsIndexRoute
   '/_authenticated/patients/$id/dossier': typeof AuthenticatedPatientsIdDossierRoute
 }
@@ -195,10 +195,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/auth'
-    | '/consultations'
     | '/dashboard'
-    | '/hospitalisations'
-    | '/interventions'
     | '/pathologies'
     | '/admin/utilisateurs'
     | '/consultations/nouveau'
@@ -208,16 +205,16 @@ export interface FileRouteTypes {
     | '/patients/nouveau'
     | '/rapports/consultations'
     | '/rapports/hospitalisations'
+    | '/consultations/'
+    | '/hospitalisations/'
+    | '/interventions/'
     | '/patients/'
     | '/patients/$id/dossier'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/auth'
-    | '/consultations'
     | '/dashboard'
-    | '/hospitalisations'
-    | '/interventions'
     | '/pathologies'
     | '/admin/utilisateurs'
     | '/consultations/nouveau'
@@ -227,6 +224,9 @@ export interface FileRouteTypes {
     | '/patients/nouveau'
     | '/rapports/consultations'
     | '/rapports/hospitalisations'
+    | '/consultations'
+    | '/hospitalisations'
+    | '/interventions'
     | '/patients'
     | '/patients/$id/dossier'
   id:
@@ -234,10 +234,7 @@ export interface FileRouteTypes {
     | '/'
     | '/_authenticated'
     | '/auth'
-    | '/_authenticated/consultations'
     | '/_authenticated/dashboard'
-    | '/_authenticated/hospitalisations'
-    | '/_authenticated/interventions'
     | '/_authenticated/pathologies'
     | '/_authenticated/admin/utilisateurs'
     | '/_authenticated/consultations/nouveau'
@@ -247,6 +244,9 @@ export interface FileRouteTypes {
     | '/_authenticated/patients/nouveau'
     | '/_authenticated/rapports/consultations'
     | '/_authenticated/rapports/hospitalisations'
+    | '/_authenticated/consultations/'
+    | '/_authenticated/hospitalisations/'
+    | '/_authenticated/interventions/'
     | '/_authenticated/patients/'
     | '/_authenticated/patients/$id/dossier'
   fileRoutesById: FileRoutesById
@@ -287,20 +287,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedPathologiesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/interventions': {
-      id: '/_authenticated/interventions'
-      path: '/interventions'
-      fullPath: '/interventions'
-      preLoaderRoute: typeof AuthenticatedInterventionsRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/hospitalisations': {
-      id: '/_authenticated/hospitalisations'
-      path: '/hospitalisations'
-      fullPath: '/hospitalisations'
-      preLoaderRoute: typeof AuthenticatedHospitalisationsRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
     '/_authenticated/dashboard': {
       id: '/_authenticated/dashboard'
       path: '/dashboard'
@@ -308,18 +294,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDashboardRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/consultations': {
-      id: '/_authenticated/consultations'
-      path: '/consultations'
-      fullPath: '/consultations'
-      preLoaderRoute: typeof AuthenticatedConsultationsRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
     '/_authenticated/patients/': {
       id: '/_authenticated/patients/'
       path: '/patients'
       fullPath: '/patients/'
       preLoaderRoute: typeof AuthenticatedPatientsIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/interventions/': {
+      id: '/_authenticated/interventions/'
+      path: '/interventions'
+      fullPath: '/interventions/'
+      preLoaderRoute: typeof AuthenticatedInterventionsIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/hospitalisations/': {
+      id: '/_authenticated/hospitalisations/'
+      path: '/hospitalisations'
+      fullPath: '/hospitalisations/'
+      preLoaderRoute: typeof AuthenticatedHospitalisationsIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/consultations/': {
+      id: '/_authenticated/consultations/'
+      path: '/consultations'
+      fullPath: '/consultations/'
+      preLoaderRoute: typeof AuthenticatedConsultationsIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/rapports/hospitalisations': {
@@ -352,24 +352,24 @@ declare module '@tanstack/react-router' {
     }
     '/_authenticated/interventions/nouveau': {
       id: '/_authenticated/interventions/nouveau'
-      path: '/nouveau'
+      path: '/interventions/nouveau'
       fullPath: '/interventions/nouveau'
       preLoaderRoute: typeof AuthenticatedInterventionsNouveauRouteImport
-      parentRoute: typeof AuthenticatedInterventionsRoute
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/hospitalisations/nouveau': {
       id: '/_authenticated/hospitalisations/nouveau'
-      path: '/nouveau'
+      path: '/hospitalisations/nouveau'
       fullPath: '/hospitalisations/nouveau'
       preLoaderRoute: typeof AuthenticatedHospitalisationsNouveauRouteImport
-      parentRoute: typeof AuthenticatedHospitalisationsRoute
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/consultations/nouveau': {
       id: '/_authenticated/consultations/nouveau'
-      path: '/nouveau'
+      path: '/consultations/nouveau'
       fullPath: '/consultations/nouveau'
       preLoaderRoute: typeof AuthenticatedConsultationsNouveauRouteImport
-      parentRoute: typeof AuthenticatedConsultationsRoute
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/admin/utilisateurs': {
       id: '/_authenticated/admin/utilisateurs'
@@ -388,51 +388,6 @@ declare module '@tanstack/react-router' {
   }
 }
 
-interface AuthenticatedConsultationsRouteChildren {
-  AuthenticatedConsultationsNouveauRoute: typeof AuthenticatedConsultationsNouveauRoute
-}
-
-const AuthenticatedConsultationsRouteChildren: AuthenticatedConsultationsRouteChildren =
-  {
-    AuthenticatedConsultationsNouveauRoute:
-      AuthenticatedConsultationsNouveauRoute,
-  }
-
-const AuthenticatedConsultationsRouteWithChildren =
-  AuthenticatedConsultationsRoute._addFileChildren(
-    AuthenticatedConsultationsRouteChildren,
-  )
-
-interface AuthenticatedHospitalisationsRouteChildren {
-  AuthenticatedHospitalisationsNouveauRoute: typeof AuthenticatedHospitalisationsNouveauRoute
-}
-
-const AuthenticatedHospitalisationsRouteChildren: AuthenticatedHospitalisationsRouteChildren =
-  {
-    AuthenticatedHospitalisationsNouveauRoute:
-      AuthenticatedHospitalisationsNouveauRoute,
-  }
-
-const AuthenticatedHospitalisationsRouteWithChildren =
-  AuthenticatedHospitalisationsRoute._addFileChildren(
-    AuthenticatedHospitalisationsRouteChildren,
-  )
-
-interface AuthenticatedInterventionsRouteChildren {
-  AuthenticatedInterventionsNouveauRoute: typeof AuthenticatedInterventionsNouveauRoute
-}
-
-const AuthenticatedInterventionsRouteChildren: AuthenticatedInterventionsRouteChildren =
-  {
-    AuthenticatedInterventionsNouveauRoute:
-      AuthenticatedInterventionsNouveauRoute,
-  }
-
-const AuthenticatedInterventionsRouteWithChildren =
-  AuthenticatedInterventionsRoute._addFileChildren(
-    AuthenticatedInterventionsRouteChildren,
-  )
-
 interface AuthenticatedPatientsIdRouteChildren {
   AuthenticatedPatientsIdDossierRoute: typeof AuthenticatedPatientsIdDossierRoute
 }
@@ -448,33 +403,42 @@ const AuthenticatedPatientsIdRouteWithChildren =
   )
 
 interface AuthenticatedRouteRouteChildren {
-  AuthenticatedConsultationsRoute: typeof AuthenticatedConsultationsRouteWithChildren
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
-  AuthenticatedHospitalisationsRoute: typeof AuthenticatedHospitalisationsRouteWithChildren
-  AuthenticatedInterventionsRoute: typeof AuthenticatedInterventionsRouteWithChildren
   AuthenticatedPathologiesRoute: typeof AuthenticatedPathologiesRoute
   AuthenticatedAdminUtilisateursRoute: typeof AuthenticatedAdminUtilisateursRoute
+  AuthenticatedConsultationsNouveauRoute: typeof AuthenticatedConsultationsNouveauRoute
+  AuthenticatedHospitalisationsNouveauRoute: typeof AuthenticatedHospitalisationsNouveauRoute
+  AuthenticatedInterventionsNouveauRoute: typeof AuthenticatedInterventionsNouveauRoute
   AuthenticatedPatientsIdRoute: typeof AuthenticatedPatientsIdRouteWithChildren
   AuthenticatedPatientsNouveauRoute: typeof AuthenticatedPatientsNouveauRoute
   AuthenticatedRapportsConsultationsRoute: typeof AuthenticatedRapportsConsultationsRoute
   AuthenticatedRapportsHospitalisationsRoute: typeof AuthenticatedRapportsHospitalisationsRoute
+  AuthenticatedConsultationsIndexRoute: typeof AuthenticatedConsultationsIndexRoute
+  AuthenticatedHospitalisationsIndexRoute: typeof AuthenticatedHospitalisationsIndexRoute
+  AuthenticatedInterventionsIndexRoute: typeof AuthenticatedInterventionsIndexRoute
   AuthenticatedPatientsIndexRoute: typeof AuthenticatedPatientsIndexRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
-  AuthenticatedConsultationsRoute: AuthenticatedConsultationsRouteWithChildren,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
-  AuthenticatedHospitalisationsRoute:
-    AuthenticatedHospitalisationsRouteWithChildren,
-  AuthenticatedInterventionsRoute: AuthenticatedInterventionsRouteWithChildren,
   AuthenticatedPathologiesRoute: AuthenticatedPathologiesRoute,
   AuthenticatedAdminUtilisateursRoute: AuthenticatedAdminUtilisateursRoute,
+  AuthenticatedConsultationsNouveauRoute:
+    AuthenticatedConsultationsNouveauRoute,
+  AuthenticatedHospitalisationsNouveauRoute:
+    AuthenticatedHospitalisationsNouveauRoute,
+  AuthenticatedInterventionsNouveauRoute:
+    AuthenticatedInterventionsNouveauRoute,
   AuthenticatedPatientsIdRoute: AuthenticatedPatientsIdRouteWithChildren,
   AuthenticatedPatientsNouveauRoute: AuthenticatedPatientsNouveauRoute,
   AuthenticatedRapportsConsultationsRoute:
     AuthenticatedRapportsConsultationsRoute,
   AuthenticatedRapportsHospitalisationsRoute:
     AuthenticatedRapportsHospitalisationsRoute,
+  AuthenticatedConsultationsIndexRoute: AuthenticatedConsultationsIndexRoute,
+  AuthenticatedHospitalisationsIndexRoute:
+    AuthenticatedHospitalisationsIndexRoute,
+  AuthenticatedInterventionsIndexRoute: AuthenticatedInterventionsIndexRoute,
   AuthenticatedPatientsIndexRoute: AuthenticatedPatientsIndexRoute,
 }
 

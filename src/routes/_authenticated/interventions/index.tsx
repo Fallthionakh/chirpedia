@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 
-export const Route = createFileRoute("/_authenticated/interventions")({
+export const Route = createFileRoute("/_authenticated/interventions/")({
   head: () => ({ meta: [{ title: "Interventions — CHIRPED" }] }),
   component: List,
 });

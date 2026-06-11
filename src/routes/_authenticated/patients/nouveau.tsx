@@ -1,12 +1,21 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useState } from "react";
+import { z } from "zod";
+import { zodValidator, fallback } from "@tanstack/zod-adapter";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { ArrowLeft, Save, AlertTriangle, Stethoscope, BedDouble, Check } from "lucide-react";
+import { ArrowLeft, Save, AlertTriangle, Stethoscope, BedDouble, Check, CalendarPlus } from "lucide-react";
 import { STRUCTURES_REFERENCE } from "@/lib/medical";
+
+const searchSchema = z.object({
+  rdv_date: fallback(z.string().optional(), undefined),
+  rdv_heure: fallback(z.string().optional(), undefined),
+  rdv_type: fallback(z.enum(["consultation", "hospitalisation", "intervention", "autre"]).optional(), undefined),
+});
 
 export const Route = createFileRoute("/_authenticated/patients/nouveau")({
   head: () => ({ meta: [{ title: "Nouveau patient — CHIRPED" }] }),
+  validateSearch: zodValidator(searchSchema),
   component: NouveauPatient,
 });
 
@@ -14,9 +23,11 @@ type Doublon = { id: string; prenom: string; nom: string; numero_dossier: string
 
 function NouveauPatient() {
   const navigate = useNavigate();
+  const search = Route.useSearch();
   const [saving, setSaving] = useState(false);
   const [doublons, setDoublons] = useState<Doublon[] | null>(null);
   const [createdId, setCreatedId] = useState<string | null>(null);
+  const [rdvCreated, setRdvCreated] = useState(false);
   const [form, setForm] = useState({
     ancien_numero_dossier: "",
     prenom: "",
@@ -58,6 +69,22 @@ function NouveauPatient() {
       }
       toast.success("Patient enregistré");
       setCreatedId(data.id);
+      if (search.rdv_date) {
+        const { data: u } = await supabase.auth.getUser();
+        const rdvType = search.rdv_type ?? "consultation";
+        const { error: rdvErr } = await supabase.from("rendez_vous").insert({
+          patient_id: data.id, date_rdv: search.rdv_date, heure_rdv: search.rdv_heure || null,
+          type: rdvType, created_by: u.user?.id,
+        });
+        if (!rdvErr && rdvType === "intervention") {
+          await supabase.from("programmation_interventions").insert({
+            patient_id: data.id, date_prevue: search.rdv_date, heure_prevue: search.rdv_heure || null,
+            type_intervention: "À préciser", created_by: u.user?.id,
+          });
+        }
+        if (rdvErr) toast.error("RDV : " + rdvErr.message);
+        else { toast.success("Rendez-vous créé"); setRdvCreated(true); }
+      }
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Erreur lors de l'enregistrement");
     } finally {
@@ -87,9 +114,11 @@ function NouveauPatient() {
         <div className="rounded-lg border bg-card p-8 shadow-sm">
           <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-success/15 text-success"><Check className="h-6 w-6" /></div>
           <h1 className="text-xl font-semibold">Patient enregistré</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Souhaitez-vous poursuivre par une consultation ou une hospitalisation ?</p>
+          {rdvCreated && <p className="mt-2 inline-flex items-center gap-1 rounded-full bg-primary/10 px-3 py-1 text-xs text-primary"><CalendarPlus className="h-3 w-3" />Rendez-vous programmé</p>}
+          <p className="mt-2 text-sm text-muted-foreground">Souhaitez-vous poursuivre ?</p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
             <Link to="/patients/$id" params={{ id: createdId }} className="rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent">Voir le dossier</Link>
+            {rdvCreated && <Link to="/dashboard" className="rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent">Retour à l'agenda</Link>}
             <Link to="/consultations/nouveau" search={{ patient_id: createdId }} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Stethoscope className="h-4 w-4" /> Consultation</Link>
             <Link to="/hospitalisations/nouveau" search={{ patient_id: createdId }} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><BedDouble className="h-4 w-4" /> Hospitalisation</Link>
           </div>

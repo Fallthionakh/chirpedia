@@ -1,12 +1,14 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { Users, Stethoscope, BedDouble, Scissors, ChevronLeft, ChevronRight, Plus, X, CalendarPlus } from "lucide-react";
+import { Users, Stethoscope, BedDouble, Scissors, ChevronLeft, ChevronRight, Plus, X, CalendarPlus, Download, UserPlus } from "lucide-react";
 import { formatDate } from "@/lib/medical";
 import { ymd, moisGrille, MOIS_FR, JOURS_FR } from "@/lib/agenda";
 import { PatientPicker, type PickedPatient } from "@/components/PatientPicker";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { toast } from "sonner";
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({ meta: [{ title: "Tableau de bord — CHIRPED" }] }),
@@ -144,17 +146,35 @@ function Dashboard() {
 
 function DialogJour({ dateISO, rdvs, onClose, onChange }: { dateISO: string; rdvs: Rdv[]; onClose: () => void; onChange: () => void }) {
   const [mode, setMode] = useState<"liste" | "nouveau">(rdvs.length === 0 ? "nouveau" : "liste");
+  const actifs = rdvs.filter((r) => r.statut !== "annule");
+
+  const telecharger = () => {
+    const doc = new jsPDF();
+    doc.setFontSize(14); doc.text(`Rendez-vous — ${formatDate(dateISO)}`, 14, 15);
+    autoTable(doc, {
+      startY: 22,
+      head: [["Heure", "Patient", "N° dossier", "Type", "Motif", "Statut"]],
+      body: rdvs.map((r) => [r.heure_rdv?.slice(0, 5) ?? "", r.patient ? `${r.patient.prenom} ${r.patient.nom}` : "—", r.patient?.numero_dossier ?? "", r.type, r.motif ?? "", r.statut]),
+      styles: { fontSize: 9 }, headStyles: { fillColor: [30, 64, 175] },
+    });
+    doc.save(`rendez_vous_${dateISO}.pdf`);
+  };
+
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-2xl">
         <DialogHeader>
-          <DialogTitle>{formatDate(dateISO)} — {rdvs.filter(r => r.statut !== "annule").length} rendez-vous</DialogTitle>
+          <DialogTitle>{formatDate(dateISO)} — {actifs.length} rendez-vous</DialogTitle>
         </DialogHeader>
         {mode === "liste" ? (
           <div className="space-y-2 max-h-96 overflow-y-auto">
             {rdvs.length === 0 && <p className="text-sm text-muted-foreground">Aucun rendez-vous.</p>}
             {rdvs.map((r) => <RdvCard key={r.id} rdv={r} onChange={onChange} />)}
-            <button onClick={() => setMode("nouveau")} className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-md border border-dashed py-2 text-sm hover:bg-accent"><Plus className="h-4 w-4" />Nouveau rendez-vous</button>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <button onClick={() => setMode("nouveau")} className="inline-flex flex-1 items-center justify-center gap-2 rounded-md border border-dashed py-2 text-sm hover:bg-accent"><Plus className="h-4 w-4" />Nouveau RDV</button>
+              <Link to="/patients/nouveau" search={{ rdv_date: dateISO }} className="inline-flex flex-1 items-center justify-center gap-2 rounded-md border border-dashed py-2 text-sm hover:bg-accent"><UserPlus className="h-4 w-4" />Nouveau patient</Link>
+              {rdvs.length > 0 && <button onClick={telecharger} className="inline-flex items-center gap-2 rounded-md border py-2 px-3 text-sm hover:bg-accent"><Download className="h-4 w-4" />PDF</button>}
+            </div>
           </div>
         ) : (
           <NouveauRdv dateISO={dateISO} onCancel={() => (rdvs.length ? setMode("liste") : onClose())} onCreated={() => { onChange(); setMode("liste"); }} />
@@ -237,9 +257,15 @@ function NouveauRdv({ dateISO, onCancel, onCreated }: { dateISO: string; onCance
     setSaving(true);
     const { data: u } = await supabase.auth.getUser();
     const { error } = await supabase.from("rendez_vous").insert({ patient_id: patient.id, date_rdv: dateISO, heure_rdv: heure || null, motif: motif || null, type, created_by: u.user?.id });
+    if (!error && type === "intervention") {
+      await supabase.from("programmation_interventions").insert({
+        patient_id: patient.id, date_prevue: dateISO, heure_prevue: heure || null,
+        type_intervention: motif || "À préciser", created_by: u.user?.id,
+      });
+    }
     setSaving(false);
     if (error) return toast.error(error.message);
-    toast.success("Rendez-vous ajouté"); onCreated();
+    toast.success(type === "intervention" ? "Rendez-vous ajouté + programme opératoire" : "Rendez-vous ajouté"); onCreated();
   };
   return (
     <div className="space-y-3">
