@@ -1,24 +1,25 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
-import { LayoutDashboard, Users, Stethoscope, BedDouble, Scissors, ListTree, LogOut, Menu, X, FileBarChart2, ClipboardList } from "lucide-react";
+import { LayoutDashboard, Users, Stethoscope, BedDouble, Scissors, ListTree, LogOut, Menu, X, FileBarChart2, ClipboardList, ShieldCheck } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth, useRoles } from "@/hooks/use-auth";
 
 const navItems = [
-  { to: "/dashboard", label: "Tableau de bord", icon: LayoutDashboard },
-  { to: "/patients", label: "Patients", icon: Users },
-  { to: "/consultations", label: "Consultations", icon: Stethoscope },
-  { to: "/hospitalisations", label: "Hospitalisations", icon: BedDouble },
-  { to: "/interventions", label: "Interventions", icon: Scissors },
-  { to: "/pathologies", label: "Pathologies", icon: ListTree },
-  { to: "/rapports/consultations", label: "Rapport consultations", icon: ClipboardList },
-  { to: "/rapports/hospitalisations", label: "Rapport hospitalisations", icon: FileBarChart2 },
+  { to: "/dashboard", label: "Tableau de bord", icon: LayoutDashboard, adminOnly: false },
+  { to: "/patients", label: "Patients", icon: Users, adminOnly: false },
+  { to: "/consultations", label: "Consultations", icon: Stethoscope, adminOnly: false },
+  { to: "/hospitalisations", label: "Hospitalisations", icon: BedDouble, adminOnly: false },
+  { to: "/interventions", label: "Interventions", icon: Scissors, adminOnly: false },
+  { to: "/pathologies", label: "Pathologies", icon: ListTree, adminOnly: false },
+  { to: "/rapports/consultations", label: "Rapport consultations", icon: ClipboardList, adminOnly: false },
+  { to: "/rapports/hospitalisations", label: "Rapport hospitalisations", icon: FileBarChart2, adminOnly: false },
+  { to: "/admin/utilisateurs", label: "Utilisateurs", icon: ShieldCheck, adminOnly: true },
 ] as const;
 
 export function AppLayout({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { roles } = useRoles(user?.id);
+  const { roles, isAdmin } = useRoles(user?.id);
   const [open, setOpen] = useState(false);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
 
@@ -44,7 +45,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
           <button className="lg:hidden" onClick={() => setOpen(false)} aria-label="Fermer le menu"><X className="h-5 w-5" /></button>
         </div>
         <nav className="flex flex-col gap-1 p-3">
-          {navItems.map((item) => {
+          {navItems.filter((i) => !i.adminOnly || isAdmin).map((item) => {
             const active = pathname === item.to || pathname.startsWith(item.to + "/");
             return (
               <Link
