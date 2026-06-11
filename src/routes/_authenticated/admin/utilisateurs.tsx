@@ -25,6 +25,7 @@ function AdminUsersPage() {
   const list = useServerFn(listAppUsers);
   const create = useServerFn(createAppUser);
   const updRole = useServerFn(updateUserRole);
+  const updUser = useServerFn(updateAppUser);
   const del = useServerFn(deleteAppUser);
   const qc = useQueryClient();
 
