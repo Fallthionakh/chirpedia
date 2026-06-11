@@ -146,17 +146,35 @@ function Dashboard() {
 
 function DialogJour({ dateISO, rdvs, onClose, onChange }: { dateISO: string; rdvs: Rdv[]; onClose: () => void; onChange: () => void }) {
   const [mode, setMode] = useState<"liste" | "nouveau">(rdvs.length === 0 ? "nouveau" : "liste");
+  const actifs = rdvs.filter((r) => r.statut !== "annule");
+
+  const telecharger = () => {
+    const doc = new jsPDF();
+    doc.setFontSize(14); doc.text(`Rendez-vous — ${formatDate(dateISO)}`, 14, 15);
+    autoTable(doc, {
+      startY: 22,
+      head: [["Heure", "Patient", "N° dossier", "Type", "Motif", "Statut"]],
+      body: rdvs.map((r) => [r.heure_rdv?.slice(0, 5) ?? "", r.patient ? `${r.patient.prenom} ${r.patient.nom}` : "—", r.patient?.numero_dossier ?? "", r.type, r.motif ?? "", r.statut]),
+      styles: { fontSize: 9 }, headStyles: { fillColor: [30, 64, 175] },
+    });
+    doc.save(`rendez_vous_${dateISO}.pdf`);
+  };
+
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-2xl">
         <DialogHeader>
-          <DialogTitle>{formatDate(dateISO)} — {rdvs.filter(r => r.statut !== "annule").length} rendez-vous</DialogTitle>
+          <DialogTitle>{formatDate(dateISO)} — {actifs.length} rendez-vous</DialogTitle>
         </DialogHeader>
         {mode === "liste" ? (
           <div className="space-y-2 max-h-96 overflow-y-auto">
             {rdvs.length === 0 && <p className="text-sm text-muted-foreground">Aucun rendez-vous.</p>}
             {rdvs.map((r) => <RdvCard key={r.id} rdv={r} onChange={onChange} />)}
-            <button onClick={() => setMode("nouveau")} className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-md border border-dashed py-2 text-sm hover:bg-accent"><Plus className="h-4 w-4" />Nouveau rendez-vous</button>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <button onClick={() => setMode("nouveau")} className="inline-flex flex-1 items-center justify-center gap-2 rounded-md border border-dashed py-2 text-sm hover:bg-accent"><Plus className="h-4 w-4" />Nouveau RDV</button>
+              <Link to="/patients/nouveau" search={{ rdv_date: dateISO }} className="inline-flex flex-1 items-center justify-center gap-2 rounded-md border border-dashed py-2 text-sm hover:bg-accent"><UserPlus className="h-4 w-4" />Nouveau patient</Link>
+              {rdvs.length > 0 && <button onClick={telecharger} className="inline-flex items-center gap-2 rounded-md border py-2 px-3 text-sm hover:bg-accent"><Download className="h-4 w-4" />PDF</button>}
+            </div>
           </div>
         ) : (
           <NouveauRdv dateISO={dateISO} onCancel={() => (rdvs.length ? setMode("liste") : onClose())} onCreated={() => { onChange(); setMode("liste"); }} />
