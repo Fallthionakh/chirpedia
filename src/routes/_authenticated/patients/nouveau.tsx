@@ -69,6 +69,22 @@ function NouveauPatient() {
       }
       toast.success("Patient enregistré");
       setCreatedId(data.id);
+      if (search.rdv_date) {
+        const { data: u } = await supabase.auth.getUser();
+        const rdvType = search.rdv_type ?? "consultation";
+        const { error: rdvErr } = await supabase.from("rendez_vous").insert({
+          patient_id: data.id, date_rdv: search.rdv_date, heure_rdv: search.rdv_heure || null,
+          type: rdvType, created_by: u.user?.id,
+        });
+        if (!rdvErr && rdvType === "intervention") {
+          await supabase.from("programmation_interventions").insert({
+            patient_id: data.id, date_prevue: search.rdv_date, heure_prevue: search.rdv_heure || null,
+            type_intervention: "À préciser", created_by: u.user?.id,
+          });
+        }
+        if (rdvErr) toast.error("RDV : " + rdvErr.message);
+        else { toast.success("Rendez-vous créé"); setRdvCreated(true); }
+      }
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Erreur lors de l'enregistrement");
     } finally {
