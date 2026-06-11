@@ -5,6 +5,8 @@ import { calculerAge, formatDate, DEVENIRS, STRUCTURES_REFERENCE } from "@/lib/m
 import { ArrowLeft, Plus, Stethoscope, BedDouble, Scissors, Trash2, FileImage, FileText, Download, Pencil, Eye, Upload, Printer } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { DiagnosticsPicker, type Pathologie, loadConsultDiagnostics, saveConsultDiagnostics } from "@/components/DiagnosticsPicker";
+
 
 export const Route = createFileRoute("/_authenticated/patients/$id")({
   head: () => ({ meta: [{ title: "Dossier patient — CHIRPED" }] }),
@@ -247,12 +249,21 @@ function ConsultationsTab({ patientId, onChange }: { patientId: string; onChange
 }
 
 function ConsultationForm({ patientId, onClose }: { patientId: string; onClose: () => void }) {
-  const [f, setF] = useState({ date_consultation: new Date().toISOString().slice(0, 10), motif: "", plaintes: "", examen_clinique: "", diagnostic_principal: "", conduite_a_tenir: "" });
+  const [f, setF] = useState({ date_consultation: new Date().toISOString().slice(0, 10), motif: "", plaintes: "", examen_clinique: "", conduite_a_tenir: "" });
+  const [principal, setPrincipal] = useState<Pathologie[]>([]);
+  const [secondaire, setSecondaire] = useState<Pathologie[]>([]);
   const [saving, setSaving] = useState(false);
   const save = async () => {
     setSaving(true);
     const { data: u } = await supabase.auth.getUser();
-    const { error } = await supabase.from("consultations").insert({ ...f, patient_id: patientId, created_by: u.user?.id });
+    const { data, error } = await supabase.from("consultations").insert({
+      ...f,
+      patient_id: patientId,
+      created_by: u.user?.id,
+      diagnostic_principal: principal.map((p) => p.nom).join(", ") || null,
+      diagnostic_principal_pathologie_id: principal[0]?.id ?? null,
+    }).select("id").single();
+    if (!error && data) await saveConsultDiagnostics(data.id, principal, secondaire);
     setSaving(false);
     if (error) return toast.error(error.message);
     toast.success("Consultation ajoutée");
@@ -266,7 +277,8 @@ function ConsultationForm({ patientId, onClose }: { patientId: string; onClose: 
         <Input label="Motif" value={f.motif} onChange={(v) => setF({ ...f, motif: v })} />
         <Textarea label="Plaintes et symptômes" value={f.plaintes} onChange={(v) => setF({ ...f, plaintes: v })} />
         <Textarea label="Examen clinique" value={f.examen_clinique} onChange={(v) => setF({ ...f, examen_clinique: v })} />
-        <Input label="Diagnostic principal" value={f.diagnostic_principal} onChange={(v) => setF({ ...f, diagnostic_principal: v })} className="md:col-span-2" />
+        <div className="md:col-span-2"><DiagnosticsPicker label="Diagnostic principal" value={principal} onChange={setPrincipal} /></div>
+        <div className="md:col-span-2"><DiagnosticsPicker label="Diagnostic(s) secondaire(s)" value={secondaire} onChange={setSecondaire} /></div>
         <Textarea label="Conduite à tenir" value={f.conduite_a_tenir} onChange={(v) => setF({ ...f, conduite_a_tenir: v })} className="md:col-span-2" />
       </div>
       <div className="mt-4 flex justify-end gap-2">
@@ -276,6 +288,7 @@ function ConsultationForm({ patientId, onClose }: { patientId: string; onClose: 
     </div>
   );
 }
+
 
 function ConsultationEditDialog({ consult, onClose }: { consult: Consult; onClose: (changed: boolean) => void }) {
   const [f, setF] = useState({
