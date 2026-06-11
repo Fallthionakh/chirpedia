@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { formatDate } from "@/lib/medical";
 import { BedDouble, Plus, Search } from "lucide-react";
 
-export const Route = createFileRoute("/_authenticated/hospitalisations")({
+export const Route = createFileRoute("/_authenticated/hospitalisations/")({
   head: () => ({ meta: [{ title: "Hospitalisations — CHIRPED" }] }),
   component: List,
 });
