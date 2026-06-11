@@ -114,9 +114,11 @@ function NouveauPatient() {
         <div className="rounded-lg border bg-card p-8 shadow-sm">
           <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-success/15 text-success"><Check className="h-6 w-6" /></div>
           <h1 className="text-xl font-semibold">Patient enregistré</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Souhaitez-vous poursuivre par une consultation ou une hospitalisation ?</p>
+          {rdvCreated && <p className="mt-2 inline-flex items-center gap-1 rounded-full bg-primary/10 px-3 py-1 text-xs text-primary"><CalendarPlus className="h-3 w-3" />Rendez-vous programmé</p>}
+          <p className="mt-2 text-sm text-muted-foreground">Souhaitez-vous poursuivre ?</p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
             <Link to="/patients/$id" params={{ id: createdId }} className="rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent">Voir le dossier</Link>
+            {rdvCreated && <Link to="/dashboard" className="rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent">Retour à l'agenda</Link>}
             <Link to="/consultations/nouveau" search={{ patient_id: createdId }} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Stethoscope className="h-4 w-4" /> Consultation</Link>
             <Link to="/hospitalisations/nouveau" search={{ patient_id: createdId }} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><BedDouble className="h-4 w-4" /> Hospitalisation</Link>
           </div>
