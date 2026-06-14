@@ -96,11 +96,26 @@ function Page() {
           <Input label="Commentaire devenir" value={f.devenir_commentaire} onChange={(v) => setF({ ...f, devenir_commentaire: v })} />
           <Textarea label="Observations" value={f.observations} onChange={(v) => setF({ ...f, observations: v })} className="md:col-span-2" />
         </div>
-        <div className="mt-5 flex justify-end gap-2">
+        <div className="mt-5 flex flex-wrap justify-end gap-2">
           <Link to="/hospitalisations" className="rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent">Annuler</Link>
-          <button onClick={save} disabled={saving || !patient} className="inline-flex items-center gap-2 rounded-md bg-primary px-5 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60"><Save className="h-4 w-4" />{saving ? "…" : "Enregistrer"}</button>
+          <button type="button" onClick={() => setPrescOpen(true)} disabled={!patient} className="inline-flex items-center gap-2 rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent disabled:opacity-60"><FileText className="h-4 w-4" />Prescrire des examens</button>
+          {savedId ? (
+            <Link to="/patients/$id" params={{ id: patient!.id }} className="inline-flex items-center gap-2 rounded-md bg-primary px-5 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90">Aller au dossier</Link>
+          ) : (
+            <button onClick={save} disabled={saving || !patient} className="inline-flex items-center gap-2 rounded-md bg-primary px-5 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60"><Save className="h-4 w-4" />{saving ? "…" : "Enregistrer"}</button>
+          )}
         </div>
       </div>
+      {patient && (
+        <PrescriptionDialog
+          open={prescOpen}
+          onClose={() => setPrescOpen(false)}
+          patientId={patient.id}
+          patientLabel={`${patient.prenom} ${patient.nom}`}
+          diagnosticPrincipal={f.diagnostic_entree || f.diagnostic_sortie || null}
+          hospitalisationId={savedId ?? undefined}
+        />
+      )}
     </div>
   );
 }
