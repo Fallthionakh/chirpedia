@@ -1,12 +1,13 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { z } from "zod";
 import { zodValidator } from "@tanstack/zod-adapter";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { ArrowLeft, Save } from "lucide-react";
+import { ArrowLeft, FileText, Save } from "lucide-react";
 import { PatientPicker, type PickedPatient } from "@/components/PatientPicker";
 import { DiagnosticsPicker, type Pathologie, saveConsultDiagnostics } from "@/components/DiagnosticsPicker";
+import { PrescriptionDialog } from "@/components/PrescriptionDialog";
 
 const schema = z.object({ patient_id: z.string().optional() });
 
@@ -16,14 +17,31 @@ export const Route = createFileRoute("/_authenticated/consultations/nouveau")({
   component: Page,
 });
 
+function diffJours(a: string, b: string) {
+  if (!a || !b) return null;
+  const da = new Date(a).getTime(); const db = new Date(b).getTime();
+  if (Number.isNaN(da) || Number.isNaN(db)) return null;
+  return Math.round((db - da) / 86_400_000);
+}
+
 function Page() {
   const search = Route.useSearch();
   const navigate = useNavigate();
   const [patient, setPatient] = useState<PickedPatient | null>(null);
   const [principal, setPrincipal] = useState<Pathologie[]>([]);
   const [secondaire, setSecondaire] = useState<Pathologie[]>([]);
-  const [f, setF] = useState({ date_consultation: new Date().toISOString().slice(0, 10), motif: "", plaintes: "", examen_clinique: "", conduite_a_tenir: "" });
+  const [f, setF] = useState({
+    date_consultation: new Date().toISOString().slice(0, 10),
+    date_survenue: "",
+    date_premier_soin: "",
+    motif: "",
+    plaintes: "",
+    examen_clinique: "",
+    conduite_a_tenir: "",
+  });
   const [saving, setSaving] = useState(false);
+  const [savedId, setSavedId] = useState<string | null>(null);
+  const [prescOpen, setPrescOpen] = useState(false);
 
   useEffect(() => {
     if (!search.patient_id) return;
@@ -33,22 +51,32 @@ function Page() {
     })();
   }, [search.patient_id]);
 
+  const delaiConsult = useMemo(() => diffJours(f.date_survenue, f.date_consultation), [f.date_survenue, f.date_consultation]);
+  const delaiPriseEnCharge = useMemo(() => diffJours(f.date_consultation, f.date_premier_soin), [f.date_consultation, f.date_premier_soin]);
+  const diagnosticPrincipalTxt = principal.map((p) => p.nom).join(", ") || null;
+
   const save = async () => {
     if (!patient) return toast.error("Sélectionnez un patient");
     setSaving(true);
     try {
       const { data: u } = await supabase.auth.getUser();
       const { data, error } = await supabase.from("consultations").insert({
-        ...f,
+        date_consultation: f.date_consultation,
+        date_survenue: f.date_survenue || null,
+        date_premier_soin: f.date_premier_soin || null,
+        motif: f.motif,
+        plaintes: f.plaintes,
+        examen_clinique: f.examen_clinique,
+        conduite_a_tenir: f.conduite_a_tenir,
         patient_id: patient.id,
         created_by: u.user?.id,
-        diagnostic_principal: principal.map((p) => p.nom).join(", ") || null,
+        diagnostic_principal: diagnosticPrincipalTxt,
         diagnostic_principal_pathologie_id: principal[0]?.id ?? null,
       }).select("id").single();
       if (error) throw error;
       await saveConsultDiagnostics(data.id, principal, secondaire);
+      setSavedId(data.id);
       toast.success("Consultation ajoutée");
-      navigate({ to: "/patients/$id", params: { id: patient.id } });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Erreur");
     } finally { setSaving(false); }
@@ -67,21 +95,52 @@ function Page() {
 
       <div className="rounded-lg border bg-card p-5 shadow-sm">
         <div className="grid gap-4 md:grid-cols-2">
-          <Input label="Date *" type="date" value={f.date_consultation} onChange={(v) => setF({ ...f, date_consultation: v })} />
+          <Input label="Date de consultation *" type="date" value={f.date_consultation} onChange={(v) => setF({ ...f, date_consultation: v })} />
           <Input label="Motif" value={f.motif} onChange={(v) => setF({ ...f, motif: v })} />
+          <Input label="Date de survenue de la pathologie" type="date" value={f.date_survenue} onChange={(v) => setF({ ...f, date_survenue: v })} />
+          <Input label="Date du premier soin" type="date" value={f.date_premier_soin} onChange={(v) => setF({ ...f, date_premier_soin: v })} />
+          <div className="md:col-span-2 grid gap-2 rounded-md bg-secondary/40 p-3 text-sm sm:grid-cols-2">
+            <div><b>Délai de consultation :</b> {delaiConsult == null ? "—" : `${delaiConsult} jour${Math.abs(delaiConsult) > 1 ? "s" : ""}`}</div>
+            <div><b>Délai de prise en charge :</b> {delaiPriseEnCharge == null ? "—" : `${delaiPriseEnCharge} jour${Math.abs(delaiPriseEnCharge) > 1 ? "s" : ""}`}</div>
+          </div>
           <Textarea label="Plaintes et symptômes" value={f.plaintes} onChange={(v) => setF({ ...f, plaintes: v })} className="md:col-span-2" />
           <Textarea label="Examen clinique" value={f.examen_clinique} onChange={(v) => setF({ ...f, examen_clinique: v })} className="md:col-span-2" />
           <div className="md:col-span-2"><DiagnosticsPicker label="Diagnostic principal" value={principal} onChange={setPrincipal} /></div>
           <div className="md:col-span-2"><DiagnosticsPicker label="Diagnostic(s) secondaire(s)" value={secondaire} onChange={setSecondaire} /></div>
           <Textarea label="Conduite à tenir" value={f.conduite_a_tenir} onChange={(v) => setF({ ...f, conduite_a_tenir: v })} className="md:col-span-2" />
         </div>
-        <div className="mt-5 flex justify-end gap-2">
+        <div className="mt-5 flex flex-wrap justify-end gap-2">
           <Link to="/consultations" className="rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent">Annuler</Link>
-          <button onClick={save} disabled={saving || !patient} className="inline-flex items-center gap-2 rounded-md bg-primary px-5 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60">
-            <Save className="h-4 w-4" />{saving ? "…" : "Enregistrer"}
+          <button
+            type="button"
+            onClick={() => setPrescOpen(true)}
+            disabled={!patient}
+            className="inline-flex items-center gap-2 rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent disabled:opacity-60"
+          >
+            <FileText className="h-4 w-4" />Prescrire des examens
           </button>
+          {savedId ? (
+            <Link to="/patients/$id" params={{ id: patient!.id }} className="inline-flex items-center gap-2 rounded-md bg-primary px-5 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90">
+              Aller au dossier
+            </Link>
+          ) : (
+            <button onClick={save} disabled={saving || !patient} className="inline-flex items-center gap-2 rounded-md bg-primary px-5 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60">
+              <Save className="h-4 w-4" />{saving ? "…" : "Enregistrer"}
+            </button>
+          )}
         </div>
       </div>
+
+      {patient && (
+        <PrescriptionDialog
+          open={prescOpen}
+          onClose={() => setPrescOpen(false)}
+          patientId={patient.id}
+          patientLabel={`${patient.prenom} ${patient.nom}`}
+          diagnosticPrincipal={diagnosticPrincipalTxt}
+          consultationId={savedId ?? undefined}
+        />
+      )}
     </div>
   );
 }

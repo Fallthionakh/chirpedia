@@ -44,6 +44,30 @@ export type Database = {
         }
         Relationships: []
       }
+      catalogue_examens: {
+        Row: {
+          actif: boolean
+          categorie: string
+          created_at: string
+          id: string
+          nom: string
+        }
+        Insert: {
+          actif?: boolean
+          categorie: string
+          created_at?: string
+          id?: string
+          nom: string
+        }
+        Update: {
+          actif?: boolean
+          categorie?: string
+          created_at?: string
+          id?: string
+          nom?: string
+        }
+        Relationships: []
+      }
       consultation_diagnostics: {
         Row: {
           consultation_id: string
@@ -92,6 +116,8 @@ export type Database = {
           created_at: string
           created_by: string | null
           date_consultation: string
+          date_premier_soin: string | null
+          date_survenue: string | null
           diagnostic_principal: string | null
           diagnostic_principal_pathologie_id: string | null
           examen_clinique: string | null
@@ -107,6 +133,8 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           date_consultation?: string
+          date_premier_soin?: string | null
+          date_survenue?: string | null
           diagnostic_principal?: string | null
           diagnostic_principal_pathologie_id?: string | null
           examen_clinique?: string | null
@@ -122,6 +150,8 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           date_consultation?: string
+          date_premier_soin?: string | null
+          date_survenue?: string | null
           diagnostic_principal?: string | null
           diagnostic_principal_pathologie_id?: string | null
           examen_clinique?: string | null
@@ -498,6 +528,73 @@ export type Database = {
         }
         Relationships: []
       }
+      prescriptions: {
+        Row: {
+          consultation_id: string | null
+          created_at: string
+          created_by: string | null
+          date_prescription: string
+          diagnostic_principal: string | null
+          examens: string[]
+          hospitalisation_id: string | null
+          id: string
+          notes: string | null
+          patient_id: string
+          type: string
+          updated_at: string
+        }
+        Insert: {
+          consultation_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          date_prescription?: string
+          diagnostic_principal?: string | null
+          examens?: string[]
+          hospitalisation_id?: string | null
+          id?: string
+          notes?: string | null
+          patient_id: string
+          type: string
+          updated_at?: string
+        }
+        Update: {
+          consultation_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          date_prescription?: string
+          diagnostic_principal?: string | null
+          examens?: string[]
+          hospitalisation_id?: string | null
+          id?: string
+          notes?: string | null
+          patient_id?: string
+          type?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "prescriptions_consultation_id_fkey"
+            columns: ["consultation_id"]
+            isOneToOne: false
+            referencedRelation: "consultations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prescriptions_hospitalisation_id_fkey"
+            columns: ["hospitalisation_id"]
+            isOneToOne: false
+            referencedRelation: "hospitalisations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prescriptions_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           created_at: string
@@ -532,10 +629,14 @@ export type Database = {
           created_at: string
           created_by: string | null
           date_prevue: string
+          date_vpa: string | null
           heure_prevue: string | null
           id: string
           intervention_id: string | null
+          note: string | null
+          numero_vpa: number | null
           patient_id: string
+          responsable_vpa: string | null
           salle: string | null
           statut: Database["public"]["Enums"]["prog_statut"]
           type_intervention: string
@@ -547,10 +648,14 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           date_prevue: string
+          date_vpa?: string | null
           heure_prevue?: string | null
           id?: string
           intervention_id?: string | null
+          note?: string | null
+          numero_vpa?: number | null
           patient_id: string
+          responsable_vpa?: string | null
           salle?: string | null
           statut?: Database["public"]["Enums"]["prog_statut"]
           type_intervention: string
@@ -562,10 +667,14 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           date_prevue?: string
+          date_vpa?: string | null
           heure_prevue?: string | null
           id?: string
           intervention_id?: string | null
+          note?: string | null
+          numero_vpa?: number | null
           patient_id?: string
+          responsable_vpa?: string | null
           salle?: string | null
           statut?: Database["public"]["Enums"]["prog_statut"]
           type_intervention?: string

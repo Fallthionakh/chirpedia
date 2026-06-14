@@ -1,11 +1,13 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { z } from "zod";
 import { zodValidator } from "@tanstack/zod-adapter";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { ArrowLeft, Save } from "lucide-react";
+import { ArrowLeft, FileText, Save } from "lucide-react";
 import { PatientPicker, type PickedPatient } from "@/components/PatientPicker";
+import { PathologieCombobox } from "@/components/PathologieCombobox";
+import { PrescriptionDialog } from "@/components/PrescriptionDialog";
 import { DEVENIRS } from "@/lib/medical";
 
 const schema = z.object({ patient_id: z.string().optional() });
@@ -18,10 +20,11 @@ export const Route = createFileRoute("/_authenticated/hospitalisations/nouveau")
 
 function Page() {
   const search = Route.useSearch();
-  const navigate = useNavigate();
   const [patient, setPatient] = useState<PickedPatient | null>(null);
   const [f, setF] = useState({ date_entree: new Date().toISOString().slice(0, 10), date_sortie: "", service: "", lit: "", motif: "", diagnostic_entree: "", diagnostic_sortie: "", observations: "", devenir: "", devenir_commentaire: "" });
   const [saving, setSaving] = useState(false);
+  const [savedId, setSavedId] = useState<string | null>(null);
+  const [prescOpen, setPrescOpen] = useState(false);
 
   useEffect(() => {
     if (!search.patient_id) return;
@@ -50,17 +53,17 @@ function Page() {
     setSaving(true);
     try {
       const { data: u } = await supabase.auth.getUser();
-      const { error } = await supabase.from("hospitalisations").insert({
+      const { data, error } = await supabase.from("hospitalisations").insert({
         ...f,
         date_sortie: f.date_sortie || null,
         devenir: (f.devenir || null) as "gueri" | "ameliore" | "stable" | "refere" | "transfere" | "decede" | "perdu_de_vue" | null,
         devenir_commentaire: f.devenir_commentaire || null,
         patient_id: patient.id,
         created_by: u.user?.id,
-      });
+      }).select("id").single();
       if (error) throw error;
+      setSavedId(data.id);
       toast.success("Hospitalisation ajoutée");
-      navigate({ to: "/patients/$id", params: { id: patient.id } });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Erreur");
     } finally { setSaving(false); }
@@ -81,8 +84,8 @@ function Page() {
           <Input label="Service" value={f.service} onChange={(v) => setF({ ...f, service: v })} />
           <Input label="Lit attribué" value={f.lit} onChange={(v) => setF({ ...f, lit: v })} />
           <Input label="Motif" value={f.motif} onChange={(v) => setF({ ...f, motif: v })} className="md:col-span-2" />
-          <Input label="Diagnostic d'entrée" value={f.diagnostic_entree} onChange={(v) => setF({ ...f, diagnostic_entree: v })} />
-          <Input label="Diagnostic de sortie" value={f.diagnostic_sortie} onChange={(v) => setF({ ...f, diagnostic_sortie: v })} />
+          <PathologieCombobox label="Diagnostic d'entrée" value={f.diagnostic_entree} onChange={(v) => setF({ ...f, diagnostic_entree: v })} />
+          <PathologieCombobox label="Diagnostic de sortie" value={f.diagnostic_sortie} onChange={(v) => setF({ ...f, diagnostic_sortie: v })} />
           <label className="block">
             <span className="mb-1.5 block text-sm font-medium">Devenir du patient</span>
             <select value={f.devenir} onChange={(e) => setF({ ...f, devenir: e.target.value })} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
@@ -93,11 +96,26 @@ function Page() {
           <Input label="Commentaire devenir" value={f.devenir_commentaire} onChange={(v) => setF({ ...f, devenir_commentaire: v })} />
           <Textarea label="Observations" value={f.observations} onChange={(v) => setF({ ...f, observations: v })} className="md:col-span-2" />
         </div>
-        <div className="mt-5 flex justify-end gap-2">
+        <div className="mt-5 flex flex-wrap justify-end gap-2">
           <Link to="/hospitalisations" className="rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent">Annuler</Link>
-          <button onClick={save} disabled={saving || !patient} className="inline-flex items-center gap-2 rounded-md bg-primary px-5 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60"><Save className="h-4 w-4" />{saving ? "…" : "Enregistrer"}</button>
+          <button type="button" onClick={() => setPrescOpen(true)} disabled={!patient} className="inline-flex items-center gap-2 rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent disabled:opacity-60"><FileText className="h-4 w-4" />Prescrire des examens</button>
+          {savedId ? (
+            <Link to="/patients/$id" params={{ id: patient!.id }} className="inline-flex items-center gap-2 rounded-md bg-primary px-5 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90">Aller au dossier</Link>
+          ) : (
+            <button onClick={save} disabled={saving || !patient} className="inline-flex items-center gap-2 rounded-md bg-primary px-5 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60"><Save className="h-4 w-4" />{saving ? "…" : "Enregistrer"}</button>
+          )}
         </div>
       </div>
+      {patient && (
+        <PrescriptionDialog
+          open={prescOpen}
+          onClose={() => setPrescOpen(false)}
+          patientId={patient.id}
+          patientLabel={`${patient.prenom} ${patient.nom}`}
+          diagnosticPrincipal={f.diagnostic_entree || f.diagnostic_sortie || null}
+          hospitalisationId={savedId ?? undefined}
+        />
+      )}
     </div>
   );
 }

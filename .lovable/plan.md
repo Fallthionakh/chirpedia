@@ -1,66 +1,119 @@
-## Objectif
-Remplacer la liste "Derniers patients" du tableau de bord par un **agenda de rendez-vous**, et ajouter un **planificateur d'interventions chirurgicales** avec export PDF.
 
-## 1. Base de données (migration)
+## Objectifs
 
-Nouvelle table `rendez_vous` :
-- `patient_id` (fk patients), `date_rdv` (date), `heure_rdv` (time, optionnel)
-- `motif` (text), `type` (`consultation`|`hospitalisation`|`intervention`|`autre`)
-- `statut` (`prevu`|`annule`|`reporte`|`honore`), `commentaire`
-- `created_by` (auth.uid), timestamps
+1. **Programme opératoire (VPA)** : bouton "Programmer" entre Hospitalisations et Interventions, avec formulaire (date, N° VPA, date VPA, responsable VPA, type d'intervention, note).
+2. **Prescriptions imprimables** (laboratoire + imagerie) dans Nouvelle consultation et Hospitalisation, avec en-tête patient + diagnostic principal, impression et téléchargement PDF.
+3. **Délais en consultation** : ajouter `date_survenue` et `date_premier_soin`, calculer et afficher *délai de consultation* et *délai de prise en charge*.
+4. **Liste déroulante des pathologies** réutilisée (déjà via `DiagnosticsPicker` — confirmer l'usage dans hospitalisation/intervention).
+5. **Zéro régression** : conserver tout l'existant (agenda, RDV auto, routage, auth).
 
-Nouvelle table `programmation_interventions` :
-- `patient_id` (fk), `date_prevue` (date), `heure_prevue` (time)
-- `type_intervention` (text, alimenté par liste `types_interventions`)
-- `chirurgien`, `salle`, `statut` (`programme`|`annule`|`reporte`|`realise`)
-- `commentaire`, timestamps
+---
 
-Nouvelle table `types_interventions` :
-- `nom` (unique, citext-like via index unique lower())
-- Pour la liste déroulante avec ajout à la volée.
+## 1. Base de données (migration unique)
 
-Toutes : RLS activée, GRANT authenticated+service_role, policies par rôle (lecture pour tous authentifiés, écriture pour médecin/chirurgien/admin).
+**`programmation_interventions`** — ajouter colonnes :
+- `numero_vpa` (integer)
+- `date_vpa` (date)
+- `responsable_vpa` (text)
+- `note` (text)
+- `type_intervention_id` (uuid, FK `types_interventions`, nullable — déjà couvert par `type_intervention` texte mais on permet sélection liste)
 
-## 2. Tableau de bord — Agenda
+**`consultations`** — ajouter :
+- `date_survenue` (date)
+- `date_premier_soin` (date)
+- (les délais sont calculés côté UI, pas stockés)
 
-- **Supprimer** le bloc "Derniers patients enregistrés".
-- **Ajouter** un calendrier mensuel (composant `Calendar` shadcn, mode month) :
-  - Badge sur chaque date indiquant le **nombre de RDV**.
-  - Clic sur une **date vide** → ouvre dialog "Nouveau rendez-vous" (recherche patient via `PatientPicker` + motif + heure + type → bouton "Ajouter rendez-vous").
-  - Clic sur une **date avec RDV** → ouvre dialog listant les RDV du jour :
-    - Pour chaque RDV : nom patient, heure, motif, statut.
-    - Actions : **Annuler**, **Reprogrammer** (date picker), **+ Nouveau RDV**.
-    - Clic sur le patient → mini-menu "Consultation / Hospitalisation / Intervention" qui redirige vers `/consultations/nouveau?patient=ID`, etc. (les pages `nouveau` accepteront un param `patient` pour pré-sélectionner).
+**`prescriptions`** — nouvelle table :
+- `id`, `patient_id`, `consultation_id?`, `hospitalisation_id?`, `date_prescription`, `type` enum('laboratoire','imagerie'), `diagnostic_principal` (snapshot text), `examens` (text[]), `notes` (text), `created_by`, `created_at`, `updated_at`
+- RLS + GRANT standard (authenticated + service_role), policies basées sur `auth.uid()` et rôles existants.
 
-## 3. Interventions — Programmation
+**`catalogue_examens`** — nouvelle table de référence pour autocompletion future :
+- `id`, `nom`, `categorie` ('laboratoire'|'imagerie'), `actif`
+- Seed avec la liste fournie (NFS, CRP, PCT, GS/RH, TP/TCK, Calcémie, Bili total/conjuguée, GGT, Alpha foeto, BHCG, CA 125, Urée/créat, Iono protéines, Iono sanguin, Électrophorèse hémoglobine, Électrophorèse protéines, Protéinurie 24h, Vit D, Calciurie, ECBU + antibiogramme, IDR, Tubage gastrique, Caryotype) et imagerie (Radiographie, Échographie, Scanner, IRM, TDM).
 
-Sur `/interventions`, à côté de "Nouvelle intervention" :
-- **Bouton "Programmer"** → dialog :
-  - Recherche patient (PatientPicker), date (Calendar), heure, **type d'intervention** (Combobox sur `types_interventions` avec bouton "Ajouter" si absent), chirurgien, salle, commentaire.
-  - Enregistre dans `programmation_interventions`.
-- **Nouvel onglet/section "Programme opératoire"** :
-  - Liste des interventions programmées (filtrable par période début/fin).
-  - Actions par ligne : **Voir** (dialog détail), **Modifier**, **Annuler**, **Reporter**, **Marquer réalisée** (crée une vraie `intervention` pré-remplie).
-  - Bouton **"Télécharger PDF"** : génère via `jspdf` + `jspdf-autotable` le programme de la période sélectionnée (entête CHIRPED, tableau date/heure/patient/type/chirurgien/salle).
+---
 
-## 4. Pré-sélection patient sur les pages "nouveau"
+## 2. UI — Programme opératoire
 
-`consultations/nouveau`, `hospitalisations/nouveau`, `interventions/nouveau` : lire `?patient=<id>` depuis `Route.useSearch()` et pré-charger ce patient.
+**`src/routes/_authenticated/programme-operatoire/index.tsx`** (nouvelle route)
+- Listing du programme avec filtres date.
+- Bouton **Programmer** → ouvre dialog avec :
+  - `PatientPicker`
+  - Date de l'intervention (date)
+  - N° VPA (number), Date VPA (date), Responsable VPA (text)
+  - Type d'intervention : `<select>` depuis `types_interventions` + bouton "Ajouter" si absent
+  - Note (textarea)
+- Actions : éditer, supprimer, marquer réalisé.
 
-## 5. Fichiers
+**Navigation** (`AppLayout`) : insérer "Programme opératoire" entre Hospitalisations et Interventions.
 
-Nouveaux :
-- `supabase/migrations/<ts>_rdv_programmation.sql`
-- `src/components/RdvDialog.tsx`, `src/components/RdvJourDialog.tsx`
-- `src/components/ProgrammerInterventionDialog.tsx`
-- `src/lib/rdv.ts`, `src/lib/programmation.ts`
-- `src/routes/_authenticated/interventions/programme.tsx` (liste + PDF) — ou intégrer comme onglet dans `interventions.tsx`
+---
 
-Modifiés :
-- `src/routes/_authenticated/dashboard.tsx` (agenda à la place de la liste)
-- `src/routes/_authenticated/interventions.tsx` (bouton Programmer + lien programme)
-- `src/routes/_authenticated/consultations/nouveau.tsx`, `hospitalisations/nouveau.tsx`, `interventions/nouveau.tsx` (param `?patient=`)
+## 3. UI — Prescriptions
 
-Dépendances : `jspdf`, `jspdf-autotable` (si pas déjà présentes).
+**`src/components/PrescriptionDialog.tsx`** (nouveau, réutilisable)
+- Props : `patient`, `diagnosticPrincipal`, `consultationId?`, `hospitalisationId?`.
+- Onglets : Laboratoire | Imagerie.
+- Liste cochable d'examens (depuis `catalogue_examens`) + champ "Ajouter examen libre".
+- Notes libres.
+- Actions : **Enregistrer**, **Imprimer**, **Télécharger PDF**.
 
-Confirmez-vous ce plan ?
+**PDF** : `jsPDF` + `jspdf-autotable` (déjà installés).
+- En-tête : logo/nom service, "BULLETIN DE PRESCRIPTION — LABORATOIRE / IMAGERIE"
+- Bloc patient : Nom, prénom, N° dossier, âge, sexe, téléphone
+- Diagnostic principal
+- Tableau des examens demandés
+- Notes, date, signature
+
+**Intégration** :
+- `consultations/nouveau.tsx` : bouton "Prescrire examens" (après enregistrement de la consult).
+- `hospitalisations/nouveau.tsx` & page de détail : même bouton.
+
+---
+
+## 4. UI — Consultation : dates et délais
+
+Dans `consultations/nouveau.tsx` :
+- Ajouter `date_survenue` et `date_premier_soin` (inputs date).
+- Affichage temps réel :
+  - **Délai de consultation** = `date_consultation - date_survenue` (en jours)
+  - **Délai de prise en charge** = `date_premier_soin - date_consultation` (en jours)
+- Stockés en base, affichés également dans la fiche patient / liste consultations.
+
+---
+
+## 5. Liste déroulante Pathologies
+
+- `DiagnosticsPicker` existe déjà → vérifier qu'il est utilisé dans `hospitalisations/nouveau.tsx` (champs diagnostic entrée/sortie) et `interventions/nouveau.tsx` (diagnostic pré/post-op). Sinon, l'ajouter.
+
+---
+
+## 6. Non-régression
+
+- Ne pas toucher : agenda (`dashboard.tsx`), routage auth, `route.tsx` `_authenticated`, fichiers Supabase auto-générés.
+- Migration additive uniquement (pas de DROP, pas de RENAME).
+- Toutes les nouvelles colonnes sont nullable → inserts existants restent valides.
+- `routeTree.gen.ts` régénéré automatiquement.
+
+---
+
+## Détails techniques
+
+**Fichiers créés** :
+- `supabase/migrations/<ts>_programme_prescriptions.sql`
+- `src/routes/_authenticated/programme-operatoire/index.tsx`
+- `src/components/PrescriptionDialog.tsx`
+- `src/lib/prescriptions-pdf.ts`
+
+**Fichiers modifiés** :
+- `src/components/AppLayout.tsx` (nav)
+- `src/routes/_authenticated/consultations/nouveau.tsx` (dates + délais + bouton prescription)
+- `src/routes/_authenticated/hospitalisations/nouveau.tsx` et `index.tsx` (DiagnosticsPicker + prescription)
+- `src/routes/_authenticated/interventions/nouveau.tsx` (DiagnosticsPicker)
+- `src/routes/_authenticated/dashboard.tsx` (lien programme opératoire, sans casser RDV intervention)
+
+**Validation Zod** sur tous les inputs (numero_vpa numérique, longueurs max, etc.).
+
+---
+
+Confirmez-vous ce plan ? Une fois validé, j'implémente d'un trait.

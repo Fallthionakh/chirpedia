@@ -19,6 +19,7 @@ type Row = { id: string; date_operatoire: string; type_intervention: string | nu
 type Prog = {
   id: string; patient_id: string; date_prevue: string; heure_prevue: string | null;
   type_intervention: string; chirurgien: string | null; salle: string | null; statut: string; commentaire: string | null;
+  numero_vpa: number | null; date_vpa: string | null; responsable_vpa: string | null; note: string | null;
   patient: { id: string; prenom: string; nom: string; numero_dossier: string } | null;
 };
 
@@ -111,7 +112,7 @@ function ProgrammeSection({ reload, onReload, onEdit }: { reload: number; onRelo
 
   useEffect(() => {
     (async () => {
-      let req = supabase.from("programmation_interventions").select("id,patient_id,date_prevue,heure_prevue,type_intervention,chirurgien,salle,statut,commentaire,patient:patients(id,prenom,nom,numero_dossier)").gte("date_prevue", debut).lte("date_prevue", fin).order("date_prevue").order("heure_prevue");
+      let req = supabase.from("programmation_interventions").select("id,patient_id,date_prevue,heure_prevue,type_intervention,chirurgien,salle,statut,commentaire,numero_vpa,date_vpa,responsable_vpa,note,patient:patients(id,prenom,nom,numero_dossier)").gte("date_prevue", debut).lte("date_prevue", fin).order("date_prevue").order("heure_prevue");
       if (statutF !== "tous") req = req.eq("statut", statutF as "programme" | "annule" | "reporte" | "realise");
       const { data } = await req;
       setRows((data ?? []) as unknown as Prog[]);
@@ -199,7 +200,13 @@ function ProgrammeSection({ reload, onReload, onEdit }: { reload: number; onRelo
               <div><b>Chirurgien :</b> {voir.chirurgien ?? "—"}</div>
               <div><b>Salle :</b> {voir.salle ?? "—"}</div>
               <div><b>Statut :</b> <StatutBadge s={voir.statut} /></div>
+              {(voir.numero_vpa != null || voir.date_vpa || voir.responsable_vpa) && (
+                <div className="rounded-md bg-secondary/40 p-2">
+                  <b>VPA :</b> N° {voir.numero_vpa ?? "—"} · {voir.date_vpa ? formatDate(voir.date_vpa) : "—"} · {voir.responsable_vpa ?? "—"}
+                </div>
+              )}
               {voir.commentaire && <div><b>Commentaire :</b> {voir.commentaire}</div>}
+              {voir.note && <div><b>Note :</b> {voir.note}</div>}
             </div>
           </DialogContent>
         </Dialog>
@@ -223,6 +230,10 @@ function ProgrammerDialog({ initial, onClose, onSaved }: { initial: Prog | null;
   const [chirurgien, setChirurgien] = useState(initial?.chirurgien ?? "");
   const [salle, setSalle] = useState(initial?.salle ?? "");
   const [commentaire, setCommentaire] = useState(initial?.commentaire ?? "");
+  const [numeroVpa, setNumeroVpa] = useState<string>(initial?.numero_vpa != null ? String(initial.numero_vpa) : "");
+  const [dateVpa, setDateVpa] = useState(initial?.date_vpa ?? "");
+  const [responsableVpa, setResponsableVpa] = useState(initial?.responsable_vpa ?? "");
+  const [note, setNote] = useState(initial?.note ?? "");
   const [types, setTypes] = useState<string[]>([]);
   const [typeOpen, setTypeOpen] = useState(false);
   const [typeQ, setTypeQ] = useState("");
@@ -264,7 +275,15 @@ function ProgrammerDialog({ initial, onClose, onSaved }: { initial: Prog | null;
     if (!patient) return toast.error("Sélectionnez un patient");
     if (!type.trim()) return toast.error("Indiquez le type d'intervention");
     setSaving(true);
-    const payload = { patient_id: patient.id, date_prevue: date, heure_prevue: heure || null, type_intervention: type.trim(), chirurgien: chirurgien || null, salle: salle || null, commentaire: commentaire || null };
+    const payload = {
+      patient_id: patient.id, date_prevue: date, heure_prevue: heure || null,
+      type_intervention: type.trim(), chirurgien: chirurgien || null, salle: salle || null,
+      commentaire: commentaire || null,
+      numero_vpa: numeroVpa.trim() ? Number(numeroVpa) : null,
+      date_vpa: dateVpa || null,
+      responsable_vpa: responsableVpa.trim() || null,
+      note: note.trim() || null,
+    };
     let error;
     if (initial) ({ error } = await supabase.from("programmation_interventions").update(payload).eq("id", initial.id));
     else {
@@ -303,7 +322,16 @@ function ProgrammerDialog({ initial, onClose, onSaved }: { initial: Prog | null;
             <label className="block"><span className="mb-1 block text-xs font-medium">Chirurgien</span><input value={chirurgien} onChange={(e) => setChirurgien(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
             <label className="block"><span className="mb-1 block text-xs font-medium">Salle</span><input value={salle} onChange={(e) => setSalle(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
           </div>
+          <div className="rounded-md border bg-secondary/30 p-3">
+            <div className="mb-2 text-xs font-semibold uppercase text-muted-foreground">Visite pré-anesthésique (VPA)</div>
+            <div className="grid grid-cols-3 gap-3">
+              <label className="block"><span className="mb-1 block text-xs font-medium">N° VPA</span><input type="number" min={0} value={numeroVpa} onChange={(e) => setNumeroVpa(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
+              <label className="block"><span className="mb-1 block text-xs font-medium">Date VPA</span><input type="date" value={dateVpa} onChange={(e) => setDateVpa(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
+              <label className="block"><span className="mb-1 block text-xs font-medium">Responsable VPA</span><input value={responsableVpa} onChange={(e) => setResponsableVpa(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
+            </div>
+          </div>
           <label className="block"><span className="mb-1 block text-xs font-medium">Commentaire</span><textarea value={commentaire} onChange={(e) => setCommentaire(e.target.value)} rows={2} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
+          <label className="block"><span className="mb-1 block text-xs font-medium">Note</span><textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
         </div>
         <DialogFooter>
           <button onClick={onClose} className="rounded-md border px-4 py-2 text-sm">Annuler</button>

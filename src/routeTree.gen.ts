@@ -14,6 +14,7 @@ import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedPathologiesRouteImport } from './routes/_authenticated/pathologies'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
+import { Route as AuthenticatedProgrammeOperatoireIndexRouteImport } from './routes/_authenticated/programme-operatoire/index'
 import { Route as AuthenticatedPatientsIndexRouteImport } from './routes/_authenticated/patients/index'
 import { Route as AuthenticatedInterventionsIndexRouteImport } from './routes/_authenticated/interventions/index'
 import { Route as AuthenticatedHospitalisationsIndexRouteImport } from './routes/_authenticated/hospitalisations/index'
@@ -53,6 +54,12 @@ const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
   path: '/dashboard',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedProgrammeOperatoireIndexRoute =
+  AuthenticatedProgrammeOperatoireIndexRouteImport.update({
+    id: '/programme-operatoire/',
+    path: '/programme-operatoire/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedPatientsIndexRoute =
   AuthenticatedPatientsIndexRouteImport.update({
     id: '/patients/',
@@ -148,6 +155,7 @@ export interface FileRoutesByFullPath {
   '/hospitalisations/': typeof AuthenticatedHospitalisationsIndexRoute
   '/interventions/': typeof AuthenticatedInterventionsIndexRoute
   '/patients/': typeof AuthenticatedPatientsIndexRoute
+  '/programme-operatoire/': typeof AuthenticatedProgrammeOperatoireIndexRoute
   '/patients/$id/dossier': typeof AuthenticatedPatientsIdDossierRoute
 }
 export interface FileRoutesByTo {
@@ -167,6 +175,7 @@ export interface FileRoutesByTo {
   '/hospitalisations': typeof AuthenticatedHospitalisationsIndexRoute
   '/interventions': typeof AuthenticatedInterventionsIndexRoute
   '/patients': typeof AuthenticatedPatientsIndexRoute
+  '/programme-operatoire': typeof AuthenticatedProgrammeOperatoireIndexRoute
   '/patients/$id/dossier': typeof AuthenticatedPatientsIdDossierRoute
 }
 export interface FileRoutesById {
@@ -188,6 +197,7 @@ export interface FileRoutesById {
   '/_authenticated/hospitalisations/': typeof AuthenticatedHospitalisationsIndexRoute
   '/_authenticated/interventions/': typeof AuthenticatedInterventionsIndexRoute
   '/_authenticated/patients/': typeof AuthenticatedPatientsIndexRoute
+  '/_authenticated/programme-operatoire/': typeof AuthenticatedProgrammeOperatoireIndexRoute
   '/_authenticated/patients/$id/dossier': typeof AuthenticatedPatientsIdDossierRoute
 }
 export interface FileRouteTypes {
@@ -209,6 +219,7 @@ export interface FileRouteTypes {
     | '/hospitalisations/'
     | '/interventions/'
     | '/patients/'
+    | '/programme-operatoire/'
     | '/patients/$id/dossier'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -228,6 +239,7 @@ export interface FileRouteTypes {
     | '/hospitalisations'
     | '/interventions'
     | '/patients'
+    | '/programme-operatoire'
     | '/patients/$id/dossier'
   id:
     | '__root__'
@@ -248,6 +260,7 @@ export interface FileRouteTypes {
     | '/_authenticated/hospitalisations/'
     | '/_authenticated/interventions/'
     | '/_authenticated/patients/'
+    | '/_authenticated/programme-operatoire/'
     | '/_authenticated/patients/$id/dossier'
   fileRoutesById: FileRoutesById
 }
@@ -292,6 +305,13 @@ declare module '@tanstack/react-router' {
       path: '/dashboard'
       fullPath: '/dashboard'
       preLoaderRoute: typeof AuthenticatedDashboardRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/programme-operatoire/': {
+      id: '/_authenticated/programme-operatoire/'
+      path: '/programme-operatoire'
+      fullPath: '/programme-operatoire/'
+      preLoaderRoute: typeof AuthenticatedProgrammeOperatoireIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/patients/': {
@@ -417,6 +437,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedHospitalisationsIndexRoute: typeof AuthenticatedHospitalisationsIndexRoute
   AuthenticatedInterventionsIndexRoute: typeof AuthenticatedInterventionsIndexRoute
   AuthenticatedPatientsIndexRoute: typeof AuthenticatedPatientsIndexRoute
+  AuthenticatedProgrammeOperatoireIndexRoute: typeof AuthenticatedProgrammeOperatoireIndexRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
@@ -440,6 +461,8 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
     AuthenticatedHospitalisationsIndexRoute,
   AuthenticatedInterventionsIndexRoute: AuthenticatedInterventionsIndexRoute,
   AuthenticatedPatientsIndexRoute: AuthenticatedPatientsIndexRoute,
+  AuthenticatedProgrammeOperatoireIndexRoute:
+    AuthenticatedProgrammeOperatoireIndexRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
