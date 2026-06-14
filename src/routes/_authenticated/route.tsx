@@ -5,9 +5,12 @@ import { AppLayout } from "@/components/AppLayout";
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
   beforeLoad: async () => {
-    const { data, error } = await supabase.auth.getUser();
-    if (error || !data.user) throw redirect({ to: "/auth" });
-    return { user: data.user };
+    // Use getSession (local storage) instead of getUser (network) to avoid
+    // redirect loops when the network is flaky. The bearer token is still
+    // validated server-side on every protected request.
+    const { data } = await supabase.auth.getSession();
+    if (!data.session) throw redirect({ to: "/auth" });
+    return { user: data.session.user };
   },
   component: () => (
     <AppLayout>

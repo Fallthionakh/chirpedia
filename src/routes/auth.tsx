@@ -20,9 +20,14 @@ function AuthPage() {
   const [showPwd, setShowPwd] = useState(false);
 
   useEffect(() => {
+    // Only auto-redirect once on mount if a session already exists.
+    // Do NOT subscribe to onAuthStateChange here — it can create a loop
+    // with the _authenticated guard when the network is flaky.
+    let cancelled = false;
     supabase.auth.getSession().then(({ data }) => {
-      if (data.session) navigate({ to: "/dashboard", replace: true });
+      if (!cancelled && data.session) navigate({ to: "/dashboard", replace: true });
     });
+    return () => { cancelled = true; };
   }, [navigate]);
 
   const onSubmit = async (e: React.FormEvent) => {
