@@ -75,8 +75,8 @@ function Page() {
         <div className="grid gap-4 md:grid-cols-2">
           <Input label="Date opératoire *" type="date" value={f.date_operatoire} onChange={(v) => setF({ ...f, date_operatoire: v })} />
           <Input label="Type d'intervention" value={f.type_intervention} onChange={(v) => setF({ ...f, type_intervention: v })} />
-          <Input label="Diagnostic préopératoire" value={f.diagnostic_preop} onChange={(v) => setF({ ...f, diagnostic_preop: v })} />
-          <Input label="Diagnostic postopératoire" value={f.diagnostic_postop} onChange={(v) => setF({ ...f, diagnostic_postop: v })} />
+          <PathologieCombobox label="Diagnostic préopératoire" value={f.diagnostic_preop} onChange={(v) => setF({ ...f, diagnostic_preop: v })} />
+          <PathologieCombobox label="Diagnostic postopératoire" value={f.diagnostic_postop} onChange={(v) => setF({ ...f, diagnostic_postop: v })} />
           <Input label="Chirurgien" value={f.chirurgien} onChange={(v) => setF({ ...f, chirurgien: v })} />
           <Input label="Aide opératoire" value={f.aide_operatoire} onChange={(v) => setF({ ...f, aide_operatoire: v })} />
           <Input label="Anesthésiste" value={f.anesthesiste} onChange={(v) => setF({ ...f, anesthesiste: v })} />
