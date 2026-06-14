@@ -269,7 +269,15 @@ function ProgrammerDialog({ initial, onClose, onSaved }: { initial: Prog | null;
     if (!patient) return toast.error("Sélectionnez un patient");
     if (!type.trim()) return toast.error("Indiquez le type d'intervention");
     setSaving(true);
-    const payload = { patient_id: patient.id, date_prevue: date, heure_prevue: heure || null, type_intervention: type.trim(), chirurgien: chirurgien || null, salle: salle || null, commentaire: commentaire || null };
+    const payload = {
+      patient_id: patient.id, date_prevue: date, heure_prevue: heure || null,
+      type_intervention: type.trim(), chirurgien: chirurgien || null, salle: salle || null,
+      commentaire: commentaire || null,
+      numero_vpa: numeroVpa.trim() ? Number(numeroVpa) : null,
+      date_vpa: dateVpa || null,
+      responsable_vpa: responsableVpa.trim() || null,
+      note: note.trim() || null,
+    };
     let error;
     if (initial) ({ error } = await supabase.from("programmation_interventions").update(payload).eq("id", initial.id));
     else {
