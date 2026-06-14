@@ -200,7 +200,13 @@ function ProgrammeSection({ reload, onReload, onEdit }: { reload: number; onRelo
               <div><b>Chirurgien :</b> {voir.chirurgien ?? "—"}</div>
               <div><b>Salle :</b> {voir.salle ?? "—"}</div>
               <div><b>Statut :</b> <StatutBadge s={voir.statut} /></div>
+              {(voir.numero_vpa != null || voir.date_vpa || voir.responsable_vpa) && (
+                <div className="rounded-md bg-secondary/40 p-2">
+                  <b>VPA :</b> N° {voir.numero_vpa ?? "—"} · {voir.date_vpa ? formatDate(voir.date_vpa) : "—"} · {voir.responsable_vpa ?? "—"}
+                </div>
+              )}
               {voir.commentaire && <div><b>Commentaire :</b> {voir.commentaire}</div>}
+              {voir.note && <div><b>Note :</b> {voir.note}</div>}
             </div>
           </DialogContent>
         </Dialog>
