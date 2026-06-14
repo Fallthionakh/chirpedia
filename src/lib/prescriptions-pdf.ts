@@ -101,3 +101,36 @@ export async function generatePrescriptionPdf(input: PrescriptionPdfInput) {
 
   return doc;
 }
+
+export async function loadPrescriptionInput(id: string): Promise<PrescriptionPdfInput | null> {
+  const { data } = await supabase
+    .from("prescriptions")
+    .select("patient_id,type,examens,diagnostic_principal,notes,date_prescription")
+    .eq("id", id)
+    .maybeSingle();
+  if (!data) return null;
+  return {
+    patientId: data.patient_id,
+    type: data.type as "laboratoire" | "imagerie",
+    examens: (data.examens ?? []) as string[],
+    diagnosticPrincipal: data.diagnostic_principal,
+    notes: data.notes,
+    date: data.date_prescription,
+  };
+}
+
+export async function downloadPrescriptionRecord(id: string) {
+  const input = await loadPrescriptionInput(id);
+  if (!input) return;
+  const doc = await generatePrescriptionPdf(input);
+  doc.save(`prescription_${input.type}_${input.date}.pdf`);
+}
+
+export async function printPrescriptionRecord(id: string) {
+  const input = await loadPrescriptionInput(id);
+  if (!input) return;
+  const doc = await generatePrescriptionPdf(input);
+  doc.autoPrint();
+  const url = doc.output("bloburl");
+  window.open(url, "_blank");
+}

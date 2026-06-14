@@ -64,15 +64,19 @@ function ConsultationsList() {
             {!loading && items.length === 0 && <tr><td colSpan={4} className="p-10 text-center text-muted-foreground"><Stethoscope className="mx-auto mb-2 h-6 w-6" />Aucune consultation.</td></tr>}
             {items.map((c) => (
               <tr key={c.id} className="hover:bg-accent/40">
-                <td className="px-4 py-3 whitespace-nowrap">{formatDate(c.date_consultation)}</td>
+                <td className="px-4 py-3 whitespace-nowrap">
+                  <Link to="/consultations/$id" params={{ id: c.id }} className="font-medium text-primary hover:underline">{formatDate(c.date_consultation)}</Link>
+                </td>
                 <td className="px-4 py-3">
                   {c.patient ? (
-                    <Link to="/patients/$id" params={{ id: c.patient.id }} className="font-medium text-primary hover:underline">{c.patient.prenom} {c.patient.nom}</Link>
+                    <Link to="/patients/$id" params={{ id: c.patient.id }} className="font-medium hover:underline">{c.patient.prenom} {c.patient.nom}</Link>
                   ) : "—"}
                   {c.patient && <div className="text-xs font-mono text-muted-foreground">{c.patient.numero_dossier}</div>}
                 </td>
                 <td className="px-4 py-3 text-muted-foreground">{c.motif ?? "—"}</td>
-                <td className="px-4 py-3">{c.diagnostic_principal ?? "—"}</td>
+                <td className="px-4 py-3">
+                  <Link to="/consultations/$id" params={{ id: c.id }} className="hover:underline">{c.diagnostic_principal ?? "—"}</Link>
+                </td>
               </tr>
             ))}
           </tbody>
