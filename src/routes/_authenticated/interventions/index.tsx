@@ -316,7 +316,16 @@ function ProgrammerDialog({ initial, onClose, onSaved }: { initial: Prog | null;
             <label className="block"><span className="mb-1 block text-xs font-medium">Chirurgien</span><input value={chirurgien} onChange={(e) => setChirurgien(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
             <label className="block"><span className="mb-1 block text-xs font-medium">Salle</span><input value={salle} onChange={(e) => setSalle(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
           </div>
+          <div className="rounded-md border bg-secondary/30 p-3">
+            <div className="mb-2 text-xs font-semibold uppercase text-muted-foreground">Visite pré-anesthésique (VPA)</div>
+            <div className="grid grid-cols-3 gap-3">
+              <label className="block"><span className="mb-1 block text-xs font-medium">N° VPA</span><input type="number" min={0} value={numeroVpa} onChange={(e) => setNumeroVpa(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
+              <label className="block"><span className="mb-1 block text-xs font-medium">Date VPA</span><input type="date" value={dateVpa} onChange={(e) => setDateVpa(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
+              <label className="block"><span className="mb-1 block text-xs font-medium">Responsable VPA</span><input value={responsableVpa} onChange={(e) => setResponsableVpa(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
+            </div>
+          </div>
           <label className="block"><span className="mb-1 block text-xs font-medium">Commentaire</span><textarea value={commentaire} onChange={(e) => setCommentaire(e.target.value)} rows={2} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
+          <label className="block"><span className="mb-1 block text-xs font-medium">Note</span><textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
         </div>
         <DialogFooter>
           <button onClick={onClose} className="rounded-md border px-4 py-2 text-sm">Annuler</button>
