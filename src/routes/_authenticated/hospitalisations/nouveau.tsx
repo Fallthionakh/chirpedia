@@ -4,8 +4,10 @@ import { z } from "zod";
 import { zodValidator } from "@tanstack/zod-adapter";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { ArrowLeft, Save } from "lucide-react";
+import { ArrowLeft, FileText, Save } from "lucide-react";
 import { PatientPicker, type PickedPatient } from "@/components/PatientPicker";
+import { PathologieCombobox } from "@/components/PathologieCombobox";
+import { PrescriptionDialog } from "@/components/PrescriptionDialog";
 import { DEVENIRS } from "@/lib/medical";
 
 const schema = z.object({ patient_id: z.string().optional() });
