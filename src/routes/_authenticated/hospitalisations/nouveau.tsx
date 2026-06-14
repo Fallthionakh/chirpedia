@@ -24,6 +24,8 @@ function Page() {
   const [patient, setPatient] = useState<PickedPatient | null>(null);
   const [f, setF] = useState({ date_entree: new Date().toISOString().slice(0, 10), date_sortie: "", service: "", lit: "", motif: "", diagnostic_entree: "", diagnostic_sortie: "", observations: "", devenir: "", devenir_commentaire: "" });
   const [saving, setSaving] = useState(false);
+  const [savedId, setSavedId] = useState<string | null>(null);
+  const [prescOpen, setPrescOpen] = useState(false);
 
   useEffect(() => {
     if (!search.patient_id) return;
