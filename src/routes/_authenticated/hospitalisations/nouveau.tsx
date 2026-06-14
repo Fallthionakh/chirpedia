@@ -84,8 +84,8 @@ function Page() {
           <Input label="Service" value={f.service} onChange={(v) => setF({ ...f, service: v })} />
           <Input label="Lit attribué" value={f.lit} onChange={(v) => setF({ ...f, lit: v })} />
           <Input label="Motif" value={f.motif} onChange={(v) => setF({ ...f, motif: v })} className="md:col-span-2" />
-          <Input label="Diagnostic d'entrée" value={f.diagnostic_entree} onChange={(v) => setF({ ...f, diagnostic_entree: v })} />
-          <Input label="Diagnostic de sortie" value={f.diagnostic_sortie} onChange={(v) => setF({ ...f, diagnostic_sortie: v })} />
+          <PathologieCombobox label="Diagnostic d'entrée" value={f.diagnostic_entree} onChange={(v) => setF({ ...f, diagnostic_entree: v })} />
+          <PathologieCombobox label="Diagnostic de sortie" value={f.diagnostic_sortie} onChange={(v) => setF({ ...f, diagnostic_sortie: v })} />
           <label className="block">
             <span className="mb-1.5 block text-sm font-medium">Devenir du patient</span>
             <select value={f.devenir} onChange={(e) => setF({ ...f, devenir: e.target.value })} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
