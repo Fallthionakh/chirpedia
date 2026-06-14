@@ -54,17 +54,17 @@ function Page() {
     setSaving(true);
     try {
       const { data: u } = await supabase.auth.getUser();
-      const { error } = await supabase.from("hospitalisations").insert({
+      const { data, error } = await supabase.from("hospitalisations").insert({
         ...f,
         date_sortie: f.date_sortie || null,
         devenir: (f.devenir || null) as "gueri" | "ameliore" | "stable" | "refere" | "transfere" | "decede" | "perdu_de_vue" | null,
         devenir_commentaire: f.devenir_commentaire || null,
         patient_id: patient.id,
         created_by: u.user?.id,
-      });
+      }).select("id").single();
       if (error) throw error;
+      setSavedId(data.id);
       toast.success("Hospitalisation ajoutée");
-      navigate({ to: "/patients/$id", params: { id: patient.id } });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Erreur");
     } finally { setSaving(false); }
