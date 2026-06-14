@@ -112,7 +112,7 @@ function ProgrammeSection({ reload, onReload, onEdit }: { reload: number; onRelo
 
   useEffect(() => {
     (async () => {
-      let req = supabase.from("programmation_interventions").select("id,patient_id,date_prevue,heure_prevue,type_intervention,chirurgien,salle,statut,commentaire,patient:patients(id,prenom,nom,numero_dossier)").gte("date_prevue", debut).lte("date_prevue", fin).order("date_prevue").order("heure_prevue");
+      let req = supabase.from("programmation_interventions").select("id,patient_id,date_prevue,heure_prevue,type_intervention,chirurgien,salle,statut,commentaire,numero_vpa,date_vpa,responsable_vpa,note,patient:patients(id,prenom,nom,numero_dossier)").gte("date_prevue", debut).lte("date_prevue", fin).order("date_prevue").order("heure_prevue");
       if (statutF !== "tous") req = req.eq("statut", statutF as "programme" | "annule" | "reporte" | "realise");
       const { data } = await req;
       setRows((data ?? []) as unknown as Prog[]);
