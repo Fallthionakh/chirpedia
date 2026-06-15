@@ -224,9 +224,8 @@ function ConsultationsTab({ patientId, onChange }: { patientId: string; onChange
   return (
     <div className="space-y-4">
       <div className="flex justify-end">
-        <button onClick={() => setAdding(true)} className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Plus className="h-4 w-4" />Nouvelle consultation</button>
+        <Link to="/consultations/nouveau" search={{ patient_id: patientId }} className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Plus className="h-4 w-4" />Nouvelle consultation</Link>
       </div>
-      {adding && <ConsultationForm patientId={patientId} onClose={() => { setAdding(false); load(); onChange(); }} />}
       {items.length === 0 && !adding && <div className="rounded-lg border bg-card p-8 text-center text-sm text-muted-foreground"><Stethoscope className="mx-auto mb-2 h-6 w-6" />Aucune consultation enregistrée.</div>}
       <div className="space-y-2">
         {items.map((c) => (
