@@ -9,7 +9,16 @@ export const Route = createFileRoute("/_authenticated/hospitalisations/")({
   component: List,
 });
 
-type Row = { id: string; date_entree: string; date_sortie: string | null; service: string | null; diagnostic_entree: string | null; patient: { id: string; prenom: string; nom: string; numero_dossier: string; ancien_numero_dossier: string | null; telephone_parent: string | null } | null };
+type Row = { id: string; date_entree: string; date_sortie: string | null; service: string | null; diagnostic_entree: string | null; hospitalization_status: string | null; discharge_reason: string | null; patient: { id: string; prenom: string; nom: string; numero_dossier: string; ancien_numero_dossier: string | null; telephone_parent: string | null } | null };
+
+function badgeFor(h: Row) {
+  if (h.hospitalization_status === "cloturee") {
+    if (h.discharge_reason === "Décès") return { label: "Décédé", cls: "bg-destructive/15 text-destructive" };
+    if (h.discharge_reason === "Référence" || h.discharge_reason === "Transfert") return { label: "Référé/Transféré", cls: "bg-orange-500/15 text-orange-600" };
+    return { label: "Exéat réalisé", cls: "bg-muted text-muted-foreground" };
+  }
+  return { label: "Hospitalisé", cls: "bg-success/15 text-success" };
+}
 
 function List() {
   const [items, setItems] = useState<Row[]>([]);
