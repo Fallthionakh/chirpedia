@@ -136,7 +136,7 @@ function DossierComplet() {
             const dev = DEVENIRS.find((d) => d.value === h.devenir)?.label;
             return (
               <div key={h.id as string} className="break-inside-avoid rounded border p-3">
-                <div className="mb-1 text-sm font-semibold">{formatDate(h.date_entree as string)} → {h.date_sortie ? formatDate(h.date_sortie as string) : "En cours"}</div>
+                <div className="mb-1 text-sm font-semibold">{formatDate(h.date_entree as string)} → {h.discharge_date ? formatDate(h.discharge_date as string) : (h.date_sortie ? formatDate(h.date_sortie as string) : "En cours")}</div>
                 <KV k="Service / lit" v={`${(h.service as string) ?? "—"} ${h.lit ? "· lit " + h.lit : ""}`} />
                 <KV k="Motif" v={h.motif as string} />
                 <KV k="Diagnostic d'entrée" v={h.diagnostic_entree as string} />
@@ -144,6 +144,9 @@ function DossierComplet() {
                 <KV k="Devenir" v={dev} />
                 <KV k="Commentaire devenir" v={h.devenir_commentaire as string} />
                 <KV k="Observations" v={h.observations as string} />
+                <KV k="Motif d'exéat" v={h.discharge_reason as string} />
+                <KV k="Résumé de sortie" v={h.discharge_summary as string} />
+                <KV k="Traitement de sortie" v={h.discharge_treatment as string} />
               </div>
             );
           })}
