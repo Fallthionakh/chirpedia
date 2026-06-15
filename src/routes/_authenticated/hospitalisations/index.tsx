@@ -27,7 +27,7 @@ function List() {
   useEffect(() => {
     setLoading(true);
     const t = setTimeout(async () => {
-      const { data } = await supabase.from("hospitalisations").select("id,date_entree,date_sortie,service,diagnostic_entree,patient:patients!inner(id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent)").order("date_entree", { ascending: false }).limit(300);
+      const { data } = await supabase.from("hospitalisations").select("id,date_entree,date_sortie,service,diagnostic_entree,hospitalization_status,discharge_reason,patient:patients!inner(id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent)").order("date_entree", { ascending: false }).limit(300);
       let list = (data ?? []) as unknown as Row[];
       const term = q.trim().toLowerCase();
       if (term) list = list.filter((h) => h.patient && [h.patient.prenom, h.patient.nom, h.patient.numero_dossier, h.patient.ancien_numero_dossier, h.patient.telephone_parent].filter(Boolean).some((v) => v!.toLowerCase().includes(term)));
