@@ -1,0 +1,321 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useState, useCallback } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { formatDate } from "@/lib/medical";
+import { ArrowLeft, Activity, LogOut, Plus, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from "recharts";
+
+export const Route = createFileRoute("/_authenticated/hospitalisations/$id")({
+  head: () => ({ meta: [{ title: "Détail hospitalisation — CHIRPED" }] }),
+  component: HospiDetail,
+});
+
+type Hospi = {
+  id: string; patient_id: string; date_entree: string; date_sortie: string | null;
+  service: string | null; lit: string | null; motif: string | null;
+  diagnostic_entree: string | null; diagnostic_sortie: string | null; observations: string | null;
+  devenir: string | null;
+  discharge_date: string | null; discharge_time: string | null; discharge_reason: string | null;
+  discharge_summary: string | null; discharge_treatment: string | null;
+  hospitalization_status: string; closed_at: string | null;
+  patient: { id: string; prenom: string; nom: string; numero_dossier: string } | null;
+};
+
+type Surveillance = {
+  id: string; hospitalisation_id: string; observation_date: string;
+  systolic_bp: number | null; diastolic_bp: number | null; temperature: number | null;
+  pulse: number | null; respiratory_rate: number | null; urine_output: number | null;
+  observations: string | null;
+};
+
+const DISCHARGE_REASONS = ["Guérison", "Amélioration", "Référence", "Transfert", "Sortie contre avis médical", "Décès", "Autre"];
+
+function statusBadge(h: Hospi) {
+  const s = h.hospitalization_status;
+  if (s === "cloturee") {
+    if (h.discharge_reason === "Décès") return { label: "Décédé", cls: "bg-destructive/15 text-destructive" };
+    if (h.discharge_reason === "Référence" || h.discharge_reason === "Transfert") return { label: "Référé/Transféré", cls: "bg-orange-500/15 text-orange-600" };
+    return { label: "Exéat réalisé", cls: "bg-muted text-muted-foreground" };
+  }
+  return { label: "Hospitalisé", cls: "bg-success/15 text-success" };
+}
+
+function HospiDetail() {
+  const { id } = Route.useParams();
+  const [h, setH] = useState<Hospi | null>(null);
+  const [items, setItems] = useState<Surveillance[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [survOpen, setSurvOpen] = useState(false);
+  const [exeatOpen, setExeatOpen] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    const [{ data: hd }, { data: sd }] = await Promise.all([
+      supabase.from("hospitalisations").select("*,patient:patients!inner(id,prenom,nom,numero_dossier)").eq("id", id).maybeSingle(),
+      supabase.from("hospital_surveillance" as never).select("*").eq("hospitalisation_id", id).order("observation_date"),
+    ]);
+    setH(hd as unknown as Hospi);
+    setItems((sd ?? []) as unknown as Surveillance[]);
+    setLoading(false);
+  }, [id]);
+
+  useEffect(() => { load(); }, [load]);
+
+  if (loading || !h) return <div className="p-8 text-center text-muted-foreground">Chargement…</div>;
+
+  const closed = h.hospitalization_status === "cloturee";
+  const badge = statusBadge(h);
+  const last = items[items.length - 1];
+
+  const removeSurv = async (sid: string) => {
+    if (!confirm("Supprimer cet enregistrement ?")) return;
+    const { error } = await supabase.from("hospital_surveillance" as never).delete().eq("id", sid);
+    if (error) return toast.error(error.message);
+    toast.success("Supprimé");
+    load();
+  };
+
+  return (
+    <div className="mx-auto max-w-6xl space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <Link to="/hospitalisations" className="inline-flex h-9 w-9 items-center justify-center rounded-md border bg-card hover:bg-accent"><ArrowLeft className="h-4 w-4" /></Link>
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight">Hospitalisation</h1>
+            <p className="text-sm text-muted-foreground">
+              {h.patient ? <Link to="/patients/$id" params={{ id: h.patient.id }} className="text-primary hover:underline">{h.patient.prenom} {h.patient.nom}</Link> : "—"}
+              {" · "}Entrée {formatDate(h.date_entree)}{h.discharge_date && ` · Exéat ${formatDate(h.discharge_date)}`}
+            </p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className={`rounded-full px-3 py-1 text-xs font-medium ${badge.cls}`}>{badge.label}</span>
+          <button onClick={() => setSurvOpen(true)} disabled={closed} className="inline-flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm hover:bg-accent disabled:opacity-50"><Activity className="h-4 w-4" />Surveillance</button>
+          <button onClick={() => setExeatOpen(true)} disabled={closed} className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"><LogOut className="h-4 w-4" />Exéat</button>
+        </div>
+      </div>
+
+      <div className="grid gap-4 md:grid-cols-2">
+        <Card title="Informations">
+          <KV k="Service" v={h.service} />
+          <KV k="Lit" v={h.lit} />
+          <KV k="Motif" v={h.motif} />
+          <KV k="Diagnostic d'entrée" v={h.diagnostic_entree} />
+          <KV k="Diagnostic de sortie" v={h.diagnostic_sortie} />
+          <KV k="Observations" v={h.observations} />
+        </Card>
+        <Card title="Exéat">
+          {closed ? (
+            <>
+              <KV k="Date" v={h.discharge_date ? formatDate(h.discharge_date) : null} />
+              <KV k="Heure" v={h.discharge_time} />
+              <KV k="Motif" v={h.discharge_reason} />
+              <KV k="Résumé de sortie" v={h.discharge_summary} />
+              <KV k="Traitement de sortie" v={h.discharge_treatment} />
+            </>
+          ) : <p className="text-sm italic text-muted-foreground">Hospitalisation en cours.</p>}
+        </Card>
+      </div>
+
+      <Card title={`Surveillances (${items.length})`}>
+        {items.length === 0 ? (
+          <p className="text-sm italic text-muted-foreground">Aucun enregistrement. Cliquez sur « Surveillance » pour ajouter.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead className="bg-secondary/60 text-left uppercase text-muted-foreground">
+                <tr>
+                  <th className="px-2 py-2">Date/Heure</th>
+                  <th className="px-2 py-2">TA (mmHg)</th>
+                  <th className="px-2 py-2">T° (°C)</th>
+                  <th className="px-2 py-2">Pouls</th>
+                  <th className="px-2 py-2">FR</th>
+                  <th className="px-2 py-2">Diurèse (ml)</th>
+                  <th className="px-2 py-2">Observations</th>
+                  <th className="px-2 py-2"></th>
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {items.map((s) => (
+                  <tr key={s.id}>
+                    <td className="px-2 py-2 whitespace-nowrap">{new Date(s.observation_date).toLocaleString("fr-FR")}</td>
+                    <td className="px-2 py-2">{s.systolic_bp ?? "—"}/{s.diastolic_bp ?? "—"}</td>
+                    <td className="px-2 py-2">{s.temperature ?? "—"}</td>
+                    <td className="px-2 py-2">{s.pulse ?? "—"}</td>
+                    <td className="px-2 py-2">{s.respiratory_rate ?? "—"}</td>
+                    <td className="px-2 py-2">{s.urine_output ?? "—"}</td>
+                    <td className="px-2 py-2 max-w-xs truncate">{s.observations ?? "—"}</td>
+                    <td className="px-2 py-2">
+                      {!closed && <button onClick={() => removeSurv(s.id)} className="text-destructive hover:underline"><Trash2 className="h-4 w-4" /></button>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
+
+      {items.length > 0 && (
+        <div className="grid gap-4 md:grid-cols-2">
+          <Chart title="Température (°C)" data={items} keys={[{ k: "temperature", c: "hsl(0,80%,55%)", label: "T°" }]} />
+          <Chart title="Tension artérielle (mmHg)" data={items} keys={[{ k: "systolic_bp", c: "hsl(220,80%,55%)", label: "Systolique" }, { k: "diastolic_bp", c: "hsl(220,40%,55%)", label: "Diastolique" }]} />
+          <Chart title="Pouls (bpm)" data={items} keys={[{ k: "pulse", c: "hsl(280,70%,55%)", label: "Pouls" }]} />
+          <Chart title="Fréquence respiratoire (cyc/min)" data={items} keys={[{ k: "respiratory_rate", c: "hsl(160,70%,40%)", label: "FR" }]} />
+          <Chart title="Diurèse (ml)" data={items} keys={[{ k: "urine_output", c: "hsl(40,90%,50%)", label: "Diurèse" }]} />
+        </div>
+      )}
+
+      {last && (
+        <Card title="Dernières constantes">
+          <p className="text-sm text-muted-foreground">{new Date(last.observation_date).toLocaleString("fr-FR")}</p>
+          <div className="mt-2 grid grid-cols-2 gap-2 text-sm md:grid-cols-5">
+            <Stat label="TA" v={`${last.systolic_bp ?? "—"}/${last.diastolic_bp ?? "—"}`} />
+            <Stat label="T°" v={last.temperature ?? "—"} />
+            <Stat label="Pouls" v={last.pulse ?? "—"} />
+            <Stat label="FR" v={last.respiratory_rate ?? "—"} />
+            <Stat label="Diurèse" v={last.urine_output ?? "—"} />
+          </div>
+        </Card>
+      )}
+
+      <SurveillanceDialog open={survOpen} onClose={() => setSurvOpen(false)} hospitalisationId={id} onSaved={load} />
+      <ExeatDialog open={exeatOpen} onClose={() => setExeatOpen(false)} hospitalisation={h} onSaved={load} />
+    </div>
+  );
+}
+
+function Card({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="rounded-lg border bg-card p-5 shadow-sm">
+      <h3 className="mb-3 text-sm font-bold uppercase tracking-wide text-primary">{title}</h3>
+      <div className="space-y-1.5">{children}</div>
+    </div>
+  );
+}
+
+function KV({ k, v }: { k: string; v: React.ReactNode }) {
+  if (!v) return null;
+  return (<div className="grid grid-cols-3 gap-2 text-sm"><div className="text-muted-foreground">{k}</div><div className="col-span-2 whitespace-pre-wrap">{v}</div></div>);
+}
+
+function Stat({ label, v }: { label: string; v: React.ReactNode }) {
+  return (<div className="rounded border p-2"><div className="text-xs text-muted-foreground">{label}</div><div className="font-semibold">{v}</div></div>);
+}
+
+function Chart({ title, data, keys }: { title: string; data: Surveillance[]; keys: { k: keyof Surveillance; c: string; label: string }[] }) {
+  const formatted = data.map((d) => ({ ...d, t: new Date(d.observation_date).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) }));
+  return (
+    <div className="rounded-lg border bg-card p-4 shadow-sm">
+      <h3 className="mb-2 text-sm font-medium">{title}</h3>
+      <div className="h-56">
+        <ResponsiveContainer width="100%" height="100%">
+          <LineChart data={formatted}>
+            <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+            <XAxis dataKey="t" tick={{ fontSize: 10 }} />
+            <YAxis tick={{ fontSize: 10 }} />
+            <Tooltip />
+            <Legend wrapperStyle={{ fontSize: 12 }} />
+            {keys.map((k) => <Line key={String(k.k)} type="monotone" dataKey={k.k as string} stroke={k.c} name={k.label} dot={{ r: 3 }} connectNulls />)}
+          </LineChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
+  );
+}
+
+function SurveillanceDialog({ open, onClose, hospitalisationId, onSaved }: { open: boolean; onClose: () => void; hospitalisationId: string; onSaved: () => void }) {
+  const [f, setF] = useState({ observation_date: new Date().toISOString().slice(0, 16), systolic_bp: "", diastolic_bp: "", temperature: "", pulse: "", respiratory_rate: "", urine_output: "", observations: "" });
+  const [saving, setSaving] = useState(false);
+  const save = async () => {
+    setSaving(true);
+    try {
+      const { data: u } = await supabase.auth.getUser();
+      const num = (s: string) => s === "" ? null : Number(s);
+      const { error } = await supabase.from("hospital_surveillance" as never).insert({
+        hospitalisation_id: hospitalisationId,
+        observation_date: new Date(f.observation_date).toISOString(),
+        systolic_bp: num(f.systolic_bp), diastolic_bp: num(f.diastolic_bp),
+        temperature: num(f.temperature), pulse: num(f.pulse),
+        respiratory_rate: num(f.respiratory_rate), urine_output: num(f.urine_output),
+        observations: f.observations || null, created_by: u.user?.id,
+      } as never);
+      if (error) throw error;
+      toast.success("Surveillance enregistrée");
+      setF({ observation_date: new Date().toISOString().slice(0, 16), systolic_bp: "", diastolic_bp: "", temperature: "", pulse: "", respiratory_rate: "", urine_output: "", observations: "" });
+      onSaved(); onClose();
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Erreur"); }
+    finally { setSaving(false); }
+  };
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-2xl">
+        <DialogHeader><DialogTitle>Nouvelle surveillance</DialogTitle></DialogHeader>
+        <div className="grid gap-3 md:grid-cols-2">
+          <Field label="Date et heure" type="datetime-local" value={f.observation_date} onChange={(v) => setF({ ...f, observation_date: v })} />
+          <div />
+          <Field label="TA systolique (mmHg)" type="number" value={f.systolic_bp} onChange={(v) => setF({ ...f, systolic_bp: v })} />
+          <Field label="TA diastolique (mmHg)" type="number" value={f.diastolic_bp} onChange={(v) => setF({ ...f, diastolic_bp: v })} />
+          <Field label="Température (°C)" type="number" step="0.1" value={f.temperature} onChange={(v) => setF({ ...f, temperature: v })} />
+          <Field label="Pouls (bpm)" type="number" value={f.pulse} onChange={(v) => setF({ ...f, pulse: v })} />
+          <Field label="Fréquence respiratoire (cyc/min)" type="number" value={f.respiratory_rate} onChange={(v) => setF({ ...f, respiratory_rate: v })} />
+          <Field label="Diurèse (ml)" type="number" value={f.urine_output} onChange={(v) => setF({ ...f, urine_output: v })} />
+          <label className="block md:col-span-2"><span className="mb-1.5 block text-sm font-medium">Observations</span><textarea value={f.observations} onChange={(e) => setF({ ...f, observations: e.target.value })} rows={3} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
+        </div>
+        <DialogFooter>
+          <button onClick={onClose} className="rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent">Annuler</button>
+          <button onClick={save} disabled={saving} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60"><Plus className="h-4 w-4" />{saving ? "…" : "Ajouter"}</button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function ExeatDialog({ open, onClose, hospitalisation, onSaved }: { open: boolean; onClose: () => void; hospitalisation: Hospi; onSaved: () => void }) {
+  const [f, setF] = useState({ discharge_date: new Date().toISOString().slice(0, 10), discharge_time: new Date().toTimeString().slice(0, 5), discharge_reason: "Guérison", discharge_summary: "", discharge_treatment: "" });
+  const [saving, setSaving] = useState(false);
+  const save = async () => {
+    setSaving(true);
+    try {
+      const { error } = await supabase.from("hospitalisations").update({
+        ...f,
+        hospitalization_status: "cloturee",
+        closed_at: new Date().toISOString(),
+        date_sortie: f.discharge_date,
+      } as never).eq("id", hospitalisation.id);
+      if (error) throw error;
+      toast.success("Exéat enregistré, hospitalisation clôturée");
+      onSaved(); onClose();
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Erreur"); }
+    finally { setSaving(false); }
+  };
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-2xl">
+        <DialogHeader><DialogTitle>Exéat — Sortie du patient</DialogTitle></DialogHeader>
+        <div className="grid gap-3 md:grid-cols-2">
+          <Field label="Date d'exéat" type="date" value={f.discharge_date} onChange={(v) => setF({ ...f, discharge_date: v })} />
+          <Field label="Heure de sortie" type="time" value={f.discharge_time} onChange={(v) => setF({ ...f, discharge_time: v })} />
+          <label className="block md:col-span-2">
+            <span className="mb-1.5 block text-sm font-medium">Motif de sortie</span>
+            <select value={f.discharge_reason} onChange={(e) => setF({ ...f, discharge_reason: e.target.value })} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
+              {DISCHARGE_REASONS.map((r) => <option key={r} value={r}>{r}</option>)}
+            </select>
+          </label>
+          <label className="block md:col-span-2"><span className="mb-1.5 block text-sm font-medium">Résumé de sortie</span><textarea value={f.discharge_summary} onChange={(e) => setF({ ...f, discharge_summary: e.target.value })} rows={4} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
+          <label className="block md:col-span-2"><span className="mb-1.5 block text-sm font-medium">Traitement de sortie</span><textarea value={f.discharge_treatment} onChange={(e) => setF({ ...f, discharge_treatment: e.target.value })} rows={4} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
+        </div>
+        <DialogFooter>
+          <button onClick={onClose} className="rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent">Annuler</button>
+          <button onClick={save} disabled={saving} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60"><LogOut className="h-4 w-4" />{saving ? "…" : "Valider l'exéat"}</button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function Field({ label, value, onChange, type = "text", step }: { label: string; value: string; onChange: (v: string) => void; type?: string; step?: string }) {
+  return (<label className="block"><span className="mb-1.5 block text-sm font-medium">{label}</span><input type={type} step={step} value={value} onChange={(e) => onChange(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>);
+}

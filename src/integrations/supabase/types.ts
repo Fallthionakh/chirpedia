@@ -260,8 +260,62 @@ export type Database = {
         }
         Relationships: []
       }
+      hospital_surveillance: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          diastolic_bp: number | null
+          hospitalisation_id: string
+          id: string
+          observation_date: string
+          observations: string | null
+          pulse: number | null
+          respiratory_rate: number | null
+          systolic_bp: number | null
+          temperature: number | null
+          urine_output: number | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          diastolic_bp?: number | null
+          hospitalisation_id: string
+          id?: string
+          observation_date?: string
+          observations?: string | null
+          pulse?: number | null
+          respiratory_rate?: number | null
+          systolic_bp?: number | null
+          temperature?: number | null
+          urine_output?: number | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          diastolic_bp?: number | null
+          hospitalisation_id?: string
+          id?: string
+          observation_date?: string
+          observations?: string | null
+          pulse?: number | null
+          respiratory_rate?: number | null
+          systolic_bp?: number | null
+          temperature?: number | null
+          urine_output?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hospital_surveillance_hospitalisation_id_fkey"
+            columns: ["hospitalisation_id"]
+            isOneToOne: false
+            referencedRelation: "hospitalisations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       hospitalisations: {
         Row: {
+          closed_at: string | null
           created_at: string
           created_by: string | null
           date_entree: string
@@ -270,6 +324,12 @@ export type Database = {
           devenir_commentaire: string | null
           diagnostic_entree: string | null
           diagnostic_sortie: string | null
+          discharge_date: string | null
+          discharge_reason: string | null
+          discharge_summary: string | null
+          discharge_time: string | null
+          discharge_treatment: string | null
+          hospitalization_status: string
           id: string
           lit: string | null
           motif: string | null
@@ -279,6 +339,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          closed_at?: string | null
           created_at?: string
           created_by?: string | null
           date_entree: string
@@ -287,6 +348,12 @@ export type Database = {
           devenir_commentaire?: string | null
           diagnostic_entree?: string | null
           diagnostic_sortie?: string | null
+          discharge_date?: string | null
+          discharge_reason?: string | null
+          discharge_summary?: string | null
+          discharge_time?: string | null
+          discharge_treatment?: string | null
+          hospitalization_status?: string
           id?: string
           lit?: string | null
           motif?: string | null
@@ -296,6 +363,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          closed_at?: string | null
           created_at?: string
           created_by?: string | null
           date_entree?: string
@@ -304,6 +372,12 @@ export type Database = {
           devenir_commentaire?: string | null
           diagnostic_entree?: string | null
           diagnostic_sortie?: string | null
+          discharge_date?: string | null
+          discharge_reason?: string | null
+          discharge_summary?: string | null
+          discharge_time?: string | null
+          discharge_treatment?: string | null
+          hospitalization_status?: string
           id?: string
           lit?: string | null
           motif?: string | null

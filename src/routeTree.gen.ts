@@ -25,6 +25,7 @@ import { Route as AuthenticatedPatientsNouveauRouteImport } from './routes/_auth
 import { Route as AuthenticatedPatientsIdRouteImport } from './routes/_authenticated/patients/$id'
 import { Route as AuthenticatedInterventionsNouveauRouteImport } from './routes/_authenticated/interventions/nouveau'
 import { Route as AuthenticatedHospitalisationsNouveauRouteImport } from './routes/_authenticated/hospitalisations/nouveau'
+import { Route as AuthenticatedHospitalisationsIdRouteImport } from './routes/_authenticated/hospitalisations/$id'
 import { Route as AuthenticatedConsultationsNouveauRouteImport } from './routes/_authenticated/consultations/nouveau'
 import { Route as AuthenticatedConsultationsIdRouteImport } from './routes/_authenticated/consultations/$id'
 import { Route as AuthenticatedAdminUtilisateursRouteImport } from './routes/_authenticated/admin/utilisateurs'
@@ -120,6 +121,12 @@ const AuthenticatedHospitalisationsNouveauRoute =
     path: '/hospitalisations/nouveau',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedHospitalisationsIdRoute =
+  AuthenticatedHospitalisationsIdRouteImport.update({
+    id: '/hospitalisations/$id',
+    path: '/hospitalisations/$id',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedConsultationsNouveauRoute =
   AuthenticatedConsultationsNouveauRouteImport.update({
     id: '/consultations/nouveau',
@@ -153,6 +160,7 @@ export interface FileRoutesByFullPath {
   '/admin/utilisateurs': typeof AuthenticatedAdminUtilisateursRoute
   '/consultations/$id': typeof AuthenticatedConsultationsIdRoute
   '/consultations/nouveau': typeof AuthenticatedConsultationsNouveauRoute
+  '/hospitalisations/$id': typeof AuthenticatedHospitalisationsIdRoute
   '/hospitalisations/nouveau': typeof AuthenticatedHospitalisationsNouveauRoute
   '/interventions/nouveau': typeof AuthenticatedInterventionsNouveauRoute
   '/patients/$id': typeof AuthenticatedPatientsIdRouteWithChildren
@@ -174,6 +182,7 @@ export interface FileRoutesByTo {
   '/admin/utilisateurs': typeof AuthenticatedAdminUtilisateursRoute
   '/consultations/$id': typeof AuthenticatedConsultationsIdRoute
   '/consultations/nouveau': typeof AuthenticatedConsultationsNouveauRoute
+  '/hospitalisations/$id': typeof AuthenticatedHospitalisationsIdRoute
   '/hospitalisations/nouveau': typeof AuthenticatedHospitalisationsNouveauRoute
   '/interventions/nouveau': typeof AuthenticatedInterventionsNouveauRoute
   '/patients/$id': typeof AuthenticatedPatientsIdRouteWithChildren
@@ -197,6 +206,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/utilisateurs': typeof AuthenticatedAdminUtilisateursRoute
   '/_authenticated/consultations/$id': typeof AuthenticatedConsultationsIdRoute
   '/_authenticated/consultations/nouveau': typeof AuthenticatedConsultationsNouveauRoute
+  '/_authenticated/hospitalisations/$id': typeof AuthenticatedHospitalisationsIdRoute
   '/_authenticated/hospitalisations/nouveau': typeof AuthenticatedHospitalisationsNouveauRoute
   '/_authenticated/interventions/nouveau': typeof AuthenticatedInterventionsNouveauRoute
   '/_authenticated/patients/$id': typeof AuthenticatedPatientsIdRouteWithChildren
@@ -220,6 +230,7 @@ export interface FileRouteTypes {
     | '/admin/utilisateurs'
     | '/consultations/$id'
     | '/consultations/nouveau'
+    | '/hospitalisations/$id'
     | '/hospitalisations/nouveau'
     | '/interventions/nouveau'
     | '/patients/$id'
@@ -241,6 +252,7 @@ export interface FileRouteTypes {
     | '/admin/utilisateurs'
     | '/consultations/$id'
     | '/consultations/nouveau'
+    | '/hospitalisations/$id'
     | '/hospitalisations/nouveau'
     | '/interventions/nouveau'
     | '/patients/$id'
@@ -263,6 +275,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/utilisateurs'
     | '/_authenticated/consultations/$id'
     | '/_authenticated/consultations/nouveau'
+    | '/_authenticated/hospitalisations/$id'
     | '/_authenticated/hospitalisations/nouveau'
     | '/_authenticated/interventions/nouveau'
     | '/_authenticated/patients/$id'
@@ -397,6 +410,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedHospitalisationsNouveauRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/hospitalisations/$id': {
+      id: '/_authenticated/hospitalisations/$id'
+      path: '/hospitalisations/$id'
+      fullPath: '/hospitalisations/$id'
+      preLoaderRoute: typeof AuthenticatedHospitalisationsIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/consultations/nouveau': {
       id: '/_authenticated/consultations/nouveau'
       path: '/consultations/nouveau'
@@ -448,6 +468,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminUtilisateursRoute: typeof AuthenticatedAdminUtilisateursRoute
   AuthenticatedConsultationsIdRoute: typeof AuthenticatedConsultationsIdRoute
   AuthenticatedConsultationsNouveauRoute: typeof AuthenticatedConsultationsNouveauRoute
+  AuthenticatedHospitalisationsIdRoute: typeof AuthenticatedHospitalisationsIdRoute
   AuthenticatedHospitalisationsNouveauRoute: typeof AuthenticatedHospitalisationsNouveauRoute
   AuthenticatedInterventionsNouveauRoute: typeof AuthenticatedInterventionsNouveauRoute
   AuthenticatedPatientsIdRoute: typeof AuthenticatedPatientsIdRouteWithChildren
@@ -468,6 +489,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedConsultationsIdRoute: AuthenticatedConsultationsIdRoute,
   AuthenticatedConsultationsNouveauRoute:
     AuthenticatedConsultationsNouveauRoute,
+  AuthenticatedHospitalisationsIdRoute: AuthenticatedHospitalisationsIdRoute,
   AuthenticatedHospitalisationsNouveauRoute:
     AuthenticatedHospitalisationsNouveauRoute,
   AuthenticatedInterventionsNouveauRoute:
