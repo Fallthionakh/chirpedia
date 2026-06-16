@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { generatePrescriptionPdf } from "@/lib/prescriptions-pdf";
 
 type Examen = { id: string; nom: string; categorie: "laboratoire" | "imagerie" };
+type Tab = "laboratoire" | "imagerie" | "vpa";
 
 export function PrescriptionDialog({
   open,
@@ -24,7 +25,7 @@ export function PrescriptionDialog({
   consultationId?: string;
   hospitalisationId?: string;
 }) {
-  const [type, setType] = useState<"laboratoire" | "imagerie">("laboratoire");
+  const [type, setType] = useState<Tab>("laboratoire");
   const [catalogue, setCatalogue] = useState<Examen[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [custom, setCustom] = useState("");
@@ -32,6 +33,11 @@ export function PrescriptionDialog({
   const [notes, setNotes] = useState("");
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
   const [saving, setSaving] = useState(false);
+
+  // VPA fields
+  const [numeroVpa, setNumeroVpa] = useState("");
+  const [dateVpa, setDateVpa] = useState(new Date().toISOString().slice(0, 10));
+  const [decisionVpa, setDecisionVpa] = useState<"apte" | "non_apte">("apte");
 
   useEffect(() => {
     if (!open) return;
@@ -41,7 +47,10 @@ export function PrescriptionDialog({
     })();
   }, [open]);
 
-  const list = useMemo(() => catalogue.filter((e) => e.categorie === type), [catalogue, type]);
+  const list = useMemo(
+    () => catalogue.filter((e) => type !== "vpa" && e.categorie === type),
+    [catalogue, type]
+  );
   const examensFinals = useMemo(() => {
     const names = list.filter((e) => selected.has(e.id)).map((e) => e.nom);
     return [...names, ...extras];
@@ -53,11 +62,9 @@ export function PrescriptionDialog({
 
   const ajouterCustom = async () => {
     const nom = custom.trim();
-    if (!nom) return;
-    // ajouter au catalogue ET à la sélection courante
+    if (!nom || type === "vpa") return;
     const { data, error } = await supabase.from("catalogue_examens").insert({ nom, categorie: type }).select("id,nom,categorie").single();
     if (error && !error.message.includes("duplicate")) {
-      // si autre erreur, fallback en extras
       setExtras((x) => [...x, nom]); setCustom(""); return;
     }
     if (data) {
@@ -72,11 +79,17 @@ export function PrescriptionDialog({
   const reset = () => { setSelected(new Set()); setExtras([]); setCustom(""); setNotes(""); };
 
   const buildPdf = () => generatePrescriptionPdf({
-    patientId, type, examens: examensFinals, diagnosticPrincipal, notes: notes || null, date,
+    patientId,
+    type,
+    examens: examensFinals,
+    diagnosticPrincipal,
+    notes: notes || null,
+    date: type === "vpa" ? dateVpa : date,
+    vpa: type === "vpa" ? { numero: numeroVpa || null, date: dateVpa || null, decision: decisionVpa } : null,
   });
 
   const enregistrer = async () => {
-    if (examensFinals.length === 0) return toast.error("Sélectionnez au moins un examen");
+    if (type !== "vpa" && examensFinals.length === 0) return toast.error("Sélectionnez au moins un examen");
     setSaving(true);
     try {
       const { data: u } = await supabase.auth.getUser();
@@ -84,14 +97,18 @@ export function PrescriptionDialog({
         patient_id: patientId,
         consultation_id: consultationId ?? null,
         hospitalisation_id: hospitalisationId ?? null,
-        type, date_prescription: date,
+        type,
+        date_prescription: type === "vpa" ? dateVpa : date,
         diagnostic_principal: diagnosticPrincipal,
-        examens: examensFinals,
+        examens: type === "vpa" ? [] : examensFinals,
         notes: notes || null,
+        numero_vpa: type === "vpa" ? (numeroVpa.trim() || null) : null,
+        date_vpa: type === "vpa" ? (dateVpa || null) : null,
+        decision_vpa: type === "vpa" ? decisionVpa : null,
         created_by: u.user?.id,
       });
       if (error) throw error;
-      toast.success("Prescription enregistrée");
+      toast.success(type === "vpa" ? "VPA enregistrée" : "Prescription enregistrée");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Erreur");
     } finally { setSaving(false); }
@@ -99,7 +116,7 @@ export function PrescriptionDialog({
 
   const telecharger = async () => {
     const doc = await buildPdf();
-    doc.save(`prescription_${type}_${date}.pdf`);
+    doc.save(`${type}_${type === "vpa" ? dateVpa : date}.pdf`);
   };
 
   const imprimer = async () => {
@@ -109,54 +126,86 @@ export function PrescriptionDialog({
     window.open(url, "_blank");
   };
 
+  const tabs: { v: Tab; label: string }[] = [
+    { v: "laboratoire", label: "Laboratoire" },
+    { v: "imagerie", label: "Imagerie" },
+    { v: "vpa", label: "VPA" },
+  ];
+
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Prescrire des examens — {patientLabel}</DialogTitle>
+          <DialogTitle>
+            {type === "vpa" ? `Visite pré-anesthésique — ${patientLabel}` : `Prescrire des examens — ${patientLabel}`}
+          </DialogTitle>
         </DialogHeader>
 
         <div className="space-y-4">
           <div className="flex items-center gap-2 border-b">
-            {(["laboratoire", "imagerie"] as const).map((t) => (
-              <button key={t} onClick={() => { setType(t); reset(); }} className={`border-b-2 px-3 py-2 text-sm font-medium capitalize ${type === t ? "border-primary text-primary" : "border-transparent text-muted-foreground"}`}>{t}</button>
+            {tabs.map((t) => (
+              <button key={t.v} onClick={() => { setType(t.v); reset(); }} className={`border-b-2 px-3 py-2 text-sm font-medium ${type === t.v ? "border-primary text-primary" : "border-transparent text-muted-foreground"}`}>{t.label}</button>
             ))}
-            <div className="ml-auto">
-              <label className="flex items-center gap-2 text-xs">
-                Date : <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="rounded-md border bg-background px-2 py-1 text-sm" />
-              </label>
-            </div>
+            {type !== "vpa" && (
+              <div className="ml-auto">
+                <label className="flex items-center gap-2 text-xs">
+                  Date : <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="rounded-md border bg-background px-2 py-1 text-sm" />
+                </label>
+              </div>
+            )}
           </div>
 
-          {diagnosticPrincipal && (
+          {diagnosticPrincipal && type !== "vpa" && (
             <div className="rounded-md bg-secondary/40 px-3 py-2 text-sm"><b>Diagnostic principal :</b> {diagnosticPrincipal}</div>
           )}
 
-          <div className="grid max-h-64 grid-cols-2 gap-2 overflow-y-auto rounded-md border p-3">
-            {list.map((e) => (
-              <label key={e.id} className="flex items-center gap-2 text-sm">
-                <input type="checkbox" checked={selected.has(e.id)} onChange={() => toggle(e.id)} />
-                {e.nom}
+          {type === "vpa" ? (
+            <div className="grid gap-3 sm:grid-cols-3">
+              <label className="block sm:col-span-1">
+                <span className="mb-1 block text-xs font-medium">N° VPA</span>
+                <input value={numeroVpa} onChange={(e) => setNumeroVpa(e.target.value)} placeholder="ex : VPA-2026-001" className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
               </label>
-            ))}
-            {list.length === 0 && <div className="col-span-2 text-center text-sm text-muted-foreground">Catalogue vide.</div>}
-          </div>
-
-          {extras.length > 0 && (
-            <div className="flex flex-wrap gap-1">
-              {extras.map((x) => (
-                <span key={x} className="rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary">+ {x}</span>
-              ))}
+              <label className="block">
+                <span className="mb-1 block text-xs font-medium">Date VPA</span>
+                <input type="date" value={dateVpa} onChange={(e) => setDateVpa(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+              </label>
+              <label className="block">
+                <span className="mb-1 block text-xs font-medium">Décision</span>
+                <select value={decisionVpa} onChange={(e) => setDecisionVpa(e.target.value as "apte" | "non_apte")} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
+                  <option value="apte">Apte</option>
+                  <option value="non_apte">Non apte</option>
+                </select>
+              </label>
             </div>
+          ) : (
+            <>
+              <div className="grid max-h-64 grid-cols-2 gap-2 overflow-y-auto rounded-md border p-3">
+                {list.map((e) => (
+                  <label key={e.id} className="flex items-center gap-2 text-sm">
+                    <input type="checkbox" checked={selected.has(e.id)} onChange={() => toggle(e.id)} />
+                    {e.nom}
+                  </label>
+                ))}
+                {list.length === 0 && <div className="col-span-2 text-center text-sm text-muted-foreground">Catalogue vide.</div>}
+              </div>
+
+              {extras.length > 0 && (
+                <div className="flex flex-wrap gap-1">
+                  {extras.map((x) => (
+                    <span key={x} className="rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary">+ {x}</span>
+                  ))}
+                </div>
+              )}
+
+              <div className="flex gap-2">
+                <input value={custom} onChange={(e) => setCustom(e.target.value)} placeholder="Ajouter un examen non listé…" className="flex-1 rounded-md border bg-background px-3 py-2 text-sm" />
+                <button onClick={ajouterCustom} className="inline-flex items-center gap-1 rounded-md border bg-card px-3 py-2 text-sm hover:bg-accent"><Plus className="h-4 w-4" />Ajouter</button>
+              </div>
+            </>
           )}
 
-          <div className="flex gap-2">
-            <input value={custom} onChange={(e) => setCustom(e.target.value)} placeholder="Ajouter un examen non listé…" className="flex-1 rounded-md border bg-background px-3 py-2 text-sm" />
-            <button onClick={ajouterCustom} className="inline-flex items-center gap-1 rounded-md border bg-card px-3 py-2 text-sm hover:bg-accent"><Plus className="h-4 w-4" />Ajouter</button>
-          </div>
-
           <label className="block">
-            <span className="mb-1 block text-xs font-medium">Renseignements cliniques / Notes</span>
+            <span className="mb-1 block text-xs font-medium">{type === "vpa" ? "Observations / Conclusion" : "Renseignements cliniques / Notes"}</span>
             <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
           </label>
         </div>
