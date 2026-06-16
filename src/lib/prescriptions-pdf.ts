@@ -44,9 +44,10 @@ export async function generatePrescriptionPdf(input: PrescriptionPdfInput) {
   doc.setFontSize(11); doc.setFont("helvetica", "bold");
   doc.text("CHIRPED — Service de Chirurgie Pédiatrique", 14, 14);
   doc.setFontSize(14);
-  const titre = input.type === "laboratoire"
-    ? "BULLETIN DE PRESCRIPTION — EXAMENS DE LABORATOIRE"
-    : "BULLETIN DE PRESCRIPTION — IMAGERIE MÉDICALE";
+  const titre =
+    input.type === "laboratoire" ? "BULLETIN DE PRESCRIPTION — EXAMENS DE LABORATOIRE"
+    : input.type === "imagerie" ? "BULLETIN DE PRESCRIPTION — IMAGERIE MÉDICALE"
+    : "VISITE PRÉ-ANESTHÉSIQUE (VPA)";
   doc.text(titre, W / 2, 24, { align: "center" });
   doc.setLineWidth(0.3); doc.line(14, 28, W - 14, 28);
 
@@ -69,25 +70,45 @@ export async function generatePrescriptionPdf(input: PrescriptionPdfInput) {
   if (p?.adresse) { doc.text(`Adresse : ${p.adresse}`, 14, y); y += 5; }
 
   y += 2;
-  doc.setFont("helvetica", "bold"); doc.text("Diagnostic principal :", 14, y);
-  doc.setFont("helvetica", "normal"); doc.text(input.diagnosticPrincipal || "—", 60, y);
-  y += 6;
+  if (input.type !== "vpa") {
+    doc.setFont("helvetica", "bold"); doc.text("Diagnostic principal :", 14, y);
+    doc.setFont("helvetica", "normal"); doc.text(input.diagnosticPrincipal || "—", 60, y);
+    y += 6;
+  }
 
-  // Tableau examens
-  autoTable(doc, {
-    startY: y,
-    head: [["#", input.type === "laboratoire" ? "Examen demandé" : "Examen d'imagerie demandé"]],
-    body: input.examens.length ? input.examens.map((e, i) => [String(i + 1), e]) : [["—", "Aucun examen sélectionné"]],
-    styles: { fontSize: 10, cellPadding: 3 },
-    headStyles: { fillColor: [30, 64, 175] },
-    columnStyles: { 0: { cellWidth: 12, halign: "center" } },
-  });
+  let afterY: number;
+  if (input.type === "vpa") {
+    autoTable(doc, {
+      startY: y,
+      head: [["Champ", "Valeur"]],
+      body: [
+        ["N° VPA", input.vpa?.numero || "—"],
+        ["Date VPA", input.vpa?.date ? fmt(input.vpa.date) : "—"],
+        ["Décision", input.vpa?.decision === "non_apte" ? "NON APTE" : input.vpa?.decision === "apte" ? "APTE" : "—"],
+        ["Diagnostic principal", input.diagnosticPrincipal || "—"],
+      ],
+      styles: { fontSize: 11, cellPadding: 4 },
+      headStyles: { fillColor: [30, 64, 175] },
+      columnStyles: { 0: { cellWidth: 50, fontStyle: "bold" } },
+    });
+    // @ts-expect-error jspdf-autotable adds lastAutoTable
+    afterY = (doc.lastAutoTable?.finalY ?? y) + 8;
+  } else {
+    autoTable(doc, {
+      startY: y,
+      head: [["#", input.type === "laboratoire" ? "Examen demandé" : "Examen d'imagerie demandé"]],
+      body: input.examens.length ? input.examens.map((e, i) => [String(i + 1), e]) : [["—", "Aucun examen sélectionné"]],
+      styles: { fontSize: 10, cellPadding: 3 },
+      headStyles: { fillColor: [30, 64, 175] },
+      columnStyles: { 0: { cellWidth: 12, halign: "center" } },
+    });
+    // @ts-expect-error jspdf-autotable adds lastAutoTable
+    afterY = (doc.lastAutoTable?.finalY ?? y) + 8;
+  }
 
-  // Notes
-  // @ts-expect-error jspdf-autotable adds lastAutoTable
-  const afterY = (doc.lastAutoTable?.finalY ?? y) + 8;
   if (input.notes) {
-    doc.setFont("helvetica", "bold"); doc.text("Renseignements cliniques / Notes :", 14, afterY);
+    doc.setFont("helvetica", "bold");
+    doc.text(input.type === "vpa" ? "Observations / Conclusion :" : "Renseignements cliniques / Notes :", 14, afterY);
     doc.setFont("helvetica", "normal");
     const lines = doc.splitTextToSize(input.notes, W - 28);
     doc.text(lines, 14, afterY + 5);
