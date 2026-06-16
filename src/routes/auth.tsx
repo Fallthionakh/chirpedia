@@ -11,18 +11,12 @@ export const Route = createFileRoute("/auth")({
 
 function AuthPage() {
   const navigate = useNavigate();
-  const [mode, setMode] = useState<"login" | "signup">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [prenom, setPrenom] = useState("");
-  const [nom, setNom] = useState("");
   const [loading, setLoading] = useState(false);
   const [showPwd, setShowPwd] = useState(false);
 
   useEffect(() => {
-    // Only auto-redirect once on mount if a session already exists.
-    // Do NOT subscribe to onAuthStateChange here — it can create a loop
-    // with the _authenticated guard when the network is flaky.
     let cancelled = false;
     supabase.auth.getSession().then(({ data }) => {
       if (!cancelled && data.session) navigate({ to: "/dashboard", replace: true });
@@ -34,24 +28,10 @@ function AuthPage() {
     e.preventDefault();
     setLoading(true);
     try {
-      if (mode === "login") {
-        const { error } = await supabase.auth.signInWithPassword({ email, password });
-        if (error) throw error;
-        toast.success("Connexion réussie");
-        navigate({ to: "/dashboard", replace: true });
-      } else {
-        const { error } = await supabase.auth.signUp({
-          email,
-          password,
-          options: {
-            emailRedirectTo: window.location.origin,
-            data: { prenom, nom },
-          },
-        });
-        if (error) throw error;
-        toast.success("Compte créé. Vous êtes connecté.");
-        navigate({ to: "/dashboard", replace: true });
-      }
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) throw error;
+      toast.success("Connexion réussie");
+      navigate({ to: "/dashboard", replace: true });
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : "Une erreur est survenue";
       toast.error(message);
@@ -73,17 +53,11 @@ function AuthPage() {
           </div>
         </Link>
         <div className="rounded-xl border bg-card p-6 shadow-sm">
-          <h1 className="text-xl font-semibold">{mode === "login" ? "Connexion" : "Créer un compte"}</h1>
+          <h1 className="text-xl font-semibold">Connexion</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            {mode === "login" ? "Accédez à votre espace soignant." : "Le premier compte créé devient administrateur."}
+            Accédez à votre espace soignant. Les comptes sont créés par un administrateur.
           </p>
           <form onSubmit={onSubmit} className="mt-6 space-y-4">
-            {mode === "signup" && (
-              <div className="grid grid-cols-2 gap-3">
-                <Field label="Prénom" value={prenom} onChange={setPrenom} required />
-                <Field label="Nom" value={nom} onChange={setNom} required />
-              </div>
-            )}
             <Field label="Email" type="email" value={email} onChange={setEmail} required />
             <label className="block">
               <span className="mb-1.5 block text-sm font-medium text-foreground">Mot de passe</span>
@@ -111,18 +85,12 @@ function AuthPage() {
               disabled={loading}
               className="w-full rounded-md bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground transition hover:bg-primary/90 disabled:opacity-60"
             >
-              {loading ? "Chargement…" : mode === "login" ? "Se connecter" : "Créer le compte"}
+              {loading ? "Chargement…" : "Se connecter"}
             </button>
           </form>
-          <div className="mt-5 text-center text-sm">
-            <button
-              type="button"
-              onClick={() => setMode(mode === "login" ? "signup" : "login")}
-              className="text-primary hover:underline"
-            >
-              {mode === "login" ? "Pas de compte ? Créer un compte" : "Déjà un compte ? Se connecter"}
-            </button>
-          </div>
+          <p className="mt-5 text-center text-xs text-muted-foreground">
+            Besoin d'un compte ? Contactez un administrateur du service.
+          </p>
         </div>
       </div>
     </div>
