@@ -1,8 +1,8 @@
-import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
+import { createFileRoute, Link, useRouter, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDate } from "@/lib/medical";
-import { ArrowLeft, FileText, Printer, Download, Trash2 } from "lucide-react";
+import { ArrowLeft, FileText, Printer, Download, Trash2, Pencil, CheckCircle2, Clock, Calendar, User, Stethoscope, ClipboardList, Activity, Lock } from "lucide-react";
 import { toast } from "sonner";
 import { PrescriptionDialog } from "@/components/PrescriptionDialog";
 import { downloadPrescriptionRecord, printPrescriptionRecord } from "@/lib/prescriptions-pdf";
@@ -25,12 +25,14 @@ type Consult = {
   examen_clinique: string | null;
   conduite_a_tenir: string | null;
   diagnostic_principal: string | null;
+  statut: string;
   patient_id: string;
   patient: Patient | null;
 };
 type Prescription = {
-  id: string; date_prescription: string; type: "laboratoire" | "imagerie";
+  id: string; date_prescription: string; type: string;
   examens: string[]; notes: string | null;
+  numero_vpa: string | null; date_vpa: string | null; decision_vpa: string | null;
 };
 
 function diffJours(a?: string | null, b?: string | null) {
@@ -42,6 +44,7 @@ function diffJours(a?: string | null, b?: string | null) {
 function Page() {
   const { id } = Route.useParams();
   const router = useRouter();
+  const navigate = useNavigate();
   const [c, setC] = useState<Consult | null>(null);
   const [diag, setDiag] = useState<{ type: string; nom: string }[]>([]);
   const [presc, setPresc] = useState<Prescription[]>([]);
@@ -52,7 +55,7 @@ function Page() {
     setLoading(true);
     const { data: cons } = await supabase
       .from("consultations")
-      .select("id,date_consultation,date_survenue,date_premier_soin,motif,plaintes,examen_clinique,conduite_a_tenir,diagnostic_principal,patient_id,patient:patients!inner(id,prenom,nom,numero_dossier)")
+      .select("id,date_consultation,date_survenue,date_premier_soin,motif,plaintes,examen_clinique,conduite_a_tenir,diagnostic_principal,statut,patient_id,patient:patients!inner(id,prenom,nom,numero_dossier)")
       .eq("id", id).maybeSingle();
     setC(cons as unknown as Consult);
     if (cons) {
@@ -63,7 +66,7 @@ function Page() {
       setDiag((d ?? []).map((x: { type: string; pathologie: { nom: string } | null }) => ({ type: x.type, nom: x.pathologie?.nom ?? "" })));
       const { data: p } = await supabase
         .from("prescriptions")
-        .select("id,date_prescription,type,examens,notes")
+        .select("id,date_prescription,type,examens,notes,numero_vpa,date_vpa,decision_vpa")
         .eq("consultation_id", id)
         .order("date_prescription", { ascending: false });
       setPresc((p ?? []) as Prescription[]);
@@ -83,76 +86,141 @@ function Page() {
     toast.success("Supprimée"); load();
   };
 
+  const toggleStatut = async () => {
+    if (!c) return;
+    const next = c.statut === "termine" ? "en_cours" : "termine";
+    const { error } = await supabase.from("consultations").update({ statut: next }).eq("id", id);
+    if (error) return toast.error(error.message);
+    toast.success(next === "termine" ? "Consultation marquée terminée" : "Consultation rouverte");
+    load();
+  };
+
+  const supprimerConsultation = async () => {
+    if (!confirm("Supprimer définitivement cette consultation ?")) return;
+    const { error } = await supabase.from("consultations").delete().eq("id", id);
+    if (error) return toast.error(error.message);
+    toast.success("Consultation supprimée");
+    navigate({ to: "/consultations" });
+  };
+
+  const imprimerFiche = () => window.print();
+
   if (loading) return <div className="p-6 text-sm text-muted-foreground">Chargement…</div>;
   if (!c) return <div className="p-6 text-sm">Consultation introuvable.</div>;
 
   const principal = diag.filter((d) => d.type === "principal").map((d) => d.nom).join(", ") || c.diagnostic_principal;
   const secondaires = diag.filter((d) => d.type === "secondaire").map((d) => d.nom).join(", ");
+  const isTermine = c.statut === "termine";
 
   return (
-    <div className="mx-auto max-w-4xl space-y-5">
-      <div className="flex items-center gap-3">
-        <Link to="/consultations" className="inline-flex h-9 w-9 items-center justify-center rounded-md border bg-card hover:bg-accent"><ArrowLeft className="h-4 w-4" /></Link>
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Consultation du {formatDate(c.date_consultation)}</h1>
-          {c.patient && (
-            <p className="text-sm text-muted-foreground">
-              Patient : <Link to="/patients/$id" params={{ id: c.patient.id }} className="text-primary hover:underline">{c.patient.prenom} {c.patient.nom}</Link>
-              <span className="ml-2 font-mono text-xs">{c.patient.numero_dossier}</span>
-            </p>
-          )}
+    <div className="mx-auto max-w-4xl space-y-5 print:max-w-none">
+      {/* En-tête */}
+      <div className="flex flex-wrap items-start justify-between gap-3 print:hidden">
+        <div className="flex items-start gap-3">
+          <Link to="/consultations" className="inline-flex h-9 w-9 items-center justify-center rounded-md border bg-card hover:bg-accent"><ArrowLeft className="h-4 w-4" /></Link>
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-2xl font-semibold tracking-tight">Consultation</h1>
+              {isTermine ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-400"><CheckCircle2 className="h-3 w-3" />Terminée</span>
+              ) : (
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2.5 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-400"><Clock className="h-3 w-3" />En cours</span>
+              )}
+            </div>
+            {c.patient && (
+              <p className="mt-1 text-sm text-muted-foreground">
+                <User className="mr-1 inline h-3.5 w-3.5" />
+                <Link to="/patients/$id" params={{ id: c.patient.id }} className="text-primary hover:underline">{c.patient.prenom} {c.patient.nom}</Link>
+                <span className="ml-2 font-mono text-xs">{c.patient.numero_dossier}</span>
+              </p>
+            )}
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button onClick={toggleStatut} className="inline-flex items-center gap-1.5 rounded-md border bg-card px-3 py-2 text-sm hover:bg-accent">
+            {isTermine ? <><Clock className="h-4 w-4" />Rouvrir</> : <><CheckCircle2 className="h-4 w-4" />Terminer</>}
+          </button>
+          <Link to="/consultations/nouveau" search={{ patient_id: c.patient_id }} className="inline-flex items-center gap-1.5 rounded-md border bg-card px-3 py-2 text-sm hover:bg-accent"><Pencil className="h-4 w-4" />Modifier</Link>
+          <button onClick={imprimerFiche} className="inline-flex items-center gap-1.5 rounded-md border bg-card px-3 py-2 text-sm hover:bg-accent"><Printer className="h-4 w-4" />Imprimer</button>
+          <button onClick={supprimerConsultation} className="inline-flex items-center gap-1.5 rounded-md border border-destructive/30 px-3 py-2 text-sm text-destructive hover:bg-destructive/10"><Trash2 className="h-4 w-4" />Supprimer</button>
         </div>
       </div>
 
-      <section className="rounded-lg border bg-card p-5 shadow-sm">
-        <h2 className="mb-3 text-sm font-semibold uppercase text-muted-foreground">Dates & délais</h2>
-        <div className="grid gap-3 sm:grid-cols-3">
-          <Field label="Date de consultation">{formatDate(c.date_consultation)}</Field>
-          <Field label="Date de survenue">{c.date_survenue ? formatDate(c.date_survenue) : "—"}</Field>
-          <Field label="Date du premier soin">{c.date_premier_soin ? formatDate(c.date_premier_soin) : "—"}</Field>
+      {/* Hero card */}
+      <section className="overflow-hidden rounded-xl border bg-gradient-to-br from-primary/5 via-card to-card shadow-sm">
+        <div className="grid gap-4 p-6 sm:grid-cols-4">
+          <HeroStat icon={<Calendar className="h-4 w-4" />} label="Consultation" value={formatDate(c.date_consultation)} />
+          <HeroStat icon={<Activity className="h-4 w-4" />} label="Survenue" value={c.date_survenue ? formatDate(c.date_survenue) : "—"} />
+          <HeroStat icon={<Activity className="h-4 w-4" />} label="Premier soin" value={c.date_premier_soin ? formatDate(c.date_premier_soin) : "—"} />
+          <HeroStat
+            icon={<Stethoscope className="h-4 w-4" />}
+            label="Diagnostic principal"
+            value={principal || "—"}
+            accent
+          />
         </div>
-        <div className="mt-3 grid gap-3 rounded-md bg-secondary/40 p-3 text-sm sm:grid-cols-2">
-          <div><b>Délai de consultation :</b> {delaiConsult == null ? "—" : `${delaiConsult} jour${Math.abs(delaiConsult) > 1 ? "s" : ""}`}</div>
-          <div><b>Délai de prise en charge :</b> {delaiPEC == null ? "—" : `${delaiPEC} jour${Math.abs(delaiPEC) > 1 ? "s" : ""}`}</div>
+        <div className="grid gap-2 border-t bg-secondary/30 p-4 text-sm sm:grid-cols-2">
+          <div><span className="font-medium">Délai de consultation :</span> {delaiConsult == null ? "—" : `${delaiConsult} jour${Math.abs(delaiConsult) > 1 ? "s" : ""}`}</div>
+          <div><span className="font-medium">Délai de prise en charge :</span> {delaiPEC == null ? "—" : `${delaiPEC} jour${Math.abs(delaiPEC) > 1 ? "s" : ""}`}</div>
         </div>
       </section>
 
-      <section className="rounded-lg border bg-card p-5 shadow-sm">
-        <h2 className="mb-3 text-sm font-semibold uppercase text-muted-foreground">Clinique</h2>
-        <div className="grid gap-3 sm:grid-cols-2">
+      {/* Clinique */}
+      <section className="rounded-xl border bg-card p-6 shadow-sm">
+        <div className="mb-4 flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+          <ClipboardList className="h-4 w-4" />Clinique
+        </div>
+        <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
           <Field label="Motif">{c.motif || "—"}</Field>
-          <Field label="Diagnostic principal">{principal || "—"}</Field>
-          <Field label="Diagnostics secondaires" className="sm:col-span-2">{secondaires || "—"}</Field>
+          <Field label="Diagnostics secondaires">{secondaires || "—"}</Field>
           <Field label="Plaintes" className="sm:col-span-2">{c.plaintes || "—"}</Field>
           <Field label="Examen clinique" className="sm:col-span-2">{c.examen_clinique || "—"}</Field>
           <Field label="Conduite à tenir" className="sm:col-span-2">{c.conduite_a_tenir || "—"}</Field>
         </div>
       </section>
 
-      <section className="rounded-lg border bg-card p-5 shadow-sm">
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-sm font-semibold uppercase text-muted-foreground">Prescriptions</h2>
-          <button onClick={() => setOpen(true)} className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-1.5 text-sm text-primary-foreground hover:bg-primary/90"><FileText className="h-4 w-4" />Prescrire des examens</button>
+      {/* Prescriptions */}
+      <section className="rounded-xl border bg-card p-6 shadow-sm">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+            <FileText className="h-4 w-4" />Prescriptions & VPA
+          </div>
+          <button
+            onClick={() => setOpen(true)}
+            disabled={isTermine}
+            title={isTermine ? "Consultation terminée — prescription verrouillée" : undefined}
+            className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-1.5 text-sm text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {isTermine ? <Lock className="h-4 w-4" /> : <FileText className="h-4 w-4" />}
+            Prescrire des examens
+          </button>
         </div>
         {presc.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Aucune prescription.</p>
+          <p className="rounded-md border border-dashed bg-secondary/30 p-6 text-center text-sm text-muted-foreground">Aucune prescription.</p>
         ) : (
           <div className="overflow-hidden rounded-md border">
             <table className="w-full text-sm">
               <thead className="bg-secondary/60 text-left text-xs uppercase text-muted-foreground">
-                <tr><th className="px-3 py-2">Date</th><th className="px-3 py-2">Type</th><th className="px-3 py-2">Examens</th><th className="px-3 py-2 text-right">Actions</th></tr>
+                <tr><th className="px-3 py-2">Date</th><th className="px-3 py-2">Type</th><th className="px-3 py-2">Contenu</th><th className="px-3 py-2 text-right">Actions</th></tr>
               </thead>
               <tbody className="divide-y">
                 {presc.map((p) => (
                   <tr key={p.id}>
                     <td className="px-3 py-2 whitespace-nowrap">{formatDate(p.date_prescription)}</td>
-                    <td className="px-3 py-2 capitalize">{p.type}</td>
-                    <td className="px-3 py-2 text-muted-foreground">{p.examens.slice(0, 4).join(", ")}{p.examens.length > 4 ? `, +${p.examens.length - 4}` : ""}</td>
+                    <td className="px-3 py-2">
+                      {p.type === "vpa" ? <span className="inline-flex rounded-full bg-blue-500/10 px-2 py-0.5 text-xs font-medium text-blue-700 dark:text-blue-400">VPA</span>
+                        : <span className="capitalize">{p.type}</span>}
+                    </td>
+                    <td className="px-3 py-2 text-muted-foreground">
+                      {p.type === "vpa"
+                        ? `N° ${p.numero_vpa ?? "—"} · ${p.decision_vpa === "non_apte" ? "NON APTE" : p.decision_vpa === "apte" ? "APTE" : "—"}`
+                        : `${p.examens.slice(0, 4).join(", ")}${p.examens.length > 4 ? `, +${p.examens.length - 4}` : ""}`}
+                    </td>
                     <td className="px-3 py-2">
                       <div className="flex justify-end gap-1">
                         <button onClick={() => printPrescriptionRecord(p.id)} title="Imprimer" className="inline-flex h-8 w-8 items-center justify-center rounded border hover:bg-accent"><Printer className="h-4 w-4" /></button>
                         <button onClick={() => downloadPrescriptionRecord(p.id)} title="Télécharger" className="inline-flex h-8 w-8 items-center justify-center rounded border hover:bg-accent"><Download className="h-4 w-4" /></button>
-                        <button onClick={() => supprimerPrescription(p.id)} title="Supprimer" className="inline-flex h-8 w-8 items-center justify-center rounded border hover:bg-destructive/10 hover:text-destructive"><Trash2 className="h-4 w-4" /></button>
+                        <button onClick={() => supprimerPrescription(p.id)} disabled={isTermine} title={isTermine ? "Verrouillée" : "Supprimer"} className="inline-flex h-8 w-8 items-center justify-center rounded border hover:bg-destructive/10 hover:text-destructive disabled:opacity-40"><Trash2 className="h-4 w-4" /></button>
                       </div>
                     </td>
                   </tr>
@@ -177,11 +245,20 @@ function Page() {
   );
 }
 
+function HeroStat({ icon, label, value, accent }: { icon: React.ReactNode; label: string; value: string; accent?: boolean }) {
+  return (
+    <div className={`rounded-lg border bg-card/60 p-3 ${accent ? "ring-1 ring-primary/30" : ""}`}>
+      <div className="flex items-center gap-1.5 text-xs uppercase tracking-wide text-muted-foreground">{icon}{label}</div>
+      <div className={`mt-1 text-sm font-semibold ${accent ? "text-primary" : ""}`}>{value}</div>
+    </div>
+  );
+}
+
 function Field({ label, children, className }: { label: string; children: React.ReactNode; className?: string }) {
   return (
     <div className={className}>
-      <div className="text-xs font-medium text-muted-foreground">{label}</div>
-      <div className="mt-0.5 text-sm">{children}</div>
+      <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</div>
+      <div className="mt-1 whitespace-pre-wrap text-sm leading-relaxed">{children}</div>
     </div>
   );
 }

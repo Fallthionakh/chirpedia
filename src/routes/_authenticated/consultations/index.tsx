@@ -9,20 +9,30 @@ export const Route = createFileRoute("/_authenticated/consultations/")({
   component: ConsultationsList,
 });
 
-type Row = { id: string; date_consultation: string; motif: string | null; diagnostic_principal: string | null; patient: { id: string; prenom: string; nom: string; numero_dossier: string; ancien_numero_dossier: string | null; telephone_parent: string | null } | null };
+type Row = {
+  id: string;
+  date_consultation: string;
+  motif: string | null;
+  diagnostic_principal: string | null;
+  statut: string;
+  patient: { id: string; prenom: string; nom: string; numero_dossier: string; ancien_numero_dossier: string | null; telephone_parent: string | null } | null;
+};
 
 function ConsultationsList() {
   const [items, setItems] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState("");
+  const [filtreStatut, setFiltreStatut] = useState<"tous" | "en_cours" | "termine">("tous");
 
   useEffect(() => {
     setLoading(true);
     const t = setTimeout(async () => {
-      const { data } = await supabase.from("consultations")
-        .select("id,date_consultation,motif,diagnostic_principal,patient:patients!inner(id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent)")
+      let req = supabase.from("consultations")
+        .select("id,date_consultation,motif,diagnostic_principal,statut,patient:patients!inner(id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent)")
         .order("date_consultation", { ascending: false })
         .limit(300);
+      if (filtreStatut !== "tous") req = req.eq("statut", filtreStatut);
+      const { data } = await req;
       let list = (data ?? []) as unknown as Row[];
       const term = q.trim().toLowerCase();
       if (term) {
@@ -37,7 +47,7 @@ function ConsultationsList() {
       setLoading(false);
     }, 200);
     return () => clearTimeout(t);
-  }, [q]);
+  }, [q, filtreStatut]);
 
   return (
     <div className="space-y-5">
@@ -49,23 +59,33 @@ function ConsultationsList() {
         <Link to="/consultations/nouveau" className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Plus className="h-4 w-4" />Nouvelle consultation</Link>
       </div>
 
-      <div className="relative">
-        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher patient (nom, prénom, n° dossier, téléphone)…" className="w-full rounded-md border bg-card py-2.5 pl-9 pr-3 text-sm" />
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="relative flex-1 min-w-[260px]">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher patient (nom, prénom, n° dossier, téléphone)…" className="w-full rounded-md border bg-card py-2.5 pl-9 pr-3 text-sm" />
+        </div>
+        <div className="flex items-center gap-1 rounded-md border bg-card p-1 text-xs">
+          {([["tous", "Tous"], ["en_cours", "En cours"], ["termine", "Terminées"]] as const).map(([v, l]) => (
+            <button key={v} onClick={() => setFiltreStatut(v)} className={`rounded px-3 py-1.5 font-medium transition ${filtreStatut === v ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent"}`}>{l}</button>
+          ))}
+        </div>
       </div>
 
       <div className="overflow-hidden rounded-lg border bg-card shadow-sm">
         <table className="w-full text-sm">
           <thead className="bg-secondary/60 text-left text-xs uppercase text-muted-foreground">
-            <tr><th className="px-4 py-3">Date</th><th className="px-4 py-3">Patient</th><th className="px-4 py-3">Motif</th><th className="px-4 py-3">Diagnostic principal</th></tr>
+            <tr><th className="px-4 py-3">Date</th><th className="px-4 py-3">Statut</th><th className="px-4 py-3">Patient</th><th className="px-4 py-3">Motif</th><th className="px-4 py-3">Diagnostic principal</th></tr>
           </thead>
           <tbody className="divide-y">
-            {loading && <tr><td colSpan={4} className="p-8 text-center text-muted-foreground">Chargement…</td></tr>}
-            {!loading && items.length === 0 && <tr><td colSpan={4} className="p-10 text-center text-muted-foreground"><Stethoscope className="mx-auto mb-2 h-6 w-6" />Aucune consultation.</td></tr>}
+            {loading && <tr><td colSpan={5} className="p-8 text-center text-muted-foreground">Chargement…</td></tr>}
+            {!loading && items.length === 0 && <tr><td colSpan={5} className="p-10 text-center text-muted-foreground"><Stethoscope className="mx-auto mb-2 h-6 w-6" />Aucune consultation.</td></tr>}
             {items.map((c) => (
               <tr key={c.id} className="hover:bg-accent/40">
                 <td className="px-4 py-3 whitespace-nowrap">
                   <Link to="/consultations/$id" params={{ id: c.id }} className="font-medium text-primary hover:underline">{formatDate(c.date_consultation)}</Link>
+                </td>
+                <td className="px-4 py-3 whitespace-nowrap">
+                  <StatutBadge statut={c.statut} />
                 </td>
                 <td className="px-4 py-3">
                   {c.patient ? (
@@ -84,4 +104,9 @@ function ConsultationsList() {
       </div>
     </div>
   );
+}
+
+function StatutBadge({ statut }: { statut: string }) {
+  if (statut === "termine") return <span className="inline-flex items-center rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">Terminée</span>;
+  return <span className="inline-flex items-center rounded-full bg-amber-500/10 px-2.5 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-400">En cours</span>;
 }

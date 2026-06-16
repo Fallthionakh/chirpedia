@@ -126,6 +126,7 @@ export type Database = {
           motif: string | null
           patient_id: string
           plaintes: string | null
+          statut: string
           updated_at: string
         }
         Insert: {
@@ -143,6 +144,7 @@ export type Database = {
           motif?: string | null
           patient_id: string
           plaintes?: string | null
+          statut?: string
           updated_at?: string
         }
         Update: {
@@ -160,6 +162,7 @@ export type Database = {
           motif?: string | null
           patient_id?: string
           plaintes?: string | null
+          statut?: string
           updated_at?: string
         }
         Relationships: [
@@ -608,11 +611,14 @@ export type Database = {
           created_at: string
           created_by: string | null
           date_prescription: string
+          date_vpa: string | null
+          decision_vpa: string | null
           diagnostic_principal: string | null
           examens: string[]
           hospitalisation_id: string | null
           id: string
           notes: string | null
+          numero_vpa: string | null
           patient_id: string
           type: string
           updated_at: string
@@ -622,11 +628,14 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           date_prescription?: string
+          date_vpa?: string | null
+          decision_vpa?: string | null
           diagnostic_principal?: string | null
           examens?: string[]
           hospitalisation_id?: string | null
           id?: string
           notes?: string | null
+          numero_vpa?: string | null
           patient_id: string
           type: string
           updated_at?: string
@@ -636,11 +645,14 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           date_prescription?: string
+          date_vpa?: string | null
+          decision_vpa?: string | null
           diagnostic_principal?: string | null
           examens?: string[]
           hospitalisation_id?: string | null
           id?: string
           notes?: string | null
+          numero_vpa?: string | null
           patient_id?: string
           type?: string
           updated_at?: string

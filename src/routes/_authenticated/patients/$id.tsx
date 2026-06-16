@@ -207,15 +207,18 @@ function InfosTab({ patient, structureLabel, onDevenirSaved }: { patient: Patien
 }
 
 // ============ CONSULTATIONS ============
-type Consult = { id: string; date_consultation: string; motif: string | null; plaintes: string | null; examen_clinique: string | null; diagnostic_principal: string | null; conduite_a_tenir: string | null };
+type Consult = { id: string; date_consultation: string; motif: string | null; plaintes: string | null; examen_clinique: string | null; diagnostic_principal: string | null; conduite_a_tenir: string | null; statut: string };
 
-function ConsultationsTab({ patientId, onChange }: { patientId: string; onChange: () => void }) {
+function ConsultationsTab({ patientId }: { patientId: string; onChange: () => void }) {
   const [items, setItems] = useState<Consult[]>([]);
-  const [adding, setAdding] = useState(false);
-  const [editing, setEditing] = useState<Consult | null>(null);
 
   const load = useCallback(async () => {
-    const { data } = await supabase.from("consultations").select("id,date_consultation,motif,plaintes,examen_clinique,diagnostic_principal,conduite_a_tenir").eq("patient_id", patientId).order("date_consultation", { ascending: false });
+    const { data } = await supabase
+      .from("consultations")
+      .select("id,date_consultation,motif,plaintes,examen_clinique,diagnostic_principal,conduite_a_tenir,statut")
+      .eq("patient_id", patientId)
+      .eq("statut", "termine")
+      .order("date_consultation", { ascending: false });
     setItems((data ?? []) as Consult[]);
   }, [patientId]);
 
@@ -223,26 +226,31 @@ function ConsultationsTab({ patientId, onChange }: { patientId: string; onChange
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-end">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-xs text-muted-foreground">Seules les consultations terminées sont affichées ici.</p>
         <Link to="/consultations/nouveau" search={{ patient_id: patientId }} className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Plus className="h-4 w-4" />Nouvelle consultation</Link>
       </div>
-      {items.length === 0 && !adding && <div className="rounded-lg border bg-card p-8 text-center text-sm text-muted-foreground"><Stethoscope className="mx-auto mb-2 h-6 w-6" />Aucune consultation enregistrée.</div>}
+      {items.length === 0 && <div className="rounded-lg border bg-card p-8 text-center text-sm text-muted-foreground"><Stethoscope className="mx-auto mb-2 h-6 w-6" />Aucune consultation terminée.</div>}
       <div className="space-y-2">
         {items.map((c) => (
-          <button key={c.id} type="button" onClick={() => setEditing(c)} className="w-full rounded-lg border bg-card p-4 text-left shadow-sm transition hover:border-primary/50 hover:bg-accent/30">
+          <Link
+            key={c.id}
+            to="/consultations/$id"
+            params={{ id: c.id }}
+            className="block w-full rounded-lg border bg-card p-4 text-left shadow-sm transition hover:border-primary/50 hover:bg-accent/30"
+          >
             <div className="flex items-center justify-between">
               <div className="text-sm font-medium">{formatDate(c.date_consultation)}</div>
-              <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                <span>{c.diagnostic_principal ?? "Diagnostic non renseigné"}</span>
-                <Eye className="h-3.5 w-3.5" />
+              <div className="flex items-center gap-2 text-xs">
+                <span className="inline-flex items-center rounded-full bg-emerald-500/10 px-2 py-0.5 font-medium text-emerald-700 dark:text-emerald-400">Terminée</span>
+                <Eye className="h-3.5 w-3.5 text-muted-foreground" />
               </div>
             </div>
+            <div className="mt-1 text-sm text-muted-foreground">{c.diagnostic_principal ?? "Diagnostic non renseigné"}</div>
             {c.motif && <div className="mt-1 text-sm text-muted-foreground"><span className="font-medium text-foreground">Motif : </span>{c.motif}</div>}
-          </button>
+          </Link>
         ))}
       </div>
-
-      {editing && <ConsultationEditDialog consult={editing} onClose={(changed) => { setEditing(null); if (changed) { load(); onChange(); } }} />}
     </div>
   );
 }
@@ -720,34 +728,47 @@ function ExamensTab({ patientId, onChange }: { patientId: string; onChange: () =
 
 function ExamenForm({ patientId, onClose }: { patientId: string; onClose: () => void }) {
   const [f, setF] = useState({ date_examen: new Date().toISOString().slice(0, 10), type: "radiographie", titre: "", description: "" });
-  const [file, setFile] = useState<File | null>(null);
+  const [files, setFiles] = useState<File[]>([]);
   const [saving, setSaving] = useState(false);
 
   const save = async () => {
     if (!f.titre.trim()) return toast.error("Le titre est requis");
     setSaving(true);
     try {
-      let fichier_path: string | null = null, fichier_nom: string | null = null, fichier_mime: string | null = null;
-      if (file) {
-        const ext = file.name.split(".").pop() ?? "bin";
-        fichier_path = `${patientId}/${crypto.randomUUID()}.${ext}`;
-        fichier_nom = file.name;
-        fichier_mime = file.type || "application/octet-stream";
-        const { error: upErr } = await supabase.storage.from("examens").upload(fichier_path, file, { contentType: fichier_mime });
-        if (upErr) throw upErr;
-      }
       const { data: u } = await supabase.auth.getUser();
-      const { error } = await supabase.from("examens" as never).insert({
-        patient_id: patientId,
-        date_examen: f.date_examen,
-        type: f.type,
-        titre: f.titre,
-        description: f.description || null,
-        fichier_path, fichier_nom, fichier_mime,
-        created_by: u.user?.id,
-      } as never);
-      if (error) throw error;
-      toast.success("Examen ajouté");
+      if (files.length === 0) {
+        const { error } = await supabase.from("examens" as never).insert({
+          patient_id: patientId,
+          date_examen: f.date_examen,
+          type: f.type,
+          titre: f.titre,
+          description: f.description || null,
+          fichier_path: null, fichier_nom: null, fichier_mime: null,
+          created_by: u.user?.id,
+        } as never);
+        if (error) throw error;
+      } else {
+        for (let i = 0; i < files.length; i++) {
+          const file = files[i];
+          const ext = file.name.split(".").pop() ?? "bin";
+          const fichier_path = `${patientId}/${crypto.randomUUID()}.${ext}`;
+          const fichier_mime = file.type || "application/octet-stream";
+          const { error: upErr } = await supabase.storage.from("examens").upload(fichier_path, file, { contentType: fichier_mime });
+          if (upErr) throw upErr;
+          const titreRow = files.length > 1 ? `${f.titre} (${i + 1}/${files.length})` : f.titre;
+          const { error } = await supabase.from("examens" as never).insert({
+            patient_id: patientId,
+            date_examen: f.date_examen,
+            type: f.type,
+            titre: titreRow,
+            description: f.description || null,
+            fichier_path, fichier_nom: file.name, fichier_mime,
+            created_by: u.user?.id,
+          } as never);
+          if (error) throw error;
+        }
+      }
+      toast.success(files.length > 1 ? `${files.length} examens ajoutés` : "Examen ajouté");
       onClose();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Erreur");
@@ -770,12 +791,30 @@ function ExamenForm({ patientId, onClose }: { patientId: string; onClose: () => 
         <Input label="Titre *" value={f.titre} onChange={(v) => setF({ ...f, titre: v })} className="md:col-span-2" />
         <Textarea label="Description / résultat" value={f.description} onChange={(v) => setF({ ...f, description: v })} className="md:col-span-2" />
         <label className="block md:col-span-2">
-          <span className="mb-1.5 block text-sm font-medium">Fichier (image ou PDF)</span>
+          <span className="mb-1.5 block text-sm font-medium">Fichier(s) (image ou PDF) — sélection multiple</span>
           <div className="flex items-center gap-3 rounded-md border bg-background p-3">
             <Upload className="h-4 w-4 text-muted-foreground" />
-            <input type="file" accept="image/*,application/pdf" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="text-sm" />
-            {file && <span className="text-xs text-muted-foreground">{(file.size / 1024).toFixed(0)} Ko</span>}
+            <input
+              type="file"
+              accept="image/*,application/pdf"
+              multiple
+              onChange={(e) => setFiles(Array.from(e.target.files ?? []))}
+              className="text-sm"
+            />
+            {files.length > 0 && (
+              <span className="text-xs text-muted-foreground">
+                {files.length} fichier{files.length > 1 ? "s" : ""} ·{" "}
+                {(files.reduce((s, f) => s + f.size, 0) / 1024).toFixed(0)} Ko
+              </span>
+            )}
           </div>
+          {files.length > 0 && (
+            <ul className="mt-2 space-y-1 text-xs text-muted-foreground">
+              {files.map((file, i) => (
+                <li key={i} className="truncate">• {file.name}</li>
+              ))}
+            </ul>
+          )}
         </label>
       </div>
       <div className="mt-4 flex justify-end gap-2">

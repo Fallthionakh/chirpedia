@@ -4,11 +4,12 @@ import { supabase } from "@/integrations/supabase/client";
 
 export type PrescriptionPdfInput = {
   patientId: string;
-  type: "laboratoire" | "imagerie";
+  type: "laboratoire" | "imagerie" | "vpa";
   examens: string[];
   diagnosticPrincipal: string | null;
   notes: string | null;
   date: string; // YYYY-MM-DD
+  vpa?: { numero: string | null; date: string | null; decision: "apte" | "non_apte" } | null;
 };
 
 function fmt(d?: string | null) {
@@ -43,9 +44,10 @@ export async function generatePrescriptionPdf(input: PrescriptionPdfInput) {
   doc.setFontSize(11); doc.setFont("helvetica", "bold");
   doc.text("CHIRPED — Service de Chirurgie Pédiatrique", 14, 14);
   doc.setFontSize(14);
-  const titre = input.type === "laboratoire"
-    ? "BULLETIN DE PRESCRIPTION — EXAMENS DE LABORATOIRE"
-    : "BULLETIN DE PRESCRIPTION — IMAGERIE MÉDICALE";
+  const titre =
+    input.type === "laboratoire" ? "BULLETIN DE PRESCRIPTION — EXAMENS DE LABORATOIRE"
+    : input.type === "imagerie" ? "BULLETIN DE PRESCRIPTION — IMAGERIE MÉDICALE"
+    : "VISITE PRÉ-ANESTHÉSIQUE (VPA)";
   doc.text(titre, W / 2, 24, { align: "center" });
   doc.setLineWidth(0.3); doc.line(14, 28, W - 14, 28);
 
@@ -68,25 +70,45 @@ export async function generatePrescriptionPdf(input: PrescriptionPdfInput) {
   if (p?.adresse) { doc.text(`Adresse : ${p.adresse}`, 14, y); y += 5; }
 
   y += 2;
-  doc.setFont("helvetica", "bold"); doc.text("Diagnostic principal :", 14, y);
-  doc.setFont("helvetica", "normal"); doc.text(input.diagnosticPrincipal || "—", 60, y);
-  y += 6;
+  if (input.type !== "vpa") {
+    doc.setFont("helvetica", "bold"); doc.text("Diagnostic principal :", 14, y);
+    doc.setFont("helvetica", "normal"); doc.text(input.diagnosticPrincipal || "—", 60, y);
+    y += 6;
+  }
 
-  // Tableau examens
-  autoTable(doc, {
-    startY: y,
-    head: [["#", input.type === "laboratoire" ? "Examen demandé" : "Examen d'imagerie demandé"]],
-    body: input.examens.length ? input.examens.map((e, i) => [String(i + 1), e]) : [["—", "Aucun examen sélectionné"]],
-    styles: { fontSize: 10, cellPadding: 3 },
-    headStyles: { fillColor: [30, 64, 175] },
-    columnStyles: { 0: { cellWidth: 12, halign: "center" } },
-  });
+  let afterY: number;
+  if (input.type === "vpa") {
+    autoTable(doc, {
+      startY: y,
+      head: [["Champ", "Valeur"]],
+      body: [
+        ["N° VPA", input.vpa?.numero || "—"],
+        ["Date VPA", input.vpa?.date ? fmt(input.vpa.date) : "—"],
+        ["Décision", input.vpa?.decision === "non_apte" ? "NON APTE" : input.vpa?.decision === "apte" ? "APTE" : "—"],
+        ["Diagnostic principal", input.diagnosticPrincipal || "—"],
+      ],
+      styles: { fontSize: 11, cellPadding: 4 },
+      headStyles: { fillColor: [30, 64, 175] },
+      columnStyles: { 0: { cellWidth: 50, fontStyle: "bold" } },
+    });
+    // @ts-expect-error jspdf-autotable adds lastAutoTable
+    afterY = (doc.lastAutoTable?.finalY ?? y) + 8;
+  } else {
+    autoTable(doc, {
+      startY: y,
+      head: [["#", input.type === "laboratoire" ? "Examen demandé" : "Examen d'imagerie demandé"]],
+      body: input.examens.length ? input.examens.map((e, i) => [String(i + 1), e]) : [["—", "Aucun examen sélectionné"]],
+      styles: { fontSize: 10, cellPadding: 3 },
+      headStyles: { fillColor: [30, 64, 175] },
+      columnStyles: { 0: { cellWidth: 12, halign: "center" } },
+    });
+    // @ts-expect-error jspdf-autotable adds lastAutoTable
+    afterY = (doc.lastAutoTable?.finalY ?? y) + 8;
+  }
 
-  // Notes
-  // @ts-expect-error jspdf-autotable adds lastAutoTable
-  const afterY = (doc.lastAutoTable?.finalY ?? y) + 8;
   if (input.notes) {
-    doc.setFont("helvetica", "bold"); doc.text("Renseignements cliniques / Notes :", 14, afterY);
+    doc.setFont("helvetica", "bold");
+    doc.text(input.type === "vpa" ? "Observations / Conclusion :" : "Renseignements cliniques / Notes :", 14, afterY);
     doc.setFont("helvetica", "normal");
     const lines = doc.splitTextToSize(input.notes, W - 28);
     doc.text(lines, 14, afterY + 5);
@@ -105,17 +127,19 @@ export async function generatePrescriptionPdf(input: PrescriptionPdfInput) {
 export async function loadPrescriptionInput(id: string): Promise<PrescriptionPdfInput | null> {
   const { data } = await supabase
     .from("prescriptions")
-    .select("patient_id,type,examens,diagnostic_principal,notes,date_prescription")
+    .select("patient_id,type,examens,diagnostic_principal,notes,date_prescription,numero_vpa,date_vpa,decision_vpa")
     .eq("id", id)
     .maybeSingle();
   if (!data) return null;
+  const t = data.type as "laboratoire" | "imagerie" | "vpa";
   return {
     patientId: data.patient_id,
-    type: data.type as "laboratoire" | "imagerie",
+    type: t,
     examens: (data.examens ?? []) as string[],
     diagnosticPrincipal: data.diagnostic_principal,
     notes: data.notes,
     date: data.date_prescription,
+    vpa: t === "vpa" ? { numero: data.numero_vpa, date: data.date_vpa, decision: (data.decision_vpa as "apte" | "non_apte") ?? "apte" } : null,
   };
 }
 
