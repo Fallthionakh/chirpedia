@@ -4,11 +4,12 @@ import { supabase } from "@/integrations/supabase/client";
 
 export type PrescriptionPdfInput = {
   patientId: string;
-  type: "laboratoire" | "imagerie";
+  type: "laboratoire" | "imagerie" | "vpa";
   examens: string[];
   diagnosticPrincipal: string | null;
   notes: string | null;
   date: string; // YYYY-MM-DD
+  vpa?: { numero: string | null; date: string | null; decision: "apte" | "non_apte" } | null;
 };
 
 function fmt(d?: string | null) {
