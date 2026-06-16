@@ -69,6 +69,7 @@ function Page() {
         plaintes: f.plaintes,
         examen_clinique: f.examen_clinique,
         conduite_a_tenir: f.conduite_a_tenir,
+        statut: f.statut,
         patient_id: patient.id,
         created_by: u.user?.id,
         diagnostic_principal: diagnosticPrincipalTxt,
