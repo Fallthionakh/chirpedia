@@ -110,6 +110,13 @@ function Page() {
           <div className="md:col-span-2"><DiagnosticsPicker label="Diagnostic principal" value={principal} onChange={setPrincipal} /></div>
           <div className="md:col-span-2"><DiagnosticsPicker label="Diagnostic(s) secondaire(s)" value={secondaire} onChange={setSecondaire} /></div>
           <Textarea label="Conduite à tenir" value={f.conduite_a_tenir} onChange={(v) => setF({ ...f, conduite_a_tenir: v })} className="md:col-span-2" />
+          <label className="block md:col-span-2">
+            <span className="mb-1.5 block text-sm font-medium">Statut de la consultation</span>
+            <select value={f.statut} onChange={(e) => setF({ ...f, statut: e.target.value as "en_cours" | "termine" })} className="w-full max-w-xs rounded-md border bg-background px-3 py-2 text-sm">
+              <option value="en_cours">En cours</option>
+              <option value="termine">Terminée</option>
+            </select>
+          </label>
         </div>
         <div className="mt-5 flex flex-wrap justify-end gap-2">
           <Link to="/consultations" className="rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent">Annuler</Link>
