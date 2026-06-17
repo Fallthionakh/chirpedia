@@ -467,12 +467,12 @@ function ConsultationEditDialog({ consult, onClose }: { consult: Consult; onClos
 }
 
 // ============ HOSPITALISATIONS ============
-type Hospi = { id: string; date_entree: string; date_sortie: string | null; service: string | null; lit: string | null; motif: string | null; diagnostic_entree: string | null; diagnostic_sortie: string | null; observations: string | null; devenir: string | null; devenir_commentaire: string | null };
+type Hospi = { id: string; date_entree: string; date_sortie: string | null; service: string | null; lit: string | null; motif: string | null; diagnostic_entree: string | null; diagnostic_sortie: string | null; observations: string | null; devenir: string | null; devenir_commentaire: string | null; hospitalization_status: string | null; discharge_date: string | null; discharge_reason: string | null; discharge_summary: string | null; discharge_treatment: string | null };
 
 function HospitalisationsTab({ patientId, onChange }: { patientId: string; onChange: () => void }) {
   const [items, setItems] = useState<Hospi[]>([]);
   const [adding, setAdding] = useState(false);
-  const [editing, setEditing] = useState<Hospi | null>(null);
+  const [reporting, setReporting] = useState<Hospi | null>(null);
 
   const load = useCallback(async () => {
     const { data } = await supabase.from("hospitalisations").select("*").eq("patient_id", patientId).order("date_entree", { ascending: false });
@@ -482,30 +482,109 @@ function HospitalisationsTab({ patientId, onChange }: { patientId: string; onCha
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-end"><button onClick={() => setAdding(true)} className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Plus className="h-4 w-4" />Nouvelle hospitalisation</button></div>
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-xs text-muted-foreground">Cliquez : en cours → fiche d'hospitalisation, terminée → reporting PDF.</p>
+        <button onClick={() => setAdding(true)} className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Plus className="h-4 w-4" />Nouvelle hospitalisation</button>
+      </div>
       {adding && <HospiForm patientId={patientId} onClose={() => { setAdding(false); load(); onChange(); }} />}
       {items.length === 0 && !adding && <div className="rounded-lg border bg-card p-8 text-center text-sm text-muted-foreground"><BedDouble className="mx-auto mb-2 h-6 w-6" />Aucune hospitalisation.</div>}
       <div className="space-y-2">
         {items.map((h) => {
-          const dev = DEVENIRS.find((d) => d.value === h.devenir)?.label;
-          return (
-            <button key={h.id} type="button" onClick={() => setEditing(h)} className="w-full rounded-lg border bg-card p-4 text-left shadow-sm transition hover:border-primary/50 hover:bg-accent/30">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="text-sm font-medium">{formatDate(h.date_entree)} → {h.date_sortie ? formatDate(h.date_sortie) : <span className="text-success">En cours</span>}</div>
-                <div className="flex items-center gap-2">
-                  {dev && <Badge tone={h.devenir === "decede" ? "default" : "success"}>{dev}</Badge>}
-                  <span className="text-xs text-muted-foreground">{h.service ?? "Service —"}</span>
-                </div>
+          const cloturee = h.hospitalization_status === "cloturee";
+          const inner = (
+            <div className="flex w-full flex-wrap items-center justify-between gap-2">
+              <div className="text-sm font-medium">{formatDate(h.date_entree)} → {h.discharge_date ? formatDate(h.discharge_date) : (h.date_sortie ? formatDate(h.date_sortie) : <span className="text-success">En cours</span>)}</div>
+              <div className="flex items-center gap-2">
+                {cloturee
+                  ? <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground"><FileText className="h-3 w-3" />Reporting</span>
+                  : <span className="inline-flex items-center gap-1 rounded-full bg-success/15 px-2 py-0.5 text-xs font-medium text-success"><ExternalLink className="h-3 w-3" />En cours</span>}
+                <span className="text-xs text-muted-foreground">{h.service ?? "Service —"}</span>
               </div>
-              {h.diagnostic_entree && <div className="mt-1 text-sm text-muted-foreground"><span className="font-medium text-foreground">Diag. entrée : </span>{h.diagnostic_entree}</div>}
-            </button>
+            </div>
+          );
+          const subtitle = h.diagnostic_entree && <div className="mt-1 text-sm text-muted-foreground"><span className="font-medium text-foreground">Diag. entrée : </span>{h.diagnostic_entree}</div>;
+          if (cloturee) {
+            return (
+              <button key={h.id} type="button" onClick={() => setReporting(h)} className="w-full rounded-lg border bg-card p-4 text-left shadow-sm transition hover:border-primary/50 hover:bg-accent/30">
+                {inner}{subtitle}
+              </button>
+            );
+          }
+          return (
+            <Link key={h.id} to="/hospitalisations/$id" params={{ id: h.id }} className="block w-full rounded-lg border bg-card p-4 text-left shadow-sm transition hover:border-primary/50 hover:bg-accent/30">
+              {inner}{subtitle}
+            </Link>
           );
         })}
       </div>
-      {editing && <HospiEditDialog hospi={editing} onClose={(changed) => { setEditing(null); if (changed) { load(); onChange(); } }} />}
+      {reporting && <HospiReportingDialog hospi={reporting} onClose={() => setReporting(null)} />}
     </div>
   );
 }
+
+function HospiReportingDialog({ hospi, onClose }: { hospi: Hospi; onClose: () => void }) {
+  const dev = DEVENIRS.find((d) => d.value === hospi.devenir)?.label;
+  const printReport = () => {
+    const w = window.open("", "_blank", "width=900,height=700");
+    if (!w) return;
+    const html = `<!doctype html><html><head><meta charset="utf-8"><title>Reporting hospitalisation</title>
+      <style>body{font-family:system-ui,sans-serif;padding:24px;color:#111;max-width:780px;margin:auto;}h1{font-size:20px;margin:0 0 4px;}h2{font-size:14px;color:#555;margin:0 0 16px;font-weight:500;}h3{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:#666;border-bottom:1px solid #ddd;padding-bottom:4px;margin-top:20px;}.grid{display:grid;grid-template-columns:160px 1fr;gap:6px 12px;font-size:13px;}dt{color:#666;}dd{margin:0;white-space:pre-wrap;}</style></head>
+      <body>
+        <h1>Reporting d'hospitalisation</h1>
+        <h2>Édité le ${formatDate(new Date())}</h2>
+        <h3>Séjour</h3>
+        <dl class="grid">
+          <dt>Entrée</dt><dd>${formatDate(hospi.date_entree)}</dd>
+          <dt>Sortie</dt><dd>${hospi.discharge_date ? formatDate(hospi.discharge_date) : (hospi.date_sortie ? formatDate(hospi.date_sortie) : "—")}</dd>
+          <dt>Service / lit</dt><dd>${hospi.service ?? "—"}${hospi.lit ? " · lit " + hospi.lit : ""}</dd>
+          <dt>Motif</dt><dd>${hospi.motif ?? "—"}</dd>
+          <dt>Diagnostic d'entrée</dt><dd>${hospi.diagnostic_entree ?? "—"}</dd>
+          <dt>Diagnostic de sortie</dt><dd>${hospi.diagnostic_sortie ?? "—"}</dd>
+        </dl>
+        <h3>Exéat</h3>
+        <dl class="grid">
+          <dt>Motif</dt><dd>${hospi.discharge_reason ?? "—"}</dd>
+          <dt>Résumé de sortie</dt><dd>${hospi.discharge_summary ?? "—"}</dd>
+          <dt>Traitement de sortie</dt><dd>${hospi.discharge_treatment ?? "—"}</dd>
+          <dt>Devenir</dt><dd>${dev ?? "—"}</dd>
+          <dt>Commentaire</dt><dd>${hospi.devenir_commentaire ?? "—"}</dd>
+        </dl>
+        <h3>Observations</h3>
+        <div style="font-size:13px;white-space:pre-wrap;">${hospi.observations ?? "—"}</div>
+        <script>window.onload=()=>window.print();</script>
+      </body></html>`;
+    w.document.write(html); w.document.close();
+  };
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader><DialogTitle>Reporting — Hospitalisation du {formatDate(hospi.date_entree)}</DialogTitle></DialogHeader>
+        <div className="space-y-1 text-sm">
+          <Row k="Entrée" v={formatDate(hospi.date_entree)} />
+          <Row k="Sortie" v={hospi.discharge_date ? formatDate(hospi.discharge_date) : (hospi.date_sortie ? formatDate(hospi.date_sortie) : "—")} />
+          <Row k="Service / lit" v={`${hospi.service ?? "—"}${hospi.lit ? " · lit " + hospi.lit : ""}`} />
+          <Row k="Motif" v={hospi.motif} />
+          <Row k="Diagnostic d'entrée" v={hospi.diagnostic_entree} />
+          <Row k="Diagnostic de sortie" v={hospi.diagnostic_sortie} />
+          <Row k="Motif d'exéat" v={hospi.discharge_reason} />
+          <Row k="Résumé de sortie" v={hospi.discharge_summary} />
+          <Row k="Traitement de sortie" v={hospi.discharge_treatment} />
+          <Row k="Devenir" v={dev} />
+          <Row k="Commentaire devenir" v={hospi.devenir_commentaire} />
+          <Row k="Observations" v={hospi.observations} />
+        </div>
+        <DialogFooter className="gap-2 sm:justify-between">
+          <Link to="/hospitalisations/$id" params={{ id: hospi.id }} className="inline-flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm hover:bg-accent"><Eye className="h-4 w-4" />Ouvrir la fiche</Link>
+          <div className="flex gap-2">
+            <button onClick={onClose} className="rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent">Fermer</button>
+            <button onClick={printReport} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Download className="h-4 w-4" />Télécharger / Imprimer PDF</button>
+          </div>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 
 function HospiForm({ patientId, onClose }: { patientId: string; onClose: () => void }) {
   const [f, setF] = useState({ date_entree: new Date().toISOString().slice(0, 10), date_sortie: "", motif: "", diagnostic_entree: "", diagnostic_sortie: "", service: "", lit: "", observations: "", devenir: "" as string, devenir_commentaire: "" });
