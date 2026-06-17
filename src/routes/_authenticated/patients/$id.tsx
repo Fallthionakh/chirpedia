@@ -1,11 +1,21 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { calculerAge, formatDate, DEVENIRS, STRUCTURES_REFERENCE } from "@/lib/medical";
-import { ArrowLeft, Plus, Stethoscope, BedDouble, Scissors, Trash2, FileImage, FileText, Download, Pencil, Eye, Upload, Printer } from "lucide-react";
+import { ArrowLeft, Plus, Stethoscope, BedDouble, Scissors, Trash2, FileImage, FileText, Download, Pencil, Eye, Upload, Printer, History, CheckCircle2, Clock, ExternalLink, ArrowUpRight } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { DiagnosticsPicker, type Pathologie, loadConsultDiagnostics, saveConsultDiagnostics } from "@/components/DiagnosticsPicker";
+
+function diffJours(a?: string | null, b?: string | null) {
+  if (!a || !b) return null;
+  const d = (new Date(b).getTime() - new Date(a).getTime()) / 86_400_000;
+  return Number.isFinite(d) ? Math.round(d) : null;
+}
+function joursLabel(n: number | null) {
+  if (n == null) return "—";
+  return `${n} j`;
+}
 
 
 export const Route = createFileRoute("/_authenticated/patients/$id")({
