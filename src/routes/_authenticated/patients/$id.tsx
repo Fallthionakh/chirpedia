@@ -2,10 +2,20 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { calculerAge, formatDate, DEVENIRS, STRUCTURES_REFERENCE } from "@/lib/medical";
-import { ArrowLeft, Plus, Stethoscope, BedDouble, Scissors, Trash2, FileImage, FileText, Download, Pencil, Eye, Upload, Printer } from "lucide-react";
+import { ArrowLeft, Plus, Stethoscope, BedDouble, Scissors, Trash2, FileImage, FileText, Download, Pencil, Eye, Upload, Printer, CheckCircle2, Clock, ExternalLink, ArrowUpRight } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { DiagnosticsPicker, type Pathologie, loadConsultDiagnostics, saveConsultDiagnostics } from "@/components/DiagnosticsPicker";
+
+function diffJours(a?: string | null, b?: string | null) {
+  if (!a || !b) return null;
+  const d = (new Date(b).getTime() - new Date(a).getTime()) / 86_400_000;
+  return Number.isFinite(d) ? Math.round(d) : null;
+}
+function joursLabel(n: number | null) {
+  if (n == null) return "—";
+  return `${n} j`;
+}
 
 
 export const Route = createFileRoute("/_authenticated/patients/$id")({
@@ -141,6 +151,50 @@ function Row({ k, v }: { k: string; v: React.ReactNode }) {
   );
 }
 
+function HistoriqueCard({ patientId }: { patientId: string }) {
+  type Item = { kind: "consultation" | "hospitalisation"; id: string; date: string; label: string; statut?: string | null };
+  const [items, setItems] = useState<Item[]>([]);
+  useEffect(() => {
+    (async () => {
+      const [c, h] = await Promise.all([
+        supabase.from("consultations").select("id,date_consultation,motif,diagnostic_principal,statut").eq("patient_id", patientId).order("date_consultation", { ascending: false }).limit(20),
+        supabase.from("hospitalisations").select("id,date_entree,service,diagnostic_entree,hospitalization_status").eq("patient_id", patientId).order("date_entree", { ascending: false }).limit(20),
+      ]);
+      const all: Item[] = [];
+      (c.data ?? []).forEach((x) => all.push({ kind: "consultation", id: x.id as string, date: x.date_consultation as string, label: (x.diagnostic_principal as string) || (x.motif as string) || "Consultation", statut: x.statut as string }));
+      (h.data ?? []).forEach((x) => all.push({ kind: "hospitalisation", id: x.id as string, date: x.date_entree as string, label: (x.diagnostic_entree as string) || (x.service as string) || "Hospitalisation", statut: x.hospitalization_status as string }));
+      all.sort((a, b) => (a.date < b.date ? 1 : -1));
+      setItems(all.slice(0, 15));
+    })();
+  }, [patientId]);
+  return (
+    <Card title="Historique du patient">
+      {items.length === 0 ? <div className="text-sm italic text-muted-foreground">Aucun antécédent enregistré.</div> : (
+        <ul className="space-y-1.5">
+          {items.map((it) => (
+            <li key={`${it.kind}-${it.id}`}>
+              <Link
+                to={it.kind === "consultation" ? "/consultations/$id" : "/hospitalisations/$id"}
+                params={{ id: it.id }}
+                className="group flex items-center justify-between gap-3 rounded-md border bg-background/50 px-3 py-2 text-sm transition hover:border-primary/50 hover:bg-accent/40"
+              >
+                <div className="flex min-w-0 items-center gap-2">
+                  {it.kind === "consultation" ? <Stethoscope className="h-4 w-4 shrink-0 text-primary" /> : <BedDouble className="h-4 w-4 shrink-0 text-primary" />}
+                  <div className="min-w-0">
+                    <div className="font-medium">{formatDate(it.date)} · <span className="font-normal text-muted-foreground">{it.kind === "consultation" ? "Consultation" : "Hospitalisation"}</span></div>
+                    <div className="truncate text-xs text-muted-foreground">{it.label}</div>
+                  </div>
+                </div>
+                <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground transition group-hover:text-primary" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
 function InfosTab({ patient, structureLabel, onDevenirSaved }: { patient: Patient; structureLabel: string; onDevenirSaved: () => void }) {
   const [devenir, setDevenir] = useState(patient.devenir ?? "");
   const [date, setDate] = useState(patient.devenir_date ?? "");
@@ -162,6 +216,7 @@ function InfosTab({ patient, structureLabel, onDevenirSaved }: { patient: Patien
 
   return (
     <div className="grid gap-5 lg:grid-cols-2">
+      <div className="lg:col-span-2"><HistoriqueCard patientId={patient.id} /></div>
       <Card title="Identité & contact">
         <Row k="Adresse" v={patient.adresse} />
         <Row k="Téléphone parent" v={patient.telephone_parent} />
@@ -207,7 +262,7 @@ function InfosTab({ patient, structureLabel, onDevenirSaved }: { patient: Patien
 }
 
 // ============ CONSULTATIONS ============
-type Consult = { id: string; date_consultation: string; motif: string | null; plaintes: string | null; examen_clinique: string | null; diagnostic_principal: string | null; conduite_a_tenir: string | null; statut: string };
+type Consult = { id: string; date_consultation: string; date_survenue: string | null; date_premier_soin: string | null; motif: string | null; plaintes: string | null; examen_clinique: string | null; diagnostic_principal: string | null; conduite_a_tenir: string | null; statut: string };
 
 function ConsultationsTab({ patientId }: { patientId: string; onChange: () => void }) {
   const [items, setItems] = useState<Consult[]>([]);
@@ -215,9 +270,8 @@ function ConsultationsTab({ patientId }: { patientId: string; onChange: () => vo
   const load = useCallback(async () => {
     const { data } = await supabase
       .from("consultations")
-      .select("id,date_consultation,motif,plaintes,examen_clinique,diagnostic_principal,conduite_a_tenir,statut")
+      .select("id,date_consultation,date_survenue,date_premier_soin,motif,diagnostic_principal,statut")
       .eq("patient_id", patientId)
-      .eq("statut", "termine")
       .order("date_consultation", { ascending: false });
     setItems((data ?? []) as Consult[]);
   }, [patientId]);
@@ -227,33 +281,52 @@ function ConsultationsTab({ patientId }: { patientId: string; onChange: () => vo
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-xs text-muted-foreground">Seules les consultations terminées sont affichées ici.</p>
+        <p className="text-xs text-muted-foreground">Historique complet des consultations. Cliquer sur la date pour ouvrir.</p>
         <Link to="/consultations/nouveau" search={{ patient_id: patientId }} className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Plus className="h-4 w-4" />Nouvelle consultation</Link>
       </div>
-      {items.length === 0 && <div className="rounded-lg border bg-card p-8 text-center text-sm text-muted-foreground"><Stethoscope className="mx-auto mb-2 h-6 w-6" />Aucune consultation terminée.</div>}
-      <div className="space-y-2">
-        {items.map((c) => (
-          <Link
-            key={c.id}
-            to="/consultations/$id"
-            params={{ id: c.id }}
-            className="block w-full rounded-lg border bg-card p-4 text-left shadow-sm transition hover:border-primary/50 hover:bg-accent/30"
-          >
-            <div className="flex items-center justify-between">
-              <div className="text-sm font-medium">{formatDate(c.date_consultation)}</div>
-              <div className="flex items-center gap-2 text-xs">
-                <span className="inline-flex items-center rounded-full bg-emerald-500/10 px-2 py-0.5 font-medium text-emerald-700 dark:text-emerald-400">Terminée</span>
-                <Eye className="h-3.5 w-3.5 text-muted-foreground" />
-              </div>
-            </div>
-            <div className="mt-1 text-sm text-muted-foreground">{c.diagnostic_principal ?? "Diagnostic non renseigné"}</div>
-            {c.motif && <div className="mt-1 text-sm text-muted-foreground"><span className="font-medium text-foreground">Motif : </span>{c.motif}</div>}
-          </Link>
-        ))}
-      </div>
+      {items.length === 0 ? (
+        <div className="rounded-lg border bg-card p-8 text-center text-sm text-muted-foreground"><Stethoscope className="mx-auto mb-2 h-6 w-6" />Aucune consultation.</div>
+      ) : (
+        <div className="overflow-hidden rounded-lg border bg-card shadow-sm">
+          <table className="w-full text-sm">
+            <thead className="bg-secondary/60 text-left text-xs uppercase text-muted-foreground">
+              <tr>
+                <th className="px-4 py-2.5">Date</th>
+                <th className="px-4 py-2.5">Diagnostic / motif</th>
+                <th className="px-4 py-2.5 whitespace-nowrap">Délai consult.</th>
+                <th className="px-4 py-2.5 whitespace-nowrap">Délai PEC</th>
+                <th className="px-4 py-2.5">Statut</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y">
+              {items.map((c) => {
+                const dc = diffJours(c.date_survenue, c.date_consultation);
+                const dp = diffJours(c.date_consultation, c.date_premier_soin);
+                const termine = c.statut === "termine";
+                return (
+                  <tr key={c.id} className="hover:bg-accent/40">
+                    <td className="px-4 py-2.5 whitespace-nowrap">
+                      <Link to="/consultations/$id" params={{ id: c.id }} className="font-medium text-primary hover:underline">{formatDate(c.date_consultation)}</Link>
+                    </td>
+                    <td className="px-4 py-2.5 text-muted-foreground">{c.diagnostic_principal ?? c.motif ?? "—"}</td>
+                    <td className="px-4 py-2.5 whitespace-nowrap text-muted-foreground">{joursLabel(dc)}</td>
+                    <td className="px-4 py-2.5 whitespace-nowrap text-muted-foreground">{joursLabel(dp)}</td>
+                    <td className="px-4 py-2.5">
+                      {termine
+                        ? <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-400"><CheckCircle2 className="h-3 w-3" />Terminée</span>
+                        : <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-400"><Clock className="h-3 w-3" />En cours</span>}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }
+
 
 function ConsultationForm({ patientId, onClose }: { patientId: string; onClose: () => void }) {
   const [f, setF] = useState({ date_consultation: new Date().toISOString().slice(0, 10), motif: "", plaintes: "", examen_clinique: "", conduite_a_tenir: "" });
@@ -394,12 +467,12 @@ function ConsultationEditDialog({ consult, onClose }: { consult: Consult; onClos
 }
 
 // ============ HOSPITALISATIONS ============
-type Hospi = { id: string; date_entree: string; date_sortie: string | null; service: string | null; lit: string | null; motif: string | null; diagnostic_entree: string | null; diagnostic_sortie: string | null; observations: string | null; devenir: string | null; devenir_commentaire: string | null };
+type Hospi = { id: string; date_entree: string; date_sortie: string | null; service: string | null; lit: string | null; motif: string | null; diagnostic_entree: string | null; diagnostic_sortie: string | null; observations: string | null; devenir: string | null; devenir_commentaire: string | null; hospitalization_status: string | null; discharge_date: string | null; discharge_reason: string | null; discharge_summary: string | null; discharge_treatment: string | null };
 
 function HospitalisationsTab({ patientId, onChange }: { patientId: string; onChange: () => void }) {
   const [items, setItems] = useState<Hospi[]>([]);
   const [adding, setAdding] = useState(false);
-  const [editing, setEditing] = useState<Hospi | null>(null);
+  const [reporting, setReporting] = useState<Hospi | null>(null);
 
   const load = useCallback(async () => {
     const { data } = await supabase.from("hospitalisations").select("*").eq("patient_id", patientId).order("date_entree", { ascending: false });
@@ -409,30 +482,109 @@ function HospitalisationsTab({ patientId, onChange }: { patientId: string; onCha
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-end"><button onClick={() => setAdding(true)} className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Plus className="h-4 w-4" />Nouvelle hospitalisation</button></div>
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-xs text-muted-foreground">Cliquez : en cours → fiche d'hospitalisation, terminée → reporting PDF.</p>
+        <button onClick={() => setAdding(true)} className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Plus className="h-4 w-4" />Nouvelle hospitalisation</button>
+      </div>
       {adding && <HospiForm patientId={patientId} onClose={() => { setAdding(false); load(); onChange(); }} />}
       {items.length === 0 && !adding && <div className="rounded-lg border bg-card p-8 text-center text-sm text-muted-foreground"><BedDouble className="mx-auto mb-2 h-6 w-6" />Aucune hospitalisation.</div>}
       <div className="space-y-2">
         {items.map((h) => {
-          const dev = DEVENIRS.find((d) => d.value === h.devenir)?.label;
-          return (
-            <button key={h.id} type="button" onClick={() => setEditing(h)} className="w-full rounded-lg border bg-card p-4 text-left shadow-sm transition hover:border-primary/50 hover:bg-accent/30">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="text-sm font-medium">{formatDate(h.date_entree)} → {h.date_sortie ? formatDate(h.date_sortie) : <span className="text-success">En cours</span>}</div>
-                <div className="flex items-center gap-2">
-                  {dev && <Badge tone={h.devenir === "decede" ? "default" : "success"}>{dev}</Badge>}
-                  <span className="text-xs text-muted-foreground">{h.service ?? "Service —"}</span>
-                </div>
+          const cloturee = h.hospitalization_status === "cloturee";
+          const inner = (
+            <div className="flex w-full flex-wrap items-center justify-between gap-2">
+              <div className="text-sm font-medium">{formatDate(h.date_entree)} → {h.discharge_date ? formatDate(h.discharge_date) : (h.date_sortie ? formatDate(h.date_sortie) : <span className="text-success">En cours</span>)}</div>
+              <div className="flex items-center gap-2">
+                {cloturee
+                  ? <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground"><FileText className="h-3 w-3" />Reporting</span>
+                  : <span className="inline-flex items-center gap-1 rounded-full bg-success/15 px-2 py-0.5 text-xs font-medium text-success"><ExternalLink className="h-3 w-3" />En cours</span>}
+                <span className="text-xs text-muted-foreground">{h.service ?? "Service —"}</span>
               </div>
-              {h.diagnostic_entree && <div className="mt-1 text-sm text-muted-foreground"><span className="font-medium text-foreground">Diag. entrée : </span>{h.diagnostic_entree}</div>}
-            </button>
+            </div>
+          );
+          const subtitle = h.diagnostic_entree && <div className="mt-1 text-sm text-muted-foreground"><span className="font-medium text-foreground">Diag. entrée : </span>{h.diagnostic_entree}</div>;
+          if (cloturee) {
+            return (
+              <button key={h.id} type="button" onClick={() => setReporting(h)} className="w-full rounded-lg border bg-card p-4 text-left shadow-sm transition hover:border-primary/50 hover:bg-accent/30">
+                {inner}{subtitle}
+              </button>
+            );
+          }
+          return (
+            <Link key={h.id} to="/hospitalisations/$id" params={{ id: h.id }} className="block w-full rounded-lg border bg-card p-4 text-left shadow-sm transition hover:border-primary/50 hover:bg-accent/30">
+              {inner}{subtitle}
+            </Link>
           );
         })}
       </div>
-      {editing && <HospiEditDialog hospi={editing} onClose={(changed) => { setEditing(null); if (changed) { load(); onChange(); } }} />}
+      {reporting && <HospiReportingDialog hospi={reporting} onClose={() => setReporting(null)} />}
     </div>
   );
 }
+
+function HospiReportingDialog({ hospi, onClose }: { hospi: Hospi; onClose: () => void }) {
+  const dev = DEVENIRS.find((d) => d.value === hospi.devenir)?.label;
+  const printReport = () => {
+    const w = window.open("", "_blank", "width=900,height=700");
+    if (!w) return;
+    const html = `<!doctype html><html><head><meta charset="utf-8"><title>Reporting hospitalisation</title>
+      <style>body{font-family:system-ui,sans-serif;padding:24px;color:#111;max-width:780px;margin:auto;}h1{font-size:20px;margin:0 0 4px;}h2{font-size:14px;color:#555;margin:0 0 16px;font-weight:500;}h3{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:#666;border-bottom:1px solid #ddd;padding-bottom:4px;margin-top:20px;}.grid{display:grid;grid-template-columns:160px 1fr;gap:6px 12px;font-size:13px;}dt{color:#666;}dd{margin:0;white-space:pre-wrap;}</style></head>
+      <body>
+        <h1>Reporting d'hospitalisation</h1>
+        <h2>Édité le ${formatDate(new Date())}</h2>
+        <h3>Séjour</h3>
+        <dl class="grid">
+          <dt>Entrée</dt><dd>${formatDate(hospi.date_entree)}</dd>
+          <dt>Sortie</dt><dd>${hospi.discharge_date ? formatDate(hospi.discharge_date) : (hospi.date_sortie ? formatDate(hospi.date_sortie) : "—")}</dd>
+          <dt>Service / lit</dt><dd>${hospi.service ?? "—"}${hospi.lit ? " · lit " + hospi.lit : ""}</dd>
+          <dt>Motif</dt><dd>${hospi.motif ?? "—"}</dd>
+          <dt>Diagnostic d'entrée</dt><dd>${hospi.diagnostic_entree ?? "—"}</dd>
+          <dt>Diagnostic de sortie</dt><dd>${hospi.diagnostic_sortie ?? "—"}</dd>
+        </dl>
+        <h3>Exéat</h3>
+        <dl class="grid">
+          <dt>Motif</dt><dd>${hospi.discharge_reason ?? "—"}</dd>
+          <dt>Résumé de sortie</dt><dd>${hospi.discharge_summary ?? "—"}</dd>
+          <dt>Traitement de sortie</dt><dd>${hospi.discharge_treatment ?? "—"}</dd>
+          <dt>Devenir</dt><dd>${dev ?? "—"}</dd>
+          <dt>Commentaire</dt><dd>${hospi.devenir_commentaire ?? "—"}</dd>
+        </dl>
+        <h3>Observations</h3>
+        <div style="font-size:13px;white-space:pre-wrap;">${hospi.observations ?? "—"}</div>
+        <script>window.onload=()=>window.print();</script>
+      </body></html>`;
+    w.document.write(html); w.document.close();
+  };
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader><DialogTitle>Reporting — Hospitalisation du {formatDate(hospi.date_entree)}</DialogTitle></DialogHeader>
+        <div className="space-y-1 text-sm">
+          <Row k="Entrée" v={formatDate(hospi.date_entree)} />
+          <Row k="Sortie" v={hospi.discharge_date ? formatDate(hospi.discharge_date) : (hospi.date_sortie ? formatDate(hospi.date_sortie) : "—")} />
+          <Row k="Service / lit" v={`${hospi.service ?? "—"}${hospi.lit ? " · lit " + hospi.lit : ""}`} />
+          <Row k="Motif" v={hospi.motif} />
+          <Row k="Diagnostic d'entrée" v={hospi.diagnostic_entree} />
+          <Row k="Diagnostic de sortie" v={hospi.diagnostic_sortie} />
+          <Row k="Motif d'exéat" v={hospi.discharge_reason} />
+          <Row k="Résumé de sortie" v={hospi.discharge_summary} />
+          <Row k="Traitement de sortie" v={hospi.discharge_treatment} />
+          <Row k="Devenir" v={dev} />
+          <Row k="Commentaire devenir" v={hospi.devenir_commentaire} />
+          <Row k="Observations" v={hospi.observations} />
+        </div>
+        <DialogFooter className="gap-2 sm:justify-between">
+          <Link to="/hospitalisations/$id" params={{ id: hospi.id }} className="inline-flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm hover:bg-accent"><Eye className="h-4 w-4" />Ouvrir la fiche</Link>
+          <div className="flex gap-2">
+            <button onClick={onClose} className="rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent">Fermer</button>
+            <button onClick={printReport} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Download className="h-4 w-4" />Télécharger / Imprimer PDF</button>
+          </div>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 
 function HospiForm({ patientId, onClose }: { patientId: string; onClose: () => void }) {
   const [f, setF] = useState({ date_entree: new Date().toISOString().slice(0, 10), date_sortie: "", motif: "", diagnostic_entree: "", diagnostic_sortie: "", service: "", lit: "", observations: "", devenir: "" as string, devenir_commentaire: "" });
@@ -583,33 +735,101 @@ function HospiEditDialog({ hospi, onClose }: { hospi: Hospi; onClose: (changed: 
 }
 
 // ============ INTERVENTIONS ============
+type Interv = { id: string; date_operatoire: string; type_intervention: string | null; diagnostic_preop: string | null; diagnostic_postop: string | null; chirurgien: string | null; aide_operatoire: string | null; anesthesiste: string | null; type_anesthesie: string | null; compte_rendu: string | null; evolution: string | null; complications: string | null; observation_postop: string | null };
+
 function InterventionsTab({ patientId, onChange }: { patientId: string; onChange: () => void }) {
-  const [items, setItems] = useState<Array<{ id: string; date_operatoire: string; type_intervention: string | null; chirurgien: string | null; evolution: string | null }>>([]);
+  const [items, setItems] = useState<Interv[]>([]);
   const [adding, setAdding] = useState(false);
+  const [viewing, setViewing] = useState<Interv | null>(null);
   const load = useCallback(async () => {
-    const { data } = await supabase.from("interventions").select("id,date_operatoire,type_intervention,chirurgien,evolution").eq("patient_id", patientId).order("date_operatoire", { ascending: false });
-    setItems(data ?? []);
+    const { data } = await supabase.from("interventions").select("*").eq("patient_id", patientId).order("date_operatoire", { ascending: false });
+    setItems((data ?? []) as Interv[]);
   }, [patientId]);
   useEffect(() => { load(); }, [load]);
   return (
     <div className="space-y-4">
-      <div className="flex justify-end"><button onClick={() => setAdding(true)} className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Plus className="h-4 w-4" />Nouvelle intervention</button></div>
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-xs text-muted-foreground">Historique des interventions. Cliquer pour voir le compte-rendu et l'imprimer.</p>
+        <button onClick={() => setAdding(true)} className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Plus className="h-4 w-4" />Nouvelle intervention</button>
+      </div>
       {adding && <NouvelleInterv patientId={patientId} onClose={() => { setAdding(false); load(); onChange(); }} />}
       {items.length === 0 && !adding && <div className="rounded-lg border bg-card p-8 text-center text-sm text-muted-foreground"><Scissors className="mx-auto mb-2 h-6 w-6" />Aucune intervention.</div>}
       <div className="space-y-2">
         {items.map((i) => (
-          <div key={i.id} className="rounded-lg border bg-card p-4 shadow-sm">
+          <button key={i.id} type="button" onClick={() => setViewing(i)} className="w-full rounded-lg border bg-card p-4 text-left shadow-sm transition hover:border-primary/50 hover:bg-accent/30">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="text-sm font-medium">{formatDate(i.date_operatoire)} — {i.type_intervention ?? "Type —"}</div>
-              {i.evolution && <Badge tone={i.evolution === "favorable" ? "success" : "default"}>Évolution {i.evolution}</Badge>}
+              <div className="text-sm font-medium text-primary hover:underline">{formatDate(i.date_operatoire)} — {i.type_intervention ?? "Type —"}</div>
+              <div className="flex items-center gap-2">
+                {i.evolution && <Badge tone={i.evolution === "favorable" ? "success" : "default"}>Évolution {i.evolution}</Badge>}
+                <FileText className="h-3.5 w-3.5 text-muted-foreground" />
+              </div>
             </div>
             {i.chirurgien && <div className="mt-1 text-sm text-muted-foreground">Chirurgien : {i.chirurgien}</div>}
-          </div>
+          </button>
         ))}
       </div>
+      {viewing && <IntervReportingDialog interv={viewing} onClose={() => setViewing(null)} />}
     </div>
   );
 }
+
+function IntervReportingDialog({ interv, onClose }: { interv: Interv; onClose: () => void }) {
+  const printReport = () => {
+    const w = window.open("", "_blank", "width=900,height=700");
+    if (!w) return;
+    const row = (k: string, v: string | null | undefined) => `<dt>${k}</dt><dd>${v ?? "—"}</dd>`;
+    const html = `<!doctype html><html><head><meta charset="utf-8"><title>Compte-rendu opératoire</title>
+      <style>body{font-family:system-ui,sans-serif;padding:24px;color:#111;max-width:780px;margin:auto;}h1{font-size:20px;margin:0 0 4px;}h2{font-size:14px;color:#555;margin:0 0 16px;font-weight:500;}h3{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:#666;border-bottom:1px solid #ddd;padding-bottom:4px;margin-top:20px;}.grid{display:grid;grid-template-columns:180px 1fr;gap:6px 12px;font-size:13px;}dt{color:#666;}dd{margin:0;white-space:pre-wrap;}</style></head>
+      <body>
+        <h1>Compte-rendu opératoire</h1>
+        <h2>Édité le ${formatDate(new Date())}</h2>
+        <h3>Intervention</h3>
+        <dl class="grid">
+          ${row("Date opératoire", formatDate(interv.date_operatoire))}
+          ${row("Type", interv.type_intervention)}
+          ${row("Diagnostic préop.", interv.diagnostic_preop)}
+          ${row("Diagnostic postop.", interv.diagnostic_postop)}
+          ${row("Chirurgien", interv.chirurgien)}
+          ${row("Aide opératoire", interv.aide_operatoire)}
+          ${row("Anesthésiste", interv.anesthesiste)}
+          ${row("Type d'anesthésie", interv.type_anesthesie)}
+          ${row("Évolution", interv.evolution)}
+          ${row("Complications", interv.complications)}
+        </dl>
+        <h3>Compte rendu</h3>
+        <div style="font-size:13px;white-space:pre-wrap;">${interv.compte_rendu ?? "—"}</div>
+        <h3>Observation post-opératoire</h3>
+        <div style="font-size:13px;white-space:pre-wrap;">${interv.observation_postop ?? "—"}</div>
+        <script>window.onload=()=>window.print();</script>
+      </body></html>`;
+    w.document.write(html); w.document.close();
+  };
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader><DialogTitle>Intervention du {formatDate(interv.date_operatoire)}</DialogTitle></DialogHeader>
+        <div className="space-y-1 text-sm">
+          <Row k="Type" v={interv.type_intervention} />
+          <Row k="Diagnostic préop." v={interv.diagnostic_preop} />
+          <Row k="Diagnostic postop." v={interv.diagnostic_postop} />
+          <Row k="Chirurgien" v={interv.chirurgien} />
+          <Row k="Aide" v={interv.aide_operatoire} />
+          <Row k="Anesthésiste" v={interv.anesthesiste} />
+          <Row k="Type d'anesthésie" v={interv.type_anesthesie} />
+          <Row k="Évolution" v={interv.evolution} />
+          <Row k="Complications" v={interv.complications} />
+          <Row k="Compte rendu" v={interv.compte_rendu} />
+          <Row k="Observation postop." v={interv.observation_postop} />
+        </div>
+        <DialogFooter className="gap-2 sm:justify-end">
+          <button onClick={onClose} className="rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent">Fermer</button>
+          <button onClick={printReport} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Download className="h-4 w-4" />Télécharger / Imprimer PDF</button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 
 function NouvelleInterv({ patientId, onClose }: { patientId: string; onClose: () => void }) {
   const [f, setF] = useState({ date_operatoire: new Date().toISOString().slice(0, 10), diagnostic_preop: "", diagnostic_postop: "", type_intervention: "", chirurgien: "", aide_operatoire: "", anesthesiste: "", type_anesthesie: "", compte_rendu: "", evolution: "" as "" | "favorable" | "defavorable", complications: "", observation_postop: "" });
@@ -715,7 +935,10 @@ function ExamensTab({ patientId, onChange }: { patientId: string; onChange: () =
                     {isImage ? <FileImage className="h-4 w-4 shrink-0" /> : <FileText className="h-4 w-4 shrink-0" />}
                     <span className="truncate">{ex.fichier_nom}</span>
                   </div>
-                  <button onClick={() => download(ex)} className="inline-flex items-center gap-1 rounded border bg-card px-2 py-1 hover:bg-accent"><Download className="h-3 w-3" />Ouvrir</button>
+                  <div className="flex gap-1">
+                    <button onClick={() => download(ex)} className="inline-flex items-center gap-1 rounded border bg-card px-2 py-1 hover:bg-accent" title="Ouvrir"><Eye className="h-3 w-3" />Ouvrir</button>
+                    <button onClick={() => download(ex)} className="inline-flex items-center gap-1 rounded border bg-card px-2 py-1 hover:bg-accent" title="Télécharger"><Download className="h-3 w-3" /></button>
+                  </div>
                 </div>
               )}
             </div>
