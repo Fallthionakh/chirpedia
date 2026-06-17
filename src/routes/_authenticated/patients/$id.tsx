@@ -935,7 +935,10 @@ function ExamensTab({ patientId, onChange }: { patientId: string; onChange: () =
                     {isImage ? <FileImage className="h-4 w-4 shrink-0" /> : <FileText className="h-4 w-4 shrink-0" />}
                     <span className="truncate">{ex.fichier_nom}</span>
                   </div>
-                  <button onClick={() => download(ex)} className="inline-flex items-center gap-1 rounded border bg-card px-2 py-1 hover:bg-accent"><Download className="h-3 w-3" />Ouvrir</button>
+                  <div className="flex gap-1">
+                    <button onClick={() => download(ex)} className="inline-flex items-center gap-1 rounded border bg-card px-2 py-1 hover:bg-accent" title="Ouvrir"><Eye className="h-3 w-3" />Ouvrir</button>
+                    <button onClick={() => download(ex)} className="inline-flex items-center gap-1 rounded border bg-card px-2 py-1 hover:bg-accent" title="Télécharger"><Download className="h-3 w-3" /></button>
+                  </div>
                 </div>
               )}
             </div>
