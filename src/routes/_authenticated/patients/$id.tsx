@@ -262,7 +262,7 @@ function InfosTab({ patient, structureLabel, onDevenirSaved }: { patient: Patien
 }
 
 // ============ CONSULTATIONS ============
-type Consult = { id: string; date_consultation: string; motif: string | null; plaintes: string | null; examen_clinique: string | null; diagnostic_principal: string | null; conduite_a_tenir: string | null; statut: string };
+type Consult = { id: string; date_consultation: string; date_survenue: string | null; date_premier_soin: string | null; motif: string | null; diagnostic_principal: string | null; statut: string };
 
 function ConsultationsTab({ patientId }: { patientId: string; onChange: () => void }) {
   const [items, setItems] = useState<Consult[]>([]);
@@ -270,9 +270,8 @@ function ConsultationsTab({ patientId }: { patientId: string; onChange: () => vo
   const load = useCallback(async () => {
     const { data } = await supabase
       .from("consultations")
-      .select("id,date_consultation,motif,plaintes,examen_clinique,diagnostic_principal,conduite_a_tenir,statut")
+      .select("id,date_consultation,date_survenue,date_premier_soin,motif,diagnostic_principal,statut")
       .eq("patient_id", patientId)
-      .eq("statut", "termine")
       .order("date_consultation", { ascending: false });
     setItems((data ?? []) as Consult[]);
   }, [patientId]);
@@ -282,33 +281,52 @@ function ConsultationsTab({ patientId }: { patientId: string; onChange: () => vo
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-xs text-muted-foreground">Seules les consultations terminées sont affichées ici.</p>
+        <p className="text-xs text-muted-foreground">Historique complet des consultations. Cliquer sur la date pour ouvrir.</p>
         <Link to="/consultations/nouveau" search={{ patient_id: patientId }} className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Plus className="h-4 w-4" />Nouvelle consultation</Link>
       </div>
-      {items.length === 0 && <div className="rounded-lg border bg-card p-8 text-center text-sm text-muted-foreground"><Stethoscope className="mx-auto mb-2 h-6 w-6" />Aucune consultation terminée.</div>}
-      <div className="space-y-2">
-        {items.map((c) => (
-          <Link
-            key={c.id}
-            to="/consultations/$id"
-            params={{ id: c.id }}
-            className="block w-full rounded-lg border bg-card p-4 text-left shadow-sm transition hover:border-primary/50 hover:bg-accent/30"
-          >
-            <div className="flex items-center justify-between">
-              <div className="text-sm font-medium">{formatDate(c.date_consultation)}</div>
-              <div className="flex items-center gap-2 text-xs">
-                <span className="inline-flex items-center rounded-full bg-emerald-500/10 px-2 py-0.5 font-medium text-emerald-700 dark:text-emerald-400">Terminée</span>
-                <Eye className="h-3.5 w-3.5 text-muted-foreground" />
-              </div>
-            </div>
-            <div className="mt-1 text-sm text-muted-foreground">{c.diagnostic_principal ?? "Diagnostic non renseigné"}</div>
-            {c.motif && <div className="mt-1 text-sm text-muted-foreground"><span className="font-medium text-foreground">Motif : </span>{c.motif}</div>}
-          </Link>
-        ))}
-      </div>
+      {items.length === 0 ? (
+        <div className="rounded-lg border bg-card p-8 text-center text-sm text-muted-foreground"><Stethoscope className="mx-auto mb-2 h-6 w-6" />Aucune consultation.</div>
+      ) : (
+        <div className="overflow-hidden rounded-lg border bg-card shadow-sm">
+          <table className="w-full text-sm">
+            <thead className="bg-secondary/60 text-left text-xs uppercase text-muted-foreground">
+              <tr>
+                <th className="px-4 py-2.5">Date</th>
+                <th className="px-4 py-2.5">Diagnostic / motif</th>
+                <th className="px-4 py-2.5 whitespace-nowrap">Délai consult.</th>
+                <th className="px-4 py-2.5 whitespace-nowrap">Délai PEC</th>
+                <th className="px-4 py-2.5">Statut</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y">
+              {items.map((c) => {
+                const dc = diffJours(c.date_survenue, c.date_consultation);
+                const dp = diffJours(c.date_consultation, c.date_premier_soin);
+                const termine = c.statut === "termine";
+                return (
+                  <tr key={c.id} className="hover:bg-accent/40">
+                    <td className="px-4 py-2.5 whitespace-nowrap">
+                      <Link to="/consultations/$id" params={{ id: c.id }} className="font-medium text-primary hover:underline">{formatDate(c.date_consultation)}</Link>
+                    </td>
+                    <td className="px-4 py-2.5 text-muted-foreground">{c.diagnostic_principal ?? c.motif ?? "—"}</td>
+                    <td className="px-4 py-2.5 whitespace-nowrap text-muted-foreground">{joursLabel(dc)}</td>
+                    <td className="px-4 py-2.5 whitespace-nowrap text-muted-foreground">{joursLabel(dp)}</td>
+                    <td className="px-4 py-2.5">
+                      {termine
+                        ? <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-400"><CheckCircle2 className="h-3 w-3" />Terminée</span>
+                        : <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-400"><Clock className="h-3 w-3" />En cours</span>}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }
+
 
 function ConsultationForm({ patientId, onClose }: { patientId: string; onClose: () => void }) {
   const [f, setF] = useState({ date_consultation: new Date().toISOString().slice(0, 10), motif: "", plaintes: "", examen_clinique: "", conduite_a_tenir: "" });
