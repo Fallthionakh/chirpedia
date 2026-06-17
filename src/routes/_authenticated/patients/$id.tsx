@@ -735,33 +735,101 @@ function HospiEditDialog({ hospi, onClose }: { hospi: Hospi; onClose: (changed: 
 }
 
 // ============ INTERVENTIONS ============
+type Interv = { id: string; date_operatoire: string; type_intervention: string | null; diagnostic_preop: string | null; diagnostic_postop: string | null; chirurgien: string | null; aide_operatoire: string | null; anesthesiste: string | null; type_anesthesie: string | null; compte_rendu: string | null; evolution: string | null; complications: string | null; observation_postop: string | null };
+
 function InterventionsTab({ patientId, onChange }: { patientId: string; onChange: () => void }) {
-  const [items, setItems] = useState<Array<{ id: string; date_operatoire: string; type_intervention: string | null; chirurgien: string | null; evolution: string | null }>>([]);
+  const [items, setItems] = useState<Interv[]>([]);
   const [adding, setAdding] = useState(false);
+  const [viewing, setViewing] = useState<Interv | null>(null);
   const load = useCallback(async () => {
-    const { data } = await supabase.from("interventions").select("id,date_operatoire,type_intervention,chirurgien,evolution").eq("patient_id", patientId).order("date_operatoire", { ascending: false });
-    setItems(data ?? []);
+    const { data } = await supabase.from("interventions").select("*").eq("patient_id", patientId).order("date_operatoire", { ascending: false });
+    setItems((data ?? []) as Interv[]);
   }, [patientId]);
   useEffect(() => { load(); }, [load]);
   return (
     <div className="space-y-4">
-      <div className="flex justify-end"><button onClick={() => setAdding(true)} className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Plus className="h-4 w-4" />Nouvelle intervention</button></div>
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-xs text-muted-foreground">Historique des interventions. Cliquer pour voir le compte-rendu et l'imprimer.</p>
+        <button onClick={() => setAdding(true)} className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Plus className="h-4 w-4" />Nouvelle intervention</button>
+      </div>
       {adding && <NouvelleInterv patientId={patientId} onClose={() => { setAdding(false); load(); onChange(); }} />}
       {items.length === 0 && !adding && <div className="rounded-lg border bg-card p-8 text-center text-sm text-muted-foreground"><Scissors className="mx-auto mb-2 h-6 w-6" />Aucune intervention.</div>}
       <div className="space-y-2">
         {items.map((i) => (
-          <div key={i.id} className="rounded-lg border bg-card p-4 shadow-sm">
+          <button key={i.id} type="button" onClick={() => setViewing(i)} className="w-full rounded-lg border bg-card p-4 text-left shadow-sm transition hover:border-primary/50 hover:bg-accent/30">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="text-sm font-medium">{formatDate(i.date_operatoire)} — {i.type_intervention ?? "Type —"}</div>
-              {i.evolution && <Badge tone={i.evolution === "favorable" ? "success" : "default"}>Évolution {i.evolution}</Badge>}
+              <div className="text-sm font-medium text-primary hover:underline">{formatDate(i.date_operatoire)} — {i.type_intervention ?? "Type —"}</div>
+              <div className="flex items-center gap-2">
+                {i.evolution && <Badge tone={i.evolution === "favorable" ? "success" : "default"}>Évolution {i.evolution}</Badge>}
+                <FileText className="h-3.5 w-3.5 text-muted-foreground" />
+              </div>
             </div>
             {i.chirurgien && <div className="mt-1 text-sm text-muted-foreground">Chirurgien : {i.chirurgien}</div>}
-          </div>
+          </button>
         ))}
       </div>
+      {viewing && <IntervReportingDialog interv={viewing} onClose={() => setViewing(null)} />}
     </div>
   );
 }
+
+function IntervReportingDialog({ interv, onClose }: { interv: Interv; onClose: () => void }) {
+  const printReport = () => {
+    const w = window.open("", "_blank", "width=900,height=700");
+    if (!w) return;
+    const row = (k: string, v: string | null | undefined) => `<dt>${k}</dt><dd>${v ?? "—"}</dd>`;
+    const html = `<!doctype html><html><head><meta charset="utf-8"><title>Compte-rendu opératoire</title>
+      <style>body{font-family:system-ui,sans-serif;padding:24px;color:#111;max-width:780px;margin:auto;}h1{font-size:20px;margin:0 0 4px;}h2{font-size:14px;color:#555;margin:0 0 16px;font-weight:500;}h3{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:#666;border-bottom:1px solid #ddd;padding-bottom:4px;margin-top:20px;}.grid{display:grid;grid-template-columns:180px 1fr;gap:6px 12px;font-size:13px;}dt{color:#666;}dd{margin:0;white-space:pre-wrap;}</style></head>
+      <body>
+        <h1>Compte-rendu opératoire</h1>
+        <h2>Édité le ${formatDate(new Date())}</h2>
+        <h3>Intervention</h3>
+        <dl class="grid">
+          ${row("Date opératoire", formatDate(interv.date_operatoire))}
+          ${row("Type", interv.type_intervention)}
+          ${row("Diagnostic préop.", interv.diagnostic_preop)}
+          ${row("Diagnostic postop.", interv.diagnostic_postop)}
+          ${row("Chirurgien", interv.chirurgien)}
+          ${row("Aide opératoire", interv.aide_operatoire)}
+          ${row("Anesthésiste", interv.anesthesiste)}
+          ${row("Type d'anesthésie", interv.type_anesthesie)}
+          ${row("Évolution", interv.evolution)}
+          ${row("Complications", interv.complications)}
+        </dl>
+        <h3>Compte rendu</h3>
+        <div style="font-size:13px;white-space:pre-wrap;">${interv.compte_rendu ?? "—"}</div>
+        <h3>Observation post-opératoire</h3>
+        <div style="font-size:13px;white-space:pre-wrap;">${interv.observation_postop ?? "—"}</div>
+        <script>window.onload=()=>window.print();</script>
+      </body></html>`;
+    w.document.write(html); w.document.close();
+  };
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader><DialogTitle>Intervention du {formatDate(interv.date_operatoire)}</DialogTitle></DialogHeader>
+        <div className="space-y-1 text-sm">
+          <Row k="Type" v={interv.type_intervention} />
+          <Row k="Diagnostic préop." v={interv.diagnostic_preop} />
+          <Row k="Diagnostic postop." v={interv.diagnostic_postop} />
+          <Row k="Chirurgien" v={interv.chirurgien} />
+          <Row k="Aide" v={interv.aide_operatoire} />
+          <Row k="Anesthésiste" v={interv.anesthesiste} />
+          <Row k="Type d'anesthésie" v={interv.type_anesthesie} />
+          <Row k="Évolution" v={interv.evolution} />
+          <Row k="Complications" v={interv.complications} />
+          <Row k="Compte rendu" v={interv.compte_rendu} />
+          <Row k="Observation postop." v={interv.observation_postop} />
+        </div>
+        <DialogFooter className="gap-2 sm:justify-end">
+          <button onClick={onClose} className="rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent">Fermer</button>
+          <button onClick={printReport} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Download className="h-4 w-4" />Télécharger / Imprimer PDF</button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 
 function NouvelleInterv({ patientId, onClose }: { patientId: string; onClose: () => void }) {
   const [f, setF] = useState({ date_operatoire: new Date().toISOString().slice(0, 10), diagnostic_preop: "", diagnostic_postop: "", type_intervention: "", chirurgien: "", aide_operatoire: "", anesthesiste: "", type_anesthesie: "", compte_rendu: "", evolution: "" as "" | "favorable" | "defavorable", complications: "", observation_postop: "" });
