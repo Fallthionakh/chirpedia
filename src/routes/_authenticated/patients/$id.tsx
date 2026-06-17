@@ -151,6 +151,50 @@ function Row({ k, v }: { k: string; v: React.ReactNode }) {
   );
 }
 
+function HistoriqueCard({ patientId }: { patientId: string }) {
+  type Item = { kind: "consultation" | "hospitalisation"; id: string; date: string; label: string; statut?: string | null };
+  const [items, setItems] = useState<Item[]>([]);
+  useEffect(() => {
+    (async () => {
+      const [c, h] = await Promise.all([
+        supabase.from("consultations").select("id,date_consultation,motif,diagnostic_principal,statut").eq("patient_id", patientId).order("date_consultation", { ascending: false }).limit(20),
+        supabase.from("hospitalisations").select("id,date_entree,service,diagnostic_entree,hospitalization_status").eq("patient_id", patientId).order("date_entree", { ascending: false }).limit(20),
+      ]);
+      const all: Item[] = [];
+      (c.data ?? []).forEach((x) => all.push({ kind: "consultation", id: x.id as string, date: x.date_consultation as string, label: (x.diagnostic_principal as string) || (x.motif as string) || "Consultation", statut: x.statut as string }));
+      (h.data ?? []).forEach((x) => all.push({ kind: "hospitalisation", id: x.id as string, date: x.date_entree as string, label: (x.diagnostic_entree as string) || (x.service as string) || "Hospitalisation", statut: x.hospitalization_status as string }));
+      all.sort((a, b) => (a.date < b.date ? 1 : -1));
+      setItems(all.slice(0, 15));
+    })();
+  }, [patientId]);
+  return (
+    <Card title="Historique du patient">
+      {items.length === 0 ? <div className="text-sm italic text-muted-foreground">Aucun antécédent enregistré.</div> : (
+        <ul className="space-y-1.5">
+          {items.map((it) => (
+            <li key={`${it.kind}-${it.id}`}>
+              <Link
+                to={it.kind === "consultation" ? "/consultations/$id" : "/hospitalisations/$id"}
+                params={{ id: it.id }}
+                className="group flex items-center justify-between gap-3 rounded-md border bg-background/50 px-3 py-2 text-sm transition hover:border-primary/50 hover:bg-accent/40"
+              >
+                <div className="flex min-w-0 items-center gap-2">
+                  {it.kind === "consultation" ? <Stethoscope className="h-4 w-4 shrink-0 text-primary" /> : <BedDouble className="h-4 w-4 shrink-0 text-primary" />}
+                  <div className="min-w-0">
+                    <div className="font-medium">{formatDate(it.date)} · <span className="font-normal text-muted-foreground">{it.kind === "consultation" ? "Consultation" : "Hospitalisation"}</span></div>
+                    <div className="truncate text-xs text-muted-foreground">{it.label}</div>
+                  </div>
+                </div>
+                <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground transition group-hover:text-primary" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
 function InfosTab({ patient, structureLabel, onDevenirSaved }: { patient: Patient; structureLabel: string; onDevenirSaved: () => void }) {
   const [devenir, setDevenir] = useState(patient.devenir ?? "");
   const [date, setDate] = useState(patient.devenir_date ?? "");
