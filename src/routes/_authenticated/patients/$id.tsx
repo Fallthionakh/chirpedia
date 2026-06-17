@@ -262,7 +262,7 @@ function InfosTab({ patient, structureLabel, onDevenirSaved }: { patient: Patien
 }
 
 // ============ CONSULTATIONS ============
-type Consult = { id: string; date_consultation: string; date_survenue: string | null; date_premier_soin: string | null; motif: string | null; diagnostic_principal: string | null; statut: string };
+type Consult = { id: string; date_consultation: string; date_survenue: string | null; date_premier_soin: string | null; motif: string | null; plaintes: string | null; examen_clinique: string | null; diagnostic_principal: string | null; conduite_a_tenir: string | null; statut: string };
 
 function ConsultationsTab({ patientId }: { patientId: string; onChange: () => void }) {
   const [items, setItems] = useState<Consult[]>([]);
