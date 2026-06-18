@@ -44,6 +44,7 @@ export function PrescriptionDialog({
   const [decisionVpa, setDecisionVpa] = useState<"apte" | "non_apte">("apte");
 
   const [cros, setCros] = useState<CroRow[]>([]);
+  const [specialty, setSpecialty] = useState<SpecialtyKind | null>(null);
 
   useEffect(() => {
     if (!open) return;
