@@ -22,6 +22,14 @@ export const Route = createFileRoute("/_authenticated/hospitalisations/nouveau")
 function Page() {
   const search = Route.useSearch();
   const [patient, setPatient] = useState<PickedPatient | null>(null);
+  const [hospitalizedIds, setHospitalizedIds] = useState<string[]>([]);
+
+  useEffect(() => {
+    (async () => {
+      const { data } = await supabase.from("hospitalisations").select("patient_id").is("date_sortie", null).neq("hospitalization_status", "cloturee");
+      setHospitalizedIds(((data ?? []) as { patient_id: string | null }[]).map((h) => h.patient_id).filter((x): x is string => !!x));
+    })();
+  }, []);
   const [f, setF] = useState({ date_entree: new Date().toISOString().slice(0, 10), date_sortie: "", service: "", lit: "", motif: "", diagnostic_entree: "", diagnostic_sortie: "", observations: "", devenir: "", devenir_commentaire: "" });
   const [saving, setSaving] = useState(false);
   const [savedId, setSavedId] = useState<string | null>(null);
@@ -76,7 +84,7 @@ function Page() {
         <Link to="/hospitalisations" className="inline-flex h-9 w-9 items-center justify-center rounded-md border bg-card hover:bg-accent"><ArrowLeft className="h-4 w-4" /></Link>
         <h1 className="text-2xl font-semibold tracking-tight">Nouvelle hospitalisation</h1>
       </div>
-      <div className="rounded-lg border bg-card p-5 shadow-sm"><PatientPicker value={patient} onChange={setPatient} /></div>
+      <div className="rounded-lg border bg-card p-5 shadow-sm"><PatientPicker value={patient} onChange={setPatient} excludeIds={hospitalizedIds} /></div>
       <div className="rounded-lg border bg-card p-5 shadow-sm">
         {patient && <p className="mb-3 text-xs text-muted-foreground">Champs pré-remplis depuis la dernière consultation (modifiables).</p>}
         <div className="grid gap-4 md:grid-cols-2">

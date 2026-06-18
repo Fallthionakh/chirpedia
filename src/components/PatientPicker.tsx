@@ -4,7 +4,7 @@ import { Search, X } from "lucide-react";
 
 export type PickedPatient = { id: string; prenom: string; nom: string; numero_dossier: string; ancien_numero_dossier: string | null; telephone_parent: string | null };
 
-export function PatientPicker({ value, onChange, label = "Patient *" }: { value: PickedPatient | null; onChange: (p: PickedPatient | null) => void; label?: string }) {
+export function PatientPicker({ value, onChange, label = "Patient *", excludeIds }: { value: PickedPatient | null; onChange: (p: PickedPatient | null) => void; label?: string; excludeIds?: string[] }) {
   const [q, setQ] = useState("");
   const [items, setItems] = useState<PickedPatient[]>([]);
   const [open, setOpen] = useState(false);
@@ -20,10 +20,11 @@ export function PatientPicker({ value, onChange, label = "Patient *" }: { value:
         req = req.or(`prenom.ilike.${like},nom.ilike.${like},numero_dossier.ilike.${like},ancien_numero_dossier.ilike.${like},telephone_parent.ilike.${like},telephone_urgence.ilike.${like}`);
       }
       const { data } = await req;
-      setItems((data ?? []) as PickedPatient[]);
+      const list = (data ?? []) as PickedPatient[];
+      setItems(excludeIds && excludeIds.length ? list.filter((p) => !excludeIds.includes(p.id)) : list);
     }, 200);
     return () => clearTimeout(t);
-  }, [q, value]);
+  }, [q, value, excludeIds]);
 
   useEffect(() => {
     const onDoc = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
