@@ -8,7 +8,7 @@ export type Bed = { id: string; service: string; room: string | null; label: str
  * - Affiche la liste des lits actifs (filtrée par service si renseigné, sinon tous services).
  * - Exclut les lits déjà occupés par une hospitalisation en cours.
  */
-export function BedPicker({ service, value, onChange, excludeHospitalisationId }: { service: string; value: string; onChange: (v: string) => void; excludeHospitalisationId?: string }) {
+export function BedPicker({ service, value, onChange, onServiceChange, excludeHospitalisationId }: { service: string; value: string; onChange: (v: string) => void; onServiceChange?: (s: string) => void; excludeHospitalisationId?: string }) {
   const [beds, setBeds] = useState<Bed[]>([]);
   const [occupied, setOccupied] = useState<Set<string>>(new Set());
   const [loaded, setLoaded] = useState(false);
@@ -47,7 +47,12 @@ export function BedPicker({ service, value, onChange, excludeHospitalisationId }
   }
   return (
     <div className="space-y-1">
-      <select value={value} onChange={(e) => onChange(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
+      <select value={value} onChange={(e) => {
+        const v = e.target.value;
+        onChange(v);
+        const b = beds.find((x) => x.label === v);
+        if (b && onServiceChange && b.service && b.service !== service) onServiceChange(b.service);
+      }} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
         <option value="">— Choisir un lit disponible —</option>
         {options.map((b) => (
           <option key={b.id} value={b.label}>
