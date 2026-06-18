@@ -221,6 +221,16 @@ function LitsPage() {
   );
 }
 
+function Stat({ label, value, tone }: { label: string; value: number | string; tone?: "success" | "destructive" | "muted" | "primary" }) {
+  const toneCls = tone === "success" ? "text-success" : tone === "destructive" ? "text-destructive" : tone === "primary" ? "text-primary" : tone === "muted" ? "text-muted-foreground" : "";
+  return (
+    <div className="rounded-lg border bg-card p-4 shadow-sm">
+      <div className="text-xs uppercase tracking-wide text-muted-foreground">{label}</div>
+      <div className={`mt-1 text-2xl font-semibold ${toneCls}`}>{value}</div>
+    </div>
+  );
+}
+
 function BedDialog({ bed, onClose, onSaved, services }: { bed: Bed | null; onClose: () => void; onSaved: () => void; services: string[] }) {
   const [f, setF] = useState({ service: bed?.service ?? "", room: bed?.room ?? "", label: bed?.label ?? "", status: bed?.status ?? "actif", notes: bed?.notes ?? "" });
   const [saving, setSaving] = useState(false);
