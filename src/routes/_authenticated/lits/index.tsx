@@ -217,6 +217,7 @@ function LitsPage() {
       {(creating || editing) && (
         <BedDialog bed={editing} onClose={() => { setCreating(false); setEditing(null); }} onSaved={() => { setCreating(false); setEditing(null); setReload((x) => x + 1); }} services={services} />
       )}
+      {viewingHospId && <HospInfoDialog id={viewingHospId} onClose={() => setViewingHospId(null)} />}
     </div>
   );
 }
