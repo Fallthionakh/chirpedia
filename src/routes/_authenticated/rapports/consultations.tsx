@@ -229,6 +229,7 @@ function RapportConsultations() {
                   {TRANCHES_NOUV.map((t) => <td key={t.key} className="border px-2 py-1 text-center">{totals.nouv[t.key]}</td>)}
                   <td className="border px-2 py-1 text-center">{totals.totNouv}</td>
                   <td className="border px-2 py-1 text-center">{totals.anciens}</td>
+                  <td className="border px-2 py-1 text-center">{totals.deces}</td>
                   <td className="border px-2 py-1 text-center">{totals.total}</td>
                 </tr>
               )}
