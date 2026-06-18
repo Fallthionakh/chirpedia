@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { ArrowLeft, FileText, Save } from "lucide-react";
 import { PatientPicker, type PickedPatient } from "@/components/PatientPicker";
 import { PathologieCombobox } from "@/components/PathologieCombobox";
+import { BedPicker } from "@/components/BedPicker";
 import { PrescriptionDialog } from "@/components/PrescriptionDialog";
 import { DEVENIRS } from "@/lib/medical";
 
