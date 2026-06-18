@@ -5,7 +5,7 @@ import { zodValidator } from "@tanstack/zod-adapter";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { ArrowLeft, Save, AlertTriangle, Stethoscope, BedDouble, Check, CalendarPlus } from "lucide-react";
-import { STRUCTURES_REFERENCE } from "@/lib/medical";
+import { STRUCTURES_REFERENCE, TRANCHES_AGE, typeFromTranche } from "@/lib/medical";
 
 const searchSchema = z.object({
   rdv_date: z.string().optional(),
@@ -28,12 +28,14 @@ function NouveauPatient() {
   const [doublons, setDoublons] = useState<Doublon[] | null>(null);
   const [createdId, setCreatedId] = useState<string | null>(null);
   const [rdvCreated, setRdvCreated] = useState(false);
+  const [ageMode, setAgeMode] = useState<"ddn" | "tranche">("ddn");
   const [form, setForm] = useState({
     ancien_numero_dossier: "",
     prenom: "",
     nom: "",
     sexe: "M" as "M" | "F",
     date_naissance: "",
+    tranche_age: "" as "" | "0_28j" | "29j_35m" | "3_6a" | "7_11a" | "12_15a",
     adresse: "",
     telephone_parent: "",
     personne_a_contacter: "",
@@ -54,9 +56,13 @@ function NouveauPatient() {
   const doInsert = async (forceBis: boolean) => {
     setSaving(true);
     try {
+      if (ageMode === "ddn" && !form.date_naissance) { toast.error("Date de naissance requise"); setSaving(false); return; }
+      if (ageMode === "tranche" && !form.tranche_age) { toast.error("Tranche d'âge requise"); setSaving(false); return; }
       const { data: userRes } = await supabase.auth.getUser();
       const payload = {
         ...form,
+        date_naissance: ageMode === "ddn" ? form.date_naissance : null,
+        tranche_age: ageMode === "tranche" ? form.tranche_age : null,
         structure_reference: (form.structure_reference || null) as "poste_sante" | "centre_sante" | "hopital" | "lui_meme" | null,
         ancien_numero_dossier: form.ancien_numero_dossier || null,
         created_by: userRes.user?.id,
