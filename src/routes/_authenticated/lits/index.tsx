@@ -21,6 +21,7 @@ function LitsPage() {
   const [serviceFilter, setServiceFilter] = useState<string>("");
   const [editing, setEditing] = useState<Bed | null>(null);
   const [creating, setCreating] = useState(false);
+  const [viewingHospId, setViewingHospId] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
 
   useEffect(() => {
