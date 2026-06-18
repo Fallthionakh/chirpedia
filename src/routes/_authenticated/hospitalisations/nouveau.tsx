@@ -22,6 +22,14 @@ export const Route = createFileRoute("/_authenticated/hospitalisations/nouveau")
 function Page() {
   const search = Route.useSearch();
   const [patient, setPatient] = useState<PickedPatient | null>(null);
+  const [hospitalizedIds, setHospitalizedIds] = useState<string[]>([]);
+
+  useEffect(() => {
+    (async () => {
+      const { data } = await supabase.from("hospitalisations").select("patient_id").is("date_sortie", null).neq("hospitalization_status", "cloturee");
+      setHospitalizedIds(((data ?? []) as { patient_id: string | null }[]).map((h) => h.patient_id).filter((x): x is string => !!x));
+    })();
+  }, []);
   const [f, setF] = useState({ date_entree: new Date().toISOString().slice(0, 10), date_sortie: "", service: "", lit: "", motif: "", diagnostic_entree: "", diagnostic_sortie: "", observations: "", devenir: "", devenir_commentaire: "" });
   const [saving, setSaving] = useState(false);
   const [savedId, setSavedId] = useState<string | null>(null);
