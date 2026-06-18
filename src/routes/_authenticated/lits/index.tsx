@@ -21,6 +21,7 @@ function LitsPage() {
   const [serviceFilter, setServiceFilter] = useState<string>("");
   const [editing, setEditing] = useState<Bed | null>(null);
   const [creating, setCreating] = useState(false);
+  const [viewingHospId, setViewingHospId] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
 
   useEffect(() => {
@@ -184,7 +185,7 @@ function LitsPage() {
                   const o = occMap.get(`${b.service}::${b.label}`);
                   const hs = b.status !== "actif";
                   return (
-                    <div key={b.id} className={`group rounded-md border p-3 ${hs ? "bg-muted/40 opacity-70" : o ? "border-destructive/40 bg-destructive/5" : "border-success/40 bg-success/5"}`}>
+                    <div key={b.id} className={`group rounded-md border p-3 ${hs ? "bg-muted/40 opacity-70" : o ? "border-destructive/40 bg-destructive/5" : "border-success/40 bg-success/5"} ${o ? "cursor-pointer hover:shadow-md transition" : ""}`} onClick={o ? () => setViewingHospId(o.id) : undefined} role={o ? "button" : undefined} title={o ? "Voir les infos de l'hospitalisation" : undefined}>
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <div className="font-semibold">Lit {b.label}</div>
@@ -194,13 +195,12 @@ function LitsPage() {
                       </div>
                       {o && o.patient && (
                         <div className="mt-2 text-xs">
-                          <Link to="/patients/$id" params={{ id: o.patient.id }} className="font-medium text-primary hover:underline">{o.patient.prenom} {o.patient.nom}</Link>
+                          <div className="font-medium text-primary">{o.patient.prenom} {o.patient.nom}</div>
                           <div className="text-muted-foreground">{o.patient.numero_dossier} · entré le {formatDate(o.date_entree)}</div>
-                          <Link to="/hospitalisations/$id" params={{ id: o.id }} className="text-[11px] text-primary hover:underline">Voir l'hospitalisation →</Link>
                         </div>
                       )}
                       {b.notes && <div className="mt-2 text-[11px] text-muted-foreground italic">{b.notes}</div>}
-                      <div className="mt-2 flex gap-1 opacity-0 transition group-hover:opacity-100">
+                      <div className="mt-2 flex gap-1 opacity-0 transition group-hover:opacity-100" onClick={(e) => e.stopPropagation()}>
                         <button onClick={() => setEditing(b)} className="rounded border px-2 py-1 text-[11px] hover:bg-accent" title="Modifier"><Pencil className="h-3 w-3" /></button>
                         <button onClick={() => toggle(b)} className="rounded border px-2 py-1 text-[11px] hover:bg-accent" title={hs ? "Réactiver" : "Mettre hors service"}><Power className="h-3 w-3" /></button>
                         <button onClick={() => remove(b)} disabled={!!o} className="rounded border px-2 py-1 text-[11px] text-destructive hover:bg-destructive/10 disabled:opacity-40" title={o ? "Lit occupé" : "Supprimer"}><Trash2 className="h-3 w-3" /></button>
@@ -217,6 +217,7 @@ function LitsPage() {
       {(creating || editing) && (
         <BedDialog bed={editing} onClose={() => { setCreating(false); setEditing(null); }} onSaved={() => { setCreating(false); setEditing(null); setReload((x) => x + 1); }} services={services} />
       )}
+      {viewingHospId && <HospInfoDialog id={viewingHospId} onClose={() => setViewingHospId(null)} />}
     </div>
   );
 }
@@ -279,6 +280,74 @@ function BedDialog({ bed, onClose, onSaved, services }: { bed: Bed | null; onClo
           <button onClick={save} disabled={saving} className="rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground disabled:opacity-60">{saving ? "…" : "Enregistrer"}</button>
         </div>
       </div>
+    </div>
+  );
+}
+
+type HospFull = {
+  id: string; date_entree: string; date_sortie: string | null; service: string | null; lit: string | null;
+  motif: string | null; diagnostic_entree: string | null; diagnostic_sortie: string | null; observations: string | null;
+  devenir: string | null; devenir_commentaire: string | null;
+  patient: { id: string; prenom: string; nom: string; numero_dossier: string; telephone_parent: string | null } | null;
+};
+
+function HospInfoDialog({ id, onClose }: { id: string; onClose: () => void }) {
+  const [h, setH] = useState<HospFull | null>(null);
+  const [loading, setLoading] = useState(true);
+  useEffect(() => {
+    (async () => {
+      const { data } = await supabase.from("hospitalisations")
+        .select("id,date_entree,date_sortie,service,lit,motif,diagnostic_entree,diagnostic_sortie,observations,devenir,devenir_commentaire,patient:patients(id,prenom,nom,numero_dossier,telephone_parent)")
+        .eq("id", id).maybeSingle();
+      setH((data ?? null) as unknown as HospFull | null);
+      setLoading(false);
+    })();
+  }, [id]);
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
+      <div className="w-full max-w-xl rounded-lg bg-card p-5 shadow-lg" onClick={(e) => e.stopPropagation()}>
+        <div className="mb-3 flex items-center justify-between">
+          <h3 className="font-semibold">Hospitalisation en cours</h3>
+          <button onClick={onClose} className="rounded p-1 hover:bg-accent"><X className="h-4 w-4" /></button>
+        </div>
+        {loading && <p className="text-sm text-muted-foreground">Chargement…</p>}
+        {!loading && !h && <p className="text-sm text-muted-foreground">Introuvable.</p>}
+        {h && (
+          <div className="space-y-3 text-sm">
+            {h.patient && (
+              <div className="rounded-md border bg-muted/30 p-3">
+                <div className="font-semibold text-base">{h.patient.prenom} {h.patient.nom}</div>
+                <div className="text-xs text-muted-foreground">N° dossier {h.patient.numero_dossier}{h.patient.telephone_parent ? ` · ${h.patient.telephone_parent}` : ""}</div>
+              </div>
+            )}
+            <div className="grid grid-cols-2 gap-3">
+              <Info label="Service" value={h.service} />
+              <Info label="Lit" value={h.lit} />
+              <Info label="Date d'entrée" value={formatDate(h.date_entree)} />
+              <Info label="Date de sortie" value={h.date_sortie ? formatDate(h.date_sortie) : "—"} />
+            </div>
+            <Info label="Motif" value={h.motif} block />
+            <Info label="Diagnostic d'entrée" value={h.diagnostic_entree} block />
+            {h.diagnostic_sortie && <Info label="Diagnostic de sortie" value={h.diagnostic_sortie} block />}
+            {h.observations && <Info label="Observations" value={h.observations} block />}
+            {h.devenir && <Info label="Devenir" value={`${h.devenir}${h.devenir_commentaire ? ` — ${h.devenir_commentaire}` : ""}`} block />}
+            <div className="flex flex-wrap justify-end gap-2 pt-2">
+              {h.patient && <Link to="/patients/$id" params={{ id: h.patient.id }} className="rounded-md border px-3 py-1.5 text-xs hover:bg-accent">Dossier patient</Link>}
+              <Link to="/hospitalisations/$id" params={{ id: h.id }} className="rounded-md bg-primary px-3 py-1.5 text-xs text-primary-foreground hover:bg-primary/90">Ouvrir l'hospitalisation</Link>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Info({ label, value, block }: { label: string; value: string | null; block?: boolean }) {
+  if (!value) return <div><div className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</div><div className="text-muted-foreground">—</div></div>;
+  return (
+    <div className={block ? "col-span-2" : ""}>
+      <div className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</div>
+      <div className="whitespace-pre-wrap">{value}</div>
     </div>
   );
 }
