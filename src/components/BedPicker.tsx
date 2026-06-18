@@ -47,7 +47,12 @@ export function BedPicker({ service, value, onChange, onServiceChange, excludeHo
   }
   return (
     <div className="space-y-1">
-      <select value={value} onChange={(e) => onChange(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
+      <select value={value} onChange={(e) => {
+        const v = e.target.value;
+        onChange(v);
+        const b = beds.find((x) => x.label === v);
+        if (b && onServiceChange && b.service && b.service !== service) onServiceChange(b.service);
+      }} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
         <option value="">— Choisir un lit disponible —</option>
         {options.map((b) => (
           <option key={b.id} value={b.label}>
