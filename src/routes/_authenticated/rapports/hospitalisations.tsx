@@ -52,7 +52,7 @@ function RapportHospi() {
     setLoading(true);
     const { data: hospi } = await supabase
       .from("hospitalisations")
-      .select("id, date_entree, date_sortie, diagnostic_sortie, diagnostic_entree, patient_id, patients(date_naissance, sexe, devenir, devenir_date)")
+      .select("id, date_entree, date_sortie, diagnostic_sortie, diagnostic_entree, patient_id, patients(date_naissance, sexe, tranche_age, devenir, devenir_date)")
       .gte("date_entree", from)
       .lte("date_entree", to)
       .order("date_entree", { ascending: true });
