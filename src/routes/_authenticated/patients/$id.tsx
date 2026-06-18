@@ -23,7 +23,7 @@ function joursLabel(n: number | null) {
 
 
 const patientSearch = z.object({
-  tab: fallback(z.enum(["infos", "consultations", "hospitalisations", "interventions", "examens"]), "infos").default("infos"),
+  tab: fallback(z.enum(["infos", "consultations", "hospitalisations", "interventions", "examens", "prescriptions"]), "infos").default("infos"),
   intervention_id: fallback(z.string().optional(), undefined).optional(),
   back: fallback(z.string().optional(), undefined).optional(),
 });
