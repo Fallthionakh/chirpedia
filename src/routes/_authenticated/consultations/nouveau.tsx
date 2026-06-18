@@ -79,8 +79,16 @@ function Page() {
       await saveConsultDiagnostics(data.id, principal, secondaire);
       setSavedId(data.id);
       toast.success("Consultation ajoutée");
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Erreur");
+    } catch (e: any) {
+      const msg = e?.message ?? "Erreur";
+      if (e?.code === "23514" || /consultations_statut_check/i.test(msg)) {
+        toast.error(
+          `Statut « ${f.statut} » non autorisé en base de données. ` +
+          `Action : exécuter la migration qui ajoute « arrive_decede » à la contrainte consultations_statut_check, puis réessayer.`
+        );
+      } else {
+        toast.error(`${msg}${e?.code ? ` (code ${e.code})` : ""}`);
+      }
     } finally { setSaving(false); }
   };
 
