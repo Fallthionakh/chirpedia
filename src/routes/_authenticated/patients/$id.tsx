@@ -215,6 +215,42 @@ function HistoriqueCard({ patientId }: { patientId: string }) {
   );
 }
 
+function DernierCROCard({ patientId }: { patientId: string }) {
+  const [cro, setCro] = useState<OperativeReport | null>(null);
+  const [intervDate, setIntervDate] = useState<string | null>(null);
+  useEffect(() => {
+    (async () => {
+      const { data } = await supabase
+        .from("operative_reports")
+        .select("*, intervention:interventions(date_operatoire)")
+        .eq("patient_id", patientId)
+        .order("report_date", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (data) {
+        const { intervention, ...rest } = data as OperativeReport & { intervention?: { date_operatoire: string } | null };
+        setCro(rest as OperativeReport);
+        setIntervDate(intervention?.date_operatoire ?? null);
+      }
+    })();
+  }, [patientId]);
+  if (!cro) return null;
+  return (
+    <Card title="Dernier compte rendu opératoire" action={
+      <div className="flex gap-1">
+        <button onClick={() => printOperativeReport(cro)} className="inline-flex items-center gap-1 rounded-md border bg-card px-2 py-1 text-xs hover:bg-accent"><Printer className="h-3 w-3" />Imprimer</button>
+        <button onClick={() => downloadOperativeReport(cro)} className="inline-flex items-center gap-1 rounded-md border bg-card px-2 py-1 text-xs hover:bg-accent"><Download className="h-3 w-3" />PDF</button>
+      </div>
+    }>
+      <Row k="Date d'intervention" v={intervDate ? formatDate(intervDate) : "—"} />
+      <Row k="Type d'intervention" v={cro.procedure_type} />
+      <Row k="Diagnostic postopératoire" v={cro.postoperative_diagnosis} />
+      <Row k="Chirurgien" v={cro.surgeon} />
+      <Row k="Conclusion" v={cro.conclusion} />
+    </Card>
+  );
+}
+
 function InfosTab({ patient, structureLabel, onDevenirSaved }: { patient: Patient; structureLabel: string; onDevenirSaved: () => void }) {
   const [devenir, setDevenir] = useState(patient.devenir ?? "");
   const [date, setDate] = useState(patient.devenir_date ?? "");
