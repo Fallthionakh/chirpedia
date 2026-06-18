@@ -30,6 +30,7 @@ type Row = {
   nouv: Record<TrancheNouv, number>;
   totNouv: number;
   anciens: number;
+  deces: number;
   total: number;
 };
 
@@ -56,7 +57,7 @@ function RapportConsultations() {
     setLoading(true);
     const { data: cons } = await supabase
       .from("consultations")
-      .select("id, date_consultation, diagnostic_principal, patient_id, patients(date_naissance, sexe, tranche_age)")
+      .select("id, date_consultation, diagnostic_principal, patient_id, statut, patients(date_naissance, sexe, tranche_age)")
       .gte("date_consultation", from)
       .lte("date_consultation", to)
       .order("date_consultation", { ascending: true });
