@@ -41,13 +41,21 @@ export function PrescriptionDialog({
   const [dateVpa, setDateVpa] = useState(new Date().toISOString().slice(0, 10));
   const [decisionVpa, setDecisionVpa] = useState<"apte" | "non_apte">("apte");
 
+  const [cros, setCros] = useState<CroRow[]>([]);
+
   useEffect(() => {
     if (!open) return;
     (async () => {
       const { data } = await supabase.from("catalogue_examens").select("id,nom,categorie").eq("actif", true).order("nom");
       setCatalogue((data ?? []) as Examen[]);
+      const { data: croData } = await supabase
+        .from("operative_reports")
+        .select("*, intervention:interventions(date_operatoire,type_intervention,chirurgien)")
+        .eq("patient_id", patientId)
+        .order("report_date", { ascending: false });
+      setCros((croData ?? []) as unknown as CroRow[]);
     })();
-  }, [open]);
+  }, [open, patientId]);
 
   const list = useMemo(
     () => catalogue.filter((e) => type !== "vpa" && e.categorie === type),
