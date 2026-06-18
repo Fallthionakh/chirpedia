@@ -447,6 +447,54 @@ export type Database = {
           },
         ]
       }
+      intervention_files: {
+        Row: {
+          file_name: string
+          file_path: string
+          file_type: string | null
+          id: string
+          intervention_id: string
+          patient_id: string
+          uploaded_at: string
+          uploaded_by: string | null
+        }
+        Insert: {
+          file_name: string
+          file_path: string
+          file_type?: string | null
+          id?: string
+          intervention_id: string
+          patient_id: string
+          uploaded_at?: string
+          uploaded_by?: string | null
+        }
+        Update: {
+          file_name?: string
+          file_path?: string
+          file_type?: string | null
+          id?: string
+          intervention_id?: string
+          patient_id?: string
+          uploaded_at?: string
+          uploaded_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "intervention_files_intervention_id_fkey"
+            columns: ["intervention_id"]
+            isOneToOne: false
+            referencedRelation: "interventions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "intervention_files_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       interventions: {
         Row: {
           aide_operatoire: string | null
@@ -518,6 +566,96 @@ export type Database = {
           },
           {
             foreignKeyName: "interventions_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      operative_reports: {
+        Row: {
+          anesthetist: string | null
+          assistants: string | null
+          complications: string | null
+          conclusion: string | null
+          created_at: string
+          created_by: string | null
+          drains: string | null
+          id: string
+          incidents: string | null
+          indication: string | null
+          intervention_id: string
+          operative_description: string | null
+          patient_id: string
+          postoperative_diagnosis: string | null
+          postoperative_instructions: string | null
+          preoperative_diagnosis: string | null
+          procedure_type: string | null
+          report_date: string
+          signature: string | null
+          specimens: string | null
+          surgeon: string | null
+          updated_at: string
+        }
+        Insert: {
+          anesthetist?: string | null
+          assistants?: string | null
+          complications?: string | null
+          conclusion?: string | null
+          created_at?: string
+          created_by?: string | null
+          drains?: string | null
+          id?: string
+          incidents?: string | null
+          indication?: string | null
+          intervention_id: string
+          operative_description?: string | null
+          patient_id: string
+          postoperative_diagnosis?: string | null
+          postoperative_instructions?: string | null
+          preoperative_diagnosis?: string | null
+          procedure_type?: string | null
+          report_date?: string
+          signature?: string | null
+          specimens?: string | null
+          surgeon?: string | null
+          updated_at?: string
+        }
+        Update: {
+          anesthetist?: string | null
+          assistants?: string | null
+          complications?: string | null
+          conclusion?: string | null
+          created_at?: string
+          created_by?: string | null
+          drains?: string | null
+          id?: string
+          incidents?: string | null
+          indication?: string | null
+          intervention_id?: string
+          operative_description?: string | null
+          patient_id?: string
+          postoperative_diagnosis?: string | null
+          postoperative_instructions?: string | null
+          preoperative_diagnosis?: string | null
+          procedure_type?: string | null
+          report_date?: string
+          signature?: string | null
+          specimens?: string | null
+          surgeon?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "operative_reports_intervention_id_fkey"
+            columns: ["intervention_id"]
+            isOneToOne: false
+            referencedRelation: "interventions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "operative_reports_patient_id_fkey"
             columns: ["patient_id"]
             isOneToOne: false
             referencedRelation: "patients"
