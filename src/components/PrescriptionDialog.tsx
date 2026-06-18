@@ -4,9 +4,11 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Download, Printer, Save, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { generatePrescriptionPdf } from "@/lib/prescriptions-pdf";
+import { downloadOperativeReport, printOperativeReport, type OperativeReport } from "@/lib/operative-report-pdf";
 
 type Examen = { id: string; nom: string; categorie: "laboratoire" | "imagerie" };
 type Tab = "laboratoire" | "imagerie" | "vpa";
+type CroRow = OperativeReport & { intervention?: { date_operatoire: string; type_intervention: string | null; chirurgien: string | null } | null };
 
 export function PrescriptionDialog({
   open,
@@ -39,13 +41,21 @@ export function PrescriptionDialog({
   const [dateVpa, setDateVpa] = useState(new Date().toISOString().slice(0, 10));
   const [decisionVpa, setDecisionVpa] = useState<"apte" | "non_apte">("apte");
 
+  const [cros, setCros] = useState<CroRow[]>([]);
+
   useEffect(() => {
     if (!open) return;
     (async () => {
       const { data } = await supabase.from("catalogue_examens").select("id,nom,categorie").eq("actif", true).order("nom");
       setCatalogue((data ?? []) as Examen[]);
+      const { data: croData } = await supabase
+        .from("operative_reports")
+        .select("*, intervention:interventions(date_operatoire,type_intervention,chirurgien)")
+        .eq("patient_id", patientId)
+        .order("report_date", { ascending: false });
+      setCros((croData ?? []) as unknown as CroRow[]);
     })();
-  }, [open]);
+  }, [open, patientId]);
 
   const list = useMemo(
     () => catalogue.filter((e) => type !== "vpa" && e.categorie === type),
@@ -176,6 +186,28 @@ export function PrescriptionDialog({
                   <option value="non_apte">Non apte</option>
                 </select>
               </label>
+              <div className="sm:col-span-3">
+                <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Comptes rendus opératoires du patient</div>
+                {cros.length === 0 ? (
+                  <div className="rounded-md border border-dashed p-3 text-center text-xs text-muted-foreground">Aucun CRO enregistré pour ce patient.</div>
+                ) : (
+                  <ul className="space-y-1.5 rounded-md border bg-background/50 p-2">
+                    {cros.map((c) => (
+                      <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 rounded border bg-card px-2 py-1.5 text-xs">
+                        <div>
+                          <span className="font-medium">{c.intervention ? new Date(c.intervention.date_operatoire).toLocaleDateString("fr-FR") : new Date(c.report_date).toLocaleDateString("fr-FR")}</span>
+                          {" — "}{c.procedure_type || c.intervention?.type_intervention || "Intervention"}
+                          {c.surgeon || c.intervention?.chirurgien ? <span className="text-muted-foreground"> · {c.surgeon || c.intervention?.chirurgien}</span> : null}
+                        </div>
+                        <div className="flex gap-1">
+                          <button onClick={() => printOperativeReport(c)} className="inline-flex items-center gap-1 rounded border bg-card px-2 py-0.5 hover:bg-accent"><Printer className="h-3 w-3" />Imprimer</button>
+                          <button onClick={() => downloadOperativeReport(c)} className="inline-flex items-center gap-1 rounded border bg-card px-2 py-0.5 hover:bg-accent"><Download className="h-3 w-3" />PDF</button>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
             </div>
           ) : (
             <>

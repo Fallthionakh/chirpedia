@@ -2,10 +2,14 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDate, DEVENIRS, STRUCTURES_REFERENCE, ageDisplay, typeAgeFor, trancheLabel } from "@/lib/medical";
-import { ArrowLeft, Plus, Stethoscope, BedDouble, Scissors, Trash2, FileImage, FileText, Download, Pencil, Eye, Upload, Printer, CheckCircle2, Clock, ExternalLink, ArrowUpRight } from "lucide-react";
+import { ArrowLeft, Plus, Stethoscope, BedDouble, Scissors, Trash2, FileImage, FileText, Download, Pencil, Eye, Upload, Printer, CheckCircle2, Clock, ExternalLink, ArrowUpRight, ClipboardList } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { DiagnosticsPicker, type Pathologie, loadConsultDiagnostics, saveConsultDiagnostics } from "@/components/DiagnosticsPicker";
+import { OperativeReportDialog } from "@/components/OperativeReportDialog";
+import { downloadOperativeReport, printOperativeReport, type OperativeReport } from "@/lib/operative-report-pdf";
+import { zodValidator, fallback } from "@tanstack/zod-adapter";
+import { z } from "zod";
 
 function diffJours(a?: string | null, b?: string | null) {
   if (!a || !b) return null;
@@ -18,8 +22,15 @@ function joursLabel(n: number | null) {
 }
 
 
+const patientSearch = z.object({
+  tab: fallback(z.enum(["infos", "consultations", "hospitalisations", "interventions", "examens"]), "infos").default("infos"),
+  intervention_id: fallback(z.string().optional(), undefined).optional(),
+  back: fallback(z.string().optional(), undefined).optional(),
+});
+
 export const Route = createFileRoute("/_authenticated/patients/$id")({
   head: () => ({ meta: [{ title: "Dossier patient — CHIRPED" }] }),
+  validateSearch: zodValidator(patientSearch),
   component: PatientDetail,
 });
 
@@ -49,9 +60,11 @@ const EXAMEN_TYPES = [
 
 function PatientDetail() {
   const { id } = Route.useParams();
+  const search = Route.useSearch();
   const navigate = useNavigate();
   const [patient, setPatient] = useState<Patient | null>(null);
-  const [tab, setTab] = useState<Tab>("infos");
+  const tab: Tab = search.tab;
+  const setTab = (t: Tab) => navigate({ to: "/patients/$id", params: { id }, search: (s: typeof search) => ({ ...s, tab: t, intervention_id: t === "interventions" ? s.intervention_id : undefined }) });
   const [counts, setCounts] = useState({ c: 0, h: 0, i: 0, e: 0 });
 
   const reload = useCallback(async () => {
@@ -83,6 +96,11 @@ function PatientDetail() {
 
   return (
     <div className="space-y-6">
+      {search.back && (
+        <a href={search.back} className="inline-flex items-center gap-2 rounded-md border bg-card px-3 py-1.5 text-sm hover:bg-accent">
+          <ArrowLeft className="h-4 w-4" /> Retour à la liste des interventions réalisées
+        </a>
+      )}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-start gap-3">
           <Link to="/patients" className="inline-flex h-9 w-9 items-center justify-center rounded-md border bg-card hover:bg-accent"><ArrowLeft className="h-4 w-4" /></Link>
@@ -124,7 +142,7 @@ function PatientDetail() {
       {tab === "infos" && <InfosTab patient={patient} structureLabel={structure} onDevenirSaved={reload} />}
       {tab === "consultations" && <ConsultationsTab patientId={id} onChange={reload} />}
       {tab === "hospitalisations" && <HospitalisationsTab patientId={id} onChange={reload} />}
-      {tab === "interventions" && <InterventionsTab patientId={id} onChange={reload} />}
+      {tab === "interventions" && <InterventionsTab patientId={id} onChange={reload} initialInterventionId={search.intervention_id} />}
       {tab === "examens" && <ExamensTab patientId={id} onChange={reload} />}
     </div>
   );
@@ -197,6 +215,42 @@ function HistoriqueCard({ patientId }: { patientId: string }) {
   );
 }
 
+function DernierCROCard({ patientId }: { patientId: string }) {
+  const [cro, setCro] = useState<OperativeReport | null>(null);
+  const [intervDate, setIntervDate] = useState<string | null>(null);
+  useEffect(() => {
+    (async () => {
+      const { data } = await supabase
+        .from("operative_reports")
+        .select("*, intervention:interventions(date_operatoire)")
+        .eq("patient_id", patientId)
+        .order("report_date", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (data) {
+        const { intervention, ...rest } = data as OperativeReport & { intervention?: { date_operatoire: string } | null };
+        setCro(rest as OperativeReport);
+        setIntervDate(intervention?.date_operatoire ?? null);
+      }
+    })();
+  }, [patientId]);
+  if (!cro) return null;
+  return (
+    <Card title="Dernier compte rendu opératoire" action={
+      <div className="flex gap-1">
+        <button onClick={() => printOperativeReport(cro)} className="inline-flex items-center gap-1 rounded-md border bg-card px-2 py-1 text-xs hover:bg-accent"><Printer className="h-3 w-3" />Imprimer</button>
+        <button onClick={() => downloadOperativeReport(cro)} className="inline-flex items-center gap-1 rounded-md border bg-card px-2 py-1 text-xs hover:bg-accent"><Download className="h-3 w-3" />PDF</button>
+      </div>
+    }>
+      <Row k="Date d'intervention" v={intervDate ? formatDate(intervDate) : "—"} />
+      <Row k="Type d'intervention" v={cro.procedure_type} />
+      <Row k="Diagnostic postopératoire" v={cro.postoperative_diagnosis} />
+      <Row k="Chirurgien" v={cro.surgeon} />
+      <Row k="Conclusion" v={cro.conclusion} />
+    </Card>
+  );
+}
+
 function InfosTab({ patient, structureLabel, onDevenirSaved }: { patient: Patient; structureLabel: string; onDevenirSaved: () => void }) {
   const [devenir, setDevenir] = useState(patient.devenir ?? "");
   const [date, setDate] = useState(patient.devenir_date ?? "");
@@ -219,6 +273,7 @@ function InfosTab({ patient, structureLabel, onDevenirSaved }: { patient: Patien
   return (
     <div className="grid gap-5 lg:grid-cols-2">
       <div className="lg:col-span-2"><HistoriqueCard patientId={patient.id} /></div>
+      <div className="lg:col-span-2"><DernierCROCard patientId={patient.id} /></div>
       <Card title="Identité & contact">
         <Row k="Adresse" v={patient.adresse} />
         <Row k="Téléphone parent" v={patient.telephone_parent} />
@@ -739,43 +794,160 @@ function HospiEditDialog({ hospi, onClose }: { hospi: Hospi; onClose: (changed: 
 // ============ INTERVENTIONS ============
 type Interv = { id: string; date_operatoire: string; type_intervention: string | null; diagnostic_preop: string | null; diagnostic_postop: string | null; chirurgien: string | null; aide_operatoire: string | null; anesthesiste: string | null; type_anesthesie: string | null; compte_rendu: string | null; evolution: string | null; complications: string | null; observation_postop: string | null };
 
-function InterventionsTab({ patientId, onChange }: { patientId: string; onChange: () => void }) {
+type InterventionFile = { id: string; intervention_id: string; file_name: string; file_type: string | null; file_path: string; uploaded_at: string };
+
+function InterventionsTab({ patientId, onChange, initialInterventionId }: { patientId: string; onChange: () => void; initialInterventionId?: string }) {
   const [items, setItems] = useState<Interv[]>([]);
+  const [cros, setCros] = useState<Record<string, OperativeReport>>({});
+  const [files, setFiles] = useState<Record<string, InterventionFile[]>>({});
   const [adding, setAdding] = useState(false);
   const [viewing, setViewing] = useState<Interv | null>(null);
+  const [croDialog, setCroDialog] = useState<Interv | null>(null);
+
   const load = useCallback(async () => {
     const { data } = await supabase.from("interventions").select("*").eq("patient_id", patientId).order("date_operatoire", { ascending: false });
-    setItems((data ?? []) as Interv[]);
+    const list = (data ?? []) as Interv[];
+    setItems(list);
+    if (list.length) {
+      const ids = list.map((x) => x.id);
+      const [croRes, fileRes] = await Promise.all([
+        supabase.from("operative_reports").select("*").in("intervention_id", ids),
+        supabase.from("intervention_files").select("*").in("intervention_id", ids).order("uploaded_at", { ascending: false }),
+      ]);
+      const c: Record<string, OperativeReport> = {};
+      (croRes.data ?? []).forEach((r) => { c[r.intervention_id] = r as OperativeReport; });
+      setCros(c);
+      const f: Record<string, InterventionFile[]> = {};
+      (fileRes.data ?? []).forEach((x) => { (f[x.intervention_id] ||= []).push(x as InterventionFile); });
+      setFiles(f);
+    } else { setCros({}); setFiles({}); }
   }, [patientId]);
   useEffect(() => { load(); }, [load]);
+
+  useEffect(() => {
+    if (initialInterventionId && items.length) {
+      const found = items.find((x) => x.id === initialInterventionId);
+      if (found) setViewing(found);
+    }
+  }, [initialInterventionId, items]);
+
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-xs text-muted-foreground">Historique des interventions. Cliquer pour voir le compte-rendu et l'imprimer.</p>
+        <p className="text-xs text-muted-foreground">Historique des interventions. Cliquer sur la date pour voir le détail, le compte rendu opératoire et les documents.</p>
         <button onClick={() => setAdding(true)} className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Plus className="h-4 w-4" />Nouvelle intervention</button>
       </div>
       {adding && <NouvelleInterv patientId={patientId} onClose={() => { setAdding(false); load(); onChange(); }} />}
       {items.length === 0 && !adding && <div className="rounded-lg border bg-card p-8 text-center text-sm text-muted-foreground"><Scissors className="mx-auto mb-2 h-6 w-6" />Aucune intervention.</div>}
       <div className="space-y-2">
-        {items.map((i) => (
-          <button key={i.id} type="button" onClick={() => setViewing(i)} className="w-full rounded-lg border bg-card p-4 text-left shadow-sm transition hover:border-primary/50 hover:bg-accent/30">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="text-sm font-medium text-primary hover:underline">{formatDate(i.date_operatoire)} — {i.type_intervention ?? "Type —"}</div>
-              <div className="flex items-center gap-2">
-                {i.evolution && <Badge tone={i.evolution === "favorable" ? "success" : "default"}>Évolution {i.evolution}</Badge>}
-                <FileText className="h-3.5 w-3.5 text-muted-foreground" />
+        {items.map((i) => {
+          const cro = cros[i.id];
+          const fl = files[i.id] ?? [];
+          return (
+            <div key={i.id} className="rounded-lg border bg-card p-4 shadow-sm transition hover:border-primary/50">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <button type="button" onClick={() => setViewing(i)} className="text-left text-sm font-medium text-primary hover:underline">
+                  {formatDate(i.date_operatoire)} — {i.type_intervention ?? "Type —"}
+                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  {cro && <span className="rounded-full bg-primary/15 px-2 py-0.5 text-xs text-primary">CRO ✓</span>}
+                  {fl.length > 0 && <span className="rounded-full bg-secondary px-2 py-0.5 text-xs">{fl.length} fichier{fl.length > 1 ? "s" : ""}</span>}
+                  {i.evolution && <Badge tone={i.evolution === "favorable" ? "success" : "default"}>Évolution {i.evolution}</Badge>}
+                  <button onClick={() => setCroDialog(i)} className="inline-flex items-center gap-1 rounded-md border bg-card px-2 py-1 text-xs hover:bg-accent" title={cro ? "Modifier le CRO" : "Créer un compte rendu opératoire"}><ClipboardList className="h-3.5 w-3.5" />{cro ? "Modifier CRO" : "+ CRO"}</button>
+                  {cro && (
+                    <>
+                      <button onClick={() => printOperativeReport(cro)} className="inline-flex items-center gap-1 rounded-md border bg-card px-2 py-1 text-xs hover:bg-accent"><Printer className="h-3.5 w-3.5" />Imprimer</button>
+                      <button onClick={() => downloadOperativeReport(cro)} className="inline-flex items-center gap-1 rounded-md border bg-card px-2 py-1 text-xs hover:bg-accent"><Download className="h-3.5 w-3.5" />PDF</button>
+                    </>
+                  )}
+                </div>
+              </div>
+              {i.chirurgien && <div className="mt-1 text-sm text-muted-foreground">Chirurgien : {i.chirurgien}</div>}
+              {fl.length > 0 && (
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {fl.map((f) => (
+                    <InterventionFileChip key={f.id} file={f} onDeleted={load} />
+                  ))}
+                </div>
+              )}
+              <div className="mt-2">
+                <InterventionFileUpload interventionId={i.id} patientId={patientId} onUploaded={load} />
               </div>
             </div>
-            {i.chirurgien && <div className="mt-1 text-sm text-muted-foreground">Chirurgien : {i.chirurgien}</div>}
-          </button>
-        ))}
+          );
+        })}
       </div>
-      {viewing && <IntervReportingDialog interv={viewing} onClose={() => setViewing(null)} />}
+      {viewing && <IntervReportingDialog interv={viewing} cro={cros[viewing.id] ?? null} onClose={() => setViewing(null)} />}
+      {croDialog && (
+        <OperativeReportDialog
+          open
+          onClose={(changed) => { setCroDialog(null); if (changed) load(); }}
+          interventionId={croDialog.id}
+          patientId={patientId}
+          defaults={{
+            procedure_type: croDialog.type_intervention,
+            surgeon: croDialog.chirurgien,
+            assistants: croDialog.aide_operatoire,
+            anesthetist: croDialog.anesthesiste,
+            preoperative_diagnosis: croDialog.diagnostic_preop,
+            postoperative_diagnosis: croDialog.diagnostic_postop,
+            date_operatoire: croDialog.date_operatoire,
+          }}
+        />
+      )}
     </div>
   );
 }
 
-function IntervReportingDialog({ interv, onClose }: { interv: Interv; onClose: () => void }) {
+function InterventionFileChip({ file, onDeleted }: { file: InterventionFile; onDeleted: () => void }) {
+  const open = async () => {
+    const { data } = await supabase.storage.from("examens").createSignedUrl(file.file_path, 300);
+    if (data?.signedUrl) window.open(data.signedUrl, "_blank");
+  };
+  const remove = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!confirm("Supprimer ce fichier ?")) return;
+    await supabase.storage.from("examens").remove([file.file_path]);
+    await supabase.from("intervention_files").delete().eq("id", file.id);
+    toast.success("Fichier supprimé"); onDeleted();
+  };
+  return (
+    <button type="button" onClick={open} className="group inline-flex items-center gap-1 rounded-md border bg-background px-2 py-1 text-xs hover:bg-accent">
+      <FileImage className="h-3.5 w-3.5" />
+      <span className="max-w-[160px] truncate">{file.file_name}</span>
+      <Trash2 onClick={remove} className="h-3 w-3 text-destructive opacity-0 transition group-hover:opacity-100" />
+    </button>
+  );
+}
+
+function InterventionFileUpload({ interventionId, patientId, onUploaded }: { interventionId: string; patientId: string; onUploaded: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const onChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const list = e.target.files; if (!list || !list.length) return;
+    setBusy(true);
+    const { data: u } = await supabase.auth.getUser();
+    for (const f of Array.from(list)) {
+      const path = `interventions/${interventionId}/${Date.now()}-${f.name}`;
+      const { error: upErr } = await supabase.storage.from("examens").upload(path, f);
+      if (upErr) { toast.error(upErr.message); continue; }
+      const { error } = await supabase.from("intervention_files").insert({
+        intervention_id: interventionId, patient_id: patientId,
+        file_name: f.name, file_type: f.type || null, file_path: path,
+        uploaded_by: u.user?.id,
+      });
+      if (error) toast.error(error.message);
+    }
+    setBusy(false); e.target.value = ""; toast.success("Fichier(s) ajouté(s)"); onUploaded();
+  };
+  return (
+    <label className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-dashed bg-background px-2 py-1 text-xs text-muted-foreground hover:bg-accent">
+      <Upload className="h-3.5 w-3.5" />{busy ? "Envoi…" : "Ajouter document(s)"}
+      <input type="file" multiple accept="image/*,application/pdf" className="hidden" onChange={onChange} disabled={busy} />
+    </label>
+  );
+}
+
+function IntervReportingDialog({ interv, cro, onClose }: { interv: Interv; cro?: OperativeReport | null; onClose: () => void }) {
   const printReport = () => {
     const w = window.open("", "_blank", "width=900,height=700");
     if (!w) return;
@@ -823,9 +995,27 @@ function IntervReportingDialog({ interv, onClose }: { interv: Interv; onClose: (
           <Row k="Compte rendu" v={interv.compte_rendu} />
           <Row k="Observation postop." v={interv.observation_postop} />
         </div>
+        {cro && (
+          <div className="mt-4 space-y-1 rounded-md border bg-secondary/20 p-3 text-sm">
+            <div className="mb-2 flex items-center justify-between">
+              <div className="font-semibold">Compte rendu opératoire structuré · {formatDate(cro.report_date)}</div>
+              <div className="flex gap-1">
+                <button onClick={() => printOperativeReport(cro)} className="inline-flex items-center gap-1 rounded-md border bg-card px-2 py-1 text-xs hover:bg-accent"><Printer className="h-3 w-3" />Imprimer</button>
+                <button onClick={() => downloadOperativeReport(cro)} className="inline-flex items-center gap-1 rounded-md border bg-card px-2 py-1 text-xs hover:bg-accent"><Download className="h-3 w-3" />PDF</button>
+              </div>
+            </div>
+            <Row k="Indication" v={cro.indication} />
+            <Row k="Description opératoire" v={cro.operative_description} />
+            <Row k="Incidents" v={cro.incidents} />
+            <Row k="Prélèvements" v={cro.specimens} />
+            <Row k="Drainages" v={cro.drains} />
+            <Row k="Consignes post-op." v={cro.postoperative_instructions} />
+            <Row k="Conclusion" v={cro.conclusion} />
+          </div>
+        )}
         <DialogFooter className="gap-2 sm:justify-end">
           <button onClick={onClose} className="rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent">Fermer</button>
-          <button onClick={printReport} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Download className="h-4 w-4" />Télécharger / Imprimer PDF</button>
+          <button onClick={printReport} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Download className="h-4 w-4" />Télécharger / Imprimer (résumé)</button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
