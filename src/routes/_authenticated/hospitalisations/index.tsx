@@ -67,6 +67,7 @@ function List() {
                   {h.patient ? <Link to="/patients/$id" params={{ id: h.patient.id }} className="font-medium text-primary hover:underline">{h.patient.prenom} {h.patient.nom}</Link> : "—"}
                 </td>
                 <td className="px-4 py-3 text-muted-foreground">{h.service ?? "—"}</td>
+                <td className="px-4 py-3 text-muted-foreground">{h.lit ?? "—"}</td>
                 <td className="px-4 py-3"><Link to="/hospitalisations/$id" params={{ id: h.id }} className="hover:underline">{h.diagnostic_entree ?? "—"}</Link></td>
                 <td className="px-4 py-3"><span className={`rounded-full px-2 py-0.5 text-xs font-medium ${b.cls}`}>{b.label}</span></td>
               </tr>
