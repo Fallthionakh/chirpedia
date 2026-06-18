@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { calculerAge, formatDate, DEVENIRS, STRUCTURES_REFERENCE } from "@/lib/medical";
+import { calculerAge, formatDate, DEVENIRS, STRUCTURES_REFERENCE, ageDisplay, typeAgeFor, trancheLabel } from "@/lib/medical";
 import { ArrowLeft, Plus, Stethoscope, BedDouble, Scissors, Trash2, FileImage, FileText, Download, Pencil, Eye, Upload, Printer, CheckCircle2, Clock, ExternalLink, ArrowUpRight } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
@@ -25,7 +25,7 @@ export const Route = createFileRoute("/_authenticated/patients/$id")({
 
 type Patient = {
   id: string; numero_dossier: string; ancien_numero_dossier: string | null; prenom: string; nom: string;
-  sexe: string; date_naissance: string; date_enregistrement: string;
+  sexe: string; date_naissance: string | null; tranche_age: string | null; date_enregistrement: string;
   adresse: string | null; telephone_parent: string | null; personne_a_contacter: string | null;
   telephone_urgence: string | null; couverture_medicale: string | null;
   structure_reference: string | null;
@@ -91,8 +91,10 @@ function PatientDetail() {
             <h1 className="text-2xl font-semibold tracking-tight">{patient.prenom} {patient.nom}</h1>
             <div className="mt-1 flex flex-wrap gap-2 text-xs">
               <Badge>{patient.sexe === "M" ? "Garçon" : "Fille"}</Badge>
-              <Badge>{calculerAge(patient.date_naissance)}</Badge>
-              <Badge>Né(e) le {formatDate(patient.date_naissance)}</Badge>
+              <Badge>{ageDisplay(patient)}</Badge>
+              {patient.date_naissance && <Badge>Né(e) le {formatDate(patient.date_naissance)}</Badge>}
+              {!patient.date_naissance && patient.tranche_age && <Badge>Tranche : {trancheLabel(patient.tranche_age)}</Badge>}
+              {typeAgeFor(patient) && <Badge>{typeAgeFor(patient)}</Badge>}
               {devenirLabel && <Badge tone="success">{devenirLabel}</Badge>}
             </div>
           </div>
