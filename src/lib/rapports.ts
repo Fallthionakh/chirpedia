@@ -1,43 +1,60 @@
-export type TrancheCons = "0-11m" | "12-23m" | "2-4a" | "5-15a" | "hors";
-export type TrancheNouv = "0-5a" | "5-15a" | "hors";
+export type TrancheCons = "0_28j" | "29j_35m" | "3_6a" | "7_11a" | "12_15a" | "hors";
+export type TrancheNouv = TrancheCons;
 
 export const TRANCHES_CONS: { key: TrancheCons; label: string }[] = [
-  { key: "0-11m", label: "0-11 m" },
-  { key: "12-23m", label: "12-23 m" },
-  { key: "2-4a", label: "2-4 ans" },
-  { key: "5-15a", label: "5-15 ans" },
+  { key: "0_28j", label: "0-28 j" },
+  { key: "29j_35m", label: "29 j-35 m" },
+  { key: "3_6a", label: "3-6 ans" },
+  { key: "7_11a", label: "7-11 ans" },
+  { key: "12_15a", label: "12-15 ans" },
 ];
 
-export const TRANCHES_NOUV: { key: TrancheNouv; label: string }[] = [
-  { key: "0-5a", label: "0-5 ans" },
-  { key: "5-15a", label: "5-15 ans" },
-];
+export const TRANCHES_NOUV: { key: TrancheNouv; label: string }[] = TRANCHES_CONS;
 
-export function trancheAtDate(dateNaissance: string | null | undefined, ref: string | Date): TrancheCons {
-  if (!dateNaissance) return "hors";
+export const EMPTY_TRANCHES: Record<TrancheCons, number> = {
+  "0_28j": 0, "29j_35m": 0, "3_6a": 0, "7_11a": 0, "12_15a": 0, hors: 0,
+};
+
+function fromTrancheValue(v: string | null | undefined): TrancheCons {
+  switch (v) {
+    case "0_28j":
+    case "29j_35m":
+    case "3_6a":
+    case "7_11a":
+    case "12_15a":
+      return v;
+    default:
+      return "hors";
+  }
+}
+
+export function trancheAtDate(
+  dateNaissance: string | null | undefined,
+  ref: string | Date,
+  trancheAge?: string | null,
+): TrancheCons {
+  if (!dateNaissance) return fromTrancheValue(trancheAge);
   const dob = new Date(dateNaissance);
   const r = new Date(ref);
-  if (isNaN(dob.getTime()) || isNaN(r.getTime())) return "hors";
+  if (isNaN(dob.getTime()) || isNaN(r.getTime())) return fromTrancheValue(trancheAge);
+  const jours = Math.floor((r.getTime() - dob.getTime()) / 86_400_000);
+  if (jours < 0) return "hors";
+  if (jours <= 28) return "0_28j";
   const mois = (r.getFullYear() - dob.getFullYear()) * 12 + (r.getMonth() - dob.getMonth()) - (r.getDate() < dob.getDate() ? 1 : 0);
-  if (mois < 0) return "hors";
-  if (mois < 12) return "0-11m";
-  if (mois < 24) return "12-23m";
+  if (mois < 36) return "29j_35m";
   const ans = Math.floor(mois / 12);
-  if (ans < 5) return "2-4a";
-  if (ans <= 15) return "5-15a";
+  if (ans <= 6) return "3_6a";
+  if (ans <= 11) return "7_11a";
+  if (ans <= 15) return "12_15a";
   return "hors";
 }
 
-export function trancheNouvAtDate(dateNaissance: string | null | undefined, ref: string | Date): TrancheNouv {
-  if (!dateNaissance) return "hors";
-  const dob = new Date(dateNaissance);
-  const r = new Date(ref);
-  if (isNaN(dob.getTime()) || isNaN(r.getTime())) return "hors";
-  const ans = (r.getTime() - dob.getTime()) / (1000 * 60 * 60 * 24 * 365.25);
-  if (ans < 0) return "hors";
-  if (ans < 5) return "0-5a";
-  if (ans <= 15) return "5-15a";
-  return "hors";
+export function trancheNouvAtDate(
+  dateNaissance: string | null | undefined,
+  ref: string | Date,
+  trancheAge?: string | null,
+): TrancheNouv {
+  return trancheAtDate(dateNaissance, ref, trancheAge);
 }
 
 export function normalizeDiag(s: string | null | undefined): string {
