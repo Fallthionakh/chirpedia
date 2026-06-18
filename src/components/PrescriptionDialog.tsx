@@ -4,9 +4,11 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Download, Printer, Save, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { generatePrescriptionPdf } from "@/lib/prescriptions-pdf";
+import { downloadOperativeReport, printOperativeReport, type OperativeReport } from "@/lib/operative-report-pdf";
 
 type Examen = { id: string; nom: string; categorie: "laboratoire" | "imagerie" };
 type Tab = "laboratoire" | "imagerie" | "vpa";
+type CroRow = OperativeReport & { intervention?: { date_operatoire: string; type_intervention: string | null; chirurgien: string | null } | null };
 
 export function PrescriptionDialog({
   open,
