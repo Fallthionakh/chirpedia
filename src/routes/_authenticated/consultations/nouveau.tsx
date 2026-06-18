@@ -38,7 +38,7 @@ function Page() {
     plaintes: "",
     examen_clinique: "",
     conduite_a_tenir: "",
-    statut: "en_cours" as "en_cours" | "termine",
+    statut: "en_cours" as "en_cours" | "termine" | "arrive_decede",
   });
   const [saving, setSaving] = useState(false);
   const [savedId, setSavedId] = useState<string | null>(null);
@@ -112,9 +112,10 @@ function Page() {
           <Textarea label="Conduite à tenir" value={f.conduite_a_tenir} onChange={(v) => setF({ ...f, conduite_a_tenir: v })} className="md:col-span-2" />
           <label className="block md:col-span-2">
             <span className="mb-1.5 block text-sm font-medium">Statut de la consultation</span>
-            <select value={f.statut} onChange={(e) => setF({ ...f, statut: e.target.value as "en_cours" | "termine" })} className="w-full max-w-xs rounded-md border bg-background px-3 py-2 text-sm">
+            <select value={f.statut} onChange={(e) => setF({ ...f, statut: e.target.value as "en_cours" | "termine" | "arrive_decede" })} className="w-full max-w-xs rounded-md border bg-background px-3 py-2 text-sm">
               <option value="en_cours">En cours</option>
               <option value="termine">Terminée</option>
+              <option value="arrive_decede">Arrivé décédé</option>
             </select>
           </label>
         </div>
