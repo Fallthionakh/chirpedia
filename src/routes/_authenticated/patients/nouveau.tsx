@@ -174,7 +174,24 @@ function NouveauPatient() {
             <F label="Prénom *" value={form.prenom} onChange={(v) => set("prenom", v)} required />
             <F label="Nom *" value={form.nom} onChange={(v) => set("nom", v)} required />
             <Select label="Sexe *" value={form.sexe} onChange={(v) => set("sexe", v as "M" | "F")} options={[{ value: "M", label: "Garçon" }, { value: "F", label: "Fille" }]} />
-            <F label="Date de naissance *" type="date" value={form.date_naissance} onChange={(v) => set("date_naissance", v)} required />
+            <div className="md:col-span-2 rounded-md border bg-secondary/30 p-3">
+              <div className="mb-2 flex items-center gap-4 text-sm">
+                <span className="font-medium">Âge *</span>
+                <label className="flex items-center gap-1.5"><input type="radio" name="ageMode" checked={ageMode === "ddn"} onChange={() => setAgeMode("ddn")} />Date de naissance</label>
+                <label className="flex items-center gap-1.5"><input type="radio" name="ageMode" checked={ageMode === "tranche"} onChange={() => setAgeMode("tranche")} />Tranche d'âge</label>
+              </div>
+              {ageMode === "ddn" ? (
+                <F label="Date de naissance *" type="date" value={form.date_naissance} onChange={(v) => set("date_naissance", v)} required />
+              ) : (
+                <div className="grid gap-3 md:grid-cols-2">
+                  <Select label="Tranche d'âge *" value={form.tranche_age} onChange={(v) => set("tranche_age", v as typeof form.tranche_age)} options={[{ value: "", label: "—" }, ...TRANCHES_AGE.map((t) => ({ value: t.value, label: t.label }))]} />
+                  <label className="block">
+                    <span className="mb-1.5 block text-sm font-medium">Type</span>
+                    <input value={typeFromTranche(form.tranche_age) ?? ""} readOnly className="w-full rounded-md border bg-muted px-3 py-2 text-sm text-muted-foreground" />
+                  </label>
+                </div>
+              )}
+            </div>
             <F label="Téléphone parent / tuteur" value={form.telephone_parent} onChange={(v) => set("telephone_parent", v)} />
             <F label="Adresse" value={form.adresse} onChange={(v) => set("adresse", v)} className="md:col-span-2" />
             <F label="Personne à contacter" value={form.personne_a_contacter} onChange={(v) => { set("personne_a_contacter", v); setDoublons(null); }} />
