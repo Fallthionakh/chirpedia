@@ -879,28 +879,55 @@ function NouvelleInterv({ patientId, onClose }: { patientId: string; onClose: ()
 
 // ============ EXAMENS ============
 type Examen = { id: string; date_examen: string; type: string; titre: string; description: string | null; fichier_path: string | null; fichier_nom: string | null; fichier_mime: string | null };
+type ExamFile = { id: string; exam_id: string; file_name: string; file_type: string | null; file_path: string; uploaded_at: string };
 
 function ExamensTab({ patientId, onChange }: { patientId: string; onChange: () => void }) {
   const [items, setItems] = useState<Examen[]>([]);
+  const [files, setFiles] = useState<Record<string, ExamFile[]>>({});
   const [adding, setAdding] = useState(false);
 
   const load = useCallback(async () => {
     const { data } = await supabase.from("examens" as never).select("*").eq("patient_id", patientId).order("date_examen", { ascending: false });
-    setItems(((data ?? []) as unknown) as Examen[]);
+    const list = ((data ?? []) as unknown) as Examen[];
+    setItems(list);
+    if (list.length) {
+      const ids = list.map((e) => e.id);
+      const { data: fdata } = await supabase.from("exam_files").select("*").in("exam_id", ids).order("uploaded_at", { ascending: false });
+      const grouped: Record<string, ExamFile[]> = {};
+      (fdata ?? []).forEach((f) => { (grouped[f.exam_id] ||= []).push(f as ExamFile); });
+      setFiles(grouped);
+    } else setFiles({});
   }, [patientId]);
 
   useEffect(() => { load(); }, [load]);
 
-  const download = async (ex: Examen) => {
-    if (!ex.fichier_path) return;
-    const { data, error } = await supabase.storage.from("examens").createSignedUrl(ex.fichier_path, 300);
+  const openFile = async (path: string) => {
+    const { data, error } = await supabase.storage.from("examens").createSignedUrl(path, 300);
     if (error || !data) return toast.error("Impossible d'ouvrir le fichier");
     window.open(data.signedUrl, "_blank");
   };
 
+  const downloadFile = async (path: string, name: string) => {
+    const { data, error } = await supabase.storage.from("examens").createSignedUrl(path, 300, { download: name });
+    if (error || !data) return toast.error("Impossible de télécharger");
+    window.open(data.signedUrl, "_blank");
+  };
+
+  const removeFile = async (f: ExamFile) => {
+    if (!confirm(`Supprimer ${f.file_name} ?`)) return;
+    await supabase.storage.from("examens").remove([f.file_path]);
+    const { error } = await supabase.from("exam_files").delete().eq("id", f.id);
+    if (error) return toast.error(error.message);
+    toast.success("Fichier supprimé");
+    load();
+  };
+
   const remove = async (ex: Examen) => {
-    if (!confirm("Supprimer cet examen ?")) return;
-    if (ex.fichier_path) await supabase.storage.from("examens").remove([ex.fichier_path]);
+    if (!confirm("Supprimer cet examen et tous ses fichiers ?")) return;
+    const exFiles = files[ex.id] ?? [];
+    const paths = exFiles.map((x) => x.file_path);
+    if (ex.fichier_path) paths.push(ex.fichier_path);
+    if (paths.length) await supabase.storage.from("examens").remove(paths);
     const { error } = await supabase.from("examens" as never).delete().eq("id", ex.id);
     if (error) return toast.error(error.message);
     toast.success("Examen supprimé");
@@ -917,7 +944,9 @@ function ExamensTab({ patientId, onChange }: { patientId: string; onChange: () =
       <div className="grid gap-3 md:grid-cols-2">
         {items.map((ex) => {
           const typeLabel = EXAMEN_TYPES.find((t) => t.value === ex.type)?.label ?? ex.type;
-          const isImage = ex.fichier_mime?.startsWith("image/");
+          const exFiles = files[ex.id] ?? [];
+          const legacyFile = ex.fichier_path ? [{ id: `legacy-${ex.id}`, exam_id: ex.id, file_name: ex.fichier_nom ?? "fichier", file_type: ex.fichier_mime, file_path: ex.fichier_path, uploaded_at: ex.date_examen } as ExamFile] : [];
+          const allFiles = [...exFiles, ...legacyFile];
           return (
             <div key={ex.id} className="rounded-lg border bg-card p-4 shadow-sm">
               <div className="flex items-start justify-between gap-2">
@@ -925,23 +954,33 @@ function ExamensTab({ patientId, onChange }: { patientId: string; onChange: () =
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge>{typeLabel}</Badge>
                     <span className="text-xs text-muted-foreground">{formatDate(ex.date_examen)}</span>
+                    {allFiles.length > 0 && <span className="text-xs text-muted-foreground">· {allFiles.length} fichier{allFiles.length > 1 ? "s" : ""}</span>}
                   </div>
                   <div className="mt-1.5 font-medium truncate">{ex.titre}</div>
                   {ex.description && <div className="mt-1 text-sm text-muted-foreground">{ex.description}</div>}
                 </div>
                 <button onClick={() => remove(ex)} className="rounded-md p-1.5 text-destructive hover:bg-destructive/10"><Trash2 className="h-4 w-4" /></button>
               </div>
-              {ex.fichier_path && (
-                <div className="mt-3 flex items-center justify-between rounded-md border bg-secondary/40 p-2 text-xs">
-                  <div className="flex min-w-0 items-center gap-2">
-                    {isImage ? <FileImage className="h-4 w-4 shrink-0" /> : <FileText className="h-4 w-4 shrink-0" />}
-                    <span className="truncate">{ex.fichier_nom}</span>
-                  </div>
-                  <div className="flex gap-1">
-                    <button onClick={() => download(ex)} className="inline-flex items-center gap-1 rounded border bg-card px-2 py-1 hover:bg-accent" title="Ouvrir"><Eye className="h-3 w-3" />Ouvrir</button>
-                    <button onClick={() => download(ex)} className="inline-flex items-center gap-1 rounded border bg-card px-2 py-1 hover:bg-accent" title="Télécharger"><Download className="h-3 w-3" /></button>
-                  </div>
-                </div>
+              {allFiles.length > 0 && (
+                <ul className="mt-3 space-y-1.5">
+                  {allFiles.map((f) => {
+                    const isImg = (f.file_type ?? "").startsWith("image/");
+                    return (
+                      <li key={f.id} className="flex items-center justify-between gap-2 rounded-md border bg-secondary/40 p-2 text-xs">
+                        <div className="flex min-w-0 items-center gap-2">
+                          {isImg ? <FileImage className="h-3.5 w-3.5 shrink-0" /> : <FileText className="h-3.5 w-3.5 shrink-0" />}
+                          <span className="truncate">{f.file_name}</span>
+                          <span className="text-muted-foreground">· {formatDate(f.uploaded_at)}</span>
+                        </div>
+                        <div className="flex gap-1">
+                          <button onClick={() => openFile(f.file_path)} className="inline-flex items-center gap-1 rounded border bg-card px-2 py-1 hover:bg-accent" title="Visualiser"><Eye className="h-3 w-3" /></button>
+                          <button onClick={() => downloadFile(f.file_path, f.file_name)} className="inline-flex items-center gap-1 rounded border bg-card px-2 py-1 hover:bg-accent" title="Télécharger"><Download className="h-3 w-3" /></button>
+                          {!f.id.startsWith("legacy-") && <button onClick={() => removeFile(f)} className="inline-flex items-center gap-1 rounded border bg-card px-2 py-1 text-destructive hover:bg-destructive/10" title="Supprimer"><Trash2 className="h-3 w-3" /></button>}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
               )}
             </div>
           );
@@ -961,39 +1000,34 @@ function ExamenForm({ patientId, onClose }: { patientId: string; onClose: () => 
     setSaving(true);
     try {
       const { data: u } = await supabase.auth.getUser();
-      if (files.length === 0) {
-        const { error } = await supabase.from("examens" as never).insert({
+      const { data: examInserted, error } = await supabase
+        .from("examens" as never)
+        .insert({
           patient_id: patientId,
           date_examen: f.date_examen,
           type: f.type,
           titre: f.titre,
           description: f.description || null,
-          fichier_path: null, fichier_nom: null, fichier_mime: null,
           created_by: u.user?.id,
-        } as never);
-        if (error) throw error;
-      } else {
-        for (let i = 0; i < files.length; i++) {
-          const file = files[i];
-          const ext = file.name.split(".").pop() ?? "bin";
-          const fichier_path = `${patientId}/${crypto.randomUUID()}.${ext}`;
-          const fichier_mime = file.type || "application/octet-stream";
-          const { error: upErr } = await supabase.storage.from("examens").upload(fichier_path, file, { contentType: fichier_mime });
-          if (upErr) throw upErr;
-          const titreRow = files.length > 1 ? `${f.titre} (${i + 1}/${files.length})` : f.titre;
-          const { error } = await supabase.from("examens" as never).insert({
-            patient_id: patientId,
-            date_examen: f.date_examen,
-            type: f.type,
-            titre: titreRow,
-            description: f.description || null,
-            fichier_path, fichier_nom: file.name, fichier_mime,
-            created_by: u.user?.id,
-          } as never);
-          if (error) throw error;
-        }
+        } as never)
+        .select("id")
+        .single();
+      if (error || !examInserted) throw error ?? new Error("Erreur création examen");
+      const examId = (examInserted as unknown as { id: string }).id;
+      for (const file of files) {
+        const ext = file.name.split(".").pop() ?? "bin";
+        const file_path = `${patientId}/${examId}/${crypto.randomUUID()}.${ext}`;
+        const file_type = file.type || (ext.toLowerCase() === "dcm" ? "application/dicom" : "application/octet-stream");
+        const { error: upErr } = await supabase.storage.from("examens").upload(file_path, file, { contentType: file_type });
+        if (upErr) throw upErr;
+        const { error: rowErr } = await supabase.from("exam_files").insert({
+          exam_id: examId, patient_id: patientId,
+          file_name: file.name, file_type, file_path,
+          uploaded_by: u.user?.id,
+        });
+        if (rowErr) throw rowErr;
       }
-      toast.success(files.length > 1 ? `${files.length} examens ajoutés` : "Examen ajouté");
+      toast.success(files.length > 0 ? `Examen ajouté (${files.length} fichier${files.length > 1 ? "s" : ""})` : "Examen ajouté");
       onClose();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Erreur");
@@ -1016,12 +1050,12 @@ function ExamenForm({ patientId, onClose }: { patientId: string; onClose: () => 
         <Input label="Titre *" value={f.titre} onChange={(v) => setF({ ...f, titre: v })} className="md:col-span-2" />
         <Textarea label="Description / résultat" value={f.description} onChange={(v) => setF({ ...f, description: v })} className="md:col-span-2" />
         <label className="block md:col-span-2">
-          <span className="mb-1.5 block text-sm font-medium">Fichier(s) (image ou PDF) — sélection multiple</span>
+          <span className="mb-1.5 block text-sm font-medium">Fichiers (JPG, PNG, JPEG, PDF, DICOM) — sélection multiple</span>
           <div className="flex items-center gap-3 rounded-md border bg-background p-3">
             <Upload className="h-4 w-4 text-muted-foreground" />
             <input
               type="file"
-              accept="image/*,application/pdf"
+              accept="image/jpeg,image/jpg,image/png,application/pdf,.dcm,application/dicom"
               multiple
               onChange={(e) => setFiles(Array.from(e.target.files ?? []))}
               className="text-sm"
