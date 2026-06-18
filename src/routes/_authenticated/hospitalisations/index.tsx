@@ -52,7 +52,7 @@ function List() {
       <div className="overflow-hidden rounded-lg border bg-card shadow-sm">
         <table className="w-full text-sm">
           <thead className="bg-secondary/60 text-left text-xs uppercase text-muted-foreground">
-            <tr><th className="px-4 py-3">Entrée</th><th className="px-4 py-3">Sortie</th><th className="px-4 py-3">Patient</th><th className="px-4 py-3">Service</th><th className="px-4 py-3">Diagnostic d'entrée</th><th className="px-4 py-3">Statut</th></tr>
+            <tr><th className="px-4 py-3">Entrée</th><th className="px-4 py-3">Sortie</th><th className="px-4 py-3">Patient</th><th className="px-4 py-3">Salle</th><th className="px-4 py-3">Lit</th><th className="px-4 py-3">Diagnostic d'entrée</th><th className="px-4 py-3">Statut</th></tr>
           </thead>
           <tbody className="divide-y">
             {loading && <tr><td colSpan={6} className="p-8 text-center text-muted-foreground">Chargement…</td></tr>}
