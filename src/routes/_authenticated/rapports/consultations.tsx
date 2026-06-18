@@ -84,8 +84,8 @@ function RapportConsultations() {
           diag,
           M: 0,
           F: 0,
-          age: { "0-11m": 0, "12-23m": 0, "2-4a": 0, "5-15a": 0, hors: 0 },
-          nouv: { "0-5a": 0, "5-15a": 0, hors: 0 },
+          age: { ...EMPTY_TRANCHES },
+          nouv: { ...EMPTY_TRANCHES },
           totNouv: 0,
           anciens: 0,
           total: 0,
@@ -95,12 +95,12 @@ function RapportConsultations() {
       const sx = c.patients?.sexe;
       if (sx === "M" || sx === "masculin") r.M++;
       else if (sx === "F" || sx === "feminin") r.F++;
-      const tr = trancheAtDate(c.patients?.date_naissance, c.date_consultation);
+      const tr = trancheAtDate(c.patients?.date_naissance, c.date_consultation, c.patients?.tranche_age);
       r.age[tr]++;
       const isNew = firstByPatient.get(c.patient_id) === c.date_consultation;
       if (isNew) {
         r.totNouv++;
-        const tn = trancheNouvAtDate(c.patients?.date_naissance, c.date_consultation);
+        const tn = trancheNouvAtDate(c.patients?.date_naissance, c.date_consultation, c.patients?.tranche_age);
         r.nouv[tn]++;
       } else {
         r.anciens++;
