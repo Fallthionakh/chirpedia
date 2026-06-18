@@ -64,9 +64,9 @@ function RapportHospi() {
       if (!r) {
         r = {
           diag, M: 0, F: 0,
-          age: { "0-11m": 0, "12-23m": 0, "2-4a": 0, "5-15a": 0, hors: 0 },
+          age: { ...EMPTY_TRANCHES },
           mldes: 0, journees: 0,
-          deces: { "0-11m": 0, "12-23m": 0, "2-4a": 0, "5-15a": 0, hors: 0 },
+          deces: { ...EMPTY_TRANCHES },
           totDC: 0,
         };
         map.set(diag, r);
@@ -74,7 +74,7 @@ function RapportHospi() {
       const sx = h.patients?.sexe;
       if (sx === "M" || sx === "masculin") r.M++;
       else if (sx === "F" || sx === "feminin") r.F++;
-      const tr = trancheAtDate(h.patients?.date_naissance, h.date_entree);
+      const tr = trancheAtDate(h.patients?.date_naissance, h.date_entree, h.patients?.tranche_age);
       r.age[tr]++;
       r.mldes++;
       r.journees += joursEntre(h.date_entree, h.date_sortie);
