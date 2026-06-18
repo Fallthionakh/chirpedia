@@ -74,6 +74,7 @@ export function DiagnosticsPicker({
         onChange([...value, data]);
       }
       setQ("");
+      setOpen(false);
       toast.success("Pathologie ajoutée");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Erreur");
