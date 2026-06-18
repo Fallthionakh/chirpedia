@@ -8,6 +8,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { DiagnosticsPicker, type Pathologie, loadConsultDiagnostics, saveConsultDiagnostics } from "@/components/DiagnosticsPicker";
 import { OperativeReportDialog } from "@/components/OperativeReportDialog";
 import { downloadOperativeReport, printOperativeReport, type OperativeReport } from "@/lib/operative-report-pdf";
+import { SpecialtyPrescriptionDialog } from "@/components/SpecialtyPrescriptionDialog";
+import { downloadSpecialtyPrescription, printSpecialtyPrescription, type SpecialtyKind, type SpecialtyPrescription, KIND_TITLES } from "@/lib/specialty-prescription-pdf";
 import { zodValidator, fallback } from "@tanstack/zod-adapter";
 import { z } from "zod";
 
@@ -23,7 +25,7 @@ function joursLabel(n: number | null) {
 
 
 const patientSearch = z.object({
-  tab: fallback(z.enum(["infos", "consultations", "hospitalisations", "interventions", "examens"]), "infos").default("infos"),
+  tab: fallback(z.enum(["infos", "consultations", "hospitalisations", "interventions", "examens", "prescriptions"]), "infos").default("infos"),
   intervention_id: fallback(z.string().optional(), undefined).optional(),
   back: fallback(z.string().optional(), undefined).optional(),
 });
@@ -46,7 +48,7 @@ type Patient = {
   devenir: string | null; devenir_date: string | null; devenir_commentaire: string | null;
 };
 
-type Tab = "infos" | "consultations" | "hospitalisations" | "interventions" | "examens";
+type Tab = "infos" | "consultations" | "hospitalisations" | "interventions" | "examens" | "prescriptions";
 
 const EXAMEN_TYPES = [
   { value: "radiographie", label: "Radiographie" },
@@ -134,6 +136,7 @@ function PatientDetail() {
           ["hospitalisations", `Hospitalisations (${counts.h})`],
           ["interventions", `Interventions (${counts.i})`],
           ["examens", `Examens (${counts.e})`],
+          ["prescriptions", "Prescriptions spécialisées"],
         ] as [Tab, string][]).map(([t, label]) => (
           <button key={t} onClick={() => setTab(t)} className={`whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-medium transition ${tab === t ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>{label}</button>
         ))}
@@ -144,6 +147,7 @@ function PatientDetail() {
       {tab === "hospitalisations" && <HospitalisationsTab patientId={id} onChange={reload} />}
       {tab === "interventions" && <InterventionsTab patientId={id} onChange={reload} initialInterventionId={search.intervention_id} />}
       {tab === "examens" && <ExamensTab patientId={id} onChange={reload} />}
+      {tab === "prescriptions" && <SpecialtyPrescriptionsTab patientId={id} patientLabel={`${patient.prenom} ${patient.nom}`} />}
     </div>
   );
 }
@@ -1288,5 +1292,104 @@ function Textarea({ label, value, onChange, className }: { label: string; value:
       <span className="mb-1.5 block text-sm font-medium">{label}</span>
       <textarea value={value} onChange={(e) => onChange(e.target.value)} rows={2} className="w-full rounded-md border bg-background px-3 py-2 text-sm outline-none focus:border-ring focus:ring-2 focus:ring-ring" />
     </label>
+  );
+}
+
+const KIND_LABELS: Record<SpecialtyKind, string> = { platre: "Plâtre", kine: "Kinésithérapie", dilatation: "Dilatation" };
+
+function SpecialtyPrescriptionsTab({ patientId, patientLabel }: { patientId: string; patientLabel: string }) {
+  const [rows, setRows] = useState<SpecialtyPrescription[]>([]);
+  const [filterKind, setFilterKind] = useState<SpecialtyKind | "all">("all");
+  const [filterDate, setFilterDate] = useState("");
+  const [filterDoctor, setFilterDoctor] = useState("");
+  const [dialog, setDialog] = useState<{ kind: SpecialtyKind; id?: string } | null>(null);
+
+  const reload = useCallback(async () => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const q = (supabase.from("specialty_prescriptions") as any).select("*").eq("patient_id", patientId).order("prescription_date", { ascending: false });
+    const { data } = await q;
+    setRows((data ?? []) as SpecialtyPrescription[]);
+  }, [patientId]);
+  useEffect(() => { reload(); }, [reload]);
+
+  const filtered = rows.filter((r) =>
+    (filterKind === "all" || r.kind === filterKind) &&
+    (!filterDate || r.prescription_date === filterDate) &&
+    (!filterDoctor || (r.prescribing_doctor ?? "").toLowerCase().includes(filterDoctor.toLowerCase()))
+  );
+
+  const remove = async (id: string) => {
+    if (!confirm("Supprimer cette prescription ?")) return;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { error } = await (supabase.from("specialty_prescriptions") as any).delete().eq("id", id);
+    if (error) return toast.error(error.message);
+    toast.success("Supprimée");
+    reload();
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-2">
+        {(["platre", "kine", "dilatation"] as SpecialtyKind[]).map((k) => (
+          <button key={k} onClick={() => setDialog({ kind: k })} className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground hover:bg-primary/90">
+            <Plus className="h-4 w-4" /> {KIND_TITLES[k]}
+          </button>
+        ))}
+      </div>
+
+      <div className="flex flex-wrap gap-2 rounded-md border bg-card p-3">
+        <select value={filterKind} onChange={(e) => setFilterKind(e.target.value as SpecialtyKind | "all")} className="rounded-md border bg-background px-2 py-1 text-sm">
+          <option value="all">Tous types</option>
+          <option value="platre">Plâtre</option>
+          <option value="kine">Kinésithérapie</option>
+          <option value="dilatation">Dilatation</option>
+        </select>
+        <input type="date" value={filterDate} onChange={(e) => setFilterDate(e.target.value)} className="rounded-md border bg-background px-2 py-1 text-sm" />
+        <input placeholder="Médecin prescripteur" value={filterDoctor} onChange={(e) => setFilterDoctor(e.target.value)} className="rounded-md border bg-background px-2 py-1 text-sm" />
+      </div>
+
+      {filtered.length === 0 ? (
+        <div className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">Aucune prescription enregistrée.</div>
+      ) : (
+        <div className="overflow-x-auto rounded-md border bg-card">
+          <table className="w-full text-sm">
+            <thead className="bg-secondary/50 text-xs uppercase">
+              <tr><th className="px-3 py-2 text-left">Date</th><th className="px-3 py-2 text-left">Type</th><th className="px-3 py-2 text-left">Détail</th><th className="px-3 py-2 text-left">Médecin</th><th className="px-3 py-2 text-left">Réalisation</th><th className="px-3 py-2 text-right">Actions</th></tr>
+            </thead>
+            <tbody>
+              {filtered.map((r) => (
+                <tr key={r.id} className="border-t">
+                  <td className="px-3 py-2">{formatDate(r.prescription_date)}</td>
+                  <td className="px-3 py-2"><Badge>{KIND_LABELS[r.kind]}</Badge></td>
+                  <td className="px-3 py-2">{[r.type_prescription, r.segment, r.site].filter(Boolean).join(" · ") || "—"}</td>
+                  <td className="px-3 py-2">{r.prescribing_doctor || "—"}</td>
+                  <td className="px-3 py-2">{r.realization_date ? formatDate(r.realization_date) : "—"}</td>
+                  <td className="px-3 py-2">
+                    <div className="flex justify-end gap-1">
+                      <button onClick={() => setDialog({ kind: r.kind, id: r.id })} className="rounded border bg-card px-2 py-1 text-xs hover:bg-accent" title="Modifier"><Pencil className="h-3 w-3" /></button>
+                      <button onClick={() => printSpecialtyPrescription(r)} className="rounded border bg-card px-2 py-1 text-xs hover:bg-accent" title="Imprimer"><Printer className="h-3 w-3" /></button>
+                      <button onClick={() => downloadSpecialtyPrescription(r)} className="rounded border bg-card px-2 py-1 text-xs hover:bg-accent" title="PDF"><Download className="h-3 w-3" /></button>
+                      <button onClick={() => r.id && remove(r.id)} className="rounded border border-destructive/30 px-2 py-1 text-xs text-destructive hover:bg-destructive/10" title="Supprimer"><Trash2 className="h-3 w-3" /></button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {dialog && (
+        <SpecialtyPrescriptionDialog
+          open={true}
+          onClose={() => setDialog(null)}
+          onSaved={reload}
+          patientId={patientId}
+          patientLabel={patientLabel}
+          kind={dialog.kind}
+          prescriptionId={dialog.id}
+        />
+      )}
+    </div>
   );
 }

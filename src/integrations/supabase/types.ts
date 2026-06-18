@@ -1022,6 +1022,103 @@ export type Database = {
           },
         ]
       }
+      specialty_prescriptions: {
+        Row: {
+          consultation_id: string | null
+          created_at: string
+          created_by: string | null
+          details: Json
+          diagnostic: string | null
+          frequency: string | null
+          hospitalisation_id: string | null
+          id: string
+          indication: string | null
+          instructions: string | null
+          intervention_type: string | null
+          kind: string
+          observations: string | null
+          patient_id: string
+          prescribing_doctor: string | null
+          prescription_date: string
+          realization_date: string | null
+          segment: string | null
+          sessions_count: number | null
+          site: string | null
+          type_prescription: string | null
+          updated_at: string
+        }
+        Insert: {
+          consultation_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          details?: Json
+          diagnostic?: string | null
+          frequency?: string | null
+          hospitalisation_id?: string | null
+          id?: string
+          indication?: string | null
+          instructions?: string | null
+          intervention_type?: string | null
+          kind: string
+          observations?: string | null
+          patient_id: string
+          prescribing_doctor?: string | null
+          prescription_date?: string
+          realization_date?: string | null
+          segment?: string | null
+          sessions_count?: number | null
+          site?: string | null
+          type_prescription?: string | null
+          updated_at?: string
+        }
+        Update: {
+          consultation_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          details?: Json
+          diagnostic?: string | null
+          frequency?: string | null
+          hospitalisation_id?: string | null
+          id?: string
+          indication?: string | null
+          instructions?: string | null
+          intervention_type?: string | null
+          kind?: string
+          observations?: string | null
+          patient_id?: string
+          prescribing_doctor?: string | null
+          prescription_date?: string
+          realization_date?: string | null
+          segment?: string | null
+          sessions_count?: number | null
+          site?: string | null
+          type_prescription?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "specialty_prescriptions_consultation_id_fkey"
+            columns: ["consultation_id"]
+            isOneToOne: false
+            referencedRelation: "consultations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "specialty_prescriptions_hospitalisation_id_fkey"
+            columns: ["hospitalisation_id"]
+            isOneToOne: false
+            referencedRelation: "hospitalisations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "specialty_prescriptions_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       types_interventions: {
         Row: {
           created_at: string

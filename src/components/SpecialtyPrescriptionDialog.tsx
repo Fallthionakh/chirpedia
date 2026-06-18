@@ -1,0 +1,201 @@
+import { useEffect, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Download, Printer, Save } from "lucide-react";
+import { toast } from "sonner";
+import {
+  downloadSpecialtyPrescription,
+  printSpecialtyPrescription,
+  type SpecialtyKind,
+  type SpecialtyPrescription,
+  KIND_TITLES,
+} from "@/lib/specialty-prescription-pdf";
+
+export const PLATRE_SEGMENTS = ["Membre supérieur", "Membre inférieur"];
+export const PLATRE_TYPES = [
+  "Attelle cruro-pédieuse",
+  "Attelle botte",
+  "Plâtre cruro-pédieux circulaire",
+  "Plâtre pelvi-pédieux 90/90",
+  "Botte plâtrée",
+  "Syndactylie",
+  "Plâtre pelvi-pédieux en semi-flexion",
+];
+export const PLATRE_INTERV_TYPES = ["Réalisation", "Réfection", "Ablation", "Renforcement", "Libération"];
+export const KINE_TYPES = [
+  "Mobilisation passive",
+  "Mobilisation active",
+  "Rééducation post-opératoire",
+  "Renforcement musculaire",
+  "Rééducation respiratoire",
+  "Massothérapie",
+];
+export const DILATATION_TYPES = ["Œsophagienne", "Anale", "Urétrale", "Autre"];
+
+type Props = {
+  open: boolean;
+  onClose: () => void;
+  onSaved?: () => void;
+  patientId: string;
+  patientLabel: string;
+  diagnostic?: string | null;
+  kind: SpecialtyKind;
+  prescriptionId?: string;
+  consultationId?: string;
+  hospitalisationId?: string;
+};
+
+const blank = (kind: SpecialtyKind, patientId: string, diagnostic?: string | null): SpecialtyPrescription => ({
+  patient_id: patientId,
+  kind,
+  diagnostic: diagnostic ?? null,
+  indication: null,
+  segment: null,
+  type_prescription: null,
+  intervention_type: null,
+  sessions_count: null,
+  frequency: null,
+  site: null,
+  instructions: null,
+  observations: null,
+  prescription_date: new Date().toISOString().slice(0, 10),
+  realization_date: null,
+  prescribing_doctor: null,
+});
+
+export function SpecialtyPrescriptionDialog({
+  open, onClose, onSaved, patientId, patientLabel, diagnostic,
+  kind, prescriptionId, consultationId, hospitalisationId,
+}: Props) {
+  const [p, setP] = useState<SpecialtyPrescription>(() => blank(kind, patientId, diagnostic));
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    if (prescriptionId) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (supabase.from("specialty_prescriptions") as any).select("*").eq("id", prescriptionId).maybeSingle().then(({ data }: { data: SpecialtyPrescription | null }) => {
+        if (data) setP(data);
+      });
+    } else {
+      setP(blank(kind, patientId, diagnostic));
+    }
+  }, [open, prescriptionId, kind, patientId, diagnostic]);
+
+  const set = <K extends keyof SpecialtyPrescription>(k: K, v: SpecialtyPrescription[K]) => setP((x) => ({ ...x, [k]: v }));
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      const { data: u } = await supabase.auth.getUser();
+      const payload = {
+        ...p,
+        consultation_id: consultationId ?? p.consultation_id ?? null,
+        hospitalisation_id: hospitalisationId ?? p.hospitalisation_id ?? null,
+        created_by: u.user?.id,
+      };
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const table = supabase.from("specialty_prescriptions") as any;
+      const { data, error } = prescriptionId
+        ? await table.update(payload).eq("id", prescriptionId).select().single()
+        : await table.insert(payload).select().single();
+      if (error) throw error;
+      setP(data as SpecialtyPrescription);
+      toast.success("Prescription enregistrée");
+      onSaved?.();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Erreur");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const typeOptions = kind === "platre" ? PLATRE_TYPES : kind === "kine" ? KINE_TYPES : DILATATION_TYPES;
+  const typeLabel = kind === "platre" ? "Type de plâtre" : kind === "kine" ? "Type de kinésithérapie" : "Type de dilatation";
+
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-3xl max-h-[92vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>{KIND_TITLES[kind]} — {patientLabel}</DialogTitle>
+        </DialogHeader>
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Diagnostic"><input value={p.diagnostic ?? ""} onChange={(e) => set("diagnostic", e.target.value)} className={INPUT} /></Field>
+          <Field label="Médecin prescripteur"><input value={p.prescribing_doctor ?? ""} onChange={(e) => set("prescribing_doctor", e.target.value)} className={INPUT} /></Field>
+
+          <Field label="Indication" full><textarea rows={2} value={p.indication ?? ""} onChange={(e) => set("indication", e.target.value)} className={INPUT} /></Field>
+
+          {kind === "platre" && (
+            <>
+              <Field label="Segment concerné">
+                <select value={p.segment ?? ""} onChange={(e) => set("segment", e.target.value || null)} className={INPUT}>
+                  <option value="">—</option>{PLATRE_SEGMENTS.map((s) => <option key={s} value={s}>{s}</option>)}
+                </select>
+              </Field>
+              <Field label={typeLabel}>
+                <select value={p.type_prescription ?? ""} onChange={(e) => set("type_prescription", e.target.value || null)} className={INPUT}>
+                  <option value="">—</option>{typeOptions.map((s) => <option key={s} value={s}>{s}</option>)}
+                </select>
+              </Field>
+              <Field label="Type d'intervention">
+                <select value={p.intervention_type ?? ""} onChange={(e) => set("intervention_type", e.target.value || null)} className={INPUT}>
+                  <option value="">—</option>{PLATRE_INTERV_TYPES.map((s) => <option key={s} value={s}>{s}</option>)}
+                </select>
+              </Field>
+            </>
+          )}
+
+          {kind === "kine" && (
+            <>
+              <Field label={typeLabel}>
+                <select value={p.type_prescription ?? ""} onChange={(e) => set("type_prescription", e.target.value || null)} className={INPUT}>
+                  <option value="">—</option>{typeOptions.map((s) => <option key={s} value={s}>{s}</option>)}
+                </select>
+              </Field>
+              <Field label="Segment / Zone"><input value={p.segment ?? ""} onChange={(e) => set("segment", e.target.value)} className={INPUT} /></Field>
+              <Field label="Nombre de séances"><input type="number" min={0} value={p.sessions_count ?? ""} onChange={(e) => set("sessions_count", e.target.value ? Number(e.target.value) : null)} className={INPUT} /></Field>
+              <Field label="Fréquence"><input value={p.frequency ?? ""} onChange={(e) => set("frequency", e.target.value)} placeholder="ex : 3 séances / semaine" className={INPUT} /></Field>
+            </>
+          )}
+
+          {kind === "dilatation" && (
+            <>
+              <Field label={typeLabel}>
+                <select value={p.type_prescription ?? ""} onChange={(e) => set("type_prescription", e.target.value || null)} className={INPUT}>
+                  <option value="">—</option>{typeOptions.map((s) => <option key={s} value={s}>{s}</option>)}
+                </select>
+              </Field>
+              <Field label="Site"><input value={p.site ?? ""} onChange={(e) => set("site", e.target.value)} className={INPUT} /></Field>
+              <Field label="Nombre de séances"><input type="number" min={0} value={p.sessions_count ?? ""} onChange={(e) => set("sessions_count", e.target.value ? Number(e.target.value) : null)} className={INPUT} /></Field>
+              <Field label="Fréquence"><input value={p.frequency ?? ""} onChange={(e) => set("frequency", e.target.value)} className={INPUT} /></Field>
+            </>
+          )}
+
+          <Field label="Date de prescription"><input type="date" value={p.prescription_date} onChange={(e) => set("prescription_date", e.target.value)} className={INPUT} /></Field>
+          <Field label="Date de réalisation"><input type="date" value={p.realization_date ?? ""} onChange={(e) => set("realization_date", e.target.value || null)} className={INPUT} /></Field>
+
+          <Field label="Consignes" full><textarea rows={3} value={p.instructions ?? ""} onChange={(e) => set("instructions", e.target.value)} className={INPUT} /></Field>
+          <Field label="Observations" full><textarea rows={2} value={p.observations ?? ""} onChange={(e) => set("observations", e.target.value)} className={INPUT} /></Field>
+        </div>
+
+        <DialogFooter className="flex-wrap gap-2">
+          <button onClick={onClose} className="rounded-md border px-4 py-2 text-sm">Fermer</button>
+          <button onClick={save} disabled={saving} className="inline-flex items-center gap-2 rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent disabled:opacity-60"><Save className="h-4 w-4" />Enregistrer</button>
+          <button onClick={() => printSpecialtyPrescription(p)} className="inline-flex items-center gap-2 rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent"><Printer className="h-4 w-4" />Imprimer</button>
+          <button onClick={() => downloadSpecialtyPrescription(p)} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground hover:bg-primary/90"><Download className="h-4 w-4" />Télécharger PDF</button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+const INPUT = "w-full rounded-md border bg-background px-3 py-2 text-sm";
+function Field({ label, children, full }: { label: string; children: React.ReactNode; full?: boolean }) {
+  return (
+    <label className={`block ${full ? "sm:col-span-2" : ""}`}>
+      <span className="mb-1 block text-xs font-medium">{label}</span>
+      {children}
+    </label>
+  );
+}
