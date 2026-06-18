@@ -243,6 +243,13 @@ export function PrescriptionDialog({
             <span className="mb-1 block text-xs font-medium">{type === "vpa" ? "Observations / Conclusion" : "Renseignements cliniques / Notes"}</span>
             <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
           </label>
+
+          <div className="flex flex-wrap items-center gap-2 rounded-md border bg-secondary/30 px-3 py-2 text-xs">
+            <span className="font-medium">Autres prescriptions :</span>
+            <button onClick={() => setSpecialty("platre")} className="rounded border bg-card px-2 py-1 hover:bg-accent">+ Plâtre</button>
+            <button onClick={() => setSpecialty("kine")} className="rounded border bg-card px-2 py-1 hover:bg-accent">+ Kinésithérapie</button>
+            <button onClick={() => setSpecialty("dilatation")} className="rounded border bg-card px-2 py-1 hover:bg-accent">+ Dilatations</button>
+          </div>
         </div>
 
         <DialogFooter className="flex-wrap gap-2">
@@ -252,6 +259,18 @@ export function PrescriptionDialog({
           <button onClick={telecharger} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground hover:bg-primary/90"><Download className="h-4 w-4" />Télécharger PDF</button>
         </DialogFooter>
       </DialogContent>
+      {specialty && (
+        <SpecialtyPrescriptionDialog
+          open={true}
+          onClose={() => setSpecialty(null)}
+          patientId={patientId}
+          patientLabel={patientLabel}
+          diagnostic={diagnosticPrincipal}
+          kind={specialty}
+          consultationId={consultationId}
+          hospitalisationId={hospitalisationId}
+        />
+      )}
     </Dialog>
   );
 }
