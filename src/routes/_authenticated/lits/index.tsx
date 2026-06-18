@@ -237,7 +237,7 @@ function BedDialog({ bed, onClose, onSaved, services }: { bed: Bed | null; onClo
   const [saving, setSaving] = useState(false);
 
   const save = async () => {
-    if (!f.service.trim() || !f.label.trim()) return toast.error("Service et identifiant du lit requis");
+    if (!f.service.trim() || !f.label.trim()) return toast.error("Unité et identifiant du lit requis");
     setSaving(true);
     const { data: u } = await supabase.auth.getUser();
     const payload = { service: f.service.trim(), room: f.room.trim() || null, label: f.label.trim(), status: f.status, notes: f.notes.trim() || null };
@@ -258,7 +258,7 @@ function BedDialog({ bed, onClose, onSaved, services }: { bed: Bed | null; onClo
         </div>
         <div className="space-y-3">
           <label className="block">
-            <span className="mb-1 block text-xs font-medium">Service *</span>
+            <span className="mb-1 block text-xs font-medium">Unité *</span>
             <input list="services-list" value={f.service} onChange={(e) => setF({ ...f, service: e.target.value })} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
             <datalist id="services-list">{services.map((s) => <option key={s} value={s} />)}</datalist>
           </label>
