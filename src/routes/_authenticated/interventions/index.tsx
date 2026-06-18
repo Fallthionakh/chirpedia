@@ -46,8 +46,8 @@ function List() {
   const navigate = useNavigate({ from: "/interventions" });
   const tab = search.tab;
   const q = search.q;
-  const setTab = (t: "programme" | "realisees") => navigate({ search: (s) => ({ ...s, tab: t }) });
-  const setQ = (v: string) => navigate({ search: (s) => ({ ...s, q: v }) });
+  const setTab = (t: "programme" | "realisees") => navigate({ search: (s: typeof search) => ({ ...s, tab: t }) });
+  const setQ = (v: string) => navigate({ search: (s: typeof search) => ({ ...s, q: v }) });
   const [items, setItems] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
   const [progDialog, setProgDialog] = useState(false);
