@@ -113,7 +113,7 @@ function HospiDetail() {
               <KV k="Heure" v={h.discharge_time} />
               <KV k="Motif" v={h.discharge_reason} />
               <KV k="Résumé de sortie" v={h.discharge_summary} />
-              <KV k="Traitement de sortie" v={h.discharge_treatment} />
+              <KV k={h.discharge_reason === "Décès" ? "Circonstances du décès" : "Traitement de sortie"} v={h.discharge_treatment} />
             </>
           ) : <p className="text-sm italic text-muted-foreground">Hospitalisation en cours.</p>}
         </Card>
