@@ -5,6 +5,8 @@ import { Download, Printer, Save, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { generatePrescriptionPdf } from "@/lib/prescriptions-pdf";
 import { downloadOperativeReport, printOperativeReport, type OperativeReport } from "@/lib/operative-report-pdf";
+import { SpecialtyPrescriptionDialog } from "@/components/SpecialtyPrescriptionDialog";
+import type { SpecialtyKind } from "@/lib/specialty-prescription-pdf";
 
 type Examen = { id: string; nom: string; categorie: "laboratoire" | "imagerie" };
 type Tab = "laboratoire" | "imagerie" | "vpa";
