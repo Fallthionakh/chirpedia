@@ -189,6 +189,54 @@ export type Database = {
           },
         ]
       }
+      exam_files: {
+        Row: {
+          exam_id: string
+          file_name: string
+          file_path: string
+          file_type: string | null
+          id: string
+          patient_id: string
+          uploaded_at: string
+          uploaded_by: string | null
+        }
+        Insert: {
+          exam_id: string
+          file_name: string
+          file_path: string
+          file_type?: string | null
+          id?: string
+          patient_id: string
+          uploaded_at?: string
+          uploaded_by?: string | null
+        }
+        Update: {
+          exam_id?: string
+          file_name?: string
+          file_path?: string
+          file_type?: string | null
+          id?: string
+          patient_id?: string
+          uploaded_at?: string
+          uploaded_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "exam_files_exam_id_fkey"
+            columns: ["exam_id"]
+            isOneToOne: false
+            referencedRelation: "examens"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "exam_files_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       examens: {
         Row: {
           created_at: string
@@ -524,7 +572,7 @@ export type Database = {
           created_at: string
           created_by: string | null
           date_enregistrement: string
-          date_naissance: string
+          date_naissance: string | null
           devenir: Database["public"]["Enums"]["devenir_patient"] | null
           devenir_commentaire: string | null
           devenir_date: string | null
@@ -539,6 +587,7 @@ export type Database = {
             | null
           telephone_parent: string | null
           telephone_urgence: string | null
+          tranche_age: string | null
           updated_at: string
         }
         Insert: {
@@ -555,7 +604,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           date_enregistrement?: string
-          date_naissance: string
+          date_naissance?: string | null
           devenir?: Database["public"]["Enums"]["devenir_patient"] | null
           devenir_commentaire?: string | null
           devenir_date?: string | null
@@ -570,6 +619,7 @@ export type Database = {
             | null
           telephone_parent?: string | null
           telephone_urgence?: string | null
+          tranche_age?: string | null
           updated_at?: string
         }
         Update: {
@@ -586,7 +636,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           date_enregistrement?: string
-          date_naissance?: string
+          date_naissance?: string | null
           devenir?: Database["public"]["Enums"]["devenir_patient"] | null
           devenir_commentaire?: string | null
           devenir_date?: string | null
@@ -601,6 +651,7 @@ export type Database = {
             | null
           telephone_parent?: string | null
           telephone_urgence?: string | null
+          tranche_age?: string | null
           updated_at?: string
         }
         Relationships: []

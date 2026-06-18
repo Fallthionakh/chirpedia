@@ -1,3 +1,43 @@
+export type TrancheAgeValue = "0_28j" | "29j_35m" | "3_6a" | "7_11a" | "12_15a";
+
+export const TRANCHES_AGE: { value: TrancheAgeValue; label: string; type: string }[] = [
+  { value: "0_28j", label: "0 à 28 jours", type: "NNE (Nouveau-né)" },
+  { value: "29j_35m", label: "29 jours à 35 mois", type: "Nourrisson" },
+  { value: "3_6a", label: "3 à 6 ans", type: "Petit enfant" },
+  { value: "7_11a", label: "7 à 11 ans", type: "Grande enfance" },
+  { value: "12_15a", label: "12 à 15 ans", type: "Adolescence" },
+];
+
+export function trancheLabel(t: string | null | undefined): string | null {
+  if (!t) return null;
+  return TRANCHES_AGE.find((x) => x.value === t)?.label ?? null;
+}
+
+export function typeFromTranche(t: string | null | undefined): string | null {
+  if (!t) return null;
+  return TRANCHES_AGE.find((x) => x.value === t)?.type ?? null;
+}
+
+function typeFromDdn(dn: string | Date | null | undefined): string | null {
+  if (!dn) return null;
+  const dob = new Date(dn); const now = new Date();
+  if (isNaN(dob.getTime())) return null;
+  const jours = Math.floor((now.getTime() - dob.getTime()) / 86_400_000);
+  if (jours <= 28) return "NNE (Nouveau-né)";
+  const mois = (now.getFullYear() - dob.getFullYear()) * 12 + (now.getMonth() - dob.getMonth());
+  if (mois < 36) return "Nourrisson";
+  const ans = Math.floor(mois / 12);
+  if (ans <= 6) return "Petit enfant";
+  if (ans <= 11) return "Grande enfance";
+  return "Adolescence";
+}
+
+export function typeAgeFor(p: { date_naissance?: string | null; tranche_age?: string | null } | null | undefined): string | null {
+  if (!p) return null;
+  if (p.date_naissance) return typeFromDdn(p.date_naissance);
+  return typeFromTranche(p.tranche_age);
+}
+
 export function calculerAge(dateNaissance: string | Date | null | undefined): string {
   if (!dateNaissance) return "—";
   const dob = new Date(dateNaissance);
@@ -12,6 +52,13 @@ export function calculerAge(dateNaissance: string | Date | null | undefined): st
   if (mois < 24) return `${mois} mois`;
   const ans = Math.floor(mois / 12);
   return `${ans} ans`;
+}
+
+export function ageDisplay(p: { date_naissance?: string | null; tranche_age?: string | null } | null | undefined): string {
+  if (!p) return "—";
+  if (p.date_naissance) return calculerAge(p.date_naissance);
+  const lbl = trancheLabel(p.tranche_age);
+  return lbl ?? "—";
 }
 
 export function formatDate(d: string | Date | null | undefined): string {

@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { calculerAge, formatDate, DEVENIRS, STRUCTURES_REFERENCE } from "@/lib/medical";
+import { formatDate, DEVENIRS, STRUCTURES_REFERENCE, ageDisplay, typeAgeFor } from "@/lib/medical";
 import { ArrowLeft, Printer, FileImage } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/patients/$id/dossier")({
@@ -89,7 +89,7 @@ function DossierComplet() {
               <div className="text-xs text-muted-foreground">CHIRPED — Dossier médical</div>
               <h2 className="text-2xl font-bold">{patient.prenom} {patient.nom}</h2>
               <div className="mt-1 text-sm text-muted-foreground">
-                N° {patient.numero_dossier} · {patient.sexe === "M" ? "Garçon" : "Fille"} · {calculerAge(patient.date_naissance)} · Né(e) le {formatDate(patient.date_naissance)}
+                N° {patient.numero_dossier} · {patient.sexe === "M" ? "Garçon" : "Fille"} · {ageDisplay(patient)}{typeAgeFor(patient) ? ` · ${typeAgeFor(patient)}` : ""}{patient.date_naissance ? ` · Né(e) le ${formatDate(patient.date_naissance)}` : ""}
               </div>
             </div>
             <div className="text-right text-xs text-muted-foreground">

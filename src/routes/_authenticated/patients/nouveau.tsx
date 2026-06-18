@@ -5,7 +5,7 @@ import { zodValidator } from "@tanstack/zod-adapter";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { ArrowLeft, Save, AlertTriangle, Stethoscope, BedDouble, Check, CalendarPlus } from "lucide-react";
-import { STRUCTURES_REFERENCE } from "@/lib/medical";
+import { STRUCTURES_REFERENCE, TRANCHES_AGE, typeFromTranche } from "@/lib/medical";
 
 const searchSchema = z.object({
   rdv_date: z.string().optional(),
@@ -28,12 +28,14 @@ function NouveauPatient() {
   const [doublons, setDoublons] = useState<Doublon[] | null>(null);
   const [createdId, setCreatedId] = useState<string | null>(null);
   const [rdvCreated, setRdvCreated] = useState(false);
+  const [ageMode, setAgeMode] = useState<"ddn" | "tranche">("ddn");
   const [form, setForm] = useState({
     ancien_numero_dossier: "",
     prenom: "",
     nom: "",
     sexe: "M" as "M" | "F",
     date_naissance: "",
+    tranche_age: "" as "" | "0_28j" | "29j_35m" | "3_6a" | "7_11a" | "12_15a",
     adresse: "",
     telephone_parent: "",
     personne_a_contacter: "",
@@ -54,9 +56,13 @@ function NouveauPatient() {
   const doInsert = async (forceBis: boolean) => {
     setSaving(true);
     try {
+      if (ageMode === "ddn" && !form.date_naissance) { toast.error("Date de naissance requise"); setSaving(false); return; }
+      if (ageMode === "tranche" && !form.tranche_age) { toast.error("Tranche d'âge requise"); setSaving(false); return; }
       const { data: userRes } = await supabase.auth.getUser();
       const payload = {
         ...form,
+        date_naissance: ageMode === "ddn" ? form.date_naissance : null,
+        tranche_age: ageMode === "tranche" ? form.tranche_age : null,
         structure_reference: (form.structure_reference || null) as "poste_sante" | "centre_sante" | "hopital" | "lui_meme" | null,
         ancien_numero_dossier: form.ancien_numero_dossier || null,
         created_by: userRes.user?.id,
@@ -168,7 +174,24 @@ function NouveauPatient() {
             <F label="Prénom *" value={form.prenom} onChange={(v) => set("prenom", v)} required />
             <F label="Nom *" value={form.nom} onChange={(v) => set("nom", v)} required />
             <Select label="Sexe *" value={form.sexe} onChange={(v) => set("sexe", v as "M" | "F")} options={[{ value: "M", label: "Garçon" }, { value: "F", label: "Fille" }]} />
-            <F label="Date de naissance *" type="date" value={form.date_naissance} onChange={(v) => set("date_naissance", v)} required />
+            <div className="md:col-span-2 rounded-md border bg-secondary/30 p-3">
+              <div className="mb-2 flex items-center gap-4 text-sm">
+                <span className="font-medium">Âge *</span>
+                <label className="flex items-center gap-1.5"><input type="radio" name="ageMode" checked={ageMode === "ddn"} onChange={() => setAgeMode("ddn")} />Date de naissance</label>
+                <label className="flex items-center gap-1.5"><input type="radio" name="ageMode" checked={ageMode === "tranche"} onChange={() => setAgeMode("tranche")} />Tranche d'âge</label>
+              </div>
+              {ageMode === "ddn" ? (
+                <F label="Date de naissance *" type="date" value={form.date_naissance} onChange={(v) => set("date_naissance", v)} required />
+              ) : (
+                <div className="grid gap-3 md:grid-cols-2">
+                  <Select label="Tranche d'âge *" value={form.tranche_age} onChange={(v) => set("tranche_age", v as typeof form.tranche_age)} options={[{ value: "", label: "—" }, ...TRANCHES_AGE.map((t) => ({ value: t.value, label: t.label }))]} />
+                  <label className="block">
+                    <span className="mb-1.5 block text-sm font-medium">Type</span>
+                    <input value={typeFromTranche(form.tranche_age) ?? ""} readOnly className="w-full rounded-md border bg-muted px-3 py-2 text-sm text-muted-foreground" />
+                  </label>
+                </div>
+              )}
+            </div>
             <F label="Téléphone parent / tuteur" value={form.telephone_parent} onChange={(v) => set("telephone_parent", v)} />
             <F label="Adresse" value={form.adresse} onChange={(v) => set("adresse", v)} className="md:col-span-2" />
             <F label="Personne à contacter" value={form.personne_a_contacter} onChange={(v) => { set("personne_a_contacter", v); setDoublons(null); }} />

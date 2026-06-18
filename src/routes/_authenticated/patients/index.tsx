@@ -2,14 +2,14 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Plus, Search } from "lucide-react";
-import { calculerAge, formatDate } from "@/lib/medical";
+import { ageDisplay, formatDate } from "@/lib/medical";
 
 export const Route = createFileRoute("/_authenticated/patients/")({
   head: () => ({ meta: [{ title: "Patients — CHIRPED" }] }),
   component: PatientsList,
 });
 
-type Patient = { id: string; numero_dossier: string; prenom: string; nom: string; sexe: string; date_naissance: string; date_enregistrement: string };
+type Patient = { id: string; numero_dossier: string; prenom: string; nom: string; sexe: string; date_naissance: string | null; tranche_age: string | null; date_enregistrement: string };
 
 function PatientsList() {
   const [patients, setPatients] = useState<Patient[]>([]);
@@ -19,7 +19,7 @@ function PatientsList() {
   useEffect(() => {
     setLoading(true);
     const t = setTimeout(async () => {
-      let req = supabase.from("patients").select("id,numero_dossier,prenom,nom,sexe,date_naissance,date_enregistrement").order("date_enregistrement", { ascending: false }).limit(200);
+      let req = supabase.from("patients").select("id,numero_dossier,prenom,nom,sexe,date_naissance,tranche_age,date_enregistrement").order("date_enregistrement", { ascending: false }).limit(200);
       if (q.trim()) {
         const term = `%${q.trim()}%`;
         req = req.or(`prenom.ilike.${term},nom.ilike.${term},numero_dossier.ilike.${term},ancien_numero_dossier.ilike.${term},telephone_parent.ilike.${term},telephone_urgence.ilike.${term}`);
@@ -77,7 +77,7 @@ function PatientsList() {
                   </Link>
                 </td>
                 <td className="px-4 py-3">{p.sexe === "M" ? "Garçon" : "Fille"}</td>
-                <td className="px-4 py-3">{calculerAge(p.date_naissance)}</td>
+                <td className="px-4 py-3">{ageDisplay(p)}</td>
                 <td className="px-4 py-3 text-muted-foreground">{formatDate(p.date_enregistrement)}</td>
               </tr>
             ))}
