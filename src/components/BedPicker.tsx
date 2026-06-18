@@ -8,7 +8,7 @@ export type Bed = { id: string; service: string; room: string | null; label: str
  * - Affiche la liste des lits actifs (filtrée par service si renseigné, sinon tous services).
  * - Exclut les lits déjà occupés par une hospitalisation en cours.
  */
-export function BedPicker({ service, value, onChange, excludeHospitalisationId }: { service: string; value: string; onChange: (v: string) => void; excludeHospitalisationId?: string }) {
+export function BedPicker({ service, value, onChange, onServiceChange, excludeHospitalisationId }: { service: string; value: string; onChange: (v: string) => void; onServiceChange?: (s: string) => void; excludeHospitalisationId?: string }) {
   const [beds, setBeds] = useState<Bed[]>([]);
   const [occupied, setOccupied] = useState<Set<string>>(new Set());
   const [loaded, setLoaded] = useState(false);
