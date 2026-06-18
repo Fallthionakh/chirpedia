@@ -185,7 +185,7 @@ function LitsPage() {
                   const o = occMap.get(`${b.service}::${b.label}`);
                   const hs = b.status !== "actif";
                   return (
-                    <div key={b.id} className={`group rounded-md border p-3 ${hs ? "bg-muted/40 opacity-70" : o ? "border-destructive/40 bg-destructive/5" : "border-success/40 bg-success/5"}`}>
+                    <div key={b.id} className={`group rounded-md border p-3 ${hs ? "bg-muted/40 opacity-70" : o ? "border-destructive/40 bg-destructive/5" : "border-success/40 bg-success/5"} ${o ? "cursor-pointer hover:shadow-md transition" : ""}`} onClick={o ? () => setViewingHospId(o.id) : undefined} role={o ? "button" : undefined} title={o ? "Voir les infos de l'hospitalisation" : undefined}>
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <div className="font-semibold">Lit {b.label}</div>
@@ -195,13 +195,12 @@ function LitsPage() {
                       </div>
                       {o && o.patient && (
                         <div className="mt-2 text-xs">
-                          <Link to="/patients/$id" params={{ id: o.patient.id }} className="font-medium text-primary hover:underline">{o.patient.prenom} {o.patient.nom}</Link>
+                          <div className="font-medium text-primary">{o.patient.prenom} {o.patient.nom}</div>
                           <div className="text-muted-foreground">{o.patient.numero_dossier} · entré le {formatDate(o.date_entree)}</div>
-                          <Link to="/hospitalisations/$id" params={{ id: o.id }} className="text-[11px] text-primary hover:underline">Voir l'hospitalisation →</Link>
                         </div>
                       )}
                       {b.notes && <div className="mt-2 text-[11px] text-muted-foreground italic">{b.notes}</div>}
-                      <div className="mt-2 flex gap-1 opacity-0 transition group-hover:opacity-100">
+                      <div className="mt-2 flex gap-1 opacity-0 transition group-hover:opacity-100" onClick={(e) => e.stopPropagation()}>
                         <button onClick={() => setEditing(b)} className="rounded border px-2 py-1 text-[11px] hover:bg-accent" title="Modifier"><Pencil className="h-3 w-3" /></button>
                         <button onClick={() => toggle(b)} className="rounded border px-2 py-1 text-[11px] hover:bg-accent" title={hs ? "Réactiver" : "Mettre hors service"}><Power className="h-3 w-3" /></button>
                         <button onClick={() => remove(b)} disabled={!!o} className="rounded border px-2 py-1 text-[11px] text-destructive hover:bg-destructive/10 disabled:opacity-40" title={o ? "Lit occupé" : "Supprimer"}><Trash2 className="h-3 w-3" /></button>
