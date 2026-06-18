@@ -9,6 +9,7 @@ import { Download, FileSpreadsheet } from "lucide-react";
 import {
   TRANCHES_CONS,
   TRANCHES_NOUV,
+  EMPTY_TRANCHES,
   trancheAtDate,
   trancheNouvAtDate,
   normalizeDiag,
