@@ -237,7 +237,7 @@ function BedDialog({ bed, onClose, onSaved, services }: { bed: Bed | null; onClo
   const [saving, setSaving] = useState(false);
 
   const save = async () => {
-    if (!f.service.trim() || !f.label.trim()) return toast.error("Service et identifiant du lit requis");
+    if (!f.service.trim() || !f.label.trim()) return toast.error("Unité et identifiant du lit requis");
     setSaving(true);
     const { data: u } = await supabase.auth.getUser();
     const payload = { service: f.service.trim(), room: f.room.trim() || null, label: f.label.trim(), status: f.status, notes: f.notes.trim() || null };
