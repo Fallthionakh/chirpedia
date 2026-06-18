@@ -32,7 +32,7 @@ export function BedPicker({ service, value, onChange, excludeHospitalisationId }
     })();
   }, [service, excludeHospitalisationId]);
 
-  const options = useMemo(() => beds.map((b) => ({ ...b, busy: occupied.get(b.label) })), [beds, occupied]);
+  const options = useMemo(() => beds.map((b) => ({ ...b, busy: occupied.get(b.label) })).filter((b) => !b.busy || b.label === value), [beds, occupied, value]);
 
   if (!loaded) return <input value={value} disabled placeholder="…" className="w-full rounded-md border bg-background px-3 py-2 text-sm" />;
   if (beds.length === 0) {
@@ -44,13 +44,16 @@ export function BedPicker({ service, value, onChange, excludeHospitalisationId }
     );
   }
   return (
-    <select value={value} onChange={(e) => onChange(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
-      <option value="">— Choisir un lit —</option>
-      {options.map((b) => (
-        <option key={b.id} value={b.label} disabled={!!b.busy && b.label !== value}>
-          {b.room ? `Ch. ${b.room} · ` : ""}Lit {b.label}{b.busy ? ` (occupé · ${b.busy.prenom} ${b.busy.nom})` : ""}
-        </option>
-      ))}
-    </select>
+    <div className="space-y-1">
+      <select value={value} onChange={(e) => onChange(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
+        <option value="">— Choisir un lit disponible —</option>
+        {options.map((b) => (
+          <option key={b.id} value={b.label}>
+            {b.room ? `Ch. ${b.room} · ` : ""}Lit {b.label}
+          </option>
+        ))}
+      </select>
+      {options.length === 0 && <p className="text-[11px] text-muted-foreground">Aucun lit disponible dans ce service (tous occupés).</p>}
+    </div>
   );
 }
