@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDate } from "@/lib/medical";
@@ -8,11 +8,29 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { toast } from "sonner";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
+import { zodValidator, fallback } from "@tanstack/zod-adapter";
+import { z } from "zod";
+
+const interventionsSearch = z.object({
+  tab: fallback(z.enum(["programme", "realisees"]), "programme").default("programme"),
+  q: fallback(z.string(), "").default(""),
+  debut: fallback(z.string(), "").default(""),
+  fin: fallback(z.string(), "").default(""),
+  statut: fallback(z.string(), "tous").default("tous"),
+});
 
 export const Route = createFileRoute("/_authenticated/interventions/")({
   head: () => ({ meta: [{ title: "Interventions — CHIRPED" }] }),
+  validateSearch: zodValidator(interventionsSearch),
   component: List,
 });
+
+function buildBackUrl(search: { tab: string; q: string; debut: string; fin: string; statut: string }) {
+  const params = new URLSearchParams();
+  Object.entries(search).forEach(([k, v]) => { if (v) params.set(k, String(v)); });
+  const qs = params.toString();
+  return `/interventions${qs ? `?${qs}` : ""}`;
+}
 
 type Row = { id: string; date_operatoire: string; type_intervention: string | null; chirurgien: string | null; evolution: string | null; patient: { id: string; prenom: string; nom: string; numero_dossier: string; ancien_numero_dossier: string | null; telephone_parent: string | null } | null };
 
