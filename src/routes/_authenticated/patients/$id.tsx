@@ -134,6 +134,7 @@ function PatientDetail() {
           ["hospitalisations", `Hospitalisations (${counts.h})`],
           ["interventions", `Interventions (${counts.i})`],
           ["examens", `Examens (${counts.e})`],
+          ["prescriptions", "Prescriptions spécialisées"],
         ] as [Tab, string][]).map(([t, label]) => (
           <button key={t} onClick={() => setTab(t)} className={`whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-medium transition ${tab === t ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>{label}</button>
         ))}
@@ -144,6 +145,7 @@ function PatientDetail() {
       {tab === "hospitalisations" && <HospitalisationsTab patientId={id} onChange={reload} />}
       {tab === "interventions" && <InterventionsTab patientId={id} onChange={reload} initialInterventionId={search.intervention_id} />}
       {tab === "examens" && <ExamensTab patientId={id} onChange={reload} />}
+      {tab === "prescriptions" && <SpecialtyPrescriptionsTab patientId={id} patientLabel={`${patient.prenom} ${patient.nom}`} />}
     </div>
   );
 }
