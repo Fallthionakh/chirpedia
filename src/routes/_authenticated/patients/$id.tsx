@@ -60,9 +60,11 @@ const EXAMEN_TYPES = [
 
 function PatientDetail() {
   const { id } = Route.useParams();
+  const search = Route.useSearch();
   const navigate = useNavigate();
   const [patient, setPatient] = useState<Patient | null>(null);
-  const [tab, setTab] = useState<Tab>("infos");
+  const tab: Tab = search.tab;
+  const setTab = (t: Tab) => navigate({ to: "/patients/$id", params: { id }, search: (s: typeof search) => ({ ...s, tab: t, intervention_id: t === "interventions" ? s.intervention_id : undefined }) });
   const [counts, setCounts] = useState({ c: 0, h: 0, i: 0, e: 0 });
 
   const reload = useCallback(async () => {
@@ -94,6 +96,11 @@ function PatientDetail() {
 
   return (
     <div className="space-y-6">
+      {search.back && (
+        <a href={search.back} className="inline-flex items-center gap-2 rounded-md border bg-card px-3 py-1.5 text-sm hover:bg-accent">
+          <ArrowLeft className="h-4 w-4" /> Retour à la liste des interventions réalisées
+        </a>
+      )}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-start gap-3">
           <Link to="/patients" className="inline-flex h-9 w-9 items-center justify-center rounded-md border bg-card hover:bg-accent"><ArrowLeft className="h-4 w-4" /></Link>
@@ -135,7 +142,7 @@ function PatientDetail() {
       {tab === "infos" && <InfosTab patient={patient} structureLabel={structure} onDevenirSaved={reload} />}
       {tab === "consultations" && <ConsultationsTab patientId={id} onChange={reload} />}
       {tab === "hospitalisations" && <HospitalisationsTab patientId={id} onChange={reload} />}
-      {tab === "interventions" && <InterventionsTab patientId={id} onChange={reload} />}
+      {tab === "interventions" && <InterventionsTab patientId={id} onChange={reload} initialInterventionId={search.intervention_id} />}
       {tab === "examens" && <ExamensTab patientId={id} onChange={reload} />}
     </div>
   );
