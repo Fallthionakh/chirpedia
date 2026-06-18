@@ -258,7 +258,7 @@ function BedDialog({ bed, onClose, onSaved, services }: { bed: Bed | null; onClo
         </div>
         <div className="space-y-3">
           <label className="block">
-            <span className="mb-1 block text-xs font-medium">Service *</span>
+            <span className="mb-1 block text-xs font-medium">Unité *</span>
             <input list="services-list" value={f.service} onChange={(e) => setF({ ...f, service: e.target.value })} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
             <datalist id="services-list">{services.map((s) => <option key={s} value={s} />)}</datalist>
           </label>
