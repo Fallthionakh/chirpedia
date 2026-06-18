@@ -89,24 +89,27 @@ function RapportConsultations() {
           nouv: { ...EMPTY_TRANCHES },
           totNouv: 0,
           anciens: 0,
+          deces: 0,
           total: 0,
         };
         map.set(diag, r);
       }
+      const row: Row = r;
       const sx = c.patients?.sexe;
-      if (sx === "M" || sx === "masculin") r.M++;
-      else if (sx === "F" || sx === "feminin") r.F++;
+      if (sx === "M" || sx === "masculin") row.M++;
+      else if (sx === "F" || sx === "feminin") row.F++;
       const tr = trancheAtDate(c.patients?.date_naissance, c.date_consultation, c.patients?.tranche_age);
-      r.age[tr]++;
+      row.age[tr]++;
       const isNew = firstByPatient.get(c.patient_id) === c.date_consultation;
       if (isNew) {
-        r.totNouv++;
+        row.totNouv++;
         const tn = trancheNouvAtDate(c.patients?.date_naissance, c.date_consultation, c.patients?.tranche_age);
-        r.nouv[tn]++;
+        row.nouv[tn]++;
       } else {
-        r.anciens++;
+        row.anciens++;
       }
-      r.total++;
+      if (c.statut === "arrive_decede") row.deces++;
+      row.total++;
     }
     setRows(Array.from(map.values()).sort((a, b) => a.diag.localeCompare(b.diag)));
     setLoading(false);
@@ -121,13 +124,14 @@ function RapportConsultations() {
       nouv: { ...EMPTY_TRANCHES },
       totNouv: 0,
       anciens: 0,
+      deces: 0,
       total: 0,
     };
     for (const r of rows) {
       t.M += r.M; t.F += r.F;
       TRANCHES_CONS.forEach((x) => (t.age[x.key] += r.age[x.key]));
       TRANCHES_NOUV.forEach((x) => (t.nouv[x.key] += r.nouv[x.key]));
-      t.totNouv += r.totNouv; t.anciens += r.anciens; t.total += r.total;
+      t.totNouv += r.totNouv; t.anciens += r.anciens; t.deces += r.deces; t.total += r.total;
     }
     return t;
   }, [rows]);
@@ -138,19 +142,19 @@ function RapportConsultations() {
       "Sexe M", "Sexe F",
       ...TRANCHES_CONS.map((t) => "Age " + t.label),
       ...TRANCHES_NOUV.map((t) => "Nouv " + t.label),
-      "Total nouveaux", "Anciens malades", "Total consultations",
+      "Total nouveaux", "Anciens malades", "Décès", "Total consultations",
     ];
     const body = rows.map((r) => [
       r.diag, r.M, r.F,
       ...TRANCHES_CONS.map((t) => r.age[t.key]),
       ...TRANCHES_NOUV.map((t) => r.nouv[t.key]),
-      r.totNouv, r.anciens, r.total,
+      r.totNouv, r.anciens, r.deces, r.total,
     ]);
     const tot = [
       totals.diag, totals.M, totals.F,
       ...TRANCHES_CONS.map((t) => totals.age[t.key]),
       ...TRANCHES_NOUV.map((t) => totals.nouv[t.key]),
-      totals.totNouv, totals.anciens, totals.total,
+      totals.totNouv, totals.anciens, totals.deces, totals.total,
     ];
     downloadCSV(`rapport-consultations_${from}_${to}.csv`, [header, ...body, tot]);
   }
@@ -190,6 +194,7 @@ function RapportConsultations() {
                 <th colSpan={TRANCHES_NOUV.length} className="border px-2 py-1">Nouveaux malades</th>
                 <th rowSpan={2} className="border px-2 py-1">Tot. nv</th>
                 <th rowSpan={2} className="border px-2 py-1">Anciens</th>
+                <th rowSpan={2} className="border px-2 py-1">Décès</th>
                 <th rowSpan={2} className="border px-2 py-1">Csltations<br />Nouv+Anc</th>
               </tr>
               <tr className="bg-muted/40">
@@ -211,6 +216,7 @@ function RapportConsultations() {
                   {TRANCHES_NOUV.map((t) => <td key={t.key} className="border px-2 py-1 text-center">{r.nouv[t.key] || ""}</td>)}
                   <td className="border px-2 py-1 text-center font-medium">{r.totNouv || ""}</td>
                   <td className="border px-2 py-1 text-center">{r.anciens || ""}</td>
+                  <td className="border px-2 py-1 text-center">{r.deces || ""}</td>
                   <td className="border px-2 py-1 text-center font-semibold">{r.total || ""}</td>
                 </tr>
               ))}
