@@ -82,7 +82,7 @@ function Page() {
           <Input label="Date d'entrée *" type="date" value={f.date_entree} onChange={(v) => setF({ ...f, date_entree: v })} />
           <Input label="Date de sortie" type="date" value={f.date_sortie} onChange={(v) => setF({ ...f, date_sortie: v })} />
           <Input label="Service" value={f.service} onChange={(v) => setF({ ...f, service: v })} />
-          <Input label="Lit attribué" value={f.lit} onChange={(v) => setF({ ...f, lit: v })} />
+          <label className="block"><span className="mb-1.5 block text-sm font-medium">Lit attribué</span><BedPicker service={f.service} value={f.lit} onChange={(v) => setF({ ...f, lit: v })} /></label>
           <Input label="Motif" value={f.motif} onChange={(v) => setF({ ...f, motif: v })} className="md:col-span-2" />
           <PathologieCombobox label="Diagnostic d'entrée" value={f.diagnostic_entree} onChange={(v) => setF({ ...f, diagnostic_entree: v })} />
           <PathologieCombobox label="Diagnostic de sortie" value={f.diagnostic_sortie} onChange={(v) => setF({ ...f, diagnostic_sortie: v })} />
