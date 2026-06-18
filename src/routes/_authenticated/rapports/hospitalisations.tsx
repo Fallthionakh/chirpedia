@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Download, FileSpreadsheet } from "lucide-react";
 import {
   TRANCHES_CONS,
+  EMPTY_TRANCHES,
   trancheAtDate,
   normalizeDiag,
   joursEntre,
