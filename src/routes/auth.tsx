@@ -46,7 +46,7 @@ function AuthPage() {
           },
         });
         if (error) throw error;
-        toast.success("Compte créé. Vous pouvez maintenant vous connecter.");
+        toast.success("Compte créé. Connectez-vous après confirmation si elle est demandée.");
         setMode("login");
         setPassword("");
         setConfirmPassword("");
