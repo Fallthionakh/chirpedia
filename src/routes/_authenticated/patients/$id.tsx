@@ -757,39 +757,156 @@ function HospiEditDialog({ hospi, onClose }: { hospi: Hospi; onClose: (changed: 
 // ============ INTERVENTIONS ============
 type Interv = { id: string; date_operatoire: string; type_intervention: string | null; diagnostic_preop: string | null; diagnostic_postop: string | null; chirurgien: string | null; aide_operatoire: string | null; anesthesiste: string | null; type_anesthesie: string | null; compte_rendu: string | null; evolution: string | null; complications: string | null; observation_postop: string | null };
 
-function InterventionsTab({ patientId, onChange }: { patientId: string; onChange: () => void }) {
+type InterventionFile = { id: string; intervention_id: string; file_name: string; file_type: string | null; file_path: string; uploaded_at: string };
+
+function InterventionsTab({ patientId, onChange, initialInterventionId }: { patientId: string; onChange: () => void; initialInterventionId?: string }) {
   const [items, setItems] = useState<Interv[]>([]);
+  const [cros, setCros] = useState<Record<string, OperativeReport>>({});
+  const [files, setFiles] = useState<Record<string, InterventionFile[]>>({});
   const [adding, setAdding] = useState(false);
   const [viewing, setViewing] = useState<Interv | null>(null);
+  const [croDialog, setCroDialog] = useState<Interv | null>(null);
+
   const load = useCallback(async () => {
     const { data } = await supabase.from("interventions").select("*").eq("patient_id", patientId).order("date_operatoire", { ascending: false });
-    setItems((data ?? []) as Interv[]);
+    const list = (data ?? []) as Interv[];
+    setItems(list);
+    if (list.length) {
+      const ids = list.map((x) => x.id);
+      const [croRes, fileRes] = await Promise.all([
+        supabase.from("operative_reports").select("*").in("intervention_id", ids),
+        supabase.from("intervention_files").select("*").in("intervention_id", ids).order("uploaded_at", { ascending: false }),
+      ]);
+      const c: Record<string, OperativeReport> = {};
+      (croRes.data ?? []).forEach((r) => { c[r.intervention_id] = r as OperativeReport; });
+      setCros(c);
+      const f: Record<string, InterventionFile[]> = {};
+      (fileRes.data ?? []).forEach((x) => { (f[x.intervention_id] ||= []).push(x as InterventionFile); });
+      setFiles(f);
+    } else { setCros({}); setFiles({}); }
   }, [patientId]);
   useEffect(() => { load(); }, [load]);
+
+  useEffect(() => {
+    if (initialInterventionId && items.length) {
+      const found = items.find((x) => x.id === initialInterventionId);
+      if (found) setViewing(found);
+    }
+  }, [initialInterventionId, items]);
+
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-xs text-muted-foreground">Historique des interventions. Cliquer pour voir le compte-rendu et l'imprimer.</p>
+        <p className="text-xs text-muted-foreground">Historique des interventions. Cliquer sur la date pour voir le détail, le compte rendu opératoire et les documents.</p>
         <button onClick={() => setAdding(true)} className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Plus className="h-4 w-4" />Nouvelle intervention</button>
       </div>
       {adding && <NouvelleInterv patientId={patientId} onClose={() => { setAdding(false); load(); onChange(); }} />}
       {items.length === 0 && !adding && <div className="rounded-lg border bg-card p-8 text-center text-sm text-muted-foreground"><Scissors className="mx-auto mb-2 h-6 w-6" />Aucune intervention.</div>}
       <div className="space-y-2">
-        {items.map((i) => (
-          <button key={i.id} type="button" onClick={() => setViewing(i)} className="w-full rounded-lg border bg-card p-4 text-left shadow-sm transition hover:border-primary/50 hover:bg-accent/30">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="text-sm font-medium text-primary hover:underline">{formatDate(i.date_operatoire)} — {i.type_intervention ?? "Type —"}</div>
-              <div className="flex items-center gap-2">
-                {i.evolution && <Badge tone={i.evolution === "favorable" ? "success" : "default"}>Évolution {i.evolution}</Badge>}
-                <FileText className="h-3.5 w-3.5 text-muted-foreground" />
+        {items.map((i) => {
+          const cro = cros[i.id];
+          const fl = files[i.id] ?? [];
+          return (
+            <div key={i.id} className="rounded-lg border bg-card p-4 shadow-sm transition hover:border-primary/50">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <button type="button" onClick={() => setViewing(i)} className="text-left text-sm font-medium text-primary hover:underline">
+                  {formatDate(i.date_operatoire)} — {i.type_intervention ?? "Type —"}
+                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  {cro && <span className="rounded-full bg-primary/15 px-2 py-0.5 text-xs text-primary">CRO ✓</span>}
+                  {fl.length > 0 && <span className="rounded-full bg-secondary px-2 py-0.5 text-xs">{fl.length} fichier{fl.length > 1 ? "s" : ""}</span>}
+                  {i.evolution && <Badge tone={i.evolution === "favorable" ? "success" : "default"}>Évolution {i.evolution}</Badge>}
+                  <button onClick={() => setCroDialog(i)} className="inline-flex items-center gap-1 rounded-md border bg-card px-2 py-1 text-xs hover:bg-accent" title={cro ? "Modifier le CRO" : "Créer un compte rendu opératoire"}><ClipboardList className="h-3.5 w-3.5" />{cro ? "Modifier CRO" : "+ CRO"}</button>
+                  {cro && (
+                    <>
+                      <button onClick={() => printOperativeReport(cro)} className="inline-flex items-center gap-1 rounded-md border bg-card px-2 py-1 text-xs hover:bg-accent"><Printer className="h-3.5 w-3.5" />Imprimer</button>
+                      <button onClick={() => downloadOperativeReport(cro)} className="inline-flex items-center gap-1 rounded-md border bg-card px-2 py-1 text-xs hover:bg-accent"><Download className="h-3.5 w-3.5" />PDF</button>
+                    </>
+                  )}
+                </div>
+              </div>
+              {i.chirurgien && <div className="mt-1 text-sm text-muted-foreground">Chirurgien : {i.chirurgien}</div>}
+              {fl.length > 0 && (
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {fl.map((f) => (
+                    <InterventionFileChip key={f.id} file={f} onDeleted={load} />
+                  ))}
+                </div>
+              )}
+              <div className="mt-2">
+                <InterventionFileUpload interventionId={i.id} patientId={patientId} onUploaded={load} />
               </div>
             </div>
-            {i.chirurgien && <div className="mt-1 text-sm text-muted-foreground">Chirurgien : {i.chirurgien}</div>}
-          </button>
-        ))}
+          );
+        })}
       </div>
-      {viewing && <IntervReportingDialog interv={viewing} onClose={() => setViewing(null)} />}
+      {viewing && <IntervReportingDialog interv={viewing} cro={cros[viewing.id] ?? null} onClose={() => setViewing(null)} />}
+      {croDialog && (
+        <OperativeReportDialog
+          open
+          onClose={(changed) => { setCroDialog(null); if (changed) load(); }}
+          interventionId={croDialog.id}
+          patientId={patientId}
+          defaults={{
+            procedure_type: croDialog.type_intervention,
+            surgeon: croDialog.chirurgien,
+            assistants: croDialog.aide_operatoire,
+            anesthetist: croDialog.anesthesiste,
+            preoperative_diagnosis: croDialog.diagnostic_preop,
+            postoperative_diagnosis: croDialog.diagnostic_postop,
+            date_operatoire: croDialog.date_operatoire,
+          }}
+        />
+      )}
     </div>
+  );
+}
+
+function InterventionFileChip({ file, onDeleted }: { file: InterventionFile; onDeleted: () => void }) {
+  const open = async () => {
+    const { data } = await supabase.storage.from("examens").createSignedUrl(file.file_path, 300);
+    if (data?.signedUrl) window.open(data.signedUrl, "_blank");
+  };
+  const remove = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!confirm("Supprimer ce fichier ?")) return;
+    await supabase.storage.from("examens").remove([file.file_path]);
+    await supabase.from("intervention_files").delete().eq("id", file.id);
+    toast.success("Fichier supprimé"); onDeleted();
+  };
+  return (
+    <button type="button" onClick={open} className="group inline-flex items-center gap-1 rounded-md border bg-background px-2 py-1 text-xs hover:bg-accent">
+      <FileImage className="h-3.5 w-3.5" />
+      <span className="max-w-[160px] truncate">{file.file_name}</span>
+      <Trash2 onClick={remove} className="h-3 w-3 text-destructive opacity-0 transition group-hover:opacity-100" />
+    </button>
+  );
+}
+
+function InterventionFileUpload({ interventionId, patientId, onUploaded }: { interventionId: string; patientId: string; onUploaded: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const onChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const list = e.target.files; if (!list || !list.length) return;
+    setBusy(true);
+    const { data: u } = await supabase.auth.getUser();
+    for (const f of Array.from(list)) {
+      const path = `interventions/${interventionId}/${Date.now()}-${f.name}`;
+      const { error: upErr } = await supabase.storage.from("examens").upload(path, f);
+      if (upErr) { toast.error(upErr.message); continue; }
+      const { error } = await supabase.from("intervention_files").insert({
+        intervention_id: interventionId, patient_id: patientId,
+        file_name: f.name, file_type: f.type || null, file_path: path,
+        uploaded_by: u.user?.id,
+      });
+      if (error) toast.error(error.message);
+    }
+    setBusy(false); e.target.value = ""; toast.success("Fichier(s) ajouté(s)"); onUploaded();
+  };
+  return (
+    <label className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-dashed bg-background px-2 py-1 text-xs text-muted-foreground hover:bg-accent">
+      <Upload className="h-3.5 w-3.5" />{busy ? "Envoi…" : "Ajouter document(s)"}
+      <input type="file" multiple accept="image/*,application/pdf" className="hidden" onChange={onChange} disabled={busy} />
+    </label>
   );
 }
 
