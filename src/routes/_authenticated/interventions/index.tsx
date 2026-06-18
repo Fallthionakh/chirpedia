@@ -42,13 +42,18 @@ type Prog = {
 };
 
 function List() {
-  const [tab, setTab] = useState<"programme" | "realisees">("programme");
+  const search = Route.useSearch();
+  const navigate = useNavigate({ from: "/interventions" });
+  const tab = search.tab;
+  const q = search.q;
+  const setTab = (t: "programme" | "realisees") => navigate({ search: (s) => ({ ...s, tab: t }) });
+  const setQ = (v: string) => navigate({ search: (s) => ({ ...s, q: v }) });
   const [items, setItems] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
-  const [q, setQ] = useState("");
   const [progDialog, setProgDialog] = useState(false);
   const [progEdit, setProgEdit] = useState<Prog | null>(null);
   const [reload, setReload] = useState(0);
+  const backUrl = buildBackUrl(search);
 
   useEffect(() => {
     setLoading(true);
@@ -95,19 +100,24 @@ function List() {
               <tbody className="divide-y">
                 {loading && <tr><td colSpan={5} className="p-8 text-center text-muted-foreground">Chargement…</td></tr>}
                 {!loading && items.length === 0 && <tr><td colSpan={5} className="p-10 text-center text-muted-foreground"><Scissors className="mx-auto mb-2 h-6 w-6" />Aucune intervention.</td></tr>}
-                {items.map((i) => (
-                  <tr key={i.id} className="hover:bg-accent/40">
-                    <td className="px-4 py-3 whitespace-nowrap">{formatDate(i.date_operatoire)}</td>
-                    <td className="px-4 py-3">{i.patient ? <Link to="/patients/$id" params={{ id: i.patient.id }} className="font-medium text-primary hover:underline">{i.patient.prenom} {i.patient.nom}</Link> : "—"}</td>
-                    <td className="px-4 py-3">{i.type_intervention ?? "—"}</td>
-                    <td className="px-4 py-3 text-muted-foreground">{i.chirurgien ?? "—"}</td>
-                    <td className="px-4 py-3">
-                      {i.evolution === "favorable" && <span className="rounded-full bg-success/15 px-2 py-0.5 text-xs text-success">Favorable</span>}
-                      {i.evolution === "defavorable" && <span className="rounded-full bg-destructive/15 px-2 py-0.5 text-xs text-destructive">Défavorable</span>}
-                      {!i.evolution && "—"}
-                    </td>
-                  </tr>
-                ))}
+                {items.map((i) => {
+                  const target = i.patient ? `/patients/${i.patient.id}?tab=interventions&intervention_id=${i.id}&back=${encodeURIComponent(backUrl)}` : "#";
+                  return (
+                    <tr key={i.id} className="cursor-pointer hover:bg-accent/40" onClick={() => i.patient && navigate({ to: "/patients/$id", params: { id: i.patient.id }, search: { tab: "interventions", intervention_id: i.id, back: backUrl } })}>
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        <a href={target} onClick={(e) => e.preventDefault()} className="font-medium text-primary hover:underline">{formatDate(i.date_operatoire)}</a>
+                      </td>
+                      <td className="px-4 py-3">{i.patient ? <span className="font-medium text-primary hover:underline">{i.patient.prenom} {i.patient.nom}</span> : "—"}</td>
+                      <td className="px-4 py-3">{i.type_intervention ?? "—"}</td>
+                      <td className="px-4 py-3 text-muted-foreground">{i.chirurgien ?? "—"}</td>
+                      <td className="px-4 py-3">
+                        {i.evolution === "favorable" && <span className="rounded-full bg-success/15 px-2 py-0.5 text-xs text-success">Favorable</span>}
+                        {i.evolution === "defavorable" && <span className="rounded-full bg-destructive/15 px-2 py-0.5 text-xs text-destructive">Défavorable</span>}
+                        {!i.evolution && "—"}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
