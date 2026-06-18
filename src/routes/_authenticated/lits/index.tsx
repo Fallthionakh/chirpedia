@@ -101,6 +101,62 @@ function LitsPage() {
         </select>
       </div>
 
+      {!loading && beds.length > 0 && (() => {
+        const total = beds.length;
+        const actifs = beds.filter((b) => b.status === "actif");
+        const occupes = actifs.filter((b) => occMap.has(`${b.service}::${b.label}`)).length;
+        const libres = actifs.length - occupes;
+        const hs = total - actifs.length;
+        const taux = actifs.length > 0 ? Math.round((occupes / actifs.length) * 100) : 0;
+        const hospitalises = occ
+          .filter((o) => o.patient)
+          .sort((a, b) => (a.service ?? "").localeCompare(b.service ?? "") || (a.lit ?? "").localeCompare(b.lit ?? ""));
+        return (
+          <div className="space-y-4">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+              <Stat label="Total" value={total} />
+              <Stat label="Libres" value={libres} tone="success" />
+              <Stat label="Occupés" value={occupes} tone="destructive" />
+              <Stat label="Hors service" value={hs} tone="muted" />
+              <Stat label="Taux d'occupation" value={`${taux}%`} tone="primary" />
+            </div>
+            <div className="rounded-lg border bg-card shadow-sm">
+              <div className="border-b px-5 py-3 font-semibold">Patients actuellement hospitalisés ({hospitalises.length})</div>
+              {hospitalises.length === 0 ? (
+                <p className="px-5 py-4 text-sm text-muted-foreground">Aucun patient hospitalisé.</p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead className="bg-muted/40 text-xs uppercase text-muted-foreground">
+                      <tr>
+                        <th className="px-4 py-2 text-left">Patient</th>
+                        <th className="px-4 py-2 text-left">N° dossier</th>
+                        <th className="px-4 py-2 text-left">Service</th>
+                        <th className="px-4 py-2 text-left">Lit</th>
+                        <th className="px-4 py-2 text-left">Entrée</th>
+                        <th className="px-4 py-2 text-right">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {hospitalises.map((o) => (
+                        <tr key={o.id} className="border-t">
+                          <td className="px-4 py-2"><Link to="/patients/$id" params={{ id: o.patient!.id }} className="font-medium text-primary hover:underline">{o.patient!.prenom} {o.patient!.nom}</Link></td>
+                          <td className="px-4 py-2 text-muted-foreground">{o.patient!.numero_dossier}</td>
+                          <td className="px-4 py-2">{o.service ?? "—"}</td>
+                          <td className="px-4 py-2">{o.lit ?? "—"}</td>
+                          <td className="px-4 py-2 text-muted-foreground">{formatDate(o.date_entree)}</td>
+                          <td className="px-4 py-2 text-right"><Link to="/hospitalisations/$id" params={{ id: o.id }} className="text-[12px] text-primary hover:underline">Voir →</Link></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })()}
+
       {loading && <p className="text-sm text-muted-foreground">Chargement…</p>}
       {!loading && beds.length === 0 && (
         <div className="rounded-lg border bg-card p-10 text-center">
@@ -161,6 +217,16 @@ function LitsPage() {
       {(creating || editing) && (
         <BedDialog bed={editing} onClose={() => { setCreating(false); setEditing(null); }} onSaved={() => { setCreating(false); setEditing(null); setReload((x) => x + 1); }} services={services} />
       )}
+    </div>
+  );
+}
+
+function Stat({ label, value, tone }: { label: string; value: number | string; tone?: "success" | "destructive" | "muted" | "primary" }) {
+  const toneCls = tone === "success" ? "text-success" : tone === "destructive" ? "text-destructive" : tone === "primary" ? "text-primary" : tone === "muted" ? "text-muted-foreground" : "";
+  return (
+    <div className="rounded-lg border bg-card p-4 shadow-sm">
+      <div className="text-xs uppercase tracking-wide text-muted-foreground">{label}</div>
+      <div className={`mt-1 text-2xl font-semibold ${toneCls}`}>{value}</div>
     </div>
   );
 }
