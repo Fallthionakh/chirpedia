@@ -958,9 +958,27 @@ function IntervReportingDialog({ interv, cro, onClose }: { interv: Interv; cro?:
           <Row k="Compte rendu" v={interv.compte_rendu} />
           <Row k="Observation postop." v={interv.observation_postop} />
         </div>
+        {cro && (
+          <div className="mt-4 space-y-1 rounded-md border bg-secondary/20 p-3 text-sm">
+            <div className="mb-2 flex items-center justify-between">
+              <div className="font-semibold">Compte rendu opératoire structuré · {formatDate(cro.report_date)}</div>
+              <div className="flex gap-1">
+                <button onClick={() => printOperativeReport(cro)} className="inline-flex items-center gap-1 rounded-md border bg-card px-2 py-1 text-xs hover:bg-accent"><Printer className="h-3 w-3" />Imprimer</button>
+                <button onClick={() => downloadOperativeReport(cro)} className="inline-flex items-center gap-1 rounded-md border bg-card px-2 py-1 text-xs hover:bg-accent"><Download className="h-3 w-3" />PDF</button>
+              </div>
+            </div>
+            <Row k="Indication" v={cro.indication} />
+            <Row k="Description opératoire" v={cro.operative_description} />
+            <Row k="Incidents" v={cro.incidents} />
+            <Row k="Prélèvements" v={cro.specimens} />
+            <Row k="Drainages" v={cro.drains} />
+            <Row k="Consignes post-op." v={cro.postoperative_instructions} />
+            <Row k="Conclusion" v={cro.conclusion} />
+          </div>
+        )}
         <DialogFooter className="gap-2 sm:justify-end">
           <button onClick={onClose} className="rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent">Fermer</button>
-          <button onClick={printReport} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Download className="h-4 w-4" />Télécharger / Imprimer PDF</button>
+          <button onClick={printReport} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Download className="h-4 w-4" />Télécharger / Imprimer (résumé)</button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
