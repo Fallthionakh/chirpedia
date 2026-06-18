@@ -2,10 +2,14 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDate, DEVENIRS, STRUCTURES_REFERENCE, ageDisplay, typeAgeFor, trancheLabel } from "@/lib/medical";
-import { ArrowLeft, Plus, Stethoscope, BedDouble, Scissors, Trash2, FileImage, FileText, Download, Pencil, Eye, Upload, Printer, CheckCircle2, Clock, ExternalLink, ArrowUpRight } from "lucide-react";
+import { ArrowLeft, Plus, Stethoscope, BedDouble, Scissors, Trash2, FileImage, FileText, Download, Pencil, Eye, Upload, Printer, CheckCircle2, Clock, ExternalLink, ArrowUpRight, ClipboardList } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { DiagnosticsPicker, type Pathologie, loadConsultDiagnostics, saveConsultDiagnostics } from "@/components/DiagnosticsPicker";
+import { OperativeReportDialog } from "@/components/OperativeReportDialog";
+import { downloadOperativeReport, printOperativeReport, type OperativeReport } from "@/lib/operative-report-pdf";
+import { zodValidator, fallback } from "@tanstack/zod-adapter";
+import { z } from "zod";
 
 function diffJours(a?: string | null, b?: string | null) {
   if (!a || !b) return null;
@@ -18,8 +22,15 @@ function joursLabel(n: number | null) {
 }
 
 
+const patientSearch = z.object({
+  tab: fallback(z.enum(["infos", "consultations", "hospitalisations", "interventions", "examens"]), "infos").default("infos"),
+  intervention_id: fallback(z.string().optional(), undefined).optional(),
+  back: fallback(z.string().optional(), undefined).optional(),
+});
+
 export const Route = createFileRoute("/_authenticated/patients/$id")({
   head: () => ({ meta: [{ title: "Dossier patient — CHIRPED" }] }),
+  validateSearch: zodValidator(patientSearch),
   component: PatientDetail,
 });
 
