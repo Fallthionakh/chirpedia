@@ -53,6 +53,8 @@ export function DiagnosticsPicker({
   const toggle = (p: Pathologie) => {
     if (selectedIds.has(p.id)) onChange(value.filter((x) => x.id !== p.id));
     else onChange([...value, p]);
+    setQ("");
+    setOpen(false);
   };
 
   const addNew = async () => {
