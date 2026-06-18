@@ -237,6 +237,7 @@ function InfosTab({ patient, structureLabel, onDevenirSaved }: { patient: Patien
   return (
     <div className="grid gap-5 lg:grid-cols-2">
       <div className="lg:col-span-2"><HistoriqueCard patientId={patient.id} /></div>
+      <div className="lg:col-span-2"><DernierCROCard patientId={patient.id} /></div>
       <Card title="Identité & contact">
         <Row k="Adresse" v={patient.adresse} />
         <Row k="Téléphone parent" v={patient.telephone_parent} />
