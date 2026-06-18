@@ -9,6 +9,7 @@ const navItems = [
   { to: "/patients", label: "Patients", icon: Users, adminOnly: false },
   { to: "/consultations", label: "Consultations", icon: Stethoscope, adminOnly: false },
   { to: "/hospitalisations", label: "Hospitalisations", icon: BedDouble, adminOnly: false },
+  { to: "/lits", label: "Lits", icon: BedDouble, adminOnly: false },
   { to: "/programme-operatoire", label: "Programme opératoire", icon: CalendarClock, adminOnly: false },
   { to: "/interventions", label: "Interventions", icon: Scissors, adminOnly: false },
   { to: "/pathologies", label: "Pathologies", icon: ListTree, adminOnly: false },

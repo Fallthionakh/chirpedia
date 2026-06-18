@@ -1,0 +1,218 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useMemo, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
+import { BedDouble, Plus, Pencil, Trash2, Search, X, Power } from "lucide-react";
+import { formatDate } from "@/lib/medical";
+
+export const Route = createFileRoute("/_authenticated/lits/")({
+  head: () => ({ meta: [{ title: "Gestion des lits — CHIRPED" }] }),
+  component: LitsPage,
+});
+
+type Bed = { id: string; service: string; room: string | null; label: string; status: string; notes: string | null };
+type OccRow = { id: string; lit: string | null; service: string | null; date_entree: string; patient: { id: string; prenom: string; nom: string; numero_dossier: string } | null };
+
+function LitsPage() {
+  const [beds, setBeds] = useState<Bed[]>([]);
+  const [occ, setOcc] = useState<OccRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [q, setQ] = useState("");
+  const [serviceFilter, setServiceFilter] = useState<string>("");
+  const [editing, setEditing] = useState<Bed | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [reload, setReload] = useState(0);
+
+  useEffect(() => {
+    setLoading(true);
+    (async () => {
+      const [{ data: b }, { data: h }] = await Promise.all([
+        supabase.from("beds").select("id,service,room,label,status,notes").order("service").order("label"),
+        supabase.from("hospitalisations").select("id,lit,service,date_entree,patient:patients(id,prenom,nom,numero_dossier)").is("date_sortie", null).neq("hospitalization_status", "cloturee"),
+      ]);
+      setBeds((b ?? []) as Bed[]);
+      setOcc((h ?? []) as unknown as OccRow[]);
+      setLoading(false);
+    })();
+  }, [reload]);
+
+  const services = useMemo(() => Array.from(new Set(beds.map((b) => b.service))).sort(), [beds]);
+  const occMap = useMemo(() => {
+    const m = new Map<string, OccRow>();
+    occ.forEach((h) => { if (h.lit && h.service) m.set(`${h.service}::${h.lit}`, h); });
+    return m;
+  }, [occ]);
+
+  const term = q.trim().toLowerCase();
+  const filtered = beds.filter((b) => {
+    if (serviceFilter && b.service !== serviceFilter) return false;
+    if (!term) return true;
+    const o = occMap.get(`${b.service}::${b.label}`);
+    const hay = [b.service, b.room, b.label, b.notes, o?.patient?.prenom, o?.patient?.nom, o?.patient?.numero_dossier].filter(Boolean).join(" ").toLowerCase();
+    return hay.includes(term);
+  });
+
+  const grouped = useMemo(() => {
+    const m = new Map<string, Bed[]>();
+    filtered.forEach((b) => { if (!m.has(b.service)) m.set(b.service, []); m.get(b.service)!.push(b); });
+    return Array.from(m.entries());
+  }, [filtered]);
+
+  const stats = (list: Bed[]) => {
+    const total = list.length;
+    const actifs = list.filter((b) => b.status === "actif");
+    const occupes = actifs.filter((b) => occMap.has(`${b.service}::${b.label}`)).length;
+    const libres = actifs.length - occupes;
+    const hs = total - actifs.length;
+    return { total, occupes, libres, hs };
+  };
+
+  const remove = async (b: Bed) => {
+    if (!confirm(`Supprimer le lit ${b.label} (${b.service}) ?`)) return;
+    const { error } = await supabase.from("beds").delete().eq("id", b.id);
+    if (error) return toast.error(error.message);
+    toast.success("Lit supprimé"); setReload((x) => x + 1);
+  };
+  const toggle = async (b: Bed) => {
+    const next = b.status === "actif" ? "hors_service" : "actif";
+    const { error } = await supabase.from("beds").update({ status: next }).eq("id", b.id);
+    if (error) return toast.error(error.message);
+    toast.success(next === "actif" ? "Lit réactivé" : "Lit mis hors service"); setReload((x) => x + 1);
+  };
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Gestion des lits</h1>
+          <p className="text-sm text-muted-foreground">Occupation en temps réel par service.</p>
+        </div>
+        <button onClick={() => setCreating(true)} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Plus className="h-4 w-4" />Nouveau lit</button>
+      </div>
+
+      <div className="flex flex-wrap gap-3">
+        <div className="relative flex-1 min-w-[240px]">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher (lit, chambre, patient, n° dossier)…" className="w-full rounded-md border bg-card py-2.5 pl-9 pr-3 text-sm" />
+        </div>
+        <select value={serviceFilter} onChange={(e) => setServiceFilter(e.target.value)} className="rounded-md border bg-card px-3 py-2 text-sm">
+          <option value="">Tous services</option>
+          {services.map((s) => <option key={s} value={s}>{s}</option>)}
+        </select>
+      </div>
+
+      {loading && <p className="text-sm text-muted-foreground">Chargement…</p>}
+      {!loading && beds.length === 0 && (
+        <div className="rounded-lg border bg-card p-10 text-center">
+          <BedDouble className="mx-auto mb-2 h-8 w-8 text-muted-foreground" />
+          <p className="text-sm text-muted-foreground">Aucun lit défini. Cliquez sur « Nouveau lit » pour commencer.</p>
+        </div>
+      )}
+
+      <div className="space-y-5">
+        {grouped.map(([service, list]) => {
+          const s = stats(list);
+          return (
+            <div key={service} className="rounded-lg border bg-card shadow-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b px-5 py-3">
+                <h2 className="font-semibold">{service}</h2>
+                <div className="flex flex-wrap gap-2 text-xs">
+                  <span className="rounded-full bg-secondary px-2 py-0.5">Total {s.total}</span>
+                  <span className="rounded-full bg-success/15 px-2 py-0.5 text-success">Libres {s.libres}</span>
+                  <span className="rounded-full bg-destructive/15 px-2 py-0.5 text-destructive">Occupés {s.occupes}</span>
+                  {s.hs > 0 && <span className="rounded-full bg-muted px-2 py-0.5 text-muted-foreground">Hors service {s.hs}</span>}
+                </div>
+              </div>
+              <div className="grid gap-3 p-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+                {list.map((b) => {
+                  const o = occMap.get(`${b.service}::${b.label}`);
+                  const hs = b.status !== "actif";
+                  return (
+                    <div key={b.id} className={`group rounded-md border p-3 ${hs ? "bg-muted/40 opacity-70" : o ? "border-destructive/40 bg-destructive/5" : "border-success/40 bg-success/5"}`}>
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="font-semibold">Lit {b.label}</div>
+                          {b.room && <div className="text-xs text-muted-foreground">Chambre {b.room}</div>}
+                        </div>
+                        <span className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${hs ? "bg-muted text-muted-foreground" : o ? "bg-destructive/15 text-destructive" : "bg-success/15 text-success"}`}>{hs ? "Hors service" : o ? "Occupé" : "Libre"}</span>
+                      </div>
+                      {o && o.patient && (
+                        <div className="mt-2 text-xs">
+                          <Link to="/patients/$id" params={{ id: o.patient.id }} className="font-medium text-primary hover:underline">{o.patient.prenom} {o.patient.nom}</Link>
+                          <div className="text-muted-foreground">{o.patient.numero_dossier} · entré le {formatDate(o.date_entree)}</div>
+                          <Link to="/hospitalisations/$id" params={{ id: o.id }} className="text-[11px] text-primary hover:underline">Voir l'hospitalisation →</Link>
+                        </div>
+                      )}
+                      {b.notes && <div className="mt-2 text-[11px] text-muted-foreground italic">{b.notes}</div>}
+                      <div className="mt-2 flex gap-1 opacity-0 transition group-hover:opacity-100">
+                        <button onClick={() => setEditing(b)} className="rounded border px-2 py-1 text-[11px] hover:bg-accent" title="Modifier"><Pencil className="h-3 w-3" /></button>
+                        <button onClick={() => toggle(b)} className="rounded border px-2 py-1 text-[11px] hover:bg-accent" title={hs ? "Réactiver" : "Mettre hors service"}><Power className="h-3 w-3" /></button>
+                        <button onClick={() => remove(b)} disabled={!!o} className="rounded border px-2 py-1 text-[11px] text-destructive hover:bg-destructive/10 disabled:opacity-40" title={o ? "Lit occupé" : "Supprimer"}><Trash2 className="h-3 w-3" /></button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {(creating || editing) && (
+        <BedDialog bed={editing} onClose={() => { setCreating(false); setEditing(null); }} onSaved={() => { setCreating(false); setEditing(null); setReload((x) => x + 1); }} services={services} />
+      )}
+    </div>
+  );
+}
+
+function BedDialog({ bed, onClose, onSaved, services }: { bed: Bed | null; onClose: () => void; onSaved: () => void; services: string[] }) {
+  const [f, setF] = useState({ service: bed?.service ?? "", room: bed?.room ?? "", label: bed?.label ?? "", status: bed?.status ?? "actif", notes: bed?.notes ?? "" });
+  const [saving, setSaving] = useState(false);
+
+  const save = async () => {
+    if (!f.service.trim() || !f.label.trim()) return toast.error("Service et identifiant du lit requis");
+    setSaving(true);
+    const { data: u } = await supabase.auth.getUser();
+    const payload = { service: f.service.trim(), room: f.room.trim() || null, label: f.label.trim(), status: f.status, notes: f.notes.trim() || null };
+    const { error } = bed
+      ? await supabase.from("beds").update(payload).eq("id", bed.id)
+      : await supabase.from("beds").insert({ ...payload, created_by: u.user?.id });
+    setSaving(false);
+    if (error) return toast.error(error.message);
+    toast.success(bed ? "Lit modifié" : "Lit créé"); onSaved();
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
+      <div className="w-full max-w-md rounded-lg bg-card p-5 shadow-lg" onClick={(e) => e.stopPropagation()}>
+        <div className="mb-4 flex items-center justify-between">
+          <h3 className="font-semibold">{bed ? "Modifier le lit" : "Nouveau lit"}</h3>
+          <button onClick={onClose} className="rounded p-1 hover:bg-accent"><X className="h-4 w-4" /></button>
+        </div>
+        <div className="space-y-3">
+          <label className="block">
+            <span className="mb-1 block text-xs font-medium">Service *</span>
+            <input list="services-list" value={f.service} onChange={(e) => setF({ ...f, service: e.target.value })} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+            <datalist id="services-list">{services.map((s) => <option key={s} value={s} />)}</datalist>
+          </label>
+          <div className="grid grid-cols-2 gap-3">
+            <label className="block"><span className="mb-1 block text-xs font-medium">Chambre</span><input value={f.room} onChange={(e) => setF({ ...f, room: e.target.value })} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
+            <label className="block"><span className="mb-1 block text-xs font-medium">Lit *</span><input value={f.label} onChange={(e) => setF({ ...f, label: e.target.value })} placeholder="ex. A, 1, 12B" className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
+          </div>
+          <label className="block">
+            <span className="mb-1 block text-xs font-medium">Statut</span>
+            <select value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
+              <option value="actif">Actif</option>
+              <option value="hors_service">Hors service</option>
+            </select>
+          </label>
+          <label className="block"><span className="mb-1 block text-xs font-medium">Notes</span><textarea value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} rows={2} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
+        </div>
+        <div className="mt-4 flex justify-end gap-2">
+          <button onClick={onClose} className="rounded-md border px-4 py-2 text-sm">Annuler</button>
+          <button onClick={save} disabled={saving} className="rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground disabled:opacity-60">{saving ? "…" : "Enregistrer"}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
