@@ -53,6 +53,8 @@ export function DiagnosticsPicker({
   const toggle = (p: Pathologie) => {
     if (selectedIds.has(p.id)) onChange(value.filter((x) => x.id !== p.id));
     else onChange([...value, p]);
+    setQ("");
+    setOpen(false);
   };
 
   const addNew = async () => {
@@ -72,6 +74,7 @@ export function DiagnosticsPicker({
         onChange([...value, data]);
       }
       setQ("");
+      setOpen(false);
       toast.success("Pathologie ajoutée");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Erreur");
