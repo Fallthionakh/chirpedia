@@ -4,7 +4,7 @@ import { Search, X } from "lucide-react";
 
 export type PickedPatient = { id: string; prenom: string; nom: string; numero_dossier: string; ancien_numero_dossier: string | null; telephone_parent: string | null };
 
-export function PatientPicker({ value, onChange, label = "Patient *" }: { value: PickedPatient | null; onChange: (p: PickedPatient | null) => void; label?: string }) {
+export function PatientPicker({ value, onChange, label = "Patient *", excludeIds }: { value: PickedPatient | null; onChange: (p: PickedPatient | null) => void; label?: string; excludeIds?: string[] }) {
   const [q, setQ] = useState("");
   const [items, setItems] = useState<PickedPatient[]>([]);
   const [open, setOpen] = useState(false);
