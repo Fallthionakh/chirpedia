@@ -910,7 +910,7 @@ function InterventionFileUpload({ interventionId, patientId, onUploaded }: { int
   );
 }
 
-function IntervReportingDialog({ interv, onClose }: { interv: Interv; onClose: () => void }) {
+function IntervReportingDialog({ interv, cro, onClose }: { interv: Interv; cro?: OperativeReport | null; onClose: () => void }) {
   const printReport = () => {
     const w = window.open("", "_blank", "width=900,height=700");
     if (!w) return;
