@@ -92,9 +92,9 @@ function RapportHospi() {
   const totals = useMemo(() => {
     const t: Row = {
       diag: "TOTAL", M: 0, F: 0,
-      age: { "0-11m": 0, "12-23m": 0, "2-4a": 0, "5-15a": 0, hors: 0 },
+      age: { ...EMPTY_TRANCHES },
       mldes: 0, journees: 0,
-      deces: { "0-11m": 0, "12-23m": 0, "2-4a": 0, "5-15a": 0, hors: 0 }, totDC: 0,
+      deces: { ...EMPTY_TRANCHES }, totDC: 0,
     };
     for (const r of rows) {
       t.M += r.M; t.F += r.F; t.mldes += r.mldes; t.journees += r.journees; t.totDC += r.totDC;
