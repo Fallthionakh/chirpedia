@@ -49,8 +49,18 @@ function List() {
   const navigate = useNavigate({ from: "/interventions" });
   const tab = search.tab;
   const q = search.q;
+  const debut = search.debut;
+  const fin = search.fin;
+  const typeF = search.type;
+  const chirF = search.chir;
+  const evoF = search.evo;
   const setTab = (t: "programme" | "realisees") => navigate({ search: (s: typeof search) => ({ ...s, tab: t }) });
   const setQ = (v: string) => navigate({ search: (s: typeof search) => ({ ...s, q: v }) });
+  const setDebut = (v: string) => navigate({ search: (s: typeof search) => ({ ...s, debut: v }) });
+  const setFin = (v: string) => navigate({ search: (s: typeof search) => ({ ...s, fin: v }) });
+  const setTypeF = (v: string) => navigate({ search: (s: typeof search) => ({ ...s, type: v }) });
+  const setChirF = (v: string) => navigate({ search: (s: typeof search) => ({ ...s, chir: v }) });
+  const setEvoF = (v: string) => navigate({ search: (s: typeof search) => ({ ...s, evo: v }) });
   const [items, setItems] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
   const [progDialog, setProgDialog] = useState(false);
@@ -61,7 +71,16 @@ function List() {
   useEffect(() => {
     setLoading(true);
     const t = setTimeout(async () => {
-      const { data } = await supabase.from("interventions").select("id,date_operatoire,type_intervention,chirurgien,evolution,patient:patients!inner(id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent)").order("date_operatoire", { ascending: false }).limit(300);
+      let req = supabase.from("interventions")
+        .select("id,date_operatoire,type_intervention,chirurgien,evolution,patient:patients!inner(id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent)")
+        .order("date_operatoire", { ascending: false })
+        .limit(500);
+      if (debut) req = req.gte("date_operatoire", debut);
+      if (fin) req = req.lte("date_operatoire", fin);
+      if (typeF.trim()) req = req.ilike("type_intervention", `%${typeF.trim()}%`);
+      if (chirF.trim()) req = req.ilike("chirurgien", `%${chirF.trim()}%`);
+      if (evoF !== "tous") req = req.eq("evolution", evoF);
+      const { data } = await req;
       let list = (data ?? []) as unknown as Row[];
       const term = q.trim().toLowerCase();
       if (term) list = list.filter((i) => i.patient && [i.patient.prenom, i.patient.nom, i.patient.numero_dossier, i.patient.ancien_numero_dossier, i.patient.telephone_parent].filter(Boolean).some((v) => v!.toLowerCase().includes(term)));
@@ -69,7 +88,10 @@ function List() {
       setLoading(false);
     }, 200);
     return () => clearTimeout(t);
-  }, [q]);
+  }, [q, debut, fin, typeF, chirF, evoF]);
+
+  const resetF = () => navigate({ search: (s: typeof search) => ({ ...s, debut: "", fin: "", type: "", chir: "", evo: "tous" }) });
+  const hasF = !!debut || !!fin || !!typeF || !!chirF || evoF !== "tous";
 
   return (
     <div className="space-y-5">
