@@ -24,10 +24,28 @@ function List() {
   const [items, setItems] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState("");
+  const [statut, setStatut] = useState<"tous" | "en_cours" | "cloturee">("tous");
+  const [motifSortie, setMotifSortie] = useState<string>("tous");
+  const [service, setService] = useState("");
+  const [debut, setDebut] = useState("");
+  const [fin, setFin] = useState("");
+  const [diag, setDiag] = useState("");
+
   useEffect(() => {
     setLoading(true);
     const t = setTimeout(async () => {
-      const { data } = await supabase.from("hospitalisations").select("id,date_entree,date_sortie,service,lit,diagnostic_entree,hospitalization_status,discharge_reason,patient:patients!inner(id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent)").order("date_entree", { ascending: false }).limit(300);
+      let req = supabase.from("hospitalisations")
+        .select("id,date_entree,date_sortie,service,lit,diagnostic_entree,hospitalization_status,discharge_reason,patient:patients!inner(id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent)")
+        .order("date_entree", { ascending: false })
+        .limit(500);
+      if (statut === "en_cours") req = req.is("date_sortie", null);
+      if (statut === "cloturee") req = req.eq("hospitalization_status", "cloturee");
+      if (motifSortie !== "tous") req = req.eq("discharge_reason", motifSortie);
+      if (service.trim()) req = req.ilike("service", `%${service.trim()}%`);
+      if (debut) req = req.gte("date_entree", debut);
+      if (fin) req = req.lte("date_entree", fin);
+      if (diag.trim()) req = req.ilike("diagnostic_entree", `%${diag.trim()}%`);
+      const { data } = await req;
       let list = (data ?? []) as unknown as Row[];
       const term = q.trim().toLowerCase();
       if (term) list = list.filter((h) => h.patient && [h.patient.prenom, h.patient.nom, h.patient.numero_dossier, h.patient.ancien_numero_dossier, h.patient.telephone_parent].filter(Boolean).some((v) => v!.toLowerCase().includes(term)));
@@ -35,7 +53,11 @@ function List() {
       setLoading(false);
     }, 200);
     return () => clearTimeout(t);
-  }, [q]);
+  }, [q, statut, motifSortie, service, debut, fin, diag]);
+
+  const reset = () => { setStatut("tous"); setMotifSortie("tous"); setService(""); setDebut(""); setFin(""); setDiag(""); };
+  const hasF = statut !== "tous" || motifSortie !== "tous" || !!service || !!debut || !!fin || !!diag;
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -48,6 +70,23 @@ function List() {
       <div className="relative">
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher patient (nom, prénom, n° dossier, téléphone)…" className="w-full rounded-md border bg-card py-2.5 pl-9 pr-3 text-sm" />
+      </div>
+      <div className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-3">
+        <label className="block"><span className="mb-1 block text-xs font-medium">Statut</span>
+          <select value={statut} onChange={(e) => setStatut(e.target.value as typeof statut)} className="rounded-md border bg-background px-3 py-2 text-sm">
+            <option value="tous">Tous</option><option value="en_cours">En cours</option><option value="cloturee">Clôturée</option>
+          </select>
+        </label>
+        <label className="block"><span className="mb-1 block text-xs font-medium">Motif de sortie</span>
+          <select value={motifSortie} onChange={(e) => setMotifSortie(e.target.value)} className="rounded-md border bg-background px-3 py-2 text-sm">
+            <option value="tous">Tous</option><option value="Exéat">Exéat</option><option value="Décès">Décès</option><option value="Référence">Référence</option><option value="Transfert">Transfert</option>
+          </select>
+        </label>
+        <label className="block"><span className="mb-1 block text-xs font-medium">Service</span><input value={service} onChange={(e) => setService(e.target.value)} className="rounded-md border bg-background px-3 py-2 text-sm" /></label>
+        <label className="block"><span className="mb-1 block text-xs font-medium">Diag. d'entrée</span><input value={diag} onChange={(e) => setDiag(e.target.value)} className="rounded-md border bg-background px-3 py-2 text-sm" /></label>
+        <label className="block"><span className="mb-1 block text-xs font-medium">Entrée du</span><input type="date" value={debut} onChange={(e) => setDebut(e.target.value)} className="rounded-md border bg-background px-3 py-2 text-sm" /></label>
+        <label className="block"><span className="mb-1 block text-xs font-medium">Au</span><input type="date" value={fin} onChange={(e) => setFin(e.target.value)} className="rounded-md border bg-background px-3 py-2 text-sm" /></label>
+        {hasF && <button onClick={reset} className="rounded-md border px-3 py-2 text-sm hover:bg-accent">Réinitialiser</button>}
       </div>
       <div className="overflow-hidden rounded-lg border bg-card shadow-sm">
         <table className="w-full text-sm">
