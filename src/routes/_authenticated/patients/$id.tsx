@@ -278,26 +278,44 @@ function InfosTab({ patient, structureLabel, onDevenirSaved }: { patient: Patien
     <div className="grid gap-5 lg:grid-cols-2">
       <div className="lg:col-span-2"><HistoriqueCard patientId={patient.id} /></div>
       <div className="lg:col-span-2"><DernierCROCard patientId={patient.id} /></div>
-      <Card title="Identité & contact">
-        <Row k="Adresse" v={patient.adresse} />
-        <Row k="Téléphone parent" v={patient.telephone_parent} />
-        <Row k="Personne à contacter" v={patient.personne_a_contacter} />
-        <Row k="Téléphone urgence" v={patient.telephone_urgence} />
-        <Row k="Couverture médicale" v={patient.couverture_medicale} />
-        <Row k="Référence" v={structureLabel} />
-        <Row k="Enregistré le" v={formatDate(patient.date_enregistrement)} />
-      </Card>
-      <Card title="Antécédents personnels">
-        <Row k="Médicaux" v={patient.atcd_medicaux} />
-        <Row k="Chirurgicaux" v={patient.atcd_chirurgicaux} />
-        <Row k="Allergiques" v={patient.atcd_allergiques} />
-        <Row k="Médicamenteux" v={patient.atcd_medicamenteux} />
-      </Card>
-      <Card title="Antécédents familiaux">
-        <Row k="Malformations" v={patient.atcd_familiaux_malformations} />
-        <Row k="Pathologies héréditaires" v={patient.atcd_familiaux_hereditaires} />
-        <Row k="Autres" v={patient.atcd_familiaux_autres} />
-      </Card>
+
+      <EditableInfoCard
+        title="Identité & contact"
+        patientId={patient.id}
+        onSaved={onDevenirSaved}
+        readOnly={[{ k: "Référence", v: structureLabel }, { k: "Enregistré le", v: formatDate(patient.date_enregistrement) }]}
+        fields={[
+          { key: "adresse", label: "Adresse", value: patient.adresse, type: "textarea" },
+          { key: "telephone_parent", label: "Téléphone parent", value: patient.telephone_parent },
+          { key: "personne_a_contacter", label: "Personne à contacter", value: patient.personne_a_contacter },
+          { key: "telephone_urgence", label: "Téléphone urgence", value: patient.telephone_urgence },
+          { key: "couverture_medicale", label: "Couverture médicale", value: patient.couverture_medicale },
+        ]}
+      />
+
+      <EditableInfoCard
+        title="Antécédents personnels"
+        patientId={patient.id}
+        onSaved={onDevenirSaved}
+        fields={[
+          { key: "atcd_medicaux", label: "Médicaux", value: patient.atcd_medicaux, type: "textarea" },
+          { key: "atcd_chirurgicaux", label: "Chirurgicaux", value: patient.atcd_chirurgicaux, type: "textarea" },
+          { key: "atcd_allergiques", label: "Allergiques", value: patient.atcd_allergiques, type: "textarea" },
+          { key: "atcd_medicamenteux", label: "Médicamenteux", value: patient.atcd_medicamenteux, type: "textarea" },
+        ]}
+      />
+
+      <EditableInfoCard
+        title="Antécédents familiaux"
+        patientId={patient.id}
+        onSaved={onDevenirSaved}
+        fields={[
+          { key: "atcd_familiaux_malformations", label: "Malformations", value: patient.atcd_familiaux_malformations, type: "textarea" },
+          { key: "atcd_familiaux_hereditaires", label: "Pathologies héréditaires", value: patient.atcd_familiaux_hereditaires, type: "textarea" },
+          { key: "atcd_familiaux_autres", label: "Autres", value: patient.atcd_familiaux_autres, type: "textarea" },
+        ]}
+      />
+
       <Card title="Devenir du patient">
         <div className="grid gap-3">
           <label className="block">
@@ -319,6 +337,85 @@ function InfosTab({ patient, structureLabel, onDevenirSaved }: { patient: Patien
         </div>
       </Card>
     </div>
+  );
+}
+
+type EditableField = { key: string; label: string; value: string | null; type?: "text" | "textarea" };
+
+function EditableInfoCard({ title, patientId, fields, readOnly, onSaved }: { title: string; patientId: string; fields: EditableField[]; readOnly?: { k: string; v: React.ReactNode }[]; onSaved: () => void }) {
+  const [editing, setEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(fields.map((f) => [f.key, f.value ?? ""])));
+
+  const startEdit = () => {
+    setValues(Object.fromEntries(fields.map((f) => [f.key, f.value ?? ""])));
+    setEditing(true);
+  };
+
+  const cancel = () => {
+    setValues(Object.fromEntries(fields.map((f) => [f.key, f.value ?? ""])));
+    setEditing(false);
+  };
+
+  const save = async () => {
+    setSaving(true);
+    const payload: Record<string, string | null> = {};
+    for (const f of fields) {
+      const v = (values[f.key] ?? "").trim();
+      payload[f.key] = v === "" ? null : v;
+    }
+    const { error } = await supabase.from("patients").update(payload).eq("id", patientId);
+    setSaving(false);
+    if (error) return toast.error(error.message);
+    toast.success(`${title} mis à jour`);
+    setEditing(false);
+    onSaved();
+  };
+
+  return (
+    <Card
+      title={title}
+      action={
+        editing ? null : (
+          <button onClick={startEdit} className="inline-flex items-center gap-1 rounded-md border bg-card px-2 py-1 text-xs hover:bg-accent">
+            <Pencil className="h-3 w-3" /> Modifier
+          </button>
+        )
+      }
+    >
+      {editing ? (
+        <div className="grid gap-3">
+          {fields.map((f) => (
+            <label key={f.key} className="block">
+              <span className="mb-1.5 block text-sm font-medium">{f.label}</span>
+              {f.type === "textarea" ? (
+                <textarea
+                  value={values[f.key] ?? ""}
+                  onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}
+                  rows={3}
+                  className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                />
+              ) : (
+                <input
+                  value={values[f.key] ?? ""}
+                  onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}
+                  className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                />
+              )}
+            </label>
+          ))}
+          <div className="flex justify-end gap-2 pt-1">
+            <button onClick={cancel} disabled={saving} className="rounded-md border bg-card px-3 py-2 text-sm hover:bg-accent disabled:opacity-60">Annuler</button>
+            <button onClick={save} disabled={saving} className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60">{saving ? "Enregistrement…" : "Enregistrer"}</button>
+          </div>
+        </div>
+      ) : (
+        <>
+          {fields.map((f) => <Row key={f.key} k={f.label} v={f.value} />)}
+          {readOnly?.map((r) => <Row key={r.k} k={r.k} v={r.v} />)}
+        </>
+      )}
+    </Card>
   );
 }
 
