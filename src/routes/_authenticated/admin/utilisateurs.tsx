@@ -3,28 +3,24 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Eye, EyeOff, Trash2, UserPlus, ShieldAlert } from "lucide-react";
+import { Eye, EyeOff, Trash2, UserPlus, ShieldAlert, Pencil } from "lucide-react";
 import { useAuth, useRoles } from "@/hooks/use-auth";
-import { listAppUsers, createAppUser, updateUserRole, updateAppUser, deleteAppUser } from "@/lib/admin-users.functions";
+import { listAppUsers, createAppUser, updateAppUser, deleteAppUser } from "@/lib/admin-users.functions";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { Pencil } from "lucide-react";
+import { ROLES, ROLE_LABELS, ROLE_DESCRIPTIONS, type AppRole } from "@/lib/permissions";
 
 export const Route = createFileRoute("/_authenticated/admin/utilisateurs")({
   head: () => ({ meta: [{ title: "Utilisateurs — CHIRPED" }] }),
   component: AdminUsersPage,
 });
 
-const ROLES = ["administrateur", "chirurgien", "infirmier", "secretaire"] as const;
-type Role = (typeof ROLES)[number];
-
 function AdminUsersPage() {
   const { user } = useAuth();
-  const { roles, loading: rolesLoading } = useRoles(user?.id);
-  const isAdmin = roles.includes("administrateur");
+  const { loading: rolesLoading, can } = useRoles(user?.id);
+  const allowed = can("admin.users");
 
   const list = useServerFn(listAppUsers);
   const create = useServerFn(createAppUser);
-  const updRole = useServerFn(updateUserRole);
   const updUser = useServerFn(updateAppUser);
   const del = useServerFn(deleteAppUser);
   const qc = useQueryClient();
@@ -32,17 +28,12 @@ function AdminUsersPage() {
   const { data: users, isLoading } = useQuery({
     queryKey: ["admin-users"],
     queryFn: () => list(),
-    enabled: isAdmin,
+    enabled: allowed,
   });
 
   const createMut = useMutation({
-    mutationFn: (vars: { email: string; password: string; prenom: string; nom: string; role: Role }) => create({ data: vars }),
+    mutationFn: (vars: { email: string; password: string; prenom: string; nom: string; roles: AppRole[] }) => create({ data: vars }),
     onSuccess: () => { toast.success("Utilisateur créé"); qc.invalidateQueries({ queryKey: ["admin-users"] }); resetForm(); },
-    onError: (e: Error) => toast.error(e.message),
-  });
-  const roleMut = useMutation({
-    mutationFn: (vars: { userId: string; role: Role }) => updRole({ data: vars }),
-    onSuccess: () => { toast.success("Rôle mis à jour"); qc.invalidateQueries({ queryKey: ["admin-users"] }); },
     onError: (e: Error) => toast.error(e.message),
   });
   const delMut = useMutation({
@@ -51,26 +42,26 @@ function AdminUsersPage() {
     onError: (e: Error) => toast.error(e.message),
   });
   const editMut = useMutation({
-    mutationFn: (vars: { userId: string; email?: string; password?: string; prenom?: string; nom?: string; role?: Role }) => updUser({ data: vars }),
+    mutationFn: (vars: { userId: string; email?: string; password?: string; prenom?: string; nom?: string; roles?: AppRole[] }) => updUser({ data: vars }),
     onSuccess: () => { toast.success("Utilisateur mis à jour"); qc.invalidateQueries({ queryKey: ["admin-users"] }); setEditing(null); },
     onError: (e: Error) => toast.error(e.message),
   });
 
-  const [editing, setEditing] = useState<null | { id: string; email: string; prenom: string; nom: string; role: Role; password: string; showPwd: boolean }>(null);
+  const [editing, setEditing] = useState<null | { id: string; email: string; prenom: string; nom: string; roles: AppRole[]; password: string; showPwd: boolean }>(null);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [prenom, setPrenom] = useState("");
   const [nom, setNom] = useState("");
-  const [role, setRole] = useState<Role>("secretaire");
+  const [selRoles, setSelRoles] = useState<AppRole[]>(["secretaire"]);
   const [showPwd, setShowPwd] = useState(false);
 
   function resetForm() {
-    setEmail(""); setPassword(""); setPrenom(""); setNom(""); setRole("secretaire"); setShowPwd(false);
+    setEmail(""); setPassword(""); setPrenom(""); setNom(""); setSelRoles(["secretaire"]); setShowPwd(false);
   }
 
   if (rolesLoading) return <div className="text-sm text-muted-foreground">Chargement…</div>;
-  if (!isAdmin) {
+  if (!allowed) {
     return (
       <div className="mx-auto max-w-md rounded-lg border bg-card p-6 text-center">
         <ShieldAlert className="mx-auto h-8 w-8 text-destructive" />
@@ -84,26 +75,35 @@ function AdminUsersPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold">Gestion des utilisateurs</h1>
-        <p className="text-sm text-muted-foreground">Créer et gérer les comptes du service.</p>
+        <p className="text-sm text-muted-foreground">Créer, modifier et attribuer un ou plusieurs rôles aux comptes du service.</p>
+      </div>
+
+      <div className="rounded-lg border bg-card p-5">
+        <h2 className="mb-3 text-base font-semibold">Rôles disponibles</h2>
+        <div className="grid grid-cols-1 gap-2 text-sm md:grid-cols-2">
+          {ROLES.map((r) => (
+            <div key={r} className="rounded-md border bg-background/40 p-3">
+              <div className="font-medium">{ROLE_LABELS[r]}</div>
+              <div className="text-xs text-muted-foreground">{ROLE_DESCRIPTIONS[r]}</div>
+            </div>
+          ))}
+        </div>
       </div>
 
       <div className="rounded-lg border bg-card p-5">
         <h2 className="mb-4 flex items-center gap-2 text-base font-semibold"><UserPlus className="h-4 w-4" /> Nouveau compte</h2>
         <form
-          onSubmit={(e) => { e.preventDefault(); createMut.mutate({ email, password, prenom, nom, role }); }}
+          onSubmit={(e) => { e.preventDefault(); createMut.mutate({ email, password, prenom, nom, roles: selRoles }); }}
           className="grid grid-cols-1 gap-3 md:grid-cols-2"
         >
           <Field label="Prénom" value={prenom} onChange={setPrenom} required />
           <Field label="Nom" value={nom} onChange={setNom} required />
           <Field label="Email" type="email" value={email} onChange={setEmail} required />
           <PasswordField label="Mot de passe" value={password} onChange={setPassword} show={showPwd} onToggle={() => setShowPwd((s) => !s)} />
-          <label className="block">
-            <span className="mb-1.5 block text-sm font-medium">Rôle</span>
-            <select value={role} onChange={(e) => setRole(e.target.value as Role)} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
-              {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
-            </select>
-          </label>
-          <div className="flex items-end">
+          <div className="md:col-span-2">
+            <RolesPicker value={selRoles} onChange={setSelRoles} />
+          </div>
+          <div className="flex items-end md:col-span-2">
             <button type="submit" disabled={createMut.isPending} className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60">
               {createMut.isPending ? "Création…" : "Créer le compte"}
             </button>
@@ -122,7 +122,7 @@ function AdminUsersPage() {
                 <tr>
                   <th className="px-4 py-2">Email</th>
                   <th className="px-4 py-2">Nom</th>
-                  <th className="px-4 py-2">Rôle</th>
+                  <th className="px-4 py-2">Rôles</th>
                   <th className="px-4 py-2 text-right">Actions</th>
                 </tr>
               </thead>
@@ -132,7 +132,11 @@ function AdminUsersPage() {
                     <td className="px-4 py-2">{u.email}</td>
                     <td className="px-4 py-2">{[u.prenom, u.nom].filter(Boolean).join(" ") || "—"}</td>
                     <td className="px-4 py-2">
-                      <span className="rounded-md border bg-muted/40 px-2 py-1 text-xs">{u.roles[0] ?? "—"}</span>
+                      <div className="flex flex-wrap gap-1">
+                        {u.roles.length === 0 ? <span className="text-xs text-muted-foreground">—</span> : u.roles.map((r) => (
+                          <span key={r} className="rounded-md border bg-muted/40 px-2 py-0.5 text-xs">{ROLE_LABELS[r as AppRole] ?? r}</span>
+                        ))}
+                      </div>
                     </td>
                     <td className="px-4 py-2 text-right">
                       <div className="inline-flex items-center gap-2">
@@ -142,7 +146,7 @@ function AdminUsersPage() {
                             email: u.email ?? "",
                             prenom: u.prenom ?? "",
                             nom: u.nom ?? "",
-                            role: (u.roles[0] as Role) ?? "secretaire",
+                            roles: (u.roles as AppRole[]).length ? (u.roles as AppRole[]) : ["secretaire"],
                             password: "",
                             showPwd: false,
                           })}
@@ -168,7 +172,7 @@ function AdminUsersPage() {
       </div>
 
       <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
-        <DialogContent>
+        <DialogContent className="max-w-2xl">
           <DialogHeader>
             <DialogTitle>Modifier l'utilisateur</DialogTitle>
           </DialogHeader>
@@ -181,7 +185,7 @@ function AdminUsersPage() {
                   email: editing.email,
                   prenom: editing.prenom,
                   nom: editing.nom,
-                  role: editing.role,
+                  roles: editing.roles,
                   ...(editing.password ? { password: editing.password } : {}),
                 });
               }}
@@ -206,17 +210,9 @@ function AdminUsersPage() {
                   </button>
                 </div>
               </label>
-              <label className="block md:col-span-2">
-                <span className="mb-1.5 block text-sm font-medium">Rôle</span>
-                <select
-                  value={editing.role}
-                  onChange={(e) => setEditing({ ...editing, role: e.target.value as Role })}
-                  className="w-full rounded-md border bg-background px-3 py-2 text-sm"
-                >
-                  {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
-                </select>
-                <span className="mt-1 block text-xs text-muted-foreground">L'ancien rôle est remplacé par le nouveau.</span>
-              </label>
+              <div className="md:col-span-2">
+                <RolesPicker value={editing.roles} onChange={(rs) => setEditing({ ...editing, roles: rs })} />
+              </div>
               <DialogFooter className="md:col-span-2">
                 <button type="button" onClick={() => setEditing(null)} className="rounded-md border px-4 py-2 text-sm">Annuler</button>
                 <button type="submit" disabled={editMut.isPending} className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60">
@@ -227,6 +223,28 @@ function AdminUsersPage() {
           )}
         </DialogContent>
       </Dialog>
+    </div>
+  );
+}
+
+function RolesPicker({ value, onChange }: { value: AppRole[]; onChange: (rs: AppRole[]) => void }) {
+  function toggle(r: AppRole) {
+    onChange(value.includes(r) ? value.filter((x) => x !== r) : [...value, r]);
+  }
+  return (
+    <div>
+      <span className="mb-1.5 block text-sm font-medium">Rôles (un ou plusieurs)</span>
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        {ROLES.map((r) => (
+          <label key={r} className={`flex items-start gap-2 rounded-md border p-2 text-sm cursor-pointer ${value.includes(r) ? "border-primary bg-primary/5" : "bg-background"}`}>
+            <input type="checkbox" className="mt-0.5" checked={value.includes(r)} onChange={() => toggle(r)} />
+            <span>
+              <span className="block font-medium">{ROLE_LABELS[r]}</span>
+              <span className="block text-xs text-muted-foreground">{ROLE_DESCRIPTIONS[r]}</span>
+            </span>
+          </label>
+        ))}
+      </div>
     </div>
   );
 }
