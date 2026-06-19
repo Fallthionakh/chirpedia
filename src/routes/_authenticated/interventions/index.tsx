@@ -17,6 +17,9 @@ const interventionsSearch = z.object({
   debut: fallback(z.string(), "").default(""),
   fin: fallback(z.string(), "").default(""),
   statut: fallback(z.string(), "tous").default("tous"),
+  type: fallback(z.string(), "").default(""),
+  chir: fallback(z.string(), "").default(""),
+  evo: fallback(z.string(), "tous").default("tous"),
 });
 
 export const Route = createFileRoute("/_authenticated/interventions/")({
