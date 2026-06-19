@@ -1,0 +1,142 @@
+// Source de vérité des permissions front. Les RLS Supabase restent
+// la garde de sécurité côté serveur.
+
+export const ROLES = [
+  "administrateur",
+  "chirurgien",
+  "medecin_anesthesiste",
+  "infirmier",
+  "technicien_radiologie",
+  "secretaire",
+  "archiviste",
+] as const;
+export type AppRole = (typeof ROLES)[number];
+
+export const ROLE_LABELS: Record<AppRole, string> = {
+  administrateur: "Administrateur",
+  chirurgien: "Chirurgien pédiatre",
+  medecin_anesthesiste: "Médecin anesthésiste",
+  infirmier: "Infirmier(ère)",
+  technicien_radiologie: "Technicien de radiologie",
+  secretaire: "Secrétaire médicale",
+  archiviste: "Archiviste / Statisticien",
+};
+
+export const ROLE_DESCRIPTIONS: Record<AppRole, string> = {
+  administrateur: "Accès complet à toutes les fonctionnalités.",
+  chirurgien: "Consultations, dossiers patients, hospitalisations, interventions, comptes rendus, prescriptions.",
+  medecin_anesthesiste: "Dossiers patients, bloc opératoire, interventions, surveillance.",
+  infirmier: "Dossiers patients, hospitalisations, surveillance, lits, prescriptions (lecture).",
+  technicien_radiologie: "Examens radiologiques et comptes rendus.",
+  secretaire: "Création de dossiers, recherche patients, rendez-vous, admissions.",
+  archiviste: "Consultation des dossiers, rapports et statistiques en lecture seule.",
+};
+
+export type Permission =
+  | "dashboard.view"
+  | "patients.read" | "patients.write" | "patients.delete"
+  | "consultations.read" | "consultations.write" | "consultations.delete"
+  | "hospitalisations.read" | "hospitalisations.write" | "hospitalisations.delete"
+  | "surveillance.read" | "surveillance.write"
+  | "exeat.write"
+  | "interventions.read" | "interventions.write" | "interventions.delete" | "interventions.validate"
+  | "operative_reports.read" | "operative_reports.write"
+  | "prescriptions.read" | "prescriptions.write"
+  | "examens.read" | "examens.write"
+  | "lits.read" | "lits.manage"
+  | "rdv.read" | "rdv.write"
+  | "pathologies.read" | "pathologies.write"
+  | "programme.read" | "programme.write"
+  | "rapports.view"
+  | "admin.users" | "admin.settings" | "audit.view";
+
+const ALL: Permission[] = [
+  "dashboard.view",
+  "patients.read","patients.write","patients.delete",
+  "consultations.read","consultations.write","consultations.delete",
+  "hospitalisations.read","hospitalisations.write","hospitalisations.delete",
+  "surveillance.read","surveillance.write",
+  "exeat.write",
+  "interventions.read","interventions.write","interventions.delete","interventions.validate",
+  "operative_reports.read","operative_reports.write",
+  "prescriptions.read","prescriptions.write",
+  "examens.read","examens.write",
+  "lits.read","lits.manage",
+  "rdv.read","rdv.write",
+  "pathologies.read","pathologies.write",
+  "programme.read","programme.write",
+  "rapports.view",
+  "admin.users","admin.settings","audit.view",
+];
+
+export const ROLE_PERMISSIONS: Record<AppRole, Permission[]> = {
+  administrateur: ALL,
+  chirurgien: [
+    "dashboard.view",
+    "patients.read","patients.write",
+    "consultations.read","consultations.write",
+    "hospitalisations.read","hospitalisations.write",
+    "surveillance.read","surveillance.write",
+    "exeat.write",
+    "interventions.read","interventions.write","interventions.validate",
+    "operative_reports.read","operative_reports.write",
+    "prescriptions.read","prescriptions.write",
+    "examens.read","examens.write",
+    "lits.read",
+    "rdv.read","rdv.write",
+    "pathologies.read",
+    "programme.read","programme.write",
+    "rapports.view",
+  ],
+  medecin_anesthesiste: [
+    "dashboard.view",
+    "patients.read",
+    "hospitalisations.read",
+    "surveillance.read","surveillance.write",
+    "interventions.read","interventions.write",
+    "operative_reports.read","operative_reports.write",
+    "programme.read",
+  ],
+  infirmier: [
+    "dashboard.view",
+    "patients.read",
+    "hospitalisations.read","hospitalisations.write",
+    "surveillance.read","surveillance.write",
+    "prescriptions.read",
+    "lits.read","lits.manage",
+    "examens.read",
+  ],
+  technicien_radiologie: [
+    "dashboard.view",
+    "patients.read",
+    "examens.read","examens.write",
+  ],
+  secretaire: [
+    "dashboard.view",
+    "patients.read","patients.write",
+    "rdv.read","rdv.write",
+    "hospitalisations.read","hospitalisations.write",
+  ],
+  archiviste: [
+    "dashboard.view",
+    "patients.read",
+    "consultations.read",
+    "hospitalisations.read",
+    "interventions.read",
+    "operative_reports.read",
+    "examens.read",
+    "rapports.view",
+  ],
+};
+
+export function hasPermission(roles: string[], perm: Permission): boolean {
+  for (const r of roles) {
+    const perms = ROLE_PERMISSIONS[r as AppRole];
+    if (perms && perms.includes(perm)) return true;
+  }
+  return false;
+}
+
+export function hasAnyPermission(roles: string[], perms: Permission[]): boolean {
+  return perms.some((p) => hasPermission(roles, p));
+}

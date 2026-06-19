@@ -30,6 +30,7 @@ import { Route as AuthenticatedHospitalisationsIdRouteImport } from './routes/_a
 import { Route as AuthenticatedConsultationsNouveauRouteImport } from './routes/_authenticated/consultations/nouveau'
 import { Route as AuthenticatedConsultationsIdRouteImport } from './routes/_authenticated/consultations/$id'
 import { Route as AuthenticatedAdminUtilisateursRouteImport } from './routes/_authenticated/admin/utilisateurs'
+import { Route as AuthenticatedAdminAuditRouteImport } from './routes/_authenticated/admin/audit'
 import { Route as AuthenticatedPatientsIdDossierRouteImport } from './routes/_authenticated/patients/$id.dossier'
 
 const AuthRoute = AuthRouteImport.update({
@@ -151,6 +152,11 @@ const AuthenticatedAdminUtilisateursRoute =
     path: '/admin/utilisateurs',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedAdminAuditRoute = AuthenticatedAdminAuditRouteImport.update({
+  id: '/admin/audit',
+  path: '/admin/audit',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedPatientsIdDossierRoute =
   AuthenticatedPatientsIdDossierRouteImport.update({
     id: '/dossier',
@@ -163,6 +169,7 @@ export interface FileRoutesByFullPath {
   '/auth': typeof AuthRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/pathologies': typeof AuthenticatedPathologiesRoute
+  '/admin/audit': typeof AuthenticatedAdminAuditRoute
   '/admin/utilisateurs': typeof AuthenticatedAdminUtilisateursRoute
   '/consultations/$id': typeof AuthenticatedConsultationsIdRoute
   '/consultations/nouveau': typeof AuthenticatedConsultationsNouveauRoute
@@ -186,6 +193,7 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/pathologies': typeof AuthenticatedPathologiesRoute
+  '/admin/audit': typeof AuthenticatedAdminAuditRoute
   '/admin/utilisateurs': typeof AuthenticatedAdminUtilisateursRoute
   '/consultations/$id': typeof AuthenticatedConsultationsIdRoute
   '/consultations/nouveau': typeof AuthenticatedConsultationsNouveauRoute
@@ -211,6 +219,7 @@ export interface FileRoutesById {
   '/auth': typeof AuthRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/pathologies': typeof AuthenticatedPathologiesRoute
+  '/_authenticated/admin/audit': typeof AuthenticatedAdminAuditRoute
   '/_authenticated/admin/utilisateurs': typeof AuthenticatedAdminUtilisateursRoute
   '/_authenticated/consultations/$id': typeof AuthenticatedConsultationsIdRoute
   '/_authenticated/consultations/nouveau': typeof AuthenticatedConsultationsNouveauRoute
@@ -236,6 +245,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/dashboard'
     | '/pathologies'
+    | '/admin/audit'
     | '/admin/utilisateurs'
     | '/consultations/$id'
     | '/consultations/nouveau'
@@ -259,6 +269,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/dashboard'
     | '/pathologies'
+    | '/admin/audit'
     | '/admin/utilisateurs'
     | '/consultations/$id'
     | '/consultations/nouveau'
@@ -283,6 +294,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/_authenticated/dashboard'
     | '/_authenticated/pathologies'
+    | '/_authenticated/admin/audit'
     | '/_authenticated/admin/utilisateurs'
     | '/_authenticated/consultations/$id'
     | '/_authenticated/consultations/nouveau'
@@ -457,6 +469,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminUtilisateursRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/admin/audit': {
+      id: '/_authenticated/admin/audit'
+      path: '/admin/audit'
+      fullPath: '/admin/audit'
+      preLoaderRoute: typeof AuthenticatedAdminAuditRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/patients/$id/dossier': {
       id: '/_authenticated/patients/$id/dossier'
       path: '/dossier'
@@ -484,6 +503,7 @@ const AuthenticatedPatientsIdRouteWithChildren =
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedPathologiesRoute: typeof AuthenticatedPathologiesRoute
+  AuthenticatedAdminAuditRoute: typeof AuthenticatedAdminAuditRoute
   AuthenticatedAdminUtilisateursRoute: typeof AuthenticatedAdminUtilisateursRoute
   AuthenticatedConsultationsIdRoute: typeof AuthenticatedConsultationsIdRoute
   AuthenticatedConsultationsNouveauRoute: typeof AuthenticatedConsultationsNouveauRoute
@@ -505,6 +525,7 @@ interface AuthenticatedRouteRouteChildren {
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedPathologiesRoute: AuthenticatedPathologiesRoute,
+  AuthenticatedAdminAuditRoute: AuthenticatedAdminAuditRoute,
   AuthenticatedAdminUtilisateursRoute: AuthenticatedAdminUtilisateursRoute,
   AuthenticatedConsultationsIdRoute: AuthenticatedConsultationsIdRoute,
   AuthenticatedConsultationsNouveauRoute:

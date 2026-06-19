@@ -1,27 +1,30 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
-import { LayoutDashboard, Users, Stethoscope, BedDouble, Scissors, ListTree, LogOut, Menu, X, FileBarChart2, ClipboardList, ShieldCheck, CalendarClock } from "lucide-react";
+import { LayoutDashboard, Users, Stethoscope, BedDouble, Scissors, ListTree, LogOut, Menu, X, FileBarChart2, ClipboardList, ShieldCheck, CalendarClock, History } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth, useRoles } from "@/hooks/use-auth";
+import { ROLE_LABELS, type AppRole, type Permission } from "@/lib/permissions";
 
-const navItems = [
-  { to: "/dashboard", label: "Tableau de bord", icon: LayoutDashboard, adminOnly: false },
-  { to: "/patients", label: "Patients", icon: Users, adminOnly: false },
-  { to: "/consultations", label: "Consultations", icon: Stethoscope, adminOnly: false },
-  { to: "/hospitalisations", label: "Hospitalisations", icon: BedDouble, adminOnly: false },
-  { to: "/lits", label: "Lits", icon: BedDouble, adminOnly: false },
-  { to: "/programme-operatoire", label: "Programme opératoire", icon: CalendarClock, adminOnly: false },
-  { to: "/interventions", label: "Interventions", icon: Scissors, adminOnly: false },
-  { to: "/pathologies", label: "Pathologies", icon: ListTree, adminOnly: false },
-  { to: "/rapports/consultations", label: "Rapport consultations", icon: ClipboardList, adminOnly: false },
-  { to: "/rapports/hospitalisations", label: "Rapport hospitalisations", icon: FileBarChart2, adminOnly: false },
-  { to: "/admin/utilisateurs", label: "Utilisateurs", icon: ShieldCheck, adminOnly: true },
-] as const;
+type NavItem = { to: string; label: string; icon: typeof Users; perm: Permission };
+const navItems: NavItem[] = [
+  { to: "/dashboard", label: "Tableau de bord", icon: LayoutDashboard, perm: "dashboard.view" },
+  { to: "/patients", label: "Patients", icon: Users, perm: "patients.read" },
+  { to: "/consultations", label: "Consultations", icon: Stethoscope, perm: "consultations.read" },
+  { to: "/hospitalisations", label: "Hospitalisations", icon: BedDouble, perm: "hospitalisations.read" },
+  { to: "/lits", label: "Lits", icon: BedDouble, perm: "lits.read" },
+  { to: "/programme-operatoire", label: "Programme opératoire", icon: CalendarClock, perm: "programme.read" },
+  { to: "/interventions", label: "Interventions", icon: Scissors, perm: "interventions.read" },
+  { to: "/pathologies", label: "Pathologies", icon: ListTree, perm: "pathologies.read" },
+  { to: "/rapports/consultations", label: "Rapport consultations", icon: ClipboardList, perm: "rapports.view" },
+  { to: "/rapports/hospitalisations", label: "Rapport hospitalisations", icon: FileBarChart2, perm: "rapports.view" },
+  { to: "/admin/utilisateurs", label: "Utilisateurs", icon: ShieldCheck, perm: "admin.users" },
+  { to: "/admin/audit", label: "Journal d'audit", icon: History, perm: "audit.view" },
+];
 
 export function AppLayout({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { roles, isAdmin } = useRoles(user?.id);
+  const { roles, can } = useRoles(user?.id);
   const [open, setOpen] = useState(false);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
 
@@ -30,9 +33,13 @@ export function AppLayout({ children }: { children: ReactNode }) {
     navigate({ to: "/auth", replace: true });
   };
 
+  const visible = navItems.filter((i) => can(i.perm));
+  const roleLabel = roles.length
+    ? roles.map((r) => ROLE_LABELS[r as AppRole] ?? r).join(", ")
+    : "—";
+
   return (
     <div className="flex min-h-screen bg-background">
-      {/* Sidebar */}
       <aside className={`fixed inset-y-0 left-0 z-40 w-64 transform border-r bg-sidebar text-sidebar-foreground transition-transform lg:static lg:translate-x-0 ${open ? "translate-x-0" : "-translate-x-full"}`}>
         <div className="flex h-16 items-center justify-between border-b border-sidebar-border px-5">
           <Link to="/dashboard" className="flex items-center gap-2" onClick={() => setOpen(false)}>
@@ -47,7 +54,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
           <button className="lg:hidden" onClick={() => setOpen(false)} aria-label="Fermer le menu"><X className="h-5 w-5" /></button>
         </div>
         <nav className="flex flex-col gap-1 p-3">
-          {navItems.filter((i) => !i.adminOnly || isAdmin).map((item) => {
+          {visible.map((item) => {
             const active = pathname === item.to || pathname.startsWith(item.to + "/");
             return (
               <Link
@@ -65,7 +72,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
         <div className="absolute inset-x-0 bottom-0 border-t border-sidebar-border p-3">
           <div className="px-2 pb-2">
             <div className="truncate text-sm font-medium">{user?.email}</div>
-            <div className="text-xs text-muted-foreground capitalize">{roles[0] ?? "—"}</div>
+            <div className="text-xs text-muted-foreground" title={roleLabel}>{roleLabel}</div>
           </div>
           <button onClick={handleSignOut} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm text-sidebar-foreground/80 hover:bg-sidebar-accent">
             <LogOut className="h-4 w-4" /> Déconnexion
@@ -73,10 +80,8 @@ export function AppLayout({ children }: { children: ReactNode }) {
         </div>
       </aside>
 
-      {/* Overlay */}
       {open && <div className="fixed inset-0 z-30 bg-black/40 lg:hidden" onClick={() => setOpen(false)} />}
 
-      {/* Main */}
       <div className="flex min-h-screen flex-1 flex-col">
         <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b bg-card/80 px-5 backdrop-blur lg:px-8">
           <button className="lg:hidden" onClick={() => setOpen(true)} aria-label="Ouvrir le menu"><Menu className="h-5 w-5" /></button>

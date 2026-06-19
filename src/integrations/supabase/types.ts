@@ -1207,9 +1207,25 @@ export type Database = {
         Returns: boolean
       }
       is_admin: { Args: { _user_id: string }; Returns: boolean }
+      log_audit: {
+        Args: {
+          _action: string
+          _details?: Json
+          _module: string
+          _row_id?: string
+        }
+        Returns: string
+      }
     }
     Enums: {
-      app_role: "administrateur" | "chirurgien" | "infirmier" | "secretaire"
+      app_role:
+        | "administrateur"
+        | "chirurgien"
+        | "infirmier"
+        | "secretaire"
+        | "medecin_anesthesiste"
+        | "technicien_radiologie"
+        | "archiviste"
       devenir_patient:
         | "gueri"
         | "ameliore"
@@ -1364,7 +1380,15 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      app_role: ["administrateur", "chirurgien", "infirmier", "secretaire"],
+      app_role: [
+        "administrateur",
+        "chirurgien",
+        "infirmier",
+        "secretaire",
+        "medecin_anesthesiste",
+        "technicien_radiologie",
+        "archiviste",
+      ],
       devenir_patient: [
         "gueri",
         "ameliore",

@@ -1,7 +1,14 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { ROLES, type AppRole } from "@/lib/permissions";
 
-type Role = "administrateur" | "chirurgien" | "infirmier" | "secretaire";
+const ROLE_SET = new Set<string>(ROLES);
+
+function validRoles(roles: string[]): AppRole[] {
+  const cleaned = Array.from(new Set(roles)).filter((r) => ROLE_SET.has(r));
+  if (cleaned.length === 0) throw new Error("Au moins un rôle requis");
+  return cleaned as AppRole[];
+}
 
 async function assertAdmin(ctx: { supabase: any; userId: string }) {
   const { data, error } = await ctx.supabase.rpc("has_role", {
@@ -24,7 +31,7 @@ export const listAppUsers = createServerFn({ method: "GET" })
     const { data: roles } = await supabaseAdmin.from("user_roles").select("user_id, role").in("user_id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]);
     return list.users.map((u) => {
       const p = profiles?.find((x) => x.id === u.id);
-      const rs = roles?.filter((x) => x.user_id === u.id).map((x) => x.role as Role) ?? [];
+      const rs = roles?.filter((x) => x.user_id === u.id).map((x) => x.role as AppRole) ?? [];
       return {
         id: u.id,
         email: u.email,
@@ -38,9 +45,9 @@ export const listAppUsers = createServerFn({ method: "GET" })
 
 export const createAppUser = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { email: string; password: string; prenom: string; nom: string; role: Role }) => {
+  .inputValidator((input: { email: string; password: string; prenom: string; nom: string; roles: AppRole[] }) => {
     if (!input.email || !input.password || input.password.length < 6) throw new Error("Email et mot de passe (6+ caractères) requis");
-    if (!["administrateur", "chirurgien", "infirmier", "secretaire"].includes(input.role)) throw new Error("Rôle invalide");
+    validRoles(input.roles);
     return input;
   })
   .handler(async ({ context, data }) => {
@@ -54,30 +61,33 @@ export const createAppUser = createServerFn({ method: "POST" })
     });
     if (error) throw new Error(error.message);
     const uid = created.user!.id;
-    // Le trigger handle_new_user a déjà inséré profil + rôle par défaut. On force le rôle demandé.
+    const roles = validRoles(data.roles);
     await supabaseAdmin.from("user_roles").delete().eq("user_id", uid);
-    const { error: rErr } = await supabaseAdmin.from("user_roles").insert({ user_id: uid, role: data.role });
+    const { error: rErr } = await supabaseAdmin.from("user_roles").insert(roles.map((r) => ({ user_id: uid, role: r })));
     if (rErr) throw new Error(rErr.message);
+    await context.supabase.rpc("log_audit", { _action: "create_user", _module: "users", _row_id: uid, _details: { email: data.email, roles } });
     return { id: uid };
   });
 
-export const updateUserRole = createServerFn({ method: "POST" })
+export const updateUserRoles = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { userId: string; role: Role }) => input)
+  .inputValidator((input: { userId: string; roles: AppRole[] }) => { validRoles(input.roles); return input; })
   .handler(async ({ context, data }) => {
     await assertAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const roles = validRoles(data.roles);
     await supabaseAdmin.from("user_roles").delete().eq("user_id", data.userId);
-    const { error } = await supabaseAdmin.from("user_roles").insert({ user_id: data.userId, role: data.role });
+    const { error } = await supabaseAdmin.from("user_roles").insert(roles.map((r) => ({ user_id: data.userId, role: r })));
     if (error) throw new Error(error.message);
+    await context.supabase.rpc("log_audit", { _action: "update_user_roles", _module: "users", _row_id: data.userId, _details: { roles } });
     return { ok: true };
   });
 
 export const updateAppUser = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { userId: string; email?: string; password?: string; prenom?: string; nom?: string; role?: Role }) => {
+  .inputValidator((input: { userId: string; email?: string; password?: string; prenom?: string; nom?: string; roles?: AppRole[] }) => {
     if (input.password && input.password.length < 6) throw new Error("Mot de passe : 6 caractères minimum");
-    if (input.role && !["administrateur", "chirurgien", "infirmier", "secretaire"].includes(input.role)) throw new Error("Rôle invalide");
+    if (input.roles) validRoles(input.roles);
     return input;
   })
   .handler(async ({ context, data }) => {
@@ -101,11 +111,13 @@ export const updateAppUser = createServerFn({ method: "POST" })
       if (error) throw new Error(error.message);
     }
 
-    if (data.role) {
+    if (data.roles) {
+      const roles = validRoles(data.roles);
       await supabaseAdmin.from("user_roles").delete().eq("user_id", data.userId);
-      const { error } = await supabaseAdmin.from("user_roles").insert({ user_id: data.userId, role: data.role });
+      const { error } = await supabaseAdmin.from("user_roles").insert(roles.map((r) => ({ user_id: data.userId, role: r })));
       if (error) throw new Error(error.message);
     }
+    await context.supabase.rpc("log_audit", { _action: "update_user", _module: "users", _row_id: data.userId, _details: { email: data.email ?? null, roles: data.roles ?? null } });
     return { ok: true };
   });
 
@@ -118,5 +130,6 @@ export const deleteAppUser = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error } = await supabaseAdmin.auth.admin.deleteUser(data.userId);
     if (error) throw new Error(error.message);
+    await context.supabase.rpc("log_audit", { _action: "delete_user", _module: "users", _row_id: data.userId });
     return { ok: true };
   });
