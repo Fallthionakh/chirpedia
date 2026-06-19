@@ -28,9 +28,9 @@ export const Route = createFileRoute("/_authenticated/interventions/")({
   component: List,
 });
 
-function buildBackUrl(search: { tab: string; q: string; debut: string; fin: string; statut: string }) {
+function buildBackUrl(search: { tab: string; q: string; debut: string; fin: string; statut: string; type: string; chir: string; evo: string }) {
   const params = new URLSearchParams();
-  Object.entries(search).forEach(([k, v]) => { if (v) params.set(k, String(v)); });
+  Object.entries(search).forEach(([k, v]) => { if (v && v !== "tous") params.set(k, String(v)); });
   const qs = params.toString();
   return `/interventions${qs ? `?${qs}` : ""}`;
 }
