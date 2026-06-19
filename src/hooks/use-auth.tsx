@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import type { Session, User } from "@supabase/supabase-js";
+import { hasPermission, hasAnyPermission, type Permission } from "@/lib/permissions";
 
 export function useAuth() {
   const [session, setSession] = useState<Session | null>(null);
@@ -34,5 +35,14 @@ export function useRoles(userId: string | undefined) {
       setLoading(false);
     });
   }, [userId]);
-  return { roles, loading, isAdmin: roles.includes("administrateur") };
+
+  const api = useMemo(() => ({
+    roles,
+    loading,
+    isAdmin: roles.includes("administrateur"),
+    can: (p: Permission) => hasPermission(roles, p),
+    canAny: (ps: Permission[]) => hasAnyPermission(roles, ps),
+  }), [roles, loading]);
+
+  return api;
 }
