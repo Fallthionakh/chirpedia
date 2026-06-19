@@ -119,6 +119,18 @@ function List() {
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher patient (nom, prénom, n° dossier, téléphone)…" className="w-full rounded-md border bg-card py-2.5 pl-9 pr-3 text-sm" />
           </div>
+          <div className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-3">
+            <label className="block"><span className="mb-1 block text-xs font-medium">Du</span><input type="date" value={debut} onChange={(e) => setDebut(e.target.value)} className="rounded-md border bg-background px-3 py-2 text-sm" /></label>
+            <label className="block"><span className="mb-1 block text-xs font-medium">Au</span><input type="date" value={fin} onChange={(e) => setFin(e.target.value)} className="rounded-md border bg-background px-3 py-2 text-sm" /></label>
+            <label className="block"><span className="mb-1 block text-xs font-medium">Type</span><input value={typeF} onChange={(e) => setTypeF(e.target.value)} placeholder="contient…" className="rounded-md border bg-background px-3 py-2 text-sm" /></label>
+            <label className="block"><span className="mb-1 block text-xs font-medium">Chirurgien</span><input value={chirF} onChange={(e) => setChirF(e.target.value)} placeholder="contient…" className="rounded-md border bg-background px-3 py-2 text-sm" /></label>
+            <label className="block"><span className="mb-1 block text-xs font-medium">Évolution</span>
+              <select value={evoF} onChange={(e) => setEvoF(e.target.value)} className="rounded-md border bg-background px-3 py-2 text-sm">
+                <option value="tous">Toutes</option><option value="favorable">Favorable</option><option value="defavorable">Défavorable</option>
+              </select>
+            </label>
+            {hasF && <button onClick={resetF} className="rounded-md border px-3 py-2 text-sm hover:bg-accent">Réinitialiser</button>}
+          </div>
           <div className="overflow-hidden rounded-lg border bg-card shadow-sm">
             <table className="w-full text-sm">
               <thead className="bg-secondary/60 text-left text-xs uppercase text-muted-foreground"><tr><th className="px-4 py-3">Date</th><th className="px-4 py-3">Patient</th><th className="px-4 py-3">Type</th><th className="px-4 py-3">Chirurgien</th><th className="px-4 py-3">Évolution</th></tr></thead>
