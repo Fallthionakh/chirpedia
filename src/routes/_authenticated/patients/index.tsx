@@ -2,7 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Eye, Pencil, Plus, Search, Trash2 } from "lucide-react";
-import { ageDisplay, formatDate } from "@/lib/medical";
+import { ageDisplay, formatDate, TRANCHES_AGE } from "@/lib/medical";
 import { useAuth, useRoles } from "@/hooks/use-auth";
 import { toast } from "sonner";
 import {
@@ -26,6 +26,10 @@ type Patient = { id: string; numero_dossier: string; prenom: string; nom: string
 function PatientsList() {
   const [patients, setPatients] = useState<Patient[]>([]);
   const [q, setQ] = useState("");
+  const [sexe, setSexe] = useState<"tous" | "M" | "F">("tous");
+  const [tranche, setTranche] = useState<string>("toutes");
+  const [debut, setDebut] = useState("");
+  const [fin, setFin] = useState("");
   const [loading, setLoading] = useState(true);
   const [toDelete, setToDelete] = useState<Patient | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -37,17 +41,21 @@ function PatientsList() {
   useEffect(() => {
     setLoading(true);
     const t = setTimeout(async () => {
-      let req = supabase.from("patients").select("id,numero_dossier,prenom,nom,sexe,date_naissance,tranche_age,date_enregistrement").order("date_enregistrement", { ascending: false }).limit(200);
+      let req = supabase.from("patients").select("id,numero_dossier,prenom,nom,sexe,date_naissance,tranche_age,date_enregistrement").order("date_enregistrement", { ascending: false }).limit(500);
       if (q.trim()) {
         const term = `%${q.trim()}%`;
         req = req.or(`prenom.ilike.${term},nom.ilike.${term},numero_dossier.ilike.${term},ancien_numero_dossier.ilike.${term},telephone_parent.ilike.${term},telephone_urgence.ilike.${term}`);
       }
+      if (sexe !== "tous") req = req.eq("sexe", sexe);
+      if (tranche !== "toutes") req = req.eq("tranche_age", tranche);
+      if (debut) req = req.gte("date_enregistrement", debut);
+      if (fin) req = req.lte("date_enregistrement", fin);
       const { data } = await req;
       setPatients(data ?? []);
       setLoading(false);
     }, 200);
     return () => clearTimeout(t);
-  }, [q, reloadKey]);
+  }, [q, sexe, tranche, debut, fin, reloadKey]);
 
   async function handleDelete() {
     if (!toDelete) return;
@@ -62,6 +70,9 @@ function PatientsList() {
     setToDelete(null);
     setReloadKey((k) => k + 1);
   }
+
+  const resetFiltres = () => { setSexe("tous"); setTranche("toutes"); setDebut(""); setFin(""); };
+  const hasFiltres = sexe !== "tous" || tranche !== "toutes" || !!debut || !!fin;
 
   return (
     <div className="space-y-5">
@@ -83,6 +94,27 @@ function PatientsList() {
           placeholder="Rechercher par nom, prénom, n° de dossier ou téléphone…"
           className="w-full rounded-md border bg-card py-2.5 pl-9 pr-3 text-sm outline-none focus:border-ring focus:ring-2 focus:ring-ring"
         />
+      </div>
+
+      <div className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-3">
+        <label className="block"><span className="mb-1 block text-xs font-medium">Sexe</span>
+          <select value={sexe} onChange={(e) => setSexe(e.target.value as "tous" | "M" | "F")} className="rounded-md border bg-background px-3 py-2 text-sm">
+            <option value="tous">Tous</option><option value="M">Garçon</option><option value="F">Fille</option>
+          </select>
+        </label>
+        <label className="block"><span className="mb-1 block text-xs font-medium">Tranche d'âge</span>
+          <select value={tranche} onChange={(e) => setTranche(e.target.value)} className="rounded-md border bg-background px-3 py-2 text-sm">
+            <option value="toutes">Toutes</option>
+            {TRANCHES_AGE.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+          </select>
+        </label>
+        <label className="block"><span className="mb-1 block text-xs font-medium">Enregistré du</span>
+          <input type="date" value={debut} onChange={(e) => setDebut(e.target.value)} className="rounded-md border bg-background px-3 py-2 text-sm" />
+        </label>
+        <label className="block"><span className="mb-1 block text-xs font-medium">Au</span>
+          <input type="date" value={fin} onChange={(e) => setFin(e.target.value)} className="rounded-md border bg-background px-3 py-2 text-sm" />
+        </label>
+        {hasFiltres && <button onClick={resetFiltres} className="rounded-md border px-3 py-2 text-sm hover:bg-accent">Réinitialiser</button>}
       </div>
 
       <div className="overflow-hidden rounded-lg border bg-card shadow-sm">

@@ -23,6 +23,10 @@ function ConsultationsList() {
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState("");
   const [filtreStatut, setFiltreStatut] = useState<"tous" | "en_cours" | "termine">("tous");
+  const [debut, setDebut] = useState("");
+  const [fin, setFin] = useState("");
+  const [motif, setMotif] = useState("");
+  const [diag, setDiag] = useState("");
 
   useEffect(() => {
     setLoading(true);
@@ -30,8 +34,12 @@ function ConsultationsList() {
       let req = supabase.from("consultations")
         .select("id,date_consultation,motif,diagnostic_principal,statut,patient:patients!inner(id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent)")
         .order("date_consultation", { ascending: false })
-        .limit(300);
+        .limit(500);
       if (filtreStatut !== "tous") req = req.eq("statut", filtreStatut);
+      if (debut) req = req.gte("date_consultation", debut);
+      if (fin) req = req.lte("date_consultation", fin);
+      if (motif.trim()) req = req.ilike("motif", `%${motif.trim()}%`);
+      if (diag.trim()) req = req.ilike("diagnostic_principal", `%${diag.trim()}%`);
       const { data } = await req;
       let list = (data ?? []) as unknown as Row[];
       const term = q.trim().toLowerCase();
@@ -47,7 +55,10 @@ function ConsultationsList() {
       setLoading(false);
     }, 200);
     return () => clearTimeout(t);
-  }, [q, filtreStatut]);
+  }, [q, filtreStatut, debut, fin, motif, diag]);
+
+  const reset = () => { setDebut(""); setFin(""); setMotif(""); setDiag(""); setFiltreStatut("tous"); };
+  const hasF = !!debut || !!fin || !!motif || !!diag || filtreStatut !== "tous";
 
   return (
     <div className="space-y-5">
@@ -70,6 +81,15 @@ function ConsultationsList() {
           ))}
         </div>
       </div>
+
+      <div className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-3">
+        <label className="block"><span className="mb-1 block text-xs font-medium">Du</span><input type="date" value={debut} onChange={(e) => setDebut(e.target.value)} className="rounded-md border bg-background px-3 py-2 text-sm" /></label>
+        <label className="block"><span className="mb-1 block text-xs font-medium">Au</span><input type="date" value={fin} onChange={(e) => setFin(e.target.value)} className="rounded-md border bg-background px-3 py-2 text-sm" /></label>
+        <label className="block"><span className="mb-1 block text-xs font-medium">Motif contient</span><input value={motif} onChange={(e) => setMotif(e.target.value)} className="rounded-md border bg-background px-3 py-2 text-sm" /></label>
+        <label className="block"><span className="mb-1 block text-xs font-medium">Diagnostic contient</span><input value={diag} onChange={(e) => setDiag(e.target.value)} className="rounded-md border bg-background px-3 py-2 text-sm" /></label>
+        {hasF && <button onClick={reset} className="rounded-md border px-3 py-2 text-sm hover:bg-accent">Réinitialiser</button>}
+      </div>
+
 
       <div className="overflow-hidden rounded-lg border bg-card shadow-sm">
         <table className="w-full text-sm">
