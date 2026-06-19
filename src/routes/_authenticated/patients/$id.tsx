@@ -364,7 +364,7 @@ function EditableInfoCard({ title, patientId, fields, readOnly, onSaved }: { tit
       const v = (values[f.key] ?? "").trim();
       payload[f.key] = v === "" ? null : v;
     }
-    const { error } = await supabase.from("patients").update(payload).eq("id", patientId);
+    const { error } = await supabase.from("patients").update(payload as never).eq("id", patientId);
     setSaving(false);
     if (error) return toast.error(error.message);
     toast.success(`${title} mis à jour`);
