@@ -2,7 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Eye, Pencil, Plus, Search, Trash2 } from "lucide-react";
-import { ageDisplay, formatDate } from "@/lib/medical";
+import { ageDisplay, formatDate, TRANCHES_AGE } from "@/lib/medical";
 import { useAuth, useRoles } from "@/hooks/use-auth";
 import { toast } from "sonner";
 import {
