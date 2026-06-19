@@ -1,8 +1,20 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { Plus, Search } from "lucide-react";
+import { Eye, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { ageDisplay, formatDate } from "@/lib/medical";
+import { useAuth, useRoles } from "@/hooks/use-auth";
+import { toast } from "sonner";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 export const Route = createFileRoute("/_authenticated/patients/")({
   head: () => ({ meta: [{ title: "Patients — CHIRPED" }] }),
@@ -15,6 +27,12 @@ function PatientsList() {
   const [patients, setPatients] = useState<Patient[]>([]);
   const [q, setQ] = useState("");
   const [loading, setLoading] = useState(true);
+  const [toDelete, setToDelete] = useState<Patient | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const { isAdmin } = useRoles(user?.id);
 
   useEffect(() => {
     setLoading(true);
@@ -29,8 +47,21 @@ function PatientsList() {
       setLoading(false);
     }, 200);
     return () => clearTimeout(t);
-  }, [q]);
+  }, [q, reloadKey]);
 
+  async function handleDelete() {
+    if (!toDelete) return;
+    setDeleting(true);
+    const { error } = await supabase.from("patients").delete().eq("id", toDelete.id);
+    setDeleting(false);
+    if (error) {
+      toast.error("Suppression impossible", { description: error.message });
+      return;
+    }
+    toast.success(`Dossier de ${toDelete.prenom} ${toDelete.nom} supprimé.`);
+    setToDelete(null);
+    setReloadKey((k) => k + 1);
+  }
 
   return (
     <div className="space-y-5">
@@ -63,11 +94,12 @@ function PatientsList() {
               <th className="px-4 py-3">Sexe</th>
               <th className="px-4 py-3">Âge</th>
               <th className="px-4 py-3">Date d'enregistrement</th>
+              <th className="px-4 py-3 text-right">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y">
-            {loading && <tr><td colSpan={5} className="p-8 text-center text-muted-foreground">Chargement…</td></tr>}
-            {!loading && patients.length === 0 && <tr><td colSpan={5} className="p-8 text-center text-muted-foreground">Aucun patient trouvé.</td></tr>}
+            {loading && <tr><td colSpan={6} className="p-8 text-center text-muted-foreground">Chargement…</td></tr>}
+            {!loading && patients.length === 0 && <tr><td colSpan={6} className="p-8 text-center text-muted-foreground">Aucun patient trouvé.</td></tr>}
             {patients.map((p) => (
               <tr key={p.id} className="hover:bg-accent/40">
                 <td className="px-4 py-3 font-mono text-xs">{p.numero_dossier}</td>
@@ -79,11 +111,68 @@ function PatientsList() {
                 <td className="px-4 py-3">{p.sexe === "M" ? "Garçon" : "Fille"}</td>
                 <td className="px-4 py-3">{ageDisplay(p)}</td>
                 <td className="px-4 py-3 text-muted-foreground">{formatDate(p.date_enregistrement)}</td>
+                <td className="px-4 py-3">
+                  <div className="flex items-center justify-end gap-1">
+                    <button
+                      type="button"
+                      onClick={() => navigate({ to: "/patients/$id/dossier", params: { id: p.id } })}
+                      title="Voir le dossier"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+                    >
+                      <Eye className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => navigate({ to: "/patients/$id", params: { id: p.id } })}
+                      title="Modifier"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </button>
+                    {isAdmin && (
+                      <button
+                        type="button"
+                        onClick={() => setToDelete(p)}
+                        title="Supprimer"
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-md text-destructive hover:bg-destructive/10"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    )}
+                  </div>
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+
+      <AlertDialog open={!!toDelete} onOpenChange={(o) => !o && setToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Supprimer ce dossier patient ?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {toDelete && (
+                <>
+                  Vous êtes sur le point de supprimer définitivement le dossier de{" "}
+                  <strong>{toDelete.prenom} {toDelete.nom}</strong> (N° {toDelete.numero_dossier}).
+                  Cette action est irréversible et supprimera également les données médicales associées.
+                </>
+              )}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting}>Annuler</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => { e.preventDefault(); handleDelete(); }}
+              disabled={deleting}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {deleting ? "Suppression…" : "Supprimer"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
