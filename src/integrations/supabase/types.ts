@@ -1207,6 +1207,15 @@ export type Database = {
         Returns: boolean
       }
       is_admin: { Args: { _user_id: string }; Returns: boolean }
+      log_audit: {
+        Args: {
+          _action: string
+          _details?: Json
+          _module: string
+          _row_id?: string
+        }
+        Returns: string
+      }
     }
     Enums: {
       app_role:
