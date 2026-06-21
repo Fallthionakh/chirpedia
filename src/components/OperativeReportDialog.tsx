@@ -141,12 +141,9 @@ export function OperativeReportDialog({ open, onClose, interventionId, patientId
   const onSave = async () => { const id = await save(); if (id) onClose(true); };
   const onPrint = async () => { await save(); await printOperativeReport(buildReport()); };
   const onDownload = async () => { await save(); await downloadOperativeReport(buildReport()); };
-  const onDelete = async () => {
+  const onDelete = () => {
     if (!existingId) return;
-    if (!confirm("Supprimer ce compte rendu opératoire ?")) return;
-    const { error } = await supabase.from("operative_reports").delete().eq("id", existingId);
-    if (error) return toast.error(error.message);
-    toast.success("CRO supprimé"); onClose(true);
+    ask("operative_reports", existingId, { label: "Compte rendu opératoire", onDone: () => onClose(true) });
   };
 
   const T = ({ label, value, onChange, rows = 2, full = false }: { label: string; value: string; onChange: (v: string) => void; rows?: number; full?: boolean }) => (
