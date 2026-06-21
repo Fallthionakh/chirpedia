@@ -91,11 +91,8 @@ function Page() {
   const delaiConsult = useMemo(() => diffJours(c?.date_survenue, c?.date_consultation), [c]);
   const delaiPEC = useMemo(() => diffJours(c?.date_consultation, c?.date_premier_soin), [c]);
 
-  const supprimerPrescription = async (pid: string) => {
-    if (!confirm("Supprimer cette prescription ?")) return;
-    const { error } = await supabase.from("prescriptions").delete().eq("id", pid);
-    if (error) return toast.error(error.message);
-    toast.success("Supprimée"); load();
+  const supprimerPrescription = (pid: string) => {
+    ask("prescriptions", pid, { label: "Prescription", onDone: load });
   };
 
   const toggleStatut = async () => {
@@ -107,12 +104,11 @@ function Page() {
     load();
   };
 
-  const supprimerConsultation = async () => {
-    if (!confirm("Supprimer définitivement cette consultation ?")) return;
-    const { error } = await supabase.from("consultations").delete().eq("id", id);
-    if (error) return toast.error(error.message);
-    toast.success("Consultation supprimée");
-    navigate({ to: "/consultations" });
+  const supprimerConsultation = () => {
+    ask("consultations", id, {
+      label: `Consultation du ${formatDate(c?.date_consultation ?? "")}`,
+      onDone: () => navigate({ to: "/consultations" }),
+    });
   };
 
   const imprimerFiche = () => window.print();
