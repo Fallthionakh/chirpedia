@@ -268,6 +268,7 @@ export function PrescriptionDialog({
           patientId={patientId}
           patientLabel={patientLabel}
           diagnostic={diagnosticPrincipal}
+          indication={motif ?? null}
           kind={specialty}
           consultationId={consultationId}
           hospitalisationId={hospitalisationId}
