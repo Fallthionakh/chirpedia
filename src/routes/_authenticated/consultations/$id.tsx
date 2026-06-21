@@ -282,6 +282,21 @@ function Page() {
           patientId={c.patient_id}
           patientLabel={`${c.patient.prenom} ${c.patient.nom}`}
           diagnosticPrincipal={principal}
+          motif={c.motif}
+          consultationId={c.id}
+        />
+      )}
+      {c.patient && specEdit && (
+        <SpecialtyPrescriptionDialog
+          open={true}
+          onClose={() => setSpecEdit(null)}
+          onSaved={() => { setSpecEdit(null); load(); }}
+          patientId={c.patient_id}
+          patientLabel={`${c.patient.prenom} ${c.patient.nom}`}
+          diagnostic={principal}
+          indication={c.motif}
+          kind={specEdit.kind}
+          prescriptionId={specEdit.id}
           consultationId={c.id}
         />
       )}
