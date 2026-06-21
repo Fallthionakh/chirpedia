@@ -50,10 +50,11 @@ function Page() {
   const { id } = Route.useParams();
   const router = useRouter();
   const navigate = useNavigate();
+  const { ask, dialog: deleteDialog } = useSoftDelete();
   const [c, setC] = useState<Consult | null>(null);
   const [diag, setDiag] = useState<{ type: string; nom: string }[]>([]);
   const [presc, setPresc] = useState<Prescription[]>([]);
-  const [specPresc, setSpecPresc] = useState<SpecialtyPrescription[]>([]);
+  const [specPresc, setSpecPresc] = useState<SpPresc[]>([]);
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
   const [specEdit, setSpecEdit] = useState<{ kind: SpecialtyKind; id?: string } | null>(null);
