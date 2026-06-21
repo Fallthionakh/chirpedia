@@ -18,6 +18,10 @@ type Props = {
     preoperative_diagnosis?: string | null;
     postoperative_diagnosis?: string | null;
     date_operatoire?: string | null;
+    operative_description?: string | null;
+    complications?: string | null;
+    postoperative_instructions?: string | null;
+    indication?: string | null;
   };
 };
 
