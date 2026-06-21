@@ -431,7 +431,7 @@ function ConsultationsTab({ patientId }: { patientId: string; onChange: () => vo
   const load = useCallback(async () => {
     const { data } = await supabase
       .from("consultations")
-      .select("id,date_consultation,date_survenue,date_premier_soin,motif,diagnostic_principal,statut")
+      .select("id,date_consultation,date_survenue,date_premier_soin,motif,diagnostic_principal,statut,deleted_at,deletion_reason")
       .eq("patient_id", patientId)
       .order("date_consultation", { ascending: false });
     setItems((data ?? []) as Consult[]);
