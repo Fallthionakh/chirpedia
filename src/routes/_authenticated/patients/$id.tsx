@@ -532,6 +532,7 @@ function ConsultationForm({ patientId, onClose }: { patientId: string; onClose: 
 
 
 function ConsultationEditDialog({ consult, onClose }: { consult: Consult; onClose: (changed: boolean) => void }) {
+  const ask = useSoftDeleteCtx();
   const [f, setF] = useState({
     date_consultation: consult.date_consultation,
     motif: consult.motif ?? "",
@@ -568,8 +569,10 @@ function ConsultationEditDialog({ consult, onClose }: { consult: Consult; onClos
   };
 
   const remove = () => {
-    const evt = new CustomEvent("soft-delete-request", { detail: { table: "consultations", id: consult.id, label: `Consultation du ${formatDate(consult.date_consultation)}`, onDone: () => onClose(true) } });
-    window.dispatchEvent(evt);
+    ask("consultations", consult.id, {
+      label: `Consultation du ${formatDate(consult.date_consultation)}`,
+      onDone: () => onClose(true),
+    });
   };
 
   const principalLabels = principal.map((p) => p.nom).join(", ") || f.diagnostic_principal;
