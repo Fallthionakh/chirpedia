@@ -185,20 +185,29 @@ function ProgrammeSection({ reload, onReload, onEdit }: { reload: number; onRelo
   }, [debut, fin, statutF, reload]);
 
   const annuler = async (p: Prog) => {
-    const { error } = await supabase.from("programmation_interventions").update({ statut: "annule" }).eq("id", p.id);
+    const motif = window.prompt("Motif d'annulation :", p.commentaire ?? "");
+    if (motif === null) return;
+    if (!motif.trim()) return toast.error("Motif requis");
+    const note = `[Annulation] ${motif.trim()}${p.note ? `\n${p.note}` : ""}`;
+    const { error } = await supabase.from("programmation_interventions").update({ statut: "annule", note }).eq("id", p.id);
     if (error) return toast.error(error.message);
     toast.success("Annulé"); onReload();
   };
-  const supprimer = async (p: Prog) => {
-    if (!confirm("Supprimer ?")) return;
-    const { error } = await supabase.from("programmation_interventions").delete().eq("id", p.id);
-    if (error) return toast.error(error.message);
-    toast.success("Supprimé"); onReload();
-  };
   const marquerRealise = async (p: Prog) => {
-    const { error } = await supabase.from("programmation_interventions").update({ statut: "realise" }).eq("id", p.id);
+    const motif = window.prompt("Motif / observation (marquer effectué) :", "");
+    if (motif === null) return;
+    if (!motif.trim()) return toast.error("Motif requis");
+    const note = `[Effectué] ${motif.trim()}${p.note ? `\n${p.note}` : ""}`;
+    const { error } = await supabase.from("programmation_interventions").update({ statut: "realise", note }).eq("id", p.id);
     if (error) return toast.error(error.message);
-    toast.success("Marqué réalisé"); onReload();
+    toast.success("Marqué effectué"); onReload();
+  };
+
+  const computeStatut = (p: Prog) => {
+    if (p.statut === "realise" || p.statut === "annule") return p.statut;
+    const today = new Date().toISOString().slice(0, 10);
+    if (p.date_prevue < today) return "en_retard";
+    return p.statut;
   };
 
   const pdf = () => {
