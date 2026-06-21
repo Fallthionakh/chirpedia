@@ -36,7 +36,9 @@ type Prescription = {
   id: string; date_prescription: string; type: string;
   examens: string[]; notes: string | null;
   numero_vpa: string | null; date_vpa: string | null; decision_vpa: string | null;
+  deleted_at?: string | null; deletion_reason?: string | null;
 };
+type SpPresc = SpecialtyPrescription & { deleted_at?: string | null; deletion_reason?: string | null };
 
 function diffJours(a?: string | null, b?: string | null) {
   if (!a || !b) return null;
