@@ -993,6 +993,9 @@ function InterventionsTab({ patientId, onChange, initialInterventionId }: { pati
             preoperative_diagnosis: croDialog.diagnostic_preop,
             postoperative_diagnosis: croDialog.diagnostic_postop,
             date_operatoire: croDialog.date_operatoire,
+            operative_description: croDialog.compte_rendu,
+            complications: croDialog.complications,
+            postoperative_instructions: croDialog.observation_postop,
           }}
         />
       )}
