@@ -290,9 +290,10 @@ function ProgrammeSection({ reload, onReload, onEdit }: { reload: number; onRelo
 
 function StatutBadge({ s }: { s: string }) {
   const map: Record<string, string> = {
-    programme: "bg-primary/15 text-primary", reporte: "bg-amber-500/15 text-amber-700", annule: "bg-muted text-muted-foreground", realise: "bg-success/15 text-success",
+    programme: "bg-primary/15 text-primary", reporte: "bg-amber-500/15 text-amber-700", annule: "bg-muted text-muted-foreground", realise: "bg-success/15 text-success", en_retard: "bg-destructive/15 text-destructive",
   };
-  return <span className={`rounded-full px-2 py-0.5 text-xs ${map[s] ?? ""}`}>{s}</span>;
+  const labels: Record<string, string> = { programme: "Programmé", reporte: "Reporté", annule: "Annulé", realise: "Réalisé", en_retard: "En retard" };
+  return <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${map[s] ?? ""}`}>{labels[s] ?? s}</span>;
 }
 
 function ProgrammerDialog({ initial, onClose, onSaved }: { initial: Prog | null; onClose: () => void; onSaved: () => void }) {
