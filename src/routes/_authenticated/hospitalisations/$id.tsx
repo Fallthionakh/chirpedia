@@ -45,6 +45,7 @@ function statusBadge(h: Hospi) {
 
 function HospiDetail() {
   const { id } = Route.useParams();
+  const ask = useSoftDeleteCtx();
   const [h, setH] = useState<Hospi | null>(null);
   const [items, setItems] = useState<Surveillance[]>([]);
   const [loading, setLoading] = useState(true);
