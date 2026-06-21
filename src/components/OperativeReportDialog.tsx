@@ -4,6 +4,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { toast } from "sonner";
 import { Save, Download, Printer, Trash2 } from "lucide-react";
 import { downloadOperativeReport, printOperativeReport, type OperativeReport } from "@/lib/operative-report-pdf";
+import { useSoftDeleteCtx } from "@/components/DeleteReasonDialog";
 
 type Props = {
   open: boolean;
