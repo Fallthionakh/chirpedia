@@ -50,7 +50,7 @@ function Page() {
   const { id } = Route.useParams();
   const router = useRouter();
   const navigate = useNavigate();
-  const { ask, dialog: deleteDialog } = useSoftDelete();
+  const ask = useSoftDeleteCtx();
   const [c, setC] = useState<Consult | null>(null);
   const [diag, setDiag] = useState<{ type: string; nom: string }[]>([]);
   const [presc, setPresc] = useState<Prescription[]>([]);
