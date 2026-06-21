@@ -18,6 +18,7 @@ export function PrescriptionDialog({
   patientId,
   patientLabel,
   diagnosticPrincipal,
+  motif,
   consultationId,
   hospitalisationId,
 }: {
@@ -26,6 +27,7 @@ export function PrescriptionDialog({
   patientId: string;
   patientLabel: string;
   diagnosticPrincipal: string | null;
+  motif?: string | null;
   consultationId?: string;
   hospitalisationId?: string;
 }) {
