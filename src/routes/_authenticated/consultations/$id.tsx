@@ -50,8 +50,10 @@ function Page() {
   const [c, setC] = useState<Consult | null>(null);
   const [diag, setDiag] = useState<{ type: string; nom: string }[]>([]);
   const [presc, setPresc] = useState<Prescription[]>([]);
+  const [specPresc, setSpecPresc] = useState<SpecialtyPrescription[]>([]);
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
+  const [specEdit, setSpecEdit] = useState<{ kind: SpecialtyKind; id?: string } | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -72,6 +74,10 @@ function Page() {
         .eq("consultation_id", id)
         .order("date_prescription", { ascending: false });
       setPresc((p ?? []) as Prescription[]);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { data: sp } = await (supabase.from("specialty_prescriptions") as any)
+        .select("*").eq("consultation_id", id).order("prescription_date", { ascending: false });
+      setSpecPresc((sp ?? []) as SpecialtyPrescription[]);
     }
     setLoading(false);
   }, [id]);
