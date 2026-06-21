@@ -167,7 +167,6 @@ function PatientsList() {
         </table>
       </div>
 
-      {deleteDialog}
     </div>
   );
 }
