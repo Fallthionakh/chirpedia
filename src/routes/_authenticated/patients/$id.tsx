@@ -1179,8 +1179,9 @@ function NouvelleInterv({ patientId, onClose }: { patientId: string; onClose: ()
 }
 
 // ============ EXAMENS ============
-type Examen = { id: string; date_examen: string; type: string; titre: string; description: string | null; fichier_path: string | null; fichier_nom: string | null; fichier_mime: string | null };
-type ExamFile = { id: string; exam_id: string; file_name: string; file_type: string | null; file_path: string; uploaded_at: string };
+type Examen = { id: string; date_examen: string; type: string; titre: string; description: string | null; fichier_path: string | null; fichier_nom: string | null; fichier_mime: string | null; deleted_at?: string | null; deletion_reason?: string | null };
+type ExamFile = { id: string; exam_id: string; file_name: string; file_type: string | null; file_path: string; uploaded_at: string; deleted_at?: string | null };
+type PrescribedExam = { id: string; date_prescription: string; type: string; examens: string[]; notes: string | null; consultation_id: string | null; hospitalisation_id: string | null; numero_vpa: string | null; date_vpa: string | null; decision_vpa: string | null; deleted_at: string | null; deletion_reason: string | null };
 
 function ExamensTab({ patientId, onChange }: { patientId: string; onChange: () => void }) {
   const [items, setItems] = useState<Examen[]>([]);
