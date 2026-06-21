@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Eye, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { ageDisplay, formatDate, TRANCHES_AGE } from "@/lib/medical";
 import { useAuth, useRoles } from "@/hooks/use-auth";
-import { useSoftDelete } from "@/components/DeleteReasonDialog";
+import { useSoftDeleteCtx } from "@/components/DeleteReasonDialog";
 
 export const Route = createFileRoute("/_authenticated/patients/")({
   head: () => ({ meta: [{ title: "Patients — CHIRPED" }] }),
