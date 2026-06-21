@@ -39,17 +39,18 @@ type Props = {
   patientId: string;
   patientLabel: string;
   diagnostic?: string | null;
+  indication?: string | null;
   kind: SpecialtyKind;
   prescriptionId?: string;
   consultationId?: string;
   hospitalisationId?: string;
 };
 
-const blank = (kind: SpecialtyKind, patientId: string, diagnostic?: string | null): SpecialtyPrescription => ({
+const blank = (kind: SpecialtyKind, patientId: string, diagnostic?: string | null, indication?: string | null): SpecialtyPrescription => ({
   patient_id: patientId,
   kind,
   diagnostic: diagnostic ?? null,
-  indication: null,
+  indication: indication ?? null,
   segment: null,
   type_prescription: null,
   intervention_type: null,
@@ -64,10 +65,10 @@ const blank = (kind: SpecialtyKind, patientId: string, diagnostic?: string | nul
 });
 
 export function SpecialtyPrescriptionDialog({
-  open, onClose, onSaved, patientId, patientLabel, diagnostic,
+  open, onClose, onSaved, patientId, patientLabel, diagnostic, indication,
   kind, prescriptionId, consultationId, hospitalisationId,
 }: Props) {
-  const [p, setP] = useState<SpecialtyPrescription>(() => blank(kind, patientId, diagnostic));
+  const [p, setP] = useState<SpecialtyPrescription>(() => blank(kind, patientId, diagnostic, indication));
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -78,9 +79,9 @@ export function SpecialtyPrescriptionDialog({
         if (data) setP(data);
       });
     } else {
-      setP(blank(kind, patientId, diagnostic));
+      setP(blank(kind, patientId, diagnostic, indication));
     }
-  }, [open, prescriptionId, kind, patientId, diagnostic]);
+  }, [open, prescriptionId, kind, patientId, diagnostic, indication]);
 
   const set = <K extends keyof SpecialtyPrescription>(k: K, v: SpecialtyPrescription[K]) => setP((x) => ({ ...x, [k]: v }));
 
