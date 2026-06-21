@@ -2,10 +2,12 @@ import { createFileRoute, Link, useRouter, useNavigate } from "@tanstack/react-r
 import { useEffect, useMemo, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDate } from "@/lib/medical";
-import { ArrowLeft, FileText, Printer, Download, Trash2, Pencil, CheckCircle2, Clock, Calendar, User, Stethoscope, ClipboardList, Activity, Lock } from "lucide-react";
+import { ArrowLeft, FileText, Printer, Download, Trash2, Pencil, CheckCircle2, Clock, Calendar, User, Stethoscope, ClipboardList, Activity, Lock, Eye } from "lucide-react";
 import { toast } from "sonner";
 import { PrescriptionDialog } from "@/components/PrescriptionDialog";
-import { downloadPrescriptionRecord, printPrescriptionRecord } from "@/lib/prescriptions-pdf";
+import { SpecialtyPrescriptionDialog } from "@/components/SpecialtyPrescriptionDialog";
+import { downloadPrescriptionRecord, printPrescriptionRecord, viewPrescriptionRecord } from "@/lib/prescriptions-pdf";
+import { downloadSpecialtyPrescription, printSpecialtyPrescription, viewSpecialtyPrescription, KIND_LABELS, type SpecialtyKind, type SpecialtyPrescription } from "@/lib/specialty-prescription-pdf";
 
 export const Route = createFileRoute("/_authenticated/consultations/$id")({
   head: () => ({ meta: [{ title: "Consultation — CHIRPED" }] }),
@@ -48,8 +50,10 @@ function Page() {
   const [c, setC] = useState<Consult | null>(null);
   const [diag, setDiag] = useState<{ type: string; nom: string }[]>([]);
   const [presc, setPresc] = useState<Prescription[]>([]);
+  const [specPresc, setSpecPresc] = useState<SpecialtyPrescription[]>([]);
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
+  const [specEdit, setSpecEdit] = useState<{ kind: SpecialtyKind; id?: string } | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -70,6 +74,10 @@ function Page() {
         .eq("consultation_id", id)
         .order("date_prescription", { ascending: false });
       setPresc((p ?? []) as Prescription[]);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { data: sp } = await (supabase.from("specialty_prescriptions") as any)
+        .select("*").eq("consultation_id", id).order("prescription_date", { ascending: false });
+      setSpecPresc((sp ?? []) as SpecialtyPrescription[]);
     }
     setLoading(false);
   }, [id]);
@@ -218,9 +226,45 @@ function Page() {
                     </td>
                     <td className="px-3 py-2">
                       <div className="flex justify-end gap-1">
+                        <button onClick={() => viewPrescriptionRecord(p.id)} title="Visualiser" className="inline-flex h-8 w-8 items-center justify-center rounded border hover:bg-accent"><Eye className="h-4 w-4" /></button>
                         <button onClick={() => printPrescriptionRecord(p.id)} title="Imprimer" className="inline-flex h-8 w-8 items-center justify-center rounded border hover:bg-accent"><Printer className="h-4 w-4" /></button>
                         <button onClick={() => downloadPrescriptionRecord(p.id)} title="Télécharger" className="inline-flex h-8 w-8 items-center justify-center rounded border hover:bg-accent"><Download className="h-4 w-4" /></button>
                         <button onClick={() => supprimerPrescription(p.id)} disabled={isTermine} title={isTermine ? "Verrouillée" : "Supprimer"} className="inline-flex h-8 w-8 items-center justify-center rounded border hover:bg-destructive/10 hover:text-destructive disabled:opacity-40"><Trash2 className="h-4 w-4" /></button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      {/* Prescriptions spécialisées */}
+      <section className="rounded-xl border bg-card p-6 shadow-sm">
+        <div className="mb-4 flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+          <FileText className="h-4 w-4" />Prescriptions spécialisées
+        </div>
+        {specPresc.length === 0 ? (
+          <p className="rounded-md border border-dashed bg-secondary/30 p-6 text-center text-sm text-muted-foreground">Aucune prescription spécialisée. Utilisez « Prescrire des examens » → onglets Plâtre / Kinésithérapie / Dilatations.</p>
+        ) : (
+          <div className="overflow-hidden rounded-md border">
+            <table className="w-full text-sm">
+              <thead className="bg-secondary/60 text-left text-xs uppercase text-muted-foreground">
+                <tr><th className="px-3 py-2">Date</th><th className="px-3 py-2">Type</th><th className="px-3 py-2">Détail</th><th className="px-3 py-2 text-right">Actions</th></tr>
+              </thead>
+              <tbody className="divide-y">
+                {specPresc.map((sp) => (
+                  <tr key={sp.id}>
+                    <td className="px-3 py-2 whitespace-nowrap">{formatDate(sp.prescription_date)}</td>
+                    <td className="px-3 py-2">{KIND_LABELS[sp.kind as SpecialtyKind]}</td>
+                    <td className="px-3 py-2 text-muted-foreground">{[sp.type_prescription, sp.segment, sp.site].filter(Boolean).join(" · ") || "—"}</td>
+                    <td className="px-3 py-2">
+                      <div className="flex justify-end gap-1">
+                        <button onClick={() => viewSpecialtyPrescription(sp)} title="Visualiser" className="inline-flex h-8 w-8 items-center justify-center rounded border hover:bg-accent"><Eye className="h-4 w-4" /></button>
+                        <button onClick={() => printSpecialtyPrescription(sp)} title="Imprimer" className="inline-flex h-8 w-8 items-center justify-center rounded border hover:bg-accent"><Printer className="h-4 w-4" /></button>
+                        <button onClick={() => downloadSpecialtyPrescription(sp)} title="Télécharger" className="inline-flex h-8 w-8 items-center justify-center rounded border hover:bg-accent"><Download className="h-4 w-4" /></button>
+                        <button onClick={() => setSpecEdit({ kind: sp.kind as SpecialtyKind, id: sp.id })} disabled={isTermine} title="Modifier" className="inline-flex h-8 w-8 items-center justify-center rounded border hover:bg-accent disabled:opacity-40"><Pencil className="h-4 w-4" /></button>
                       </div>
                     </td>
                   </tr>
@@ -238,6 +282,21 @@ function Page() {
           patientId={c.patient_id}
           patientLabel={`${c.patient.prenom} ${c.patient.nom}`}
           diagnosticPrincipal={principal}
+          motif={c.motif}
+          consultationId={c.id}
+        />
+      )}
+      {c.patient && specEdit && (
+        <SpecialtyPrescriptionDialog
+          open={true}
+          onClose={() => setSpecEdit(null)}
+          onSaved={() => { setSpecEdit(null); load(); }}
+          patientId={c.patient_id}
+          patientLabel={`${c.patient.prenom} ${c.patient.nom}`}
+          diagnostic={principal}
+          indication={c.motif}
+          kind={specEdit.kind}
+          prescriptionId={specEdit.id}
           consultationId={c.id}
         />
       )}

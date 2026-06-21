@@ -4,7 +4,7 @@ import { Search, X } from "lucide-react";
 
 export type PickedPatient = { id: string; prenom: string; nom: string; numero_dossier: string; ancien_numero_dossier: string | null; telephone_parent: string | null };
 
-export function PatientPicker({ value, onChange, label = "Patient *", excludeIds }: { value: PickedPatient | null; onChange: (p: PickedPatient | null) => void; label?: string; excludeIds?: string[] }) {
+export function PatientPicker({ value, onChange, label = "Patient *", excludeIds, includeIds }: { value: PickedPatient | null; onChange: (p: PickedPatient | null) => void; label?: string; excludeIds?: string[]; includeIds?: string[] }) {
   const [q, setQ] = useState("");
   const [items, setItems] = useState<PickedPatient[]>([]);
   const [open, setOpen] = useState(false);
@@ -12,9 +12,11 @@ export function PatientPicker({ value, onChange, label = "Patient *", excludeIds
 
   useEffect(() => {
     if (value) return;
+    if (includeIds && includeIds.length === 0) { setItems([]); return; }
     const t = setTimeout(async () => {
       const term = q.trim();
-      let req = supabase.from("patients").select("id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent").order("date_enregistrement", { ascending: false }).limit(20);
+      let req = supabase.from("patients").select("id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent").order("date_enregistrement", { ascending: false }).limit(50);
+      if (includeIds && includeIds.length) req = req.in("id", includeIds);
       if (term) {
         const like = `%${term}%`;
         req = req.or(`prenom.ilike.${like},nom.ilike.${like},numero_dossier.ilike.${like},ancien_numero_dossier.ilike.${like},telephone_parent.ilike.${like},telephone_urgence.ilike.${like}`);
@@ -24,7 +26,7 @@ export function PatientPicker({ value, onChange, label = "Patient *", excludeIds
       setItems(excludeIds && excludeIds.length ? list.filter((p) => !excludeIds.includes(p.id)) : list);
     }, 200);
     return () => clearTimeout(t);
-  }, [q, value, excludeIds]);
+  }, [q, value, excludeIds, includeIds]);
 
   useEffect(() => {
     const onDoc = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };

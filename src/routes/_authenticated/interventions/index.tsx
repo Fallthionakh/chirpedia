@@ -185,20 +185,29 @@ function ProgrammeSection({ reload, onReload, onEdit }: { reload: number; onRelo
   }, [debut, fin, statutF, reload]);
 
   const annuler = async (p: Prog) => {
-    const { error } = await supabase.from("programmation_interventions").update({ statut: "annule" }).eq("id", p.id);
+    const motif = window.prompt("Motif d'annulation :", p.commentaire ?? "");
+    if (motif === null) return;
+    if (!motif.trim()) return toast.error("Motif requis");
+    const note = `[Annulation] ${motif.trim()}${p.note ? `\n${p.note}` : ""}`;
+    const { error } = await supabase.from("programmation_interventions").update({ statut: "annule", note }).eq("id", p.id);
     if (error) return toast.error(error.message);
     toast.success("Annulé"); onReload();
   };
-  const supprimer = async (p: Prog) => {
-    if (!confirm("Supprimer ?")) return;
-    const { error } = await supabase.from("programmation_interventions").delete().eq("id", p.id);
-    if (error) return toast.error(error.message);
-    toast.success("Supprimé"); onReload();
-  };
   const marquerRealise = async (p: Prog) => {
-    const { error } = await supabase.from("programmation_interventions").update({ statut: "realise" }).eq("id", p.id);
+    const motif = window.prompt("Motif / observation (marquer effectué) :", "");
+    if (motif === null) return;
+    if (!motif.trim()) return toast.error("Motif requis");
+    const note = `[Effectué] ${motif.trim()}${p.note ? `\n${p.note}` : ""}`;
+    const { error } = await supabase.from("programmation_interventions").update({ statut: "realise", note }).eq("id", p.id);
     if (error) return toast.error(error.message);
-    toast.success("Marqué réalisé"); onReload();
+    toast.success("Marqué effectué"); onReload();
+  };
+
+  const computeStatut = (p: Prog) => {
+    if (p.statut === "realise" || p.statut === "annule") return p.statut;
+    const today = new Date().toISOString().slice(0, 10);
+    if (p.date_prevue < today) return "en_retard";
+    return p.statut;
   };
 
   const pdf = () => {
@@ -239,14 +248,13 @@ function ProgrammeSection({ reload, onReload, onEdit }: { reload: number; onRelo
                 <td className="px-4 py-3">{r.type_intervention}</td>
                 <td className="px-4 py-3 text-muted-foreground">{r.chirurgien ?? "—"}</td>
                 <td className="px-4 py-3 text-muted-foreground">{r.salle ?? "—"}</td>
-                <td className="px-4 py-3"><StatutBadge s={r.statut} /></td>
+                <td className="px-4 py-3"><StatutBadge s={computeStatut(r)} /></td>
                 <td className="px-4 py-3">
                   <div className="flex justify-end gap-1">
                     <button onClick={() => setVoir(r)} title="Voir" className="rounded p-1 hover:bg-accent"><Eye className="h-4 w-4" /></button>
-                    <button onClick={() => onEdit(r)} title="Modifier" className="rounded p-1 hover:bg-accent"><Pencil className="h-4 w-4" /></button>
-                    {r.statut !== "realise" && <button onClick={() => marquerRealise(r)} title="Marquer réalisé" className="rounded p-1 hover:bg-accent"><Check className="h-4 w-4" /></button>}
-                    {r.statut !== "annule" && <button onClick={() => annuler(r)} title="Annuler" className="rounded p-1 hover:bg-accent text-amber-600">A</button>}
-                    <button onClick={() => supprimer(r)} title="Supprimer" className="rounded p-1 hover:bg-destructive/10 text-destructive"><X className="h-4 w-4" /></button>
+                    {r.statut !== "realise" && r.statut !== "annule" && <button onClick={() => onEdit(r)} title="Modifier" className="rounded p-1 hover:bg-accent"><Pencil className="h-4 w-4" /></button>}
+                    {r.statut !== "realise" && r.statut !== "annule" && <button onClick={() => marquerRealise(r)} title="Marquer effectué" className="rounded p-1 hover:bg-accent text-success"><Check className="h-4 w-4" /></button>}
+                    {r.statut !== "annule" && r.statut !== "realise" && <button onClick={() => annuler(r)} title="Annuler" className="rounded p-1 hover:bg-accent text-amber-600"><X className="h-4 w-4" /></button>}
                   </div>
                 </td>
               </tr>
@@ -282,9 +290,10 @@ function ProgrammeSection({ reload, onReload, onEdit }: { reload: number; onRelo
 
 function StatutBadge({ s }: { s: string }) {
   const map: Record<string, string> = {
-    programme: "bg-primary/15 text-primary", reporte: "bg-amber-500/15 text-amber-700", annule: "bg-muted text-muted-foreground", realise: "bg-success/15 text-success",
+    programme: "bg-primary/15 text-primary", reporte: "bg-amber-500/15 text-amber-700", annule: "bg-muted text-muted-foreground", realise: "bg-success/15 text-success", en_retard: "bg-destructive/15 text-destructive",
   };
-  return <span className={`rounded-full px-2 py-0.5 text-xs ${map[s] ?? ""}`}>{s}</span>;
+  const labels: Record<string, string> = { programme: "Programmé", reporte: "Reporté", annule: "Annulé", realise: "Réalisé", en_retard: "En retard" };
+  return <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${map[s] ?? ""}`}>{labels[s] ?? s}</span>;
 }
 
 function ProgrammerDialog({ initial, onClose, onSaved }: { initial: Prog | null; onClose: () => void; onSaved: () => void }) {

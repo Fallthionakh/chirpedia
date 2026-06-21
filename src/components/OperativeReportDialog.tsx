@@ -18,6 +18,10 @@ type Props = {
     preoperative_diagnosis?: string | null;
     postoperative_diagnosis?: string | null;
     date_operatoire?: string | null;
+    operative_description?: string | null;
+    complications?: string | null;
+    postoperative_instructions?: string | null;
+    indication?: string | null;
   };
 };
 
@@ -77,6 +81,10 @@ export function OperativeReportDialog({ open, onClose, interventionId, patientId
           anesthetist: defaults?.anesthetist ?? "",
           preoperative_diagnosis: defaults?.preoperative_diagnosis ?? "",
           postoperative_diagnosis: defaults?.postoperative_diagnosis ?? "",
+          indication: defaults?.indication ?? "",
+          operative_description: defaults?.operative_description ?? "",
+          complications: defaults?.complications ?? "",
+          postoperative_instructions: defaults?.postoperative_instructions ?? "",
         });
       }
       setLoading(false);
