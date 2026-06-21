@@ -8,6 +8,7 @@ import { PrescriptionDialog } from "@/components/PrescriptionDialog";
 import { SpecialtyPrescriptionDialog } from "@/components/SpecialtyPrescriptionDialog";
 import { downloadPrescriptionRecord, printPrescriptionRecord, viewPrescriptionRecord } from "@/lib/prescriptions-pdf";
 import { downloadSpecialtyPrescription, printSpecialtyPrescription, viewSpecialtyPrescription, KIND_LABELS, type SpecialtyKind, type SpecialtyPrescription } from "@/lib/specialty-prescription-pdf";
+import { useSoftDeleteCtx } from "@/components/DeleteReasonDialog";
 
 export const Route = createFileRoute("/_authenticated/consultations/$id")({
   head: () => ({ meta: [{ title: "Consultation — CHIRPED" }] }),
@@ -35,7 +36,9 @@ type Prescription = {
   id: string; date_prescription: string; type: string;
   examens: string[]; notes: string | null;
   numero_vpa: string | null; date_vpa: string | null; decision_vpa: string | null;
+  deleted_at?: string | null; deletion_reason?: string | null;
 };
+type SpPresc = SpecialtyPrescription & { deleted_at?: string | null; deletion_reason?: string | null };
 
 function diffJours(a?: string | null, b?: string | null) {
   if (!a || !b) return null;
@@ -47,10 +50,11 @@ function Page() {
   const { id } = Route.useParams();
   const router = useRouter();
   const navigate = useNavigate();
+  const ask = useSoftDeleteCtx();
   const [c, setC] = useState<Consult | null>(null);
   const [diag, setDiag] = useState<{ type: string; nom: string }[]>([]);
   const [presc, setPresc] = useState<Prescription[]>([]);
-  const [specPresc, setSpecPresc] = useState<SpecialtyPrescription[]>([]);
+  const [specPresc, setSpecPresc] = useState<SpPresc[]>([]);
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
   const [specEdit, setSpecEdit] = useState<{ kind: SpecialtyKind; id?: string } | null>(null);
@@ -70,14 +74,14 @@ function Page() {
       setDiag((d ?? []).map((x: { type: string; pathologie: { nom: string } | null }) => ({ type: x.type, nom: x.pathologie?.nom ?? "" })));
       const { data: p } = await supabase
         .from("prescriptions")
-        .select("id,date_prescription,type,examens,notes,numero_vpa,date_vpa,decision_vpa")
+        .select("id,date_prescription,type,examens,notes,numero_vpa,date_vpa,decision_vpa,deleted_at,deletion_reason")
         .eq("consultation_id", id)
         .order("date_prescription", { ascending: false });
       setPresc((p ?? []) as Prescription[]);
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { data: sp } = await (supabase.from("specialty_prescriptions") as any)
         .select("*").eq("consultation_id", id).order("prescription_date", { ascending: false });
-      setSpecPresc((sp ?? []) as SpecialtyPrescription[]);
+      setSpecPresc((sp ?? []) as SpPresc[]);
     }
     setLoading(false);
   }, [id]);
@@ -87,11 +91,8 @@ function Page() {
   const delaiConsult = useMemo(() => diffJours(c?.date_survenue, c?.date_consultation), [c]);
   const delaiPEC = useMemo(() => diffJours(c?.date_consultation, c?.date_premier_soin), [c]);
 
-  const supprimerPrescription = async (pid: string) => {
-    if (!confirm("Supprimer cette prescription ?")) return;
-    const { error } = await supabase.from("prescriptions").delete().eq("id", pid);
-    if (error) return toast.error(error.message);
-    toast.success("Supprimée"); load();
+  const supprimerPrescription = (pid: string) => {
+    ask("prescriptions", pid, { label: "Prescription", onDone: load });
   };
 
   const toggleStatut = async () => {
@@ -103,12 +104,11 @@ function Page() {
     load();
   };
 
-  const supprimerConsultation = async () => {
-    if (!confirm("Supprimer définitivement cette consultation ?")) return;
-    const { error } = await supabase.from("consultations").delete().eq("id", id);
-    if (error) return toast.error(error.message);
-    toast.success("Consultation supprimée");
-    navigate({ to: "/consultations" });
+  const supprimerConsultation = () => {
+    ask("consultations", id, {
+      label: `Consultation du ${formatDate(c?.date_consultation ?? "")}`,
+      onDone: () => navigate({ to: "/consultations" }),
+    });
   };
 
   const imprimerFiche = () => window.print();
@@ -212,12 +212,16 @@ function Page() {
                 <tr><th className="px-3 py-2">Date</th><th className="px-3 py-2">Type</th><th className="px-3 py-2">Contenu</th><th className="px-3 py-2 text-right">Actions</th></tr>
               </thead>
               <tbody className="divide-y">
-                {presc.map((p) => (
-                  <tr key={p.id}>
+                {presc.map((p) => {
+                  const ds = !!p.deleted_at;
+                  const dCls = "inline-flex h-8 w-8 items-center justify-center rounded border hover:bg-accent disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent";
+                  return (
+                  <tr key={p.id} className={ds ? "opacity-60" : ""}>
                     <td className="px-3 py-2 whitespace-nowrap">{formatDate(p.date_prescription)}</td>
                     <td className="px-3 py-2">
                       {p.type === "vpa" ? <span className="inline-flex rounded-full bg-blue-500/10 px-2 py-0.5 text-xs font-medium text-blue-700 dark:text-blue-400">VPA</span>
                         : <span className="capitalize">{p.type}</span>}
+                      {ds && <span className="ml-2 inline-flex rounded-full bg-destructive/10 px-2 py-0.5 text-[10px] font-medium text-destructive" title={p.deletion_reason ?? ""}>Supprimée</span>}
                     </td>
                     <td className="px-3 py-2 text-muted-foreground">
                       {p.type === "vpa"
@@ -226,14 +230,15 @@ function Page() {
                     </td>
                     <td className="px-3 py-2">
                       <div className="flex justify-end gap-1">
-                        <button onClick={() => viewPrescriptionRecord(p.id)} title="Visualiser" className="inline-flex h-8 w-8 items-center justify-center rounded border hover:bg-accent"><Eye className="h-4 w-4" /></button>
-                        <button onClick={() => printPrescriptionRecord(p.id)} title="Imprimer" className="inline-flex h-8 w-8 items-center justify-center rounded border hover:bg-accent"><Printer className="h-4 w-4" /></button>
-                        <button onClick={() => downloadPrescriptionRecord(p.id)} title="Télécharger" className="inline-flex h-8 w-8 items-center justify-center rounded border hover:bg-accent"><Download className="h-4 w-4" /></button>
-                        <button onClick={() => supprimerPrescription(p.id)} disabled={isTermine} title={isTermine ? "Verrouillée" : "Supprimer"} className="inline-flex h-8 w-8 items-center justify-center rounded border hover:bg-destructive/10 hover:text-destructive disabled:opacity-40"><Trash2 className="h-4 w-4" /></button>
+                        <button onClick={() => viewPrescriptionRecord(p.id)} disabled={ds} title={ds ? "Supprimée" : "Visualiser"} className={dCls}><Eye className="h-4 w-4" /></button>
+                        <button onClick={() => printPrescriptionRecord(p.id)} disabled={ds} title={ds ? "Supprimée" : "Imprimer"} className={dCls}><Printer className="h-4 w-4" /></button>
+                        <button onClick={() => downloadPrescriptionRecord(p.id)} disabled={ds} title={ds ? "Supprimée" : "Télécharger"} className={dCls}><Download className="h-4 w-4" /></button>
+                        <button onClick={() => supprimerPrescription(p.id)} disabled={ds || isTermine} title={ds ? "Déjà supprimée" : (isTermine ? "Verrouillée" : "Supprimer")} className={`${dCls} hover:bg-destructive/10 hover:text-destructive`}><Trash2 className="h-4 w-4" /></button>
                       </div>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -254,21 +259,26 @@ function Page() {
                 <tr><th className="px-3 py-2">Date</th><th className="px-3 py-2">Type</th><th className="px-3 py-2">Détail</th><th className="px-3 py-2 text-right">Actions</th></tr>
               </thead>
               <tbody className="divide-y">
-                {specPresc.map((sp) => (
-                  <tr key={sp.id}>
+                {specPresc.map((sp) => {
+                  const ds = !!sp.deleted_at;
+                  const dCls = "inline-flex h-8 w-8 items-center justify-center rounded border hover:bg-accent disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent";
+                  return (
+                  <tr key={sp.id} className={ds ? "opacity-60" : ""}>
                     <td className="px-3 py-2 whitespace-nowrap">{formatDate(sp.prescription_date)}</td>
-                    <td className="px-3 py-2">{KIND_LABELS[sp.kind as SpecialtyKind]}</td>
+                    <td className="px-3 py-2">{KIND_LABELS[sp.kind as SpecialtyKind]}{ds && <span className="ml-2 inline-flex rounded-full bg-destructive/10 px-2 py-0.5 text-[10px] font-medium text-destructive" title={sp.deletion_reason ?? ""}>Supprimée</span>}</td>
                     <td className="px-3 py-2 text-muted-foreground">{[sp.type_prescription, sp.segment, sp.site].filter(Boolean).join(" · ") || "—"}</td>
                     <td className="px-3 py-2">
                       <div className="flex justify-end gap-1">
-                        <button onClick={() => viewSpecialtyPrescription(sp)} title="Visualiser" className="inline-flex h-8 w-8 items-center justify-center rounded border hover:bg-accent"><Eye className="h-4 w-4" /></button>
-                        <button onClick={() => printSpecialtyPrescription(sp)} title="Imprimer" className="inline-flex h-8 w-8 items-center justify-center rounded border hover:bg-accent"><Printer className="h-4 w-4" /></button>
-                        <button onClick={() => downloadSpecialtyPrescription(sp)} title="Télécharger" className="inline-flex h-8 w-8 items-center justify-center rounded border hover:bg-accent"><Download className="h-4 w-4" /></button>
-                        <button onClick={() => setSpecEdit({ kind: sp.kind as SpecialtyKind, id: sp.id })} disabled={isTermine} title="Modifier" className="inline-flex h-8 w-8 items-center justify-center rounded border hover:bg-accent disabled:opacity-40"><Pencil className="h-4 w-4" /></button>
+                        <button onClick={() => viewSpecialtyPrescription(sp)} disabled={ds} title={ds ? "Supprimée" : "Visualiser"} className={dCls}><Eye className="h-4 w-4" /></button>
+                        <button onClick={() => printSpecialtyPrescription(sp)} disabled={ds} title={ds ? "Supprimée" : "Imprimer"} className={dCls}><Printer className="h-4 w-4" /></button>
+                        <button onClick={() => downloadSpecialtyPrescription(sp)} disabled={ds} title={ds ? "Supprimée" : "Télécharger"} className={dCls}><Download className="h-4 w-4" /></button>
+                        <button onClick={() => setSpecEdit({ kind: sp.kind as SpecialtyKind, id: sp.id })} disabled={ds || isTermine} title={ds ? "Supprimée" : "Modifier"} className={dCls}><Pencil className="h-4 w-4" /></button>
+                        <button onClick={() => sp.id && ask("specialty_prescriptions", sp.id, { label: KIND_LABELS[sp.kind as SpecialtyKind], onDone: load })} disabled={ds || isTermine} title={ds ? "Déjà supprimée" : "Supprimer"} className={`${dCls} hover:bg-destructive/10 hover:text-destructive`}><Trash2 className="h-4 w-4" /></button>
                       </div>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -303,6 +313,7 @@ function Page() {
     </div>
   );
 }
+
 
 function HeroStat({ icon, label, value, accent }: { icon: React.ReactNode; label: string; value: string; accent?: boolean }) {
   return (

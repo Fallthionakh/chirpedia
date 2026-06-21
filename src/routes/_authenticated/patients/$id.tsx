@@ -10,6 +10,8 @@ import { OperativeReportDialog } from "@/components/OperativeReportDialog";
 import { downloadOperativeReport, printOperativeReport, type OperativeReport } from "@/lib/operative-report-pdf";
 import { SpecialtyPrescriptionDialog } from "@/components/SpecialtyPrescriptionDialog";
 import { downloadSpecialtyPrescription, printSpecialtyPrescription, type SpecialtyKind, type SpecialtyPrescription, KIND_TITLES } from "@/lib/specialty-prescription-pdf";
+import { downloadPrescriptionRecord, printPrescriptionRecord, viewPrescriptionRecord } from "@/lib/prescriptions-pdf";
+import { useSoftDeleteCtx } from "@/components/DeleteReasonDialog";
 import { zodValidator, fallback } from "@tanstack/zod-adapter";
 import { z } from "zod";
 
@@ -64,6 +66,7 @@ function PatientDetail() {
   const { id } = Route.useParams();
   const search = Route.useSearch();
   const navigate = useNavigate();
+  const ask = useSoftDeleteCtx();
   const [patient, setPatient] = useState<Patient | null>(null);
   const tab: Tab = search.tab;
   const setTab = (t: Tab) => navigate({ to: "/patients/$id", params: { id }, search: (s: typeof search) => ({ ...s, tab: t, intervention_id: t === "interventions" ? s.intervention_id : undefined }) });
@@ -73,22 +76,22 @@ function PatientDetail() {
     const { data } = await supabase.from("patients").select("*").eq("id", id).single();
     setPatient(data as Patient | null);
     const [c, h, i, e] = await Promise.all([
-      supabase.from("consultations").select("id", { count: "exact", head: true }).eq("patient_id", id),
-      supabase.from("hospitalisations").select("id", { count: "exact", head: true }).eq("patient_id", id),
+      supabase.from("consultations").select("id", { count: "exact", head: true }).eq("patient_id", id).is("deleted_at", null),
+      supabase.from("hospitalisations").select("id", { count: "exact", head: true }).eq("patient_id", id).is("deleted_at", null),
       supabase.from("interventions").select("id", { count: "exact", head: true }).eq("patient_id", id),
-      supabase.from("examens").select("id", { count: "exact", head: true }).eq("patient_id", id),
+      supabase.from("examens").select("id", { count: "exact", head: true }).eq("patient_id", id).is("deleted_at", null),
     ]);
     setCounts({ c: c.count ?? 0, h: h.count ?? 0, i: i.count ?? 0, e: e.count ?? 0 });
   }, [id]);
 
   useEffect(() => { reload(); }, [reload]);
 
-  const onDelete = async () => {
-    if (!confirm("Supprimer définitivement ce patient et tout son dossier ?")) return;
-    const { error } = await supabase.from("patients").delete().eq("id", id);
-    if (error) return toast.error(error.message);
-    toast.success("Patient supprimé");
-    navigate({ to: "/patients" });
+  const onDelete = () => {
+    if (!patient) return;
+    ask("patients", id, {
+      label: `${patient.prenom} ${patient.nom} (N° ${patient.numero_dossier})`,
+      onDone: () => navigate({ to: "/patients" }),
+    });
   };
 
   if (!patient) return <div className="p-8 text-center text-muted-foreground">Chargement…</div>;
@@ -420,7 +423,7 @@ function EditableInfoCard({ title, patientId, fields, readOnly, onSaved }: { tit
 }
 
 // ============ CONSULTATIONS ============
-type Consult = { id: string; date_consultation: string; date_survenue: string | null; date_premier_soin: string | null; motif: string | null; plaintes: string | null; examen_clinique: string | null; diagnostic_principal: string | null; conduite_a_tenir: string | null; statut: string };
+type Consult = { id: string; date_consultation: string; date_survenue: string | null; date_premier_soin: string | null; motif: string | null; plaintes: string | null; examen_clinique: string | null; diagnostic_principal: string | null; conduite_a_tenir: string | null; statut: string; deleted_at?: string | null; deletion_reason?: string | null };
 
 function ConsultationsTab({ patientId }: { patientId: string; onChange: () => void }) {
   const [items, setItems] = useState<Consult[]>([]);
@@ -428,7 +431,7 @@ function ConsultationsTab({ patientId }: { patientId: string; onChange: () => vo
   const load = useCallback(async () => {
     const { data } = await supabase
       .from("consultations")
-      .select("id,date_consultation,date_survenue,date_premier_soin,motif,diagnostic_principal,statut")
+      .select("id,date_consultation,date_survenue,date_premier_soin,motif,diagnostic_principal,statut,deleted_at,deletion_reason")
       .eq("patient_id", patientId)
       .order("date_consultation", { ascending: false });
     setItems((data ?? []) as Consult[]);
@@ -461,12 +464,18 @@ function ConsultationsTab({ patientId }: { patientId: string; onChange: () => vo
                 const dc = diffJours(c.date_survenue, c.date_consultation);
                 const dp = diffJours(c.date_consultation, c.date_premier_soin);
                 const termine = c.statut === "termine";
+                const ds = !!c.deleted_at;
                 return (
-                  <tr key={c.id} className="hover:bg-accent/40">
+                  <tr key={c.id} className={`hover:bg-accent/40 ${ds ? "opacity-60" : ""}`}>
                     <td className="px-4 py-2.5 whitespace-nowrap">
-                      <Link to="/consultations/$id" params={{ id: c.id }} className="font-medium text-primary hover:underline">{formatDate(c.date_consultation)}</Link>
+                      {ds
+                        ? <span className="font-medium text-muted-foreground">{formatDate(c.date_consultation)}</span>
+                        : <Link to="/consultations/$id" params={{ id: c.id }} className="font-medium text-primary hover:underline">{formatDate(c.date_consultation)}</Link>}
                     </td>
-                    <td className="px-4 py-2.5 text-muted-foreground">{c.diagnostic_principal ?? c.motif ?? "—"}</td>
+                    <td className="px-4 py-2.5 text-muted-foreground">
+                      {c.diagnostic_principal ?? c.motif ?? "—"}
+                      {ds && <span className="ml-2 inline-flex rounded-full bg-destructive/10 px-2 py-0.5 text-[10px] font-medium text-destructive" title={c.deletion_reason ?? ""}>Supprimée</span>}
+                    </td>
                     <td className="px-4 py-2.5 whitespace-nowrap text-muted-foreground">{joursLabel(dc)}</td>
                     <td className="px-4 py-2.5 whitespace-nowrap text-muted-foreground">{joursLabel(dp)}</td>
                     <td className="px-4 py-2.5">
@@ -529,6 +538,7 @@ function ConsultationForm({ patientId, onClose }: { patientId: string; onClose: 
 
 
 function ConsultationEditDialog({ consult, onClose }: { consult: Consult; onClose: (changed: boolean) => void }) {
+  const ask = useSoftDeleteCtx();
   const [f, setF] = useState({
     date_consultation: consult.date_consultation,
     motif: consult.motif ?? "",
@@ -564,12 +574,11 @@ function ConsultationEditDialog({ consult, onClose }: { consult: Consult; onClos
     onClose(true);
   };
 
-  const remove = async () => {
-    if (!confirm("Supprimer cette consultation ?")) return;
-    const { error } = await supabase.from("consultations").delete().eq("id", consult.id);
-    if (error) return toast.error(error.message);
-    toast.success("Consultation supprimée");
-    onClose(true);
+  const remove = () => {
+    ask("consultations", consult.id, {
+      label: `Consultation du ${formatDate(consult.date_consultation)}`,
+      onDone: () => onClose(true),
+    });
   };
 
   const principalLabels = principal.map((p) => p.nom).join(", ") || f.diagnostic_principal;
@@ -793,6 +802,7 @@ function HospiForm({ patientId, onClose }: { patientId: string; onClose: () => v
 }
 
 function HospiEditDialog({ hospi, onClose }: { hospi: Hospi; onClose: (changed: boolean) => void }) {
+  const ask = useSoftDeleteCtx();
   const [f, setF] = useState({
     date_entree: hospi.date_entree,
     date_sortie: hospi.date_sortie ?? "",
@@ -828,12 +838,11 @@ function HospiEditDialog({ hospi, onClose }: { hospi: Hospi; onClose: (changed: 
     onClose(true);
   };
 
-  const remove = async () => {
-    if (!confirm("Supprimer cette hospitalisation ?")) return;
-    const { error } = await supabase.from("hospitalisations").delete().eq("id", hospi.id);
-    if (error) return toast.error(error.message);
-    toast.success("Supprimée");
-    onClose(true);
+  const remove = () => {
+    ask("hospitalisations", hospi.id, {
+      label: `Hospitalisation du ${formatDate(hospi.date_entree)}`,
+      onDone: () => onClose(true),
+    });
   };
 
   const devLabel = DEVENIRS.find((d) => d.value === f.devenir)?.label ?? "—";
@@ -1004,16 +1013,14 @@ function InterventionsTab({ patientId, onChange, initialInterventionId }: { pati
 }
 
 function InterventionFileChip({ file, onDeleted }: { file: InterventionFile; onDeleted: () => void }) {
+  const ask = useSoftDeleteCtx();
   const open = async () => {
     const { data } = await supabase.storage.from("examens").createSignedUrl(file.file_path, 300);
     if (data?.signedUrl) window.open(data.signedUrl, "_blank");
   };
-  const remove = async (e: React.MouseEvent) => {
+  const remove = (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (!confirm("Supprimer ce fichier ?")) return;
-    await supabase.storage.from("examens").remove([file.file_path]);
-    await supabase.from("intervention_files").delete().eq("id", file.id);
-    toast.success("Fichier supprimé"); onDeleted();
+    ask("intervention_files", file.id, { label: file.file_name, onDone: onDeleted });
   };
   return (
     <button type="button" onClick={open} className="group inline-flex items-center gap-1 rounded-md border bg-background px-2 py-1 text-xs hover:bg-accent">
@@ -1172,13 +1179,16 @@ function NouvelleInterv({ patientId, onClose }: { patientId: string; onClose: ()
 }
 
 // ============ EXAMENS ============
-type Examen = { id: string; date_examen: string; type: string; titre: string; description: string | null; fichier_path: string | null; fichier_nom: string | null; fichier_mime: string | null };
-type ExamFile = { id: string; exam_id: string; file_name: string; file_type: string | null; file_path: string; uploaded_at: string };
+type Examen = { id: string; date_examen: string; type: string; titre: string; description: string | null; fichier_path: string | null; fichier_nom: string | null; fichier_mime: string | null; deleted_at?: string | null; deletion_reason?: string | null };
+type ExamFile = { id: string; exam_id: string; file_name: string; file_type: string | null; file_path: string; uploaded_at: string; deleted_at?: string | null };
+type PrescribedExam = { id: string; date_prescription: string; type: string; examens: string[]; notes: string | null; consultation_id: string | null; hospitalisation_id: string | null; numero_vpa: string | null; date_vpa: string | null; decision_vpa: string | null; deleted_at: string | null; deletion_reason: string | null };
 
 function ExamensTab({ patientId, onChange }: { patientId: string; onChange: () => void }) {
+  const ask = useSoftDeleteCtx();
   const [items, setItems] = useState<Examen[]>([]);
   const [files, setFiles] = useState<Record<string, ExamFile[]>>({});
   const [adding, setAdding] = useState(false);
+  const [prescribed, setPrescribed] = useState<PrescribedExam[]>([]);
 
   const load = useCallback(async () => {
     const { data } = await supabase.from("examens" as never).select("*").eq("patient_id", patientId).order("date_examen", { ascending: false });
@@ -1191,6 +1201,12 @@ function ExamensTab({ patientId, onChange }: { patientId: string; onChange: () =
       (fdata ?? []).forEach((f) => { (grouped[f.exam_id] ||= []).push(f as ExamFile); });
       setFiles(grouped);
     } else setFiles({});
+    const { data: p } = await supabase
+      .from("prescriptions")
+      .select("id,date_prescription,type,examens,notes,consultation_id,hospitalisation_id,numero_vpa,date_vpa,decision_vpa,deleted_at,deletion_reason")
+      .eq("patient_id", patientId)
+      .order("date_prescription", { ascending: false });
+    setPrescribed((p ?? []) as PrescribedExam[]);
   }, [patientId]);
 
   useEffect(() => { load(); }, [load]);
@@ -1207,79 +1223,127 @@ function ExamensTab({ patientId, onChange }: { patientId: string; onChange: () =
     window.open(data.signedUrl, "_blank");
   };
 
-  const removeFile = async (f: ExamFile) => {
-    if (!confirm(`Supprimer ${f.file_name} ?`)) return;
-    await supabase.storage.from("examens").remove([f.file_path]);
-    const { error } = await supabase.from("exam_files").delete().eq("id", f.id);
-    if (error) return toast.error(error.message);
-    toast.success("Fichier supprimé");
-    load();
+  const navigate = useNavigate();
+  const editPrescription = (p: PrescribedExam) => {
+    if (p.consultation_id) navigate({ to: "/consultations/$id", params: { id: p.consultation_id } });
+    else if (p.hospitalisation_id) navigate({ to: "/hospitalisations/$id", params: { id: p.hospitalisation_id } });
+    else toast.info("Prescription non liée à une consultation/hospitalisation.");
   };
 
-  const remove = async (ex: Examen) => {
-    if (!confirm("Supprimer cet examen et tous ses fichiers ?")) return;
-    const exFiles = files[ex.id] ?? [];
-    const paths = exFiles.map((x) => x.file_path);
-    if (ex.fichier_path) paths.push(ex.fichier_path);
-    if (paths.length) await supabase.storage.from("examens").remove(paths);
-    const { error } = await supabase.from("examens" as never).delete().eq("id", ex.id);
-    if (error) return toast.error(error.message);
-    toast.success("Examen supprimé");
-    load(); onChange();
-  };
+  const dCls = "inline-flex h-7 w-7 items-center justify-center rounded border bg-card hover:bg-accent disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-card";
 
   return (
-    <div className="space-y-4">
-      <div className="flex justify-end">
-        <button onClick={() => setAdding(true)} className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Plus className="h-4 w-4" />Nouvel examen</button>
-      </div>
-      {adding && <ExamenForm patientId={patientId} onClose={() => { setAdding(false); load(); onChange(); }} />}
-      {items.length === 0 && !adding && <div className="rounded-lg border bg-card p-8 text-center text-sm text-muted-foreground"><FileImage className="mx-auto mb-2 h-6 w-6" />Aucun examen complémentaire.</div>}
-      <div className="grid gap-3 md:grid-cols-2">
-        {items.map((ex) => {
-          const typeLabel = EXAMEN_TYPES.find((t) => t.value === ex.type)?.label ?? ex.type;
-          const exFiles = files[ex.id] ?? [];
-          const legacyFile = ex.fichier_path ? [{ id: `legacy-${ex.id}`, exam_id: ex.id, file_name: ex.fichier_nom ?? "fichier", file_type: ex.fichier_mime, file_path: ex.fichier_path, uploaded_at: ex.date_examen } as ExamFile] : [];
-          const allFiles = [...exFiles, ...legacyFile];
-          return (
-            <div key={ex.id} className="rounded-lg border bg-card p-4 shadow-sm">
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Badge>{typeLabel}</Badge>
-                    <span className="text-xs text-muted-foreground">{formatDate(ex.date_examen)}</span>
-                    {allFiles.length > 0 && <span className="text-xs text-muted-foreground">· {allFiles.length} fichier{allFiles.length > 1 ? "s" : ""}</span>}
+    <div className="space-y-6">
+      {/* Examens prescrits */}
+      <section className="rounded-lg border bg-card p-4 shadow-sm">
+        <div className="mb-3 flex items-center gap-2">
+          <FileText className="h-4 w-4 text-primary" />
+          <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Examens prescrits</h3>
+          <span className="ml-auto text-xs text-muted-foreground">{prescribed.filter((p) => !p.deleted_at).length} prescription(s)</span>
+        </div>
+        {prescribed.length === 0 ? (
+          <p className="rounded-md border border-dashed bg-secondary/30 p-4 text-center text-xs text-muted-foreground">Aucune prescription enregistrée pour ce patient.</p>
+        ) : (
+          <div className="overflow-x-auto rounded-md border">
+            <table className="w-full text-sm">
+              <thead className="bg-secondary/60 text-xs uppercase">
+                <tr><th className="px-3 py-2 text-left">Date</th><th className="px-3 py-2 text-left">Type</th><th className="px-3 py-2 text-left">Contenu</th><th className="px-3 py-2 text-right">Actions</th></tr>
+              </thead>
+              <tbody className="divide-y">
+                {prescribed.map((p) => {
+                  const ds = !!p.deleted_at;
+                  return (
+                    <tr key={p.id} className={ds ? "opacity-60" : ""}>
+                      <td className="px-3 py-2 whitespace-nowrap">{formatDate(p.date_prescription)}</td>
+                      <td className="px-3 py-2">
+                        {p.type === "vpa" ? <span className="inline-flex rounded-full bg-blue-500/10 px-2 py-0.5 text-xs font-medium text-blue-700 dark:text-blue-400">VPA</span>
+                          : <span className="capitalize">{p.type}</span>}
+                        {ds && <span className="ml-2 inline-flex rounded-full bg-destructive/10 px-2 py-0.5 text-[10px] font-medium text-destructive" title={p.deletion_reason ?? ""}>Supprimée</span>}
+                      </td>
+                      <td className="px-3 py-2 text-xs text-muted-foreground">
+                        {p.type === "vpa"
+                          ? `N° ${p.numero_vpa ?? "—"} · ${p.decision_vpa === "non_apte" ? "NON APTE" : p.decision_vpa === "apte" ? "APTE" : "—"}`
+                          : `${p.examens.slice(0, 4).join(", ")}${p.examens.length > 4 ? `, +${p.examens.length - 4}` : ""}`}
+                      </td>
+                      <td className="px-3 py-2">
+                        <div className="flex justify-end gap-1">
+                          <button onClick={() => viewPrescriptionRecord(p.id)} disabled={ds} title={ds ? "Supprimée" : "Visualiser"} className={dCls}><Eye className="h-3.5 w-3.5" /></button>
+                          <button onClick={() => editPrescription(p)} disabled={ds} title={ds ? "Supprimée" : "Modifier (ouvrir la consultation)"} className={dCls}><Pencil className="h-3.5 w-3.5" /></button>
+                          <button onClick={() => printPrescriptionRecord(p.id)} disabled={ds} title={ds ? "Supprimée" : "Imprimer"} className={dCls}><Printer className="h-3.5 w-3.5" /></button>
+                          <button onClick={() => downloadPrescriptionRecord(p.id)} disabled={ds} title={ds ? "Supprimée" : "Télécharger"} className={dCls}><Download className="h-3.5 w-3.5" /></button>
+                          <button onClick={() => ask("prescriptions", p.id, { label: `${p.type} du ${formatDate(p.date_prescription)}`, onDone: load })} disabled={ds} title={ds ? "Déjà supprimée" : "Supprimer"} className={`${dCls} text-destructive hover:bg-destructive/10`}><Trash2 className="h-3.5 w-3.5" /></button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      {/* Examens complémentaires (uploads) */}
+      <section className="space-y-4">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Examens complémentaires (documents)</h3>
+          <button onClick={() => setAdding(true)} className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Plus className="h-4 w-4" />Nouvel examen</button>
+        </div>
+        {adding && <ExamenForm patientId={patientId} onClose={() => { setAdding(false); load(); onChange(); }} />}
+        {items.length === 0 && !adding && <div className="rounded-lg border bg-card p-8 text-center text-sm text-muted-foreground"><FileImage className="mx-auto mb-2 h-6 w-6" />Aucun examen complémentaire.</div>}
+        <div className="grid gap-3 md:grid-cols-2">
+          {items.map((ex) => {
+            const typeLabel = EXAMEN_TYPES.find((t) => t.value === ex.type)?.label ?? ex.type;
+            const exFiles = files[ex.id] ?? [];
+            const legacyFile = ex.fichier_path ? [{ id: `legacy-${ex.id}`, exam_id: ex.id, file_name: ex.fichier_nom ?? "fichier", file_type: ex.fichier_mime, file_path: ex.fichier_path, uploaded_at: ex.date_examen } as ExamFile] : [];
+            const allFiles = [...exFiles, ...legacyFile];
+            const dsE = !!ex.deleted_at;
+            return (
+              <div key={ex.id} className={`rounded-lg border bg-card p-4 shadow-sm ${dsE ? "opacity-60" : ""}`}>
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge>{typeLabel}</Badge>
+                      <span className="text-xs text-muted-foreground">{formatDate(ex.date_examen)}</span>
+                      {allFiles.length > 0 && <span className="text-xs text-muted-foreground">· {allFiles.length} fichier{allFiles.length > 1 ? "s" : ""}</span>}
+                      {dsE && <span className="inline-flex rounded-full bg-destructive/10 px-2 py-0.5 text-[10px] font-medium text-destructive" title={ex.deletion_reason ?? ""}>Supprimé</span>}
+                    </div>
+                    <div className="mt-1.5 font-medium truncate">{ex.titre}</div>
+                    {ex.description && <div className="mt-1 text-sm text-muted-foreground">{ex.description}</div>}
                   </div>
-                  <div className="mt-1.5 font-medium truncate">{ex.titre}</div>
-                  {ex.description && <div className="mt-1 text-sm text-muted-foreground">{ex.description}</div>}
+                  <button
+                    onClick={() => ask("examens", ex.id, { label: ex.titre, onDone: () => { load(); onChange(); } })}
+                    disabled={dsE}
+                    className="rounded-md p-1.5 text-destructive hover:bg-destructive/10 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
+                  ><Trash2 className="h-4 w-4" /></button>
                 </div>
-                <button onClick={() => remove(ex)} className="rounded-md p-1.5 text-destructive hover:bg-destructive/10"><Trash2 className="h-4 w-4" /></button>
+                {allFiles.length > 0 && (
+                  <ul className="mt-3 space-y-1.5">
+                    {allFiles.map((f) => {
+                      const isImg = (f.file_type ?? "").startsWith("image/");
+                      const dsF = dsE || !!f.deleted_at;
+                      return (
+                        <li key={f.id} className={`flex items-center justify-between gap-2 rounded-md border bg-secondary/40 p-2 text-xs ${dsF ? "opacity-60" : ""}`}>
+                          <div className="flex min-w-0 items-center gap-2">
+                            {isImg ? <FileImage className="h-3.5 w-3.5 shrink-0" /> : <FileText className="h-3.5 w-3.5 shrink-0" />}
+                            <span className="truncate">{f.file_name}</span>
+                            <span className="text-muted-foreground">· {formatDate(f.uploaded_at)}</span>
+                          </div>
+                          <div className="flex gap-1">
+                            <button onClick={() => openFile(f.file_path)} disabled={dsF} className="inline-flex items-center gap-1 rounded border bg-card px-2 py-1 hover:bg-accent disabled:opacity-40 disabled:cursor-not-allowed" title={dsF ? "Supprimé" : "Visualiser"}><Eye className="h-3 w-3" /></button>
+                            <button onClick={() => downloadFile(f.file_path, f.file_name)} disabled={dsF} className="inline-flex items-center gap-1 rounded border bg-card px-2 py-1 hover:bg-accent disabled:opacity-40 disabled:cursor-not-allowed" title={dsF ? "Supprimé" : "Télécharger"}><Download className="h-3 w-3" /></button>
+                            {!f.id.startsWith("legacy-") && <button onClick={() => ask("exam_files", f.id, { label: f.file_name, onDone: load })} disabled={dsF} className="inline-flex items-center gap-1 rounded border bg-card px-2 py-1 text-destructive hover:bg-destructive/10 disabled:opacity-40 disabled:cursor-not-allowed" title={dsF ? "Déjà supprimé" : "Supprimer"}><Trash2 className="h-3 w-3" /></button>}
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
               </div>
-              {allFiles.length > 0 && (
-                <ul className="mt-3 space-y-1.5">
-                  {allFiles.map((f) => {
-                    const isImg = (f.file_type ?? "").startsWith("image/");
-                    return (
-                      <li key={f.id} className="flex items-center justify-between gap-2 rounded-md border bg-secondary/40 p-2 text-xs">
-                        <div className="flex min-w-0 items-center gap-2">
-                          {isImg ? <FileImage className="h-3.5 w-3.5 shrink-0" /> : <FileText className="h-3.5 w-3.5 shrink-0" />}
-                          <span className="truncate">{f.file_name}</span>
-                          <span className="text-muted-foreground">· {formatDate(f.uploaded_at)}</span>
-                        </div>
-                        <div className="flex gap-1">
-                          <button onClick={() => openFile(f.file_path)} className="inline-flex items-center gap-1 rounded border bg-card px-2 py-1 hover:bg-accent" title="Visualiser"><Eye className="h-3 w-3" /></button>
-                          <button onClick={() => downloadFile(f.file_path, f.file_name)} className="inline-flex items-center gap-1 rounded border bg-card px-2 py-1 hover:bg-accent" title="Télécharger"><Download className="h-3 w-3" /></button>
-                          {!f.id.startsWith("legacy-") && <button onClick={() => removeFile(f)} className="inline-flex items-center gap-1 rounded border bg-card px-2 py-1 text-destructive hover:bg-destructive/10" title="Supprimer"><Trash2 className="h-3 w-3" /></button>}
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </div>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+      </section>
     </div>
   );
 }
@@ -1398,7 +1462,9 @@ function Textarea({ label, value, onChange, className }: { label: string; value:
 const KIND_LABELS: Record<SpecialtyKind, string> = { platre: "Plâtre", kine: "Kinésithérapie", dilatation: "Dilatation" };
 
 function SpecialtyPrescriptionsTab({ patientId, patientLabel }: { patientId: string; patientLabel: string }) {
-  const [rows, setRows] = useState<SpecialtyPrescription[]>([]);
+  const ask = useSoftDeleteCtx();
+  type SpRow = SpecialtyPrescription & { deleted_at?: string | null; deletion_reason?: string | null };
+  const [rows, setRows] = useState<SpRow[]>([]);
   const [filterKind, setFilterKind] = useState<SpecialtyKind | "all">("all");
   const [filterDate, setFilterDate] = useState("");
   const [filterDoctor, setFilterDoctor] = useState("");
@@ -1408,7 +1474,7 @@ function SpecialtyPrescriptionsTab({ patientId, patientLabel }: { patientId: str
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const q = (supabase.from("specialty_prescriptions") as any).select("*").eq("patient_id", patientId).order("prescription_date", { ascending: false });
     const { data } = await q;
-    setRows((data ?? []) as SpecialtyPrescription[]);
+    setRows((data ?? []) as SpRow[]);
   }, [patientId]);
   useEffect(() => { reload(); }, [reload]);
 
@@ -1418,13 +1484,8 @@ function SpecialtyPrescriptionsTab({ patientId, patientLabel }: { patientId: str
     (!filterDoctor || (r.prescribing_doctor ?? "").toLowerCase().includes(filterDoctor.toLowerCase()))
   );
 
-  const remove = async (id: string) => {
-    if (!confirm("Supprimer cette prescription ?")) return;
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { error } = await (supabase.from("specialty_prescriptions") as any).delete().eq("id", id);
-    if (error) return toast.error(error.message);
-    toast.success("Supprimée");
-    reload();
+  const remove = (id: string, label: string) => {
+    ask("specialty_prescriptions", id, { label, onDone: reload });
   };
 
   return (
@@ -1457,23 +1518,27 @@ function SpecialtyPrescriptionsTab({ patientId, patientLabel }: { patientId: str
               <tr><th className="px-3 py-2 text-left">Date</th><th className="px-3 py-2 text-left">Type</th><th className="px-3 py-2 text-left">Détail</th><th className="px-3 py-2 text-left">Médecin</th><th className="px-3 py-2 text-left">Réalisation</th><th className="px-3 py-2 text-right">Actions</th></tr>
             </thead>
             <tbody>
-              {filtered.map((r) => (
-                <tr key={r.id} className="border-t">
+              {filtered.map((r) => {
+                const ds = !!r.deleted_at;
+                const dCls = "rounded border bg-card px-2 py-1 text-xs hover:bg-accent disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-card";
+                return (
+                <tr key={r.id} className={`border-t ${ds ? "opacity-60" : ""}`}>
                   <td className="px-3 py-2">{formatDate(r.prescription_date)}</td>
-                  <td className="px-3 py-2"><Badge>{KIND_LABELS[r.kind]}</Badge></td>
+                  <td className="px-3 py-2"><Badge>{KIND_LABELS[r.kind]}</Badge>{ds && <span className="ml-2 inline-flex rounded-full bg-destructive/10 px-2 py-0.5 text-[10px] font-medium text-destructive" title={r.deletion_reason ?? ""}>Supprimée</span>}</td>
                   <td className="px-3 py-2">{[r.type_prescription, r.segment, r.site].filter(Boolean).join(" · ") || "—"}</td>
                   <td className="px-3 py-2">{r.prescribing_doctor || "—"}</td>
                   <td className="px-3 py-2">{r.realization_date ? formatDate(r.realization_date) : "—"}</td>
                   <td className="px-3 py-2">
                     <div className="flex justify-end gap-1">
-                      <button onClick={() => setDialog({ kind: r.kind, id: r.id })} className="rounded border bg-card px-2 py-1 text-xs hover:bg-accent" title="Modifier"><Pencil className="h-3 w-3" /></button>
-                      <button onClick={() => printSpecialtyPrescription(r)} className="rounded border bg-card px-2 py-1 text-xs hover:bg-accent" title="Imprimer"><Printer className="h-3 w-3" /></button>
-                      <button onClick={() => downloadSpecialtyPrescription(r)} className="rounded border bg-card px-2 py-1 text-xs hover:bg-accent" title="PDF"><Download className="h-3 w-3" /></button>
-                      <button onClick={() => r.id && remove(r.id)} className="rounded border border-destructive/30 px-2 py-1 text-xs text-destructive hover:bg-destructive/10" title="Supprimer"><Trash2 className="h-3 w-3" /></button>
+                      <button onClick={() => setDialog({ kind: r.kind, id: r.id })} disabled={ds} className={dCls} title={ds ? "Supprimée" : "Modifier"}><Pencil className="h-3 w-3" /></button>
+                      <button onClick={() => printSpecialtyPrescription(r)} disabled={ds} className={dCls} title={ds ? "Supprimée" : "Imprimer"}><Printer className="h-3 w-3" /></button>
+                      <button onClick={() => downloadSpecialtyPrescription(r)} disabled={ds} className={dCls} title={ds ? "Supprimée" : "PDF"}><Download className="h-3 w-3" /></button>
+                      <button onClick={() => r.id && remove(r.id, `${KIND_LABELS[r.kind]} du ${formatDate(r.prescription_date)}`)} disabled={ds} className={`${dCls} border-destructive/30 text-destructive hover:bg-destructive/10`} title={ds ? "Déjà supprimée" : "Supprimer"}><Trash2 className="h-3 w-3" /></button>
                     </div>
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>

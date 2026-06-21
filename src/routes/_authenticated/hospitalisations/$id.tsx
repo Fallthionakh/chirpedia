@@ -6,6 +6,7 @@ import { ArrowLeft, Activity, LogOut, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from "recharts";
+import { useSoftDeleteCtx } from "@/components/DeleteReasonDialog";
 
 export const Route = createFileRoute("/_authenticated/hospitalisations/$id")({
   head: () => ({ meta: [{ title: "Détail hospitalisation — CHIRPED" }] }),
@@ -44,6 +45,7 @@ function statusBadge(h: Hospi) {
 
 function HospiDetail() {
   const { id } = Route.useParams();
+  const ask = useSoftDeleteCtx();
   const [h, setH] = useState<Hospi | null>(null);
   const [items, setItems] = useState<Surveillance[]>([]);
   const [loading, setLoading] = useState(true);
@@ -69,12 +71,8 @@ function HospiDetail() {
   const badge = statusBadge(h);
   const last = items[items.length - 1];
 
-  const removeSurv = async (sid: string) => {
-    if (!confirm("Supprimer cet enregistrement ?")) return;
-    const { error } = await supabase.from("hospital_surveillance" as never).delete().eq("id", sid);
-    if (error) return toast.error(error.message);
-    toast.success("Supprimé");
-    load();
+  const removeSurv = (sid: string, dateLabel: string) => {
+    ask("hospital_surveillance", sid, { label: `Surveillance du ${dateLabel}`, onDone: load });
   };
 
   return (
@@ -148,7 +146,7 @@ function HospiDetail() {
                     <td className="px-2 py-2">{s.urine_output ?? "—"}</td>
                     <td className="px-2 py-2 max-w-xs truncate">{s.observations ?? "—"}</td>
                     <td className="px-2 py-2">
-                      {!closed && <button onClick={() => removeSurv(s.id)} className="text-destructive hover:underline"><Trash2 className="h-4 w-4" /></button>}
+                      {!closed && <button onClick={() => removeSurv(s.id, formatDate(s.observation_date))} className="text-destructive hover:underline"><Trash2 className="h-4 w-4" /></button>}
                     </td>
                   </tr>
                 ))}

@@ -1,6 +1,7 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { AppLayout } from "@/components/AppLayout";
+import { SoftDeleteProvider } from "@/components/DeleteReasonDialog";
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
@@ -13,8 +14,11 @@ export const Route = createFileRoute("/_authenticated")({
     return { user: data.session.user };
   },
   component: () => (
-    <AppLayout>
-      <Outlet />
-    </AppLayout>
+    <SoftDeleteProvider>
+      <AppLayout>
+        <Outlet />
+      </AppLayout>
+    </SoftDeleteProvider>
   ),
 });
+

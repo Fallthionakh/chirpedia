@@ -4,6 +4,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { toast } from "sonner";
 import { Save, Download, Printer, Trash2 } from "lucide-react";
 import { downloadOperativeReport, printOperativeReport, type OperativeReport } from "@/lib/operative-report-pdf";
+import { useSoftDeleteCtx } from "@/components/DeleteReasonDialog";
 
 type Props = {
   open: boolean;
@@ -36,6 +37,7 @@ const empty = {
 };
 
 export function OperativeReportDialog({ open, onClose, interventionId, patientId, defaults }: Props) {
+  const ask = useSoftDeleteCtx();
   const [existingId, setExistingId] = useState<string | null>(null);
   const [f, setF] = useState({ ...empty });
   const [loading, setLoading] = useState(false);
@@ -139,12 +141,9 @@ export function OperativeReportDialog({ open, onClose, interventionId, patientId
   const onSave = async () => { const id = await save(); if (id) onClose(true); };
   const onPrint = async () => { await save(); await printOperativeReport(buildReport()); };
   const onDownload = async () => { await save(); await downloadOperativeReport(buildReport()); };
-  const onDelete = async () => {
+  const onDelete = () => {
     if (!existingId) return;
-    if (!confirm("Supprimer ce compte rendu opératoire ?")) return;
-    const { error } = await supabase.from("operative_reports").delete().eq("id", existingId);
-    if (error) return toast.error(error.message);
-    toast.success("CRO supprimé"); onClose(true);
+    ask("operative_reports", existingId, { label: "Compte rendu opératoire", onDone: () => onClose(true) });
   };
 
   const T = ({ label, value, onChange, rows = 2, full = false }: { label: string; value: string; onChange: (v: string) => void; rows?: number; full?: boolean }) => (

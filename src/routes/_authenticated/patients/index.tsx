@@ -4,24 +4,14 @@ import { supabase } from "@/integrations/supabase/client";
 import { Eye, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { ageDisplay, formatDate, TRANCHES_AGE } from "@/lib/medical";
 import { useAuth, useRoles } from "@/hooks/use-auth";
-import { toast } from "sonner";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { useSoftDeleteCtx } from "@/components/DeleteReasonDialog";
 
 export const Route = createFileRoute("/_authenticated/patients/")({
   head: () => ({ meta: [{ title: "Patients — CHIRPED" }] }),
   component: PatientsList,
 });
 
-type Patient = { id: string; numero_dossier: string; prenom: string; nom: string; sexe: string; date_naissance: string | null; tranche_age: string | null; date_enregistrement: string };
+type Patient = { id: string; numero_dossier: string; prenom: string; nom: string; sexe: string; date_naissance: string | null; tranche_age: string | null; date_enregistrement: string; deleted_at?: string | null; deletion_reason?: string | null };
 
 function PatientsList() {
   const [patients, setPatients] = useState<Patient[]>([]);
@@ -31,17 +21,16 @@ function PatientsList() {
   const [debut, setDebut] = useState("");
   const [fin, setFin] = useState("");
   const [loading, setLoading] = useState(true);
-  const [toDelete, setToDelete] = useState<Patient | null>(null);
-  const [deleting, setDeleting] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const navigate = useNavigate();
   const { user } = useAuth();
   const { isAdmin } = useRoles(user?.id);
+  const ask = useSoftDeleteCtx();
 
   useEffect(() => {
     setLoading(true);
     const t = setTimeout(async () => {
-      let req = supabase.from("patients").select("id,numero_dossier,prenom,nom,sexe,date_naissance,tranche_age,date_enregistrement").order("date_enregistrement", { ascending: false }).limit(500);
+      let req = supabase.from("patients").select("id,numero_dossier,prenom,nom,sexe,date_naissance,tranche_age,date_enregistrement,deleted_at,deletion_reason").order("date_enregistrement", { ascending: false }).limit(500);
       if (q.trim()) {
         const term = `%${q.trim()}%`;
         req = req.or(`prenom.ilike.${term},nom.ilike.${term},numero_dossier.ilike.${term},ancien_numero_dossier.ilike.${term},telephone_parent.ilike.${term},telephone_urgence.ilike.${term}`);
@@ -51,25 +40,12 @@ function PatientsList() {
       if (debut) req = req.gte("date_enregistrement", debut);
       if (fin) req = req.lte("date_enregistrement", fin);
       const { data } = await req;
-      setPatients(data ?? []);
+      setPatients((data ?? []) as Patient[]);
       setLoading(false);
     }, 200);
     return () => clearTimeout(t);
   }, [q, sexe, tranche, debut, fin, reloadKey]);
 
-  async function handleDelete() {
-    if (!toDelete) return;
-    setDeleting(true);
-    const { error } = await supabase.from("patients").delete().eq("id", toDelete.id);
-    setDeleting(false);
-    if (error) {
-      toast.error("Suppression impossible", { description: error.message });
-      return;
-    }
-    toast.success(`Dossier de ${toDelete.prenom} ${toDelete.nom} supprimé.`);
-    setToDelete(null);
-    setReloadKey((k) => k + 1);
-  }
 
   const resetFiltres = () => { setSexe("tous"); setTranche("toutes"); setDebut(""); setFin(""); };
   const hasFiltres = sexe !== "tous" || tranche !== "toutes" || !!debut || !!fin;
@@ -132,13 +108,21 @@ function PatientsList() {
           <tbody className="divide-y">
             {loading && <tr><td colSpan={6} className="p-8 text-center text-muted-foreground">Chargement…</td></tr>}
             {!loading && patients.length === 0 && <tr><td colSpan={6} className="p-8 text-center text-muted-foreground">Aucun patient trouvé.</td></tr>}
-            {patients.map((p) => (
-              <tr key={p.id} className="hover:bg-accent/40">
+            {patients.map((p) => {
+              const ds = !!p.deleted_at;
+              const dCls = "inline-flex h-8 w-8 items-center justify-center rounded-md hover:bg-accent hover:text-foreground disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent";
+              return (
+              <tr key={p.id} className={`hover:bg-accent/40 ${ds ? "opacity-60" : ""}`}>
                 <td className="px-4 py-3 font-mono text-xs">{p.numero_dossier}</td>
                 <td className="px-4 py-3">
-                  <Link to="/patients/$id" params={{ id: p.id }} className="font-medium text-primary hover:underline">
-                    {p.prenom} {p.nom}
-                  </Link>
+                  {ds ? (
+                    <span className="font-medium text-muted-foreground">{p.prenom} {p.nom}</span>
+                  ) : (
+                    <Link to="/patients/$id" params={{ id: p.id }} className="font-medium text-primary hover:underline">
+                      {p.prenom} {p.nom}
+                    </Link>
+                  )}
+                  {ds && <span className="ml-2 inline-flex rounded-full bg-destructive/10 px-2 py-0.5 text-[10px] font-medium text-destructive" title={p.deletion_reason ?? ""}>Supprimé</span>}
                 </td>
                 <td className="px-4 py-3">{p.sexe === "M" ? "Garçon" : "Fille"}</td>
                 <td className="px-4 py-3">{ageDisplay(p)}</td>
@@ -147,26 +131,29 @@ function PatientsList() {
                   <div className="flex items-center justify-end gap-1">
                     <button
                       type="button"
+                      disabled={ds}
                       onClick={() => navigate({ to: "/patients/$id/dossier", params: { id: p.id } })}
-                      title="Voir le dossier"
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+                      title={ds ? "Supprimé" : "Voir le dossier"}
+                      className={`${dCls} text-muted-foreground`}
                     >
                       <Eye className="h-4 w-4" />
                     </button>
                     <button
                       type="button"
+                      disabled={ds}
                       onClick={() => navigate({ to: "/patients/$id", params: { id: p.id } })}
-                      title="Modifier"
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+                      title={ds ? "Supprimé" : "Modifier"}
+                      className={`${dCls} text-muted-foreground`}
                     >
                       <Pencil className="h-4 w-4" />
                     </button>
                     {isAdmin && (
                       <button
                         type="button"
-                        onClick={() => setToDelete(p)}
-                        title="Supprimer"
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-md text-destructive hover:bg-destructive/10"
+                        disabled={ds}
+                        onClick={() => ask("patients", p.id, { label: `${p.prenom} ${p.nom} (N° ${p.numero_dossier})`, onDone: () => setReloadKey((k) => k + 1) })}
+                        title={ds ? "Déjà supprimé" : "Supprimer"}
+                        className={`${dCls} text-destructive hover:bg-destructive/10`}
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>
@@ -174,37 +161,13 @@ function PatientsList() {
                   </div>
                 </td>
               </tr>
-            ))}
+              );
+            })}
           </tbody>
         </table>
       </div>
 
-      <AlertDialog open={!!toDelete} onOpenChange={(o) => !o && setToDelete(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Supprimer ce dossier patient ?</AlertDialogTitle>
-            <AlertDialogDescription>
-              {toDelete && (
-                <>
-                  Vous êtes sur le point de supprimer définitivement le dossier de{" "}
-                  <strong>{toDelete.prenom} {toDelete.nom}</strong> (N° {toDelete.numero_dossier}).
-                  Cette action est irréversible et supprimera également les données médicales associées.
-                </>
-              )}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleting}>Annuler</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={(e) => { e.preventDefault(); handleDelete(); }}
-              disabled={deleting}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-            >
-              {deleting ? "Suppression…" : "Supprimer"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </div>
   );
 }
+

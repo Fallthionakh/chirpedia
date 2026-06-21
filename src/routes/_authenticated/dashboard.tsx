@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { toast } from "sonner";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
+import { useSoftDeleteCtx } from "@/components/DeleteReasonDialog";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({ meta: [{ title: "Tableau de bord — CHIRPED" }] }),
@@ -186,6 +187,7 @@ function DialogJour({ dateISO, rdvs, onClose, onChange }: { dateISO: string; rdv
 
 function RdvCard({ rdv, onChange }: { rdv: Rdv; onChange: () => void }) {
   const navigate = useNavigate();
+  const ask = useSoftDeleteCtx();
   const [menu, setMenu] = useState(false);
   const [reprog, setReprog] = useState(false);
   const [newDate, setNewDate] = useState(rdv.date_rdv);
@@ -195,11 +197,11 @@ function RdvCard({ rdv, onChange }: { rdv: Rdv; onChange: () => void }) {
     if (error) return toast.error(error.message);
     toast.success("Rendez-vous annulé"); onChange();
   };
-  const supprimer = async () => {
-    if (!confirm("Supprimer définitivement ?")) return;
-    const { error } = await supabase.from("rendez_vous").delete().eq("id", rdv.id);
-    if (error) return toast.error(error.message);
-    toast.success("Supprimé"); onChange();
+  const supprimer = () => {
+    ask("rendez_vous", rdv.id, {
+      label: `RDV ${rdv.patient?.prenom ?? ""} ${rdv.patient?.nom ?? ""} – ${formatDate(rdv.date_rdv)}`,
+      onDone: onChange,
+    });
   };
   const reprogrammer = async () => {
     const { error } = await supabase.from("rendez_vous").update({ date_rdv: newDate, statut: "reporte" }).eq("id", rdv.id);
