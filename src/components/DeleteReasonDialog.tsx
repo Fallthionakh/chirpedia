@@ -1,22 +1,20 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, createContext, useContext, useCallback, type ReactNode } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 
-type AnyTable = string;
+type AskOpts = { label?: string; onDone?: () => void };
+type Ctx = (table: string, id: string, opts?: AskOpts) => void;
+
+const DeleteCtx = createContext<Ctx | null>(null);
 
 export function DeleteReasonDialog({
-  open,
-  onClose,
-  table,
-  id,
-  label,
-  onDone,
+  open, onClose, table, id, label, onDone,
 }: {
   open: boolean;
   onClose: () => void;
-  table: AnyTable;
+  table: string;
   id: string | null;
   label?: string;
   onDone?: () => void;
@@ -91,11 +89,44 @@ export function DeleteReasonDialog({
   );
 }
 
+export function SoftDeleteProvider({ children }: { children: ReactNode }) {
+  const [state, setState] = useState<{ open: boolean; table: string; id: string | null; label?: string; onDone?: () => void }>({
+    open: false, table: "", id: null,
+  });
+  const ask = useCallback<Ctx>((table, id, opts) => {
+    setState({ open: true, table, id, label: opts?.label, onDone: opts?.onDone });
+  }, []);
+  const close = () => setState((s) => ({ ...s, open: false }));
+  return (
+    <DeleteCtx.Provider value={ask}>
+      {children}
+      <DeleteReasonDialog
+        open={state.open}
+        onClose={close}
+        table={state.table}
+        id={state.id}
+        label={state.label}
+        onDone={state.onDone}
+      />
+    </DeleteCtx.Provider>
+  );
+}
+
+export function useSoftDeleteCtx(): Ctx {
+  const ctx = useContext(DeleteCtx);
+  if (!ctx) throw new Error("useSoftDeleteCtx must be used within <SoftDeleteProvider>");
+  return ctx;
+}
+
+/**
+ * Local hook for pages that mount the dialog themselves (no provider).
+ * Returns { ask, dialog } — render {dialog} once in the component tree.
+ */
 export function useSoftDelete() {
   const [state, setState] = useState<{ open: boolean; table: string; id: string | null; label?: string; onDone?: () => void }>({
     open: false, table: "", id: null,
   });
-  const ask = (table: string, id: string, opts?: { label?: string; onDone?: () => void }) =>
+  const ask: Ctx = (table, id, opts) =>
     setState({ open: true, table, id, label: opts?.label, onDone: opts?.onDone });
   const close = () => setState((s) => ({ ...s, open: false }));
   const dialog = (
