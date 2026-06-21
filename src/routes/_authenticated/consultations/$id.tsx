@@ -259,21 +259,26 @@ function Page() {
                 <tr><th className="px-3 py-2">Date</th><th className="px-3 py-2">Type</th><th className="px-3 py-2">Détail</th><th className="px-3 py-2 text-right">Actions</th></tr>
               </thead>
               <tbody className="divide-y">
-                {specPresc.map((sp) => (
-                  <tr key={sp.id}>
+                {specPresc.map((sp) => {
+                  const ds = !!sp.deleted_at;
+                  const dCls = "inline-flex h-8 w-8 items-center justify-center rounded border hover:bg-accent disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent";
+                  return (
+                  <tr key={sp.id} className={ds ? "opacity-60" : ""}>
                     <td className="px-3 py-2 whitespace-nowrap">{formatDate(sp.prescription_date)}</td>
-                    <td className="px-3 py-2">{KIND_LABELS[sp.kind as SpecialtyKind]}</td>
+                    <td className="px-3 py-2">{KIND_LABELS[sp.kind as SpecialtyKind]}{ds && <span className="ml-2 inline-flex rounded-full bg-destructive/10 px-2 py-0.5 text-[10px] font-medium text-destructive" title={sp.deletion_reason ?? ""}>Supprimée</span>}</td>
                     <td className="px-3 py-2 text-muted-foreground">{[sp.type_prescription, sp.segment, sp.site].filter(Boolean).join(" · ") || "—"}</td>
                     <td className="px-3 py-2">
                       <div className="flex justify-end gap-1">
-                        <button onClick={() => viewSpecialtyPrescription(sp)} title="Visualiser" className="inline-flex h-8 w-8 items-center justify-center rounded border hover:bg-accent"><Eye className="h-4 w-4" /></button>
-                        <button onClick={() => printSpecialtyPrescription(sp)} title="Imprimer" className="inline-flex h-8 w-8 items-center justify-center rounded border hover:bg-accent"><Printer className="h-4 w-4" /></button>
-                        <button onClick={() => downloadSpecialtyPrescription(sp)} title="Télécharger" className="inline-flex h-8 w-8 items-center justify-center rounded border hover:bg-accent"><Download className="h-4 w-4" /></button>
-                        <button onClick={() => setSpecEdit({ kind: sp.kind as SpecialtyKind, id: sp.id })} disabled={isTermine} title="Modifier" className="inline-flex h-8 w-8 items-center justify-center rounded border hover:bg-accent disabled:opacity-40"><Pencil className="h-4 w-4" /></button>
+                        <button onClick={() => viewSpecialtyPrescription(sp)} disabled={ds} title={ds ? "Supprimée" : "Visualiser"} className={dCls}><Eye className="h-4 w-4" /></button>
+                        <button onClick={() => printSpecialtyPrescription(sp)} disabled={ds} title={ds ? "Supprimée" : "Imprimer"} className={dCls}><Printer className="h-4 w-4" /></button>
+                        <button onClick={() => downloadSpecialtyPrescription(sp)} disabled={ds} title={ds ? "Supprimée" : "Télécharger"} className={dCls}><Download className="h-4 w-4" /></button>
+                        <button onClick={() => setSpecEdit({ kind: sp.kind as SpecialtyKind, id: sp.id })} disabled={ds || isTermine} title={ds ? "Supprimée" : "Modifier"} className={dCls}><Pencil className="h-4 w-4" /></button>
+                        <button onClick={() => sp.id && ask("specialty_prescriptions", sp.id, { label: KIND_LABELS[sp.kind as SpecialtyKind], onDone: load })} disabled={ds || isTermine} title={ds ? "Déjà supprimée" : "Supprimer"} className={`${dCls} hover:bg-destructive/10 hover:text-destructive`}><Trash2 className="h-4 w-4" /></button>
                       </div>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
