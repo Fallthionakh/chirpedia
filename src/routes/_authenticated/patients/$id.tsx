@@ -1518,23 +1518,27 @@ function SpecialtyPrescriptionsTab({ patientId, patientLabel }: { patientId: str
               <tr><th className="px-3 py-2 text-left">Date</th><th className="px-3 py-2 text-left">Type</th><th className="px-3 py-2 text-left">Détail</th><th className="px-3 py-2 text-left">Médecin</th><th className="px-3 py-2 text-left">Réalisation</th><th className="px-3 py-2 text-right">Actions</th></tr>
             </thead>
             <tbody>
-              {filtered.map((r) => (
-                <tr key={r.id} className="border-t">
+              {filtered.map((r) => {
+                const ds = !!r.deleted_at;
+                const dCls = "rounded border bg-card px-2 py-1 text-xs hover:bg-accent disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-card";
+                return (
+                <tr key={r.id} className={`border-t ${ds ? "opacity-60" : ""}`}>
                   <td className="px-3 py-2">{formatDate(r.prescription_date)}</td>
-                  <td className="px-3 py-2"><Badge>{KIND_LABELS[r.kind]}</Badge></td>
+                  <td className="px-3 py-2"><Badge>{KIND_LABELS[r.kind]}</Badge>{ds && <span className="ml-2 inline-flex rounded-full bg-destructive/10 px-2 py-0.5 text-[10px] font-medium text-destructive" title={r.deletion_reason ?? ""}>Supprimée</span>}</td>
                   <td className="px-3 py-2">{[r.type_prescription, r.segment, r.site].filter(Boolean).join(" · ") || "—"}</td>
                   <td className="px-3 py-2">{r.prescribing_doctor || "—"}</td>
                   <td className="px-3 py-2">{r.realization_date ? formatDate(r.realization_date) : "—"}</td>
                   <td className="px-3 py-2">
                     <div className="flex justify-end gap-1">
-                      <button onClick={() => setDialog({ kind: r.kind, id: r.id })} className="rounded border bg-card px-2 py-1 text-xs hover:bg-accent" title="Modifier"><Pencil className="h-3 w-3" /></button>
-                      <button onClick={() => printSpecialtyPrescription(r)} className="rounded border bg-card px-2 py-1 text-xs hover:bg-accent" title="Imprimer"><Printer className="h-3 w-3" /></button>
-                      <button onClick={() => downloadSpecialtyPrescription(r)} className="rounded border bg-card px-2 py-1 text-xs hover:bg-accent" title="PDF"><Download className="h-3 w-3" /></button>
-                      <button onClick={() => r.id && remove(r.id)} className="rounded border border-destructive/30 px-2 py-1 text-xs text-destructive hover:bg-destructive/10" title="Supprimer"><Trash2 className="h-3 w-3" /></button>
+                      <button onClick={() => setDialog({ kind: r.kind, id: r.id })} disabled={ds} className={dCls} title={ds ? "Supprimée" : "Modifier"}><Pencil className="h-3 w-3" /></button>
+                      <button onClick={() => printSpecialtyPrescription(r)} disabled={ds} className={dCls} title={ds ? "Supprimée" : "Imprimer"}><Printer className="h-3 w-3" /></button>
+                      <button onClick={() => downloadSpecialtyPrescription(r)} disabled={ds} className={dCls} title={ds ? "Supprimée" : "PDF"}><Download className="h-3 w-3" /></button>
+                      <button onClick={() => r.id && remove(r.id, `${KIND_LABELS[r.kind]} du ${formatDate(r.prescription_date)}`)} disabled={ds} className={`${dCls} border-destructive/30 text-destructive hover:bg-destructive/10`} title={ds ? "Déjà supprimée" : "Supprimer"}><Trash2 className="h-3 w-3" /></button>
                     </div>
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>
