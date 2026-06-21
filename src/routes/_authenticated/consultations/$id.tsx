@@ -310,9 +310,11 @@ function Page() {
           consultationId={c.id}
         />
       )}
+      {deleteDialog}
     </div>
   );
 }
+
 
 function HeroStat({ icon, label, value, accent }: { icon: React.ReactNode; label: string; value: string; accent?: boolean }) {
   return (
