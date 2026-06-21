@@ -1013,16 +1013,14 @@ function InterventionsTab({ patientId, onChange, initialInterventionId }: { pati
 }
 
 function InterventionFileChip({ file, onDeleted }: { file: InterventionFile; onDeleted: () => void }) {
+  const ask = useSoftDeleteCtx();
   const open = async () => {
     const { data } = await supabase.storage.from("examens").createSignedUrl(file.file_path, 300);
     if (data?.signedUrl) window.open(data.signedUrl, "_blank");
   };
-  const remove = async (e: React.MouseEvent) => {
+  const remove = (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (!confirm("Supprimer ce fichier ?")) return;
-    await supabase.storage.from("examens").remove([file.file_path]);
-    await supabase.from("intervention_files").delete().eq("id", file.id);
-    toast.success("Fichier supprimé"); onDeleted();
+    ask("intervention_files", file.id, { label: file.file_name, onDone: onDeleted });
   };
   return (
     <button type="button" onClick={open} className="group inline-flex items-center gap-1 rounded-md border bg-background px-2 py-1 text-xs hover:bg-accent">
