@@ -8,7 +8,7 @@ import { PrescriptionDialog } from "@/components/PrescriptionDialog";
 import { SpecialtyPrescriptionDialog } from "@/components/SpecialtyPrescriptionDialog";
 import { downloadPrescriptionRecord, printPrescriptionRecord, viewPrescriptionRecord } from "@/lib/prescriptions-pdf";
 import { downloadSpecialtyPrescription, printSpecialtyPrescription, viewSpecialtyPrescription, KIND_LABELS, type SpecialtyKind, type SpecialtyPrescription } from "@/lib/specialty-prescription-pdf";
-import { useSoftDelete } from "@/components/DeleteReasonDialog";
+import { useSoftDeleteCtx } from "@/components/DeleteReasonDialog";
 
 export const Route = createFileRoute("/_authenticated/consultations/$id")({
   head: () => ({ meta: [{ title: "Consultation — CHIRPED" }] }),
