@@ -37,6 +37,7 @@ const empty = {
 };
 
 export function OperativeReportDialog({ open, onClose, interventionId, patientId, defaults }: Props) {
+  const ask = useSoftDeleteCtx();
   const [existingId, setExistingId] = useState<string | null>(null);
   const [f, setF] = useState({ ...empty });
   const [loading, setLoading] = useState(false);
