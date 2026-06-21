@@ -71,12 +71,8 @@ function HospiDetail() {
   const badge = statusBadge(h);
   const last = items[items.length - 1];
 
-  const removeSurv = async (sid: string) => {
-    if (!confirm("Supprimer cet enregistrement ?")) return;
-    const { error } = await supabase.from("hospital_surveillance" as never).delete().eq("id", sid);
-    if (error) return toast.error(error.message);
-    toast.success("Supprimé");
-    load();
+  const removeSurv = (sid: string, dateLabel: string) => {
+    ask("hospital_surveillance", sid, { label: `Surveillance du ${dateLabel}`, onDone: load });
   };
 
   return (
