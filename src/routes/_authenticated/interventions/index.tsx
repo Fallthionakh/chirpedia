@@ -248,14 +248,13 @@ function ProgrammeSection({ reload, onReload, onEdit }: { reload: number; onRelo
                 <td className="px-4 py-3">{r.type_intervention}</td>
                 <td className="px-4 py-3 text-muted-foreground">{r.chirurgien ?? "—"}</td>
                 <td className="px-4 py-3 text-muted-foreground">{r.salle ?? "—"}</td>
-                <td className="px-4 py-3"><StatutBadge s={r.statut} /></td>
+                <td className="px-4 py-3"><StatutBadge s={computeStatut(r)} /></td>
                 <td className="px-4 py-3">
                   <div className="flex justify-end gap-1">
                     <button onClick={() => setVoir(r)} title="Voir" className="rounded p-1 hover:bg-accent"><Eye className="h-4 w-4" /></button>
-                    <button onClick={() => onEdit(r)} title="Modifier" className="rounded p-1 hover:bg-accent"><Pencil className="h-4 w-4" /></button>
-                    {r.statut !== "realise" && <button onClick={() => marquerRealise(r)} title="Marquer réalisé" className="rounded p-1 hover:bg-accent"><Check className="h-4 w-4" /></button>}
-                    {r.statut !== "annule" && <button onClick={() => annuler(r)} title="Annuler" className="rounded p-1 hover:bg-accent text-amber-600">A</button>}
-                    <button onClick={() => supprimer(r)} title="Supprimer" className="rounded p-1 hover:bg-destructive/10 text-destructive"><X className="h-4 w-4" /></button>
+                    {r.statut !== "realise" && r.statut !== "annule" && <button onClick={() => onEdit(r)} title="Modifier" className="rounded p-1 hover:bg-accent"><Pencil className="h-4 w-4" /></button>}
+                    {r.statut !== "realise" && r.statut !== "annule" && <button onClick={() => marquerRealise(r)} title="Marquer effectué" className="rounded p-1 hover:bg-accent text-success"><Check className="h-4 w-4" /></button>}
+                    {r.statut !== "annule" && r.statut !== "realise" && <button onClick={() => annuler(r)} title="Annuler" className="rounded p-1 hover:bg-accent text-amber-600"><X className="h-4 w-4" /></button>}
                   </div>
                 </td>
               </tr>
