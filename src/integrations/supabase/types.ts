@@ -154,6 +154,9 @@ export type Database = {
           date_consultation: string
           date_premier_soin: string | null
           date_survenue: string | null
+          deleted_at: string | null
+          deleted_by: string | null
+          deletion_reason: string | null
           diagnostic_principal: string | null
           diagnostic_principal_pathologie_id: string | null
           examen_clinique: string | null
@@ -172,6 +175,9 @@ export type Database = {
           date_consultation?: string
           date_premier_soin?: string | null
           date_survenue?: string | null
+          deleted_at?: string | null
+          deleted_by?: string | null
+          deletion_reason?: string | null
           diagnostic_principal?: string | null
           diagnostic_principal_pathologie_id?: string | null
           examen_clinique?: string | null
@@ -190,6 +196,9 @@ export type Database = {
           date_consultation?: string
           date_premier_soin?: string | null
           date_survenue?: string | null
+          deleted_at?: string | null
+          deleted_by?: string | null
+          deletion_reason?: string | null
           diagnostic_principal?: string | null
           diagnostic_principal_pathologie_id?: string | null
           examen_clinique?: string | null
@@ -227,6 +236,9 @@ export type Database = {
       }
       exam_files: {
         Row: {
+          deleted_at: string | null
+          deleted_by: string | null
+          deletion_reason: string | null
           exam_id: string
           file_name: string
           file_path: string
@@ -237,6 +249,9 @@ export type Database = {
           uploaded_by: string | null
         }
         Insert: {
+          deleted_at?: string | null
+          deleted_by?: string | null
+          deletion_reason?: string | null
           exam_id: string
           file_name: string
           file_path: string
@@ -247,6 +262,9 @@ export type Database = {
           uploaded_by?: string | null
         }
         Update: {
+          deleted_at?: string | null
+          deleted_by?: string | null
+          deletion_reason?: string | null
           exam_id?: string
           file_name?: string
           file_path?: string
@@ -278,6 +296,9 @@ export type Database = {
           created_at: string
           created_by: string | null
           date_examen: string
+          deleted_at: string | null
+          deleted_by: string | null
+          deletion_reason: string | null
           description: string | null
           fichier_mime: string | null
           fichier_nom: string | null
@@ -292,6 +313,9 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           date_examen?: string
+          deleted_at?: string | null
+          deleted_by?: string | null
+          deletion_reason?: string | null
           description?: string | null
           fichier_mime?: string | null
           fichier_nom?: string | null
@@ -306,6 +330,9 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           date_examen?: string
+          deleted_at?: string | null
+          deleted_by?: string | null
+          deletion_reason?: string | null
           description?: string | null
           fichier_mime?: string | null
           fichier_nom?: string | null
@@ -351,6 +378,9 @@ export type Database = {
         Row: {
           created_at: string
           created_by: string | null
+          deleted_at: string | null
+          deleted_by: string | null
+          deletion_reason: string | null
           diastolic_bp: number | null
           hospitalisation_id: string
           id: string
@@ -365,6 +395,9 @@ export type Database = {
         Insert: {
           created_at?: string
           created_by?: string | null
+          deleted_at?: string | null
+          deleted_by?: string | null
+          deletion_reason?: string | null
           diastolic_bp?: number | null
           hospitalisation_id: string
           id?: string
@@ -379,6 +412,9 @@ export type Database = {
         Update: {
           created_at?: string
           created_by?: string | null
+          deleted_at?: string | null
+          deleted_by?: string | null
+          deletion_reason?: string | null
           diastolic_bp?: number | null
           hospitalisation_id?: string
           id?: string
@@ -407,6 +443,9 @@ export type Database = {
           created_by: string | null
           date_entree: string
           date_sortie: string | null
+          deleted_at: string | null
+          deleted_by: string | null
+          deletion_reason: string | null
           devenir: Database["public"]["Enums"]["devenir_patient"] | null
           devenir_commentaire: string | null
           diagnostic_entree: string | null
@@ -431,6 +470,9 @@ export type Database = {
           created_by?: string | null
           date_entree: string
           date_sortie?: string | null
+          deleted_at?: string | null
+          deleted_by?: string | null
+          deletion_reason?: string | null
           devenir?: Database["public"]["Enums"]["devenir_patient"] | null
           devenir_commentaire?: string | null
           diagnostic_entree?: string | null
@@ -455,6 +497,9 @@ export type Database = {
           created_by?: string | null
           date_entree?: string
           date_sortie?: string | null
+          deleted_at?: string | null
+          deleted_by?: string | null
+          deletion_reason?: string | null
           devenir?: Database["public"]["Enums"]["devenir_patient"] | null
           devenir_commentaire?: string | null
           diagnostic_entree?: string | null
@@ -485,6 +530,9 @@ export type Database = {
       }
       intervention_files: {
         Row: {
+          deleted_at: string | null
+          deleted_by: string | null
+          deletion_reason: string | null
           file_name: string
           file_path: string
           file_type: string | null
@@ -495,6 +543,9 @@ export type Database = {
           uploaded_by: string | null
         }
         Insert: {
+          deleted_at?: string | null
+          deleted_by?: string | null
+          deletion_reason?: string | null
           file_name: string
           file_path: string
           file_type?: string | null
@@ -505,6 +556,9 @@ export type Database = {
           uploaded_by?: string | null
         }
         Update: {
+          deleted_at?: string | null
+          deleted_by?: string | null
+          deletion_reason?: string | null
           file_name?: string
           file_path?: string
           file_type?: string | null
@@ -617,6 +671,9 @@ export type Database = {
           conclusion: string | null
           created_at: string
           created_by: string | null
+          deleted_at: string | null
+          deleted_by: string | null
+          deletion_reason: string | null
           drains: string | null
           id: string
           incidents: string | null
@@ -641,6 +698,9 @@ export type Database = {
           conclusion?: string | null
           created_at?: string
           created_by?: string | null
+          deleted_at?: string | null
+          deleted_by?: string | null
+          deletion_reason?: string | null
           drains?: string | null
           id?: string
           incidents?: string | null
@@ -665,6 +725,9 @@ export type Database = {
           conclusion?: string | null
           created_at?: string
           created_by?: string | null
+          deleted_at?: string | null
+          deleted_by?: string | null
+          deletion_reason?: string | null
           drains?: string | null
           id?: string
           incidents?: string | null
@@ -747,6 +810,9 @@ export type Database = {
           created_by: string | null
           date_enregistrement: string
           date_naissance: string | null
+          deleted_at: string | null
+          deleted_by: string | null
+          deletion_reason: string | null
           devenir: Database["public"]["Enums"]["devenir_patient"] | null
           devenir_commentaire: string | null
           devenir_date: string | null
@@ -779,6 +845,9 @@ export type Database = {
           created_by?: string | null
           date_enregistrement?: string
           date_naissance?: string | null
+          deleted_at?: string | null
+          deleted_by?: string | null
+          deletion_reason?: string | null
           devenir?: Database["public"]["Enums"]["devenir_patient"] | null
           devenir_commentaire?: string | null
           devenir_date?: string | null
@@ -811,6 +880,9 @@ export type Database = {
           created_by?: string | null
           date_enregistrement?: string
           date_naissance?: string | null
+          deleted_at?: string | null
+          deleted_by?: string | null
+          deletion_reason?: string | null
           devenir?: Database["public"]["Enums"]["devenir_patient"] | null
           devenir_commentaire?: string | null
           devenir_date?: string | null
@@ -838,6 +910,9 @@ export type Database = {
           date_prescription: string
           date_vpa: string | null
           decision_vpa: string | null
+          deleted_at: string | null
+          deleted_by: string | null
+          deletion_reason: string | null
           diagnostic_principal: string | null
           examens: string[]
           hospitalisation_id: string | null
@@ -855,6 +930,9 @@ export type Database = {
           date_prescription?: string
           date_vpa?: string | null
           decision_vpa?: string | null
+          deleted_at?: string | null
+          deleted_by?: string | null
+          deletion_reason?: string | null
           diagnostic_principal?: string | null
           examens?: string[]
           hospitalisation_id?: string | null
@@ -872,6 +950,9 @@ export type Database = {
           date_prescription?: string
           date_vpa?: string | null
           decision_vpa?: string | null
+          deleted_at?: string | null
+          deleted_by?: string | null
+          deletion_reason?: string | null
           diagnostic_principal?: string | null
           examens?: string[]
           hospitalisation_id?: string | null
@@ -1014,6 +1095,9 @@ export type Database = {
           created_at: string
           created_by: string | null
           date_rdv: string
+          deleted_at: string | null
+          deleted_by: string | null
+          deletion_reason: string | null
           heure_rdv: string | null
           id: string
           motif: string | null
@@ -1027,6 +1111,9 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           date_rdv: string
+          deleted_at?: string | null
+          deleted_by?: string | null
+          deletion_reason?: string | null
           heure_rdv?: string | null
           id?: string
           motif?: string | null
@@ -1040,6 +1127,9 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           date_rdv?: string
+          deleted_at?: string | null
+          deleted_by?: string | null
+          deletion_reason?: string | null
           heure_rdv?: string | null
           id?: string
           motif?: string | null
@@ -1063,6 +1153,9 @@ export type Database = {
           consultation_id: string | null
           created_at: string
           created_by: string | null
+          deleted_at: string | null
+          deleted_by: string | null
+          deletion_reason: string | null
           details: Json
           diagnostic: string | null
           frequency: string | null
@@ -1087,6 +1180,9 @@ export type Database = {
           consultation_id?: string | null
           created_at?: string
           created_by?: string | null
+          deleted_at?: string | null
+          deleted_by?: string | null
+          deletion_reason?: string | null
           details?: Json
           diagnostic?: string | null
           frequency?: string | null
@@ -1111,6 +1207,9 @@ export type Database = {
           consultation_id?: string | null
           created_at?: string
           created_by?: string | null
+          deleted_at?: string | null
+          deleted_by?: string | null
+          deletion_reason?: string | null
           details?: Json
           diagnostic?: string | null
           frequency?: string | null
