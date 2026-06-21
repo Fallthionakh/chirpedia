@@ -92,7 +92,10 @@ function Page() {
         <Link to="/interventions" className="inline-flex h-9 w-9 items-center justify-center rounded-md border bg-card hover:bg-accent"><ArrowLeft className="h-4 w-4" /></Link>
         <h1 className="text-2xl font-semibold tracking-tight">Nouvelle intervention</h1>
       </div>
-      <div className="rounded-lg border bg-card p-5 shadow-sm"><PatientPicker value={patient} onChange={setPatient} /></div>
+      <div className="rounded-lg border bg-card p-5 shadow-sm">
+        <p className="mb-2 text-xs text-muted-foreground">Seuls les patients du programme opératoire sont proposés.</p>
+        <PatientPicker value={patient} onChange={setPatient} includeIds={programmeIds ?? []} />
+      </div>
       <div className="rounded-lg border bg-card p-5 shadow-sm">
         {patient && <p className="mb-3 text-xs text-muted-foreground">Pré-remplissage depuis la dernière consultation (modifiable).</p>}
         <div className="grid gap-4 md:grid-cols-2">
