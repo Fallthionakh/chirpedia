@@ -310,7 +310,6 @@ function Page() {
           consultationId={c.id}
         />
       )}
-      {deleteDialog}
     </div>
   );
 }
