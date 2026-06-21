@@ -20,8 +20,20 @@ function Page() {
   const search = Route.useSearch();
   const navigate = useNavigate();
   const [patient, setPatient] = useState<PickedPatient | null>(null);
+  const [programmeIds, setProgrammeIds] = useState<string[] | null>(null);
   const [f, setF] = useState({ date_operatoire: new Date().toISOString().slice(0, 10), diagnostic_preop: "", diagnostic_postop: "", type_intervention: "", chirurgien: "", aide_operatoire: "", anesthesiste: "", type_anesthesie: "", compte_rendu: "", evolution: "" as "" | "favorable" | "defavorable", complications: "", observation_postop: "" });
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    (async () => {
+      const { data } = await supabase
+        .from("programmation_interventions")
+        .select("patient_id")
+        .in("statut", ["programme", "reporte"]);
+      const ids = Array.from(new Set((data ?? []).map((r) => r.patient_id)));
+      setProgrammeIds(ids);
+    })();
+  }, []);
 
   useEffect(() => {
     if (!search.patient_id) return;
@@ -34,12 +46,23 @@ function Page() {
   useEffect(() => {
     if (!patient) return;
     (async () => {
+      // Pré-remplissage depuis la programmation opératoire la plus récente
+      const { data: prog } = await supabase
+        .from("programmation_interventions")
+        .select("type_intervention,chirurgien,date_prevue")
+        .eq("patient_id", patient.id)
+        .in("statut", ["programme", "reporte"])
+        .order("date_prevue", { ascending: false })
+        .limit(1)
+        .maybeSingle();
       const { data } = await supabase.from("consultations").select("diagnostic_principal,examen_clinique").eq("patient_id", patient.id).order("date_consultation", { ascending: false }).limit(1).maybeSingle();
-      if (!data) return;
       setF((prev) => ({
         ...prev,
-        diagnostic_preop: prev.diagnostic_preop || data.diagnostic_principal || "",
-        compte_rendu: prev.compte_rendu || (data.examen_clinique ? `Examen clinique préopératoire :\n${data.examen_clinique}` : ""),
+        type_intervention: prev.type_intervention || prog?.type_intervention || "",
+        chirurgien: prev.chirurgien || prog?.chirurgien || "",
+        date_operatoire: prog?.date_prevue || prev.date_operatoire,
+        diagnostic_preop: prev.diagnostic_preop || data?.diagnostic_principal || "",
+        compte_rendu: prev.compte_rendu || (data?.examen_clinique ? `Examen clinique préopératoire :\n${data.examen_clinique}` : ""),
       }));
     })();
   }, [patient]);
