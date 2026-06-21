@@ -158,3 +158,11 @@ export async function printPrescriptionRecord(id: string) {
   const url = doc.output("bloburl");
   window.open(url, "_blank");
 }
+
+export async function viewPrescriptionRecord(id: string) {
+  const input = await loadPrescriptionInput(id);
+  if (!input) return;
+  const doc = await generatePrescriptionPdf(input);
+  const url = doc.output("bloburl");
+  window.open(url, "_blank");
+}

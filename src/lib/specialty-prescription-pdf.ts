@@ -141,3 +141,15 @@ export async function printSpecialtyPrescription(p: SpecialtyPrescription) {
   const url = doc.output("bloburl");
   window.open(url, "_blank");
 }
+
+export const KIND_LABELS: Record<SpecialtyKind, string> = {
+  platre: "Plâtre",
+  kine: "Kinésithérapie",
+  dilatation: "Dilatation",
+};
+
+export async function viewSpecialtyPrescription(p: SpecialtyPrescription) {
+  const doc = await generateSpecialtyPrescriptionPdf(p);
+  const url = doc.output("bloburl");
+  window.open(url, "_blank");
+}
