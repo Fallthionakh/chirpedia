@@ -74,14 +74,14 @@ function Page() {
       setDiag((d ?? []).map((x: { type: string; pathologie: { nom: string } | null }) => ({ type: x.type, nom: x.pathologie?.nom ?? "" })));
       const { data: p } = await supabase
         .from("prescriptions")
-        .select("id,date_prescription,type,examens,notes,numero_vpa,date_vpa,decision_vpa")
+        .select("id,date_prescription,type,examens,notes,numero_vpa,date_vpa,decision_vpa,deleted_at,deletion_reason")
         .eq("consultation_id", id)
         .order("date_prescription", { ascending: false });
       setPresc((p ?? []) as Prescription[]);
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { data: sp } = await (supabase.from("specialty_prescriptions") as any)
         .select("*").eq("consultation_id", id).order("prescription_date", { ascending: false });
-      setSpecPresc((sp ?? []) as SpecialtyPrescription[]);
+      setSpecPresc((sp ?? []) as SpPresc[]);
     }
     setLoading(false);
   }, [id]);
