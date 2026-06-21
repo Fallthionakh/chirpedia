@@ -81,6 +81,10 @@ export function OperativeReportDialog({ open, onClose, interventionId, patientId
           anesthetist: defaults?.anesthetist ?? "",
           preoperative_diagnosis: defaults?.preoperative_diagnosis ?? "",
           postoperative_diagnosis: defaults?.postoperative_diagnosis ?? "",
+          indication: defaults?.indication ?? "",
+          operative_description: defaults?.operative_description ?? "",
+          complications: defaults?.complications ?? "",
+          postoperative_instructions: defaults?.postoperative_instructions ?? "",
         });
       }
       setLoading(false);
