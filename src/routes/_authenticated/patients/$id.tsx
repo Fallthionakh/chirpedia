@@ -568,12 +568,9 @@ function ConsultationEditDialog({ consult, onClose }: { consult: Consult; onClos
     onClose(true);
   };
 
-  const remove = async () => {
-    if (!confirm("Supprimer cette consultation ?")) return;
-    const { error } = await supabase.from("consultations").delete().eq("id", consult.id);
-    if (error) return toast.error(error.message);
-    toast.success("Consultation supprimée");
-    onClose(true);
+  const remove = () => {
+    const evt = new CustomEvent("soft-delete-request", { detail: { table: "consultations", id: consult.id, label: `Consultation du ${formatDate(consult.date_consultation)}`, onDone: () => onClose(true) } });
+    window.dispatchEvent(evt);
   };
 
   const principalLabels = principal.map((p) => p.nom).join(", ") || f.diagnostic_principal;
