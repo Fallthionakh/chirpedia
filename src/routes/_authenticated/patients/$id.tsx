@@ -802,6 +802,7 @@ function HospiForm({ patientId, onClose }: { patientId: string; onClose: () => v
 }
 
 function HospiEditDialog({ hospi, onClose }: { hospi: Hospi; onClose: (changed: boolean) => void }) {
+  const ask = useSoftDeleteCtx();
   const [f, setF] = useState({
     date_entree: hospi.date_entree,
     date_sortie: hospi.date_sortie ?? "",
@@ -837,12 +838,11 @@ function HospiEditDialog({ hospi, onClose }: { hospi: Hospi; onClose: (changed: 
     onClose(true);
   };
 
-  const remove = async () => {
-    if (!confirm("Supprimer cette hospitalisation ?")) return;
-    const { error } = await supabase.from("hospitalisations").delete().eq("id", hospi.id);
-    if (error) return toast.error(error.message);
-    toast.success("Supprimée");
-    onClose(true);
+  const remove = () => {
+    ask("hospitalisations", hospi.id, {
+      label: `Hospitalisation du ${formatDate(hospi.date_entree)}`,
+      onDone: () => onClose(true),
+    });
   };
 
   const devLabel = DEVENIRS.find((d) => d.value === f.devenir)?.label ?? "—";
