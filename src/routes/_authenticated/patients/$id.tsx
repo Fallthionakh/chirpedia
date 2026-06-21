@@ -66,6 +66,7 @@ function PatientDetail() {
   const { id } = Route.useParams();
   const search = Route.useSearch();
   const navigate = useNavigate();
+  const { ask, dialog: deleteDialog } = useSoftDelete();
   const [patient, setPatient] = useState<Patient | null>(null);
   const tab: Tab = search.tab;
   const setTab = (t: Tab) => navigate({ to: "/patients/$id", params: { id }, search: (s: typeof search) => ({ ...s, tab: t, intervention_id: t === "interventions" ? s.intervention_id : undefined }) });
@@ -75,22 +76,22 @@ function PatientDetail() {
     const { data } = await supabase.from("patients").select("*").eq("id", id).single();
     setPatient(data as Patient | null);
     const [c, h, i, e] = await Promise.all([
-      supabase.from("consultations").select("id", { count: "exact", head: true }).eq("patient_id", id),
-      supabase.from("hospitalisations").select("id", { count: "exact", head: true }).eq("patient_id", id),
+      supabase.from("consultations").select("id", { count: "exact", head: true }).eq("patient_id", id).is("deleted_at", null),
+      supabase.from("hospitalisations").select("id", { count: "exact", head: true }).eq("patient_id", id).is("deleted_at", null),
       supabase.from("interventions").select("id", { count: "exact", head: true }).eq("patient_id", id),
-      supabase.from("examens").select("id", { count: "exact", head: true }).eq("patient_id", id),
+      supabase.from("examens").select("id", { count: "exact", head: true }).eq("patient_id", id).is("deleted_at", null),
     ]);
     setCounts({ c: c.count ?? 0, h: h.count ?? 0, i: i.count ?? 0, e: e.count ?? 0 });
   }, [id]);
 
   useEffect(() => { reload(); }, [reload]);
 
-  const onDelete = async () => {
-    if (!confirm("Supprimer définitivement ce patient et tout son dossier ?")) return;
-    const { error } = await supabase.from("patients").delete().eq("id", id);
-    if (error) return toast.error(error.message);
-    toast.success("Patient supprimé");
-    navigate({ to: "/patients" });
+  const onDelete = () => {
+    if (!patient) return;
+    ask("patients", id, {
+      label: `${patient.prenom} ${patient.nom} (N° ${patient.numero_dossier})`,
+      onDone: () => navigate({ to: "/patients" }),
+    });
   };
 
   if (!patient) return <div className="p-8 text-center text-muted-foreground">Chargement…</div>;
