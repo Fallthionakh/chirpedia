@@ -212,12 +212,16 @@ function Page() {
                 <tr><th className="px-3 py-2">Date</th><th className="px-3 py-2">Type</th><th className="px-3 py-2">Contenu</th><th className="px-3 py-2 text-right">Actions</th></tr>
               </thead>
               <tbody className="divide-y">
-                {presc.map((p) => (
-                  <tr key={p.id}>
+                {presc.map((p) => {
+                  const ds = !!p.deleted_at;
+                  const dCls = "inline-flex h-8 w-8 items-center justify-center rounded border hover:bg-accent disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent";
+                  return (
+                  <tr key={p.id} className={ds ? "opacity-60" : ""}>
                     <td className="px-3 py-2 whitespace-nowrap">{formatDate(p.date_prescription)}</td>
                     <td className="px-3 py-2">
                       {p.type === "vpa" ? <span className="inline-flex rounded-full bg-blue-500/10 px-2 py-0.5 text-xs font-medium text-blue-700 dark:text-blue-400">VPA</span>
                         : <span className="capitalize">{p.type}</span>}
+                      {ds && <span className="ml-2 inline-flex rounded-full bg-destructive/10 px-2 py-0.5 text-[10px] font-medium text-destructive" title={p.deletion_reason ?? ""}>Supprimée</span>}
                     </td>
                     <td className="px-3 py-2 text-muted-foreground">
                       {p.type === "vpa"
@@ -226,14 +230,15 @@ function Page() {
                     </td>
                     <td className="px-3 py-2">
                       <div className="flex justify-end gap-1">
-                        <button onClick={() => viewPrescriptionRecord(p.id)} title="Visualiser" className="inline-flex h-8 w-8 items-center justify-center rounded border hover:bg-accent"><Eye className="h-4 w-4" /></button>
-                        <button onClick={() => printPrescriptionRecord(p.id)} title="Imprimer" className="inline-flex h-8 w-8 items-center justify-center rounded border hover:bg-accent"><Printer className="h-4 w-4" /></button>
-                        <button onClick={() => downloadPrescriptionRecord(p.id)} title="Télécharger" className="inline-flex h-8 w-8 items-center justify-center rounded border hover:bg-accent"><Download className="h-4 w-4" /></button>
-                        <button onClick={() => supprimerPrescription(p.id)} disabled={isTermine} title={isTermine ? "Verrouillée" : "Supprimer"} className="inline-flex h-8 w-8 items-center justify-center rounded border hover:bg-destructive/10 hover:text-destructive disabled:opacity-40"><Trash2 className="h-4 w-4" /></button>
+                        <button onClick={() => viewPrescriptionRecord(p.id)} disabled={ds} title={ds ? "Supprimée" : "Visualiser"} className={dCls}><Eye className="h-4 w-4" /></button>
+                        <button onClick={() => printPrescriptionRecord(p.id)} disabled={ds} title={ds ? "Supprimée" : "Imprimer"} className={dCls}><Printer className="h-4 w-4" /></button>
+                        <button onClick={() => downloadPrescriptionRecord(p.id)} disabled={ds} title={ds ? "Supprimée" : "Télécharger"} className={dCls}><Download className="h-4 w-4" /></button>
+                        <button onClick={() => supprimerPrescription(p.id)} disabled={ds || isTermine} title={ds ? "Déjà supprimée" : (isTermine ? "Verrouillée" : "Supprimer")} className={`${dCls} hover:bg-destructive/10 hover:text-destructive`}><Trash2 className="h-4 w-4" /></button>
                       </div>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
