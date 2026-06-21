@@ -464,12 +464,18 @@ function ConsultationsTab({ patientId }: { patientId: string; onChange: () => vo
                 const dc = diffJours(c.date_survenue, c.date_consultation);
                 const dp = diffJours(c.date_consultation, c.date_premier_soin);
                 const termine = c.statut === "termine";
+                const ds = !!c.deleted_at;
                 return (
-                  <tr key={c.id} className="hover:bg-accent/40">
+                  <tr key={c.id} className={`hover:bg-accent/40 ${ds ? "opacity-60" : ""}`}>
                     <td className="px-4 py-2.5 whitespace-nowrap">
-                      <Link to="/consultations/$id" params={{ id: c.id }} className="font-medium text-primary hover:underline">{formatDate(c.date_consultation)}</Link>
+                      {ds
+                        ? <span className="font-medium text-muted-foreground">{formatDate(c.date_consultation)}</span>
+                        : <Link to="/consultations/$id" params={{ id: c.id }} className="font-medium text-primary hover:underline">{formatDate(c.date_consultation)}</Link>}
                     </td>
-                    <td className="px-4 py-2.5 text-muted-foreground">{c.diagnostic_principal ?? c.motif ?? "—"}</td>
+                    <td className="px-4 py-2.5 text-muted-foreground">
+                      {c.diagnostic_principal ?? c.motif ?? "—"}
+                      {ds && <span className="ml-2 inline-flex rounded-full bg-destructive/10 px-2 py-0.5 text-[10px] font-medium text-destructive" title={c.deletion_reason ?? ""}>Supprimée</span>}
+                    </td>
                     <td className="px-4 py-2.5 whitespace-nowrap text-muted-foreground">{joursLabel(dc)}</td>
                     <td className="px-4 py-2.5 whitespace-nowrap text-muted-foreground">{joursLabel(dp)}</td>
                     <td className="px-4 py-2.5">
