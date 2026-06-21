@@ -21,17 +21,16 @@ function PatientsList() {
   const [debut, setDebut] = useState("");
   const [fin, setFin] = useState("");
   const [loading, setLoading] = useState(true);
-  const [toDelete, setToDelete] = useState<Patient | null>(null);
-  const [deleting, setDeleting] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const navigate = useNavigate();
   const { user } = useAuth();
   const { isAdmin } = useRoles(user?.id);
+  const { ask, dialog: deleteDialog } = useSoftDelete();
 
   useEffect(() => {
     setLoading(true);
     const t = setTimeout(async () => {
-      let req = supabase.from("patients").select("id,numero_dossier,prenom,nom,sexe,date_naissance,tranche_age,date_enregistrement").order("date_enregistrement", { ascending: false }).limit(500);
+      let req = supabase.from("patients").select("id,numero_dossier,prenom,nom,sexe,date_naissance,tranche_age,date_enregistrement,deleted_at,deletion_reason").order("date_enregistrement", { ascending: false }).limit(500);
       if (q.trim()) {
         const term = `%${q.trim()}%`;
         req = req.or(`prenom.ilike.${term},nom.ilike.${term},numero_dossier.ilike.${term},ancien_numero_dossier.ilike.${term},telephone_parent.ilike.${term},telephone_urgence.ilike.${term}`);
@@ -41,25 +40,12 @@ function PatientsList() {
       if (debut) req = req.gte("date_enregistrement", debut);
       if (fin) req = req.lte("date_enregistrement", fin);
       const { data } = await req;
-      setPatients(data ?? []);
+      setPatients((data ?? []) as Patient[]);
       setLoading(false);
     }, 200);
     return () => clearTimeout(t);
   }, [q, sexe, tranche, debut, fin, reloadKey]);
 
-  async function handleDelete() {
-    if (!toDelete) return;
-    setDeleting(true);
-    const { error } = await supabase.from("patients").delete().eq("id", toDelete.id);
-    setDeleting(false);
-    if (error) {
-      toast.error("Suppression impossible", { description: error.message });
-      return;
-    }
-    toast.success(`Dossier de ${toDelete.prenom} ${toDelete.nom} supprimé.`);
-    setToDelete(null);
-    setReloadKey((k) => k + 1);
-  }
 
   const resetFiltres = () => { setSexe("tous"); setTranche("toutes"); setDebut(""); setFin(""); };
   const hasFiltres = sexe !== "tous" || tranche !== "toutes" || !!debut || !!fin;
