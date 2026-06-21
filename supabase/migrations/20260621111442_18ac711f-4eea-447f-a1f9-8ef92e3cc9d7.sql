@@ -1,0 +1,2 @@
+ALTER TABLE public.prescriptions DROP CONSTRAINT IF EXISTS prescriptions_type_check;
+ALTER TABLE public.prescriptions ADD CONSTRAINT prescriptions_type_check CHECK (type IN ('laboratoire','imagerie','vpa'));
