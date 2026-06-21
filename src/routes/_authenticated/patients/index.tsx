@@ -25,7 +25,7 @@ function PatientsList() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { isAdmin } = useRoles(user?.id);
-  const { ask, dialog: deleteDialog } = useSoftDelete();
+  const ask = useSoftDeleteCtx();
 
   useEffect(() => {
     setLoading(true);
