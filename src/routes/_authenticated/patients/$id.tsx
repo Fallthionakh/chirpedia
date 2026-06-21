@@ -10,6 +10,8 @@ import { OperativeReportDialog } from "@/components/OperativeReportDialog";
 import { downloadOperativeReport, printOperativeReport, type OperativeReport } from "@/lib/operative-report-pdf";
 import { SpecialtyPrescriptionDialog } from "@/components/SpecialtyPrescriptionDialog";
 import { downloadSpecialtyPrescription, printSpecialtyPrescription, type SpecialtyKind, type SpecialtyPrescription, KIND_TITLES } from "@/lib/specialty-prescription-pdf";
+import { downloadPrescriptionRecord, printPrescriptionRecord, viewPrescriptionRecord } from "@/lib/prescriptions-pdf";
+import { useSoftDelete } from "@/components/DeleteReasonDialog";
 import { zodValidator, fallback } from "@tanstack/zod-adapter";
 import { z } from "zod";
 
