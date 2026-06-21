@@ -1462,7 +1462,9 @@ function Textarea({ label, value, onChange, className }: { label: string; value:
 const KIND_LABELS: Record<SpecialtyKind, string> = { platre: "Plâtre", kine: "Kinésithérapie", dilatation: "Dilatation" };
 
 function SpecialtyPrescriptionsTab({ patientId, patientLabel }: { patientId: string; patientLabel: string }) {
-  const [rows, setRows] = useState<SpecialtyPrescription[]>([]);
+  const ask = useSoftDeleteCtx();
+  type SpRow = SpecialtyPrescription & { deleted_at?: string | null; deletion_reason?: string | null };
+  const [rows, setRows] = useState<SpRow[]>([]);
   const [filterKind, setFilterKind] = useState<SpecialtyKind | "all">("all");
   const [filterDate, setFilterDate] = useState("");
   const [filterDoctor, setFilterDoctor] = useState("");
@@ -1472,7 +1474,7 @@ function SpecialtyPrescriptionsTab({ patientId, patientLabel }: { patientId: str
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const q = (supabase.from("specialty_prescriptions") as any).select("*").eq("patient_id", patientId).order("prescription_date", { ascending: false });
     const { data } = await q;
-    setRows((data ?? []) as SpecialtyPrescription[]);
+    setRows((data ?? []) as SpRow[]);
   }, [patientId]);
   useEffect(() => { reload(); }, [reload]);
 
@@ -1482,13 +1484,8 @@ function SpecialtyPrescriptionsTab({ patientId, patientLabel }: { patientId: str
     (!filterDoctor || (r.prescribing_doctor ?? "").toLowerCase().includes(filterDoctor.toLowerCase()))
   );
 
-  const remove = async (id: string) => {
-    if (!confirm("Supprimer cette prescription ?")) return;
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { error } = await (supabase.from("specialty_prescriptions") as any).delete().eq("id", id);
-    if (error) return toast.error(error.message);
-    toast.success("Supprimée");
-    reload();
+  const remove = (id: string, label: string) => {
+    ask("specialty_prescriptions", id, { label, onDone: reload });
   };
 
   return (
