@@ -226,9 +226,45 @@ function Page() {
                     </td>
                     <td className="px-3 py-2">
                       <div className="flex justify-end gap-1">
+                        <button onClick={() => viewPrescriptionRecord(p.id)} title="Visualiser" className="inline-flex h-8 w-8 items-center justify-center rounded border hover:bg-accent"><Eye className="h-4 w-4" /></button>
                         <button onClick={() => printPrescriptionRecord(p.id)} title="Imprimer" className="inline-flex h-8 w-8 items-center justify-center rounded border hover:bg-accent"><Printer className="h-4 w-4" /></button>
                         <button onClick={() => downloadPrescriptionRecord(p.id)} title="Télécharger" className="inline-flex h-8 w-8 items-center justify-center rounded border hover:bg-accent"><Download className="h-4 w-4" /></button>
                         <button onClick={() => supprimerPrescription(p.id)} disabled={isTermine} title={isTermine ? "Verrouillée" : "Supprimer"} className="inline-flex h-8 w-8 items-center justify-center rounded border hover:bg-destructive/10 hover:text-destructive disabled:opacity-40"><Trash2 className="h-4 w-4" /></button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      {/* Prescriptions spécialisées */}
+      <section className="rounded-xl border bg-card p-6 shadow-sm">
+        <div className="mb-4 flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+          <FileText className="h-4 w-4" />Prescriptions spécialisées
+        </div>
+        {specPresc.length === 0 ? (
+          <p className="rounded-md border border-dashed bg-secondary/30 p-6 text-center text-sm text-muted-foreground">Aucune prescription spécialisée. Utilisez « Prescrire des examens » → onglets Plâtre / Kinésithérapie / Dilatations.</p>
+        ) : (
+          <div className="overflow-hidden rounded-md border">
+            <table className="w-full text-sm">
+              <thead className="bg-secondary/60 text-left text-xs uppercase text-muted-foreground">
+                <tr><th className="px-3 py-2">Date</th><th className="px-3 py-2">Type</th><th className="px-3 py-2">Détail</th><th className="px-3 py-2 text-right">Actions</th></tr>
+              </thead>
+              <tbody className="divide-y">
+                {specPresc.map((sp) => (
+                  <tr key={sp.id}>
+                    <td className="px-3 py-2 whitespace-nowrap">{formatDate(sp.prescription_date)}</td>
+                    <td className="px-3 py-2">{KIND_LABELS[sp.kind as SpecialtyKind]}</td>
+                    <td className="px-3 py-2 text-muted-foreground">{[sp.type_prescription, sp.segment, sp.site].filter(Boolean).join(" · ") || "—"}</td>
+                    <td className="px-3 py-2">
+                      <div className="flex justify-end gap-1">
+                        <button onClick={() => viewSpecialtyPrescription(sp)} title="Visualiser" className="inline-flex h-8 w-8 items-center justify-center rounded border hover:bg-accent"><Eye className="h-4 w-4" /></button>
+                        <button onClick={() => printSpecialtyPrescription(sp)} title="Imprimer" className="inline-flex h-8 w-8 items-center justify-center rounded border hover:bg-accent"><Printer className="h-4 w-4" /></button>
+                        <button onClick={() => downloadSpecialtyPrescription(sp)} title="Télécharger" className="inline-flex h-8 w-8 items-center justify-center rounded border hover:bg-accent"><Download className="h-4 w-4" /></button>
+                        <button onClick={() => setSpecEdit({ kind: sp.kind as SpecialtyKind, id: sp.id })} disabled={isTermine} title="Modifier" className="inline-flex h-8 w-8 items-center justify-center rounded border hover:bg-accent disabled:opacity-40"><Pencil className="h-4 w-4" /></button>
                       </div>
                     </td>
                   </tr>
