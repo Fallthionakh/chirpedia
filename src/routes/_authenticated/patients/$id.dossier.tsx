@@ -89,7 +89,7 @@ function DossierComplet() {
               <div className="text-xs text-muted-foreground">CHIRPED — Dossier médical</div>
               <h2 className="text-2xl font-bold">{patient.prenom} {patient.nom}</h2>
               <div className="mt-1 text-sm text-muted-foreground">
-                N° {patient.numero_dossier} · {patient.sexe === "M" ? "Garçon" : "Fille"} · {ageDisplay(patient)}{typeAgeFor(patient) ? ` · ${typeAgeFor(patient)}` : ""}{patient.date_naissance ? ` · Né(e) le ${formatDate(patient.date_naissance)}` : ""}
+                N° {patient.numero_dossier} · {patient.sexe === "M" ? "Garçon" : patient.sexe === "F" ? "Fille" : "Indéterminé"} · {ageDisplay(patient)}{typeAgeFor(patient) ? ` · ${typeAgeFor(patient)}` : ""}{patient.date_naissance ? ` · Né(e) le ${formatDate(patient.date_naissance)}` : ""}
               </div>
             </div>
             <div className="text-right text-xs text-muted-foreground">
