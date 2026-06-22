@@ -17,11 +17,14 @@ export const Route = createFileRoute("/_authenticated/consultations/nouveau")({
   component: Page,
 });
 
-function diffJours(a: string, b: string) {
+function diffJours(a?: string | null, b?: string | null) {
   if (!a || !b) return null;
-  const da = new Date(a).getTime(); const db = new Date(b).getTime();
-  if (Number.isNaN(da) || Number.isNaN(db)) return null;
-  return Math.round((db - da) / 86_400_000);
+  const da = String(a).slice(0, 10);
+  const db = String(b).slice(0, 10);
+  const ta = Date.UTC(+da.slice(0, 4), +da.slice(5, 7) - 1, +da.slice(8, 10));
+  const tb = Date.UTC(+db.slice(0, 4), +db.slice(5, 7) - 1, +db.slice(8, 10));
+  if (!Number.isFinite(ta) || !Number.isFinite(tb)) return null;
+  return Math.round((tb - ta) / 86_400_000);
 }
 
 function Page() {
