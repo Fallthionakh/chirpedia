@@ -64,6 +64,39 @@ function NouveauPatient() {
 
   const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => setForm((f) => ({ ...f, [k]: v }));
 
+  // Lookup similar existing patients when "Ancien numéro de dossier" is filled
+  useEffect(() => {
+    const term = form.ancien_numero_dossier.trim();
+    if (term.length < 2) { setMatches([]); return; }
+    let cancelled = false;
+    const t = setTimeout(async () => {
+      const like = `%${term}%`;
+      const { data: pats } = await supabase
+        .from("patients")
+        .select("id,prenom,nom,numero_dossier,ancien_numero_dossier,sexe,date_naissance,tranche_age,telephone_parent")
+        .or(`numero_dossier.ilike.${like},ancien_numero_dossier.ilike.${like}`)
+        .limit(10);
+      const list = (pats ?? []) as PatientRow[];
+      if (list.length === 0) { if (!cancelled) setMatches([]); return; }
+      const ids = list.map((p) => p.id);
+      const [c, h, v] = await Promise.all([
+        supabase.from("consultations").select("patient_id,date_consultation,statut,created_at").in("patient_id", ids).is("deleted_at", null).order("created_at", { ascending: false }),
+        supabase.from("hospitalisations").select("patient_id,date_entree,hospitalization_status,created_at").in("patient_id", ids).is("deleted_at", null).order("created_at", { ascending: false }),
+        supabase.from("prescriptions").select("patient_id,date_prescription,decision_vpa,created_at").in("patient_id", ids).eq("type", "vpa").is("deleted_at", null).order("created_at", { ascending: false }),
+      ]);
+      const latest = new Map<string, Visit>();
+      const consider = (pid: string, candidate: Visit) => {
+        const cur = latest.get(pid);
+        if (!cur || candidate.date > cur.date) latest.set(pid, candidate);
+      };
+      (c.data ?? []).forEach((r) => consider(r.patient_id, { kind: "consultation", date: r.date_consultation, statut: r.statut }));
+      (h.data ?? []).forEach((r) => consider(r.patient_id, { kind: "hospitalisation", date: r.date_entree, statut: r.hospitalization_status }));
+      (v.data ?? []).forEach((r) => consider(r.patient_id, { kind: "vpa", date: r.date_prescription, statut: r.decision_vpa ?? "—" }));
+      if (!cancelled) setMatches(list.map((p) => ({ ...p, visit: latest.get(p.id) ?? null })));
+    }, 300);
+    return () => { cancelled = true; clearTimeout(t); };
+  }, [form.ancien_numero_dossier]);
+
   const doInsert = async (forceBis: boolean) => {
     setSaving(true);
     try {
