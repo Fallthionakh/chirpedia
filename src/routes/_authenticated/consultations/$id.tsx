@@ -31,6 +31,7 @@ type Consult = {
   diagnostic_principal: string | null;
   statut: string;
   modifie_le: string | null;
+  motif_modification: string | null;
   patient_id: string;
   patient: Patient | null;
 };
@@ -69,7 +70,7 @@ function Page() {
     setLoading(true);
     const { data: cons } = await supabase
       .from("consultations")
-      .select("id,date_consultation,date_premiere_consultation,date_survenue,date_premier_soin,motif,plaintes,examen_clinique,conduite_a_tenir,diagnostic_principal,statut,modifie_le,patient_id,patient:patients!inner(id,prenom,nom,numero_dossier,telephone_parent,sexe,date_naissance,tranche_age)")
+      .select("id,date_consultation,date_premiere_consultation,date_survenue,date_premier_soin,motif,plaintes,examen_clinique,conduite_a_tenir,diagnostic_principal,statut,modifie_le,motif_modification,patient_id,patient:patients!inner(id,prenom,nom,numero_dossier,telephone_parent,sexe,date_naissance,tranche_age)")
       .eq("id", id).maybeSingle();
     setC(cons as unknown as Consult);
     if (cons) {
@@ -117,6 +118,13 @@ function Page() {
     });
   };
 
+  const modifierConsultation = () => {
+    const motif = window.prompt("Motif de modification de la consultation", c?.motif_modification ?? "");
+    if (motif === null) return;
+    if (!motif.trim()) return toast.error("Motif de modification requis");
+    navigate({ to: "/consultations/nouveau", search: { consultation_id: id, motif_modification: motif.trim() } });
+  };
+
   const imprimerFiche = () => window.print();
 
   if (loading) return <div className="p-6 text-sm text-muted-foreground">Chargement…</div>;
@@ -135,6 +143,9 @@ function Page() {
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-2xl font-semibold tracking-tight">Consultation</h1>
+              {c.modifie_le && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2.5 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-400"><Pencil className="h-3 w-3" />Modifiée</span>
+              )}
               {isTermine ? (
                 <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-400"><CheckCircle2 className="h-3 w-3" />Terminée</span>
               ) : (
@@ -162,7 +173,7 @@ function Page() {
           <button onClick={toggleStatut} className="inline-flex items-center gap-1.5 rounded-md border bg-card px-3 py-2 text-sm hover:bg-accent">
             {isTermine ? <><Clock className="h-4 w-4" />Rouvrir</> : <><CheckCircle2 className="h-4 w-4" />Terminer</>}
           </button>
-          <Link to="/consultations/nouveau" search={{ consultation_id: id }} className="inline-flex items-center gap-1.5 rounded-md border bg-card px-3 py-2 text-sm hover:bg-accent"><Pencil className="h-4 w-4" />Modifier</Link>
+          <button onClick={modifierConsultation} className="inline-flex items-center gap-1.5 rounded-md border bg-card px-3 py-2 text-sm hover:bg-accent"><Pencil className="h-4 w-4" />Modifier</button>
           <button onClick={imprimerFiche} className="inline-flex items-center gap-1.5 rounded-md border bg-card px-3 py-2 text-sm hover:bg-accent"><Printer className="h-4 w-4" />Imprimer</button>
           <button onClick={supprimerConsultation} className="inline-flex items-center gap-1.5 rounded-md border border-destructive/30 px-3 py-2 text-sm text-destructive hover:bg-destructive/10"><Trash2 className="h-4 w-4" />Supprimer</button>
         </div>
@@ -194,6 +205,7 @@ function Page() {
         </div>
         <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
           <Field label="Motif">{c.motif || "—"}</Field>
+          {c.modifie_le && <Field label="Motif de modification">{c.motif_modification || "—"}</Field>}
           <Field label="Diagnostics secondaires">{secondaires || "—"}</Field>
           <Field label="Plaintes" className="sm:col-span-2">{c.plaintes || "—"}</Field>
           <Field label="Examen clinique" className="sm:col-span-2">{c.examen_clinique || "—"}</Field>
