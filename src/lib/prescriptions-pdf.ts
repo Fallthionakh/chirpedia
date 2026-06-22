@@ -83,8 +83,9 @@ export async function generatePrescriptionPdf(input: PrescriptionPdfInput) {
       head: [["Champ", "Valeur"]],
       body: [
         ["N° VPA", input.vpa?.numero || "—"],
-        ["Date VPA", input.vpa?.date ? fmt(input.vpa.date) : "—"],
-        ["Décision", input.vpa?.decision === "non_apte" ? "NON APTE" : input.vpa?.decision === "apte" ? "APTE" : "—"],
+        ["Date demande VPA", input.vpa?.date ? fmt(input.vpa.date) : "—"],
+        ["Décision", input.vpa?.decision === "non_apte" ? "NON APTE" : input.vpa?.decision === "apte" ? "APTE" : input.vpa?.decision === "encours" ? "EN COURS" : "—"],
+        ["Anesthésiste-réanimateur", input.vpa?.anesthesiste || "—"],
         ["Diagnostic principal", input.diagnosticPrincipal || "—"],
       ],
       styles: { fontSize: 11, cellPadding: 4 },
