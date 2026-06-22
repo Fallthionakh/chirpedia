@@ -175,38 +175,21 @@ export function PrescriptionDialog({
                 <input value={numeroVpa} onChange={(e) => setNumeroVpa(e.target.value)} placeholder="ex : VPA-2026-001" className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
               </label>
               <label className="block">
-                <span className="mb-1 block text-xs font-medium">Date VPA</span>
+                <span className="mb-1 block text-xs font-medium">Date demande VPA</span>
                 <input type="date" value={dateVpa} onChange={(e) => setDateVpa(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
               </label>
               <label className="block">
                 <span className="mb-1 block text-xs font-medium">Décision</span>
-                <select value={decisionVpa} onChange={(e) => setDecisionVpa(e.target.value as "apte" | "non_apte")} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
+                <select value={decisionVpa} onChange={(e) => setDecisionVpa(e.target.value as "apte" | "non_apte" | "encours")} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
+                  <option value="encours">En cours</option>
                   <option value="apte">Apte</option>
                   <option value="non_apte">Non apte</option>
                 </select>
               </label>
-              <div className="sm:col-span-3">
-                <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Comptes rendus opératoires du patient</div>
-                {cros.length === 0 ? (
-                  <div className="rounded-md border border-dashed p-3 text-center text-xs text-muted-foreground">Aucun CRO enregistré pour ce patient.</div>
-                ) : (
-                  <ul className="space-y-1.5 rounded-md border bg-background/50 p-2">
-                    {cros.map((c) => (
-                      <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 rounded border bg-card px-2 py-1.5 text-xs">
-                        <div>
-                          <span className="font-medium">{c.intervention ? new Date(c.intervention.date_operatoire).toLocaleDateString("fr-FR") : new Date(c.report_date).toLocaleDateString("fr-FR")}</span>
-                          {" — "}{c.procedure_type || c.intervention?.type_intervention || "Intervention"}
-                          {c.surgeon || c.intervention?.chirurgien ? <span className="text-muted-foreground"> · {c.surgeon || c.intervention?.chirurgien}</span> : null}
-                        </div>
-                        <div className="flex gap-1">
-                          <button onClick={() => printOperativeReport(c)} className="inline-flex items-center gap-1 rounded border bg-card px-2 py-0.5 hover:bg-accent"><Printer className="h-3 w-3" />Imprimer</button>
-                          <button onClick={() => downloadOperativeReport(c)} className="inline-flex items-center gap-1 rounded border bg-card px-2 py-0.5 hover:bg-accent"><Download className="h-3 w-3" />PDF</button>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
+              <label className="block sm:col-span-3">
+                <span className="mb-1 block text-xs font-medium">Médecin anesthésiste-réanimateur ayant réalisé la VPA</span>
+                <input value={anesthesisteVpa} onChange={(e) => setAnesthesisteVpa(e.target.value)} placeholder="Nom du médecin" className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+              </label>
             </div>
           ) : (
             <>
