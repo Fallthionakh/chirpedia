@@ -104,6 +104,12 @@ function List() {
                 <td className="px-4 py-3 whitespace-nowrap">{h.date_sortie ? formatDate(h.date_sortie) : <span className="text-success">En cours</span>}</td>
                 <td className="px-4 py-3">
                   {h.patient ? <Link to="/patients/$id" params={{ id: h.patient.id }} className="font-medium text-primary hover:underline">{h.patient.prenom} {h.patient.nom}</Link> : "—"}
+                  {h.patient && (
+                    <div className="text-xs font-mono text-muted-foreground">
+                      {h.patient.numero_dossier}
+                      {h.patient.ancien_numero_dossier && <span className="ml-2 normal-case">· ancien : {h.patient.ancien_numero_dossier}</span>}
+                    </div>
+                  )}
                 </td>
                 <td className="px-4 py-3 text-muted-foreground">{h.service ?? "—"}</td>
                 <td className="px-4 py-3 text-muted-foreground">{h.lit ?? "—"}</td>
