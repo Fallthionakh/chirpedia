@@ -16,7 +16,7 @@ type Patient = { id: string; numero_dossier: string; prenom: string; nom: string
 function PatientsList() {
   const [patients, setPatients] = useState<Patient[]>([]);
   const [q, setQ] = useState("");
-  const [sexe, setSexe] = useState<"tous" | "M" | "F">("tous");
+  const [sexe, setSexe] = useState<"tous" | "M" | "F" | "I">("tous");
   const [tranche, setTranche] = useState<string>("toutes");
   const [debut, setDebut] = useState("");
   const [fin, setFin] = useState("");
