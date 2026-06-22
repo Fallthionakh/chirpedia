@@ -1383,6 +1383,7 @@ function ExamensTab({ patientId, onChange }: { patientId: string; onChange: () =
         </div>
         {openDocs && adding && <ExamenForm patientId={patientId} onClose={() => { setAdding(false); load(); onChange(); }} />}
         {openDocs && items.length === 0 && !adding && <div className="rounded-lg border bg-card p-8 text-center text-sm text-muted-foreground"><FileImage className="mx-auto mb-2 h-6 w-6" />Aucun document.</div>}
+        {openDocs && (
         <div className="grid gap-3 md:grid-cols-2">
           {items.map((ex) => {
             const typeLabel = EXAMEN_TYPES.find((t) => t.value === ex.type)?.label ?? ex.type;
@@ -1435,6 +1436,7 @@ function ExamensTab({ patientId, onChange }: { patientId: string; onChange: () =
             );
           })}
         </div>
+        )}
       </section>
     </div>
   );
