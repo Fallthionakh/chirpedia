@@ -107,14 +107,15 @@ function PatientsList() {
             </tr>
           </thead>
           <tbody className="divide-y">
-            {loading && <tr><td colSpan={6} className="p-8 text-center text-muted-foreground">Chargement…</td></tr>}
-            {!loading && patients.length === 0 && <tr><td colSpan={6} className="p-8 text-center text-muted-foreground">Aucun patient trouvé.</td></tr>}
+            {loading && <tr><td colSpan={7} className="p-8 text-center text-muted-foreground">Chargement…</td></tr>}
+            {!loading && patients.length === 0 && <tr><td colSpan={7} className="p-8 text-center text-muted-foreground">Aucun patient trouvé.</td></tr>}
             {patients.map((p) => {
               const ds = !!p.deleted_at;
               const dCls = "inline-flex h-8 w-8 items-center justify-center rounded-md hover:bg-accent hover:text-foreground disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent";
               return (
               <tr key={p.id} className={`hover:bg-accent/40 ${ds ? "opacity-60" : ""}`}>
                 <td className="px-4 py-3 font-mono text-xs">{p.numero_dossier}</td>
+                <td className="px-4 py-3 font-mono text-xs text-muted-foreground">{p.ancien_numero_dossier ?? "—"}</td>
                 <td className="px-4 py-3">
                   {ds ? (
                     <span className="font-medium text-muted-foreground">{p.prenom} {p.nom}</span>
