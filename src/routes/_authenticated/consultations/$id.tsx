@@ -229,7 +229,7 @@ function Page() {
                     </td>
                     <td className="px-3 py-2 text-muted-foreground">
                       {p.type === "vpa"
-                        ? `N° ${p.numero_vpa ?? "—"} · ${p.decision_vpa === "non_apte" ? "NON APTE" : p.decision_vpa === "apte" ? "APTE" : "—"}`
+                        ? `N° ${p.numero_vpa ?? "—"} · ${p.decision_vpa === "non_apte" ? "NON APTE" : p.decision_vpa === "apte" ? "APTE" : p.decision_vpa === "encours" ? "EN COURS" : "—"}`
                         : `${p.examens.slice(0, 4).join(", ")}${p.examens.length > 4 ? `, +${p.examens.length - 4}` : ""}`}
                     </td>
                     <td className="px-3 py-2">
