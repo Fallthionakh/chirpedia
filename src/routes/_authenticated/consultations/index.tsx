@@ -15,6 +15,7 @@ type Row = {
   motif: string | null;
   diagnostic_principal: string | null;
   statut: string;
+  modifie_le: string | null;
   patient: { id: string; prenom: string; nom: string; numero_dossier: string; ancien_numero_dossier: string | null; telephone_parent: string | null } | null;
 };
 
@@ -32,7 +33,7 @@ function ConsultationsList() {
     setLoading(true);
     const t = setTimeout(async () => {
       let req = supabase.from("consultations")
-        .select("id,date_consultation,motif,diagnostic_principal,statut,patient:patients!inner(id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent)")
+        .select("id,date_consultation,motif,diagnostic_principal,statut,modifie_le,patient:patients!inner(id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent)")
         .order("date_consultation", { ascending: false })
         .limit(500);
       if (filtreStatut !== "tous") req = req.eq("statut", filtreStatut);
@@ -105,7 +106,7 @@ function ConsultationsList() {
                   <Link to="/consultations/$id" params={{ id: c.id }} className="font-medium text-primary hover:underline">{formatDate(c.date_consultation)}</Link>
                 </td>
                 <td className="px-4 py-3 whitespace-nowrap">
-                  <StatutBadge statut={c.statut} />
+                  <div className="flex flex-wrap gap-1.5"><StatutBadge statut={c.statut} />{c.modifie_le && <span className="inline-flex items-center rounded-full bg-amber-500/10 px-2.5 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-400">Modifiée</span>}</div>
                 </td>
                 <td className="px-4 py-3">
                   {c.patient ? (
