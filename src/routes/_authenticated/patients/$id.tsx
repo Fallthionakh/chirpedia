@@ -75,13 +75,14 @@ function PatientDetail() {
   const reload = useCallback(async () => {
     const { data } = await supabase.from("patients").select("*").eq("id", id).single();
     setPatient(data as Patient | null);
-    const [c, h, i, e] = await Promise.all([
+    const [c, h, i, e, pr] = await Promise.all([
       supabase.from("consultations").select("id", { count: "exact", head: true }).eq("patient_id", id).is("deleted_at", null),
       supabase.from("hospitalisations").select("id", { count: "exact", head: true }).eq("patient_id", id).is("deleted_at", null),
       supabase.from("interventions").select("id", { count: "exact", head: true }).eq("patient_id", id),
       supabase.from("examens").select("id", { count: "exact", head: true }).eq("patient_id", id).is("deleted_at", null),
+      supabase.from("prescriptions").select("id", { count: "exact", head: true }).eq("patient_id", id).neq("type", "vpa").is("deleted_at", null),
     ]);
-    setCounts({ c: c.count ?? 0, h: h.count ?? 0, i: i.count ?? 0, e: e.count ?? 0 });
+    setCounts({ c: c.count ?? 0, h: h.count ?? 0, i: i.count ?? 0, e: (e.count ?? 0) + (pr.count ?? 0) });
   }, [id]);
 
   useEffect(() => { reload(); }, [reload]);
@@ -1273,6 +1274,8 @@ function ExamensTab({ patientId, onChange }: { patientId: string; onChange: () =
   const [files, setFiles] = useState<Record<string, ExamFile[]>>({});
   const [adding, setAdding] = useState(false);
   const [prescribed, setPrescribed] = useState<PrescribedExam[]>([]);
+  const [openPrescribed, setOpenPrescribed] = useState(true);
+  const [openDocs, setOpenDocs] = useState(true);
 
   const load = useCallback(async () => {
     const { data } = await supabase.from("examens" as never).select("*").eq("patient_id", patientId).order("date_examen", { ascending: false });
@@ -1320,15 +1323,16 @@ function ExamensTab({ patientId, onChange }: { patientId: string; onChange: () =
     <div className="space-y-6">
       {/* Examens prescrits */}
       <section className="rounded-lg border bg-card p-4 shadow-sm">
-        <div className="mb-3 flex items-center gap-2">
+        <button type="button" onClick={() => setOpenPrescribed((o) => !o)} className="flex w-full items-center gap-2 text-left">
           <FileText className="h-4 w-4 text-primary" />
           <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Examens prescrits</h3>
           <span className="ml-auto text-xs text-muted-foreground">{prescribed.filter((p) => !p.deleted_at).length} prescription(s)</span>
-        </div>
-        {prescribed.length === 0 ? (
-          <p className="rounded-md border border-dashed bg-secondary/30 p-4 text-center text-xs text-muted-foreground">Aucune prescription enregistrée pour ce patient.</p>
+          <span className="text-xs text-muted-foreground">{openPrescribed ? "▲" : "▼"}</span>
+        </button>
+        {openPrescribed && (prescribed.length === 0 ? (
+          <p className="mt-3 rounded-md border border-dashed bg-secondary/30 p-4 text-center text-xs text-muted-foreground">Aucune prescription enregistrée pour ce patient.</p>
         ) : (
-          <div className="overflow-x-auto rounded-md border">
+          <div className="mt-3 overflow-x-auto rounded-md border">
             <table className="w-full text-sm">
               <thead className="bg-secondary/60 text-xs uppercase">
                 <tr><th className="px-3 py-2 text-left">Date</th><th className="px-3 py-2 text-left">Type</th><th className="px-3 py-2 text-left">Contenu</th><th className="px-3 py-2 text-right">Actions</th></tr>
@@ -1364,17 +1368,22 @@ function ExamensTab({ patientId, onChange }: { patientId: string; onChange: () =
               </tbody>
             </table>
           </div>
-        )}
+        ))}
       </section>
 
-      {/* Examens complémentaires (uploads) */}
+      {/* Ajouter document(s) */}
       <section className="space-y-4">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Examens complémentaires (documents)</h3>
-          <button onClick={() => setAdding(true)} className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Plus className="h-4 w-4" />Nouvel examen</button>
+          <button type="button" onClick={() => setOpenDocs((o) => !o)} className="flex flex-1 items-center gap-2 text-left">
+            <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Ajouter document(s)</h3>
+            <span className="ml-2 text-xs text-muted-foreground">{items.filter((x) => !x.deleted_at).length} document(s)</span>
+            <span className="text-xs text-muted-foreground">{openDocs ? "▲" : "▼"}</span>
+          </button>
+          {openDocs && <button onClick={() => setAdding(true)} className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Plus className="h-4 w-4" />Nouveau document</button>}
         </div>
-        {adding && <ExamenForm patientId={patientId} onClose={() => { setAdding(false); load(); onChange(); }} />}
-        {items.length === 0 && !adding && <div className="rounded-lg border bg-card p-8 text-center text-sm text-muted-foreground"><FileImage className="mx-auto mb-2 h-6 w-6" />Aucun examen complémentaire.</div>}
+        {openDocs && adding && <ExamenForm patientId={patientId} onClose={() => { setAdding(false); load(); onChange(); }} />}
+        {openDocs && items.length === 0 && !adding && <div className="rounded-lg border bg-card p-8 text-center text-sm text-muted-foreground"><FileImage className="mx-auto mb-2 h-6 w-6" />Aucun document.</div>}
+        {openDocs && (
         <div className="grid gap-3 md:grid-cols-2">
           {items.map((ex) => {
             const typeLabel = EXAMEN_TYPES.find((t) => t.value === ex.type)?.label ?? ex.type;
@@ -1427,6 +1436,7 @@ function ExamensTab({ patientId, onChange }: { patientId: string; onChange: () =
             );
           })}
         </div>
+        )}
       </section>
     </div>
   );
