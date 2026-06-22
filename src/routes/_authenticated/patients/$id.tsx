@@ -113,7 +113,7 @@ function PatientDetail() {
             <div className="text-xs font-mono text-muted-foreground">N° {patient.numero_dossier}{patient.ancien_numero_dossier ? ` · ancien ${patient.ancien_numero_dossier}` : ""}</div>
             <h1 className="text-2xl font-semibold tracking-tight">{patient.prenom} {patient.nom}</h1>
             <div className="mt-1 flex flex-wrap gap-2 text-xs">
-              <Badge>{patient.sexe === "M" ? "Garçon" : "Fille"}</Badge>
+              <Badge>{sexeLabel(patient.sexe)}</Badge>
               <Badge>{ageDisplay(patient)}</Badge>
               {patient.date_naissance && <Badge>Né(e) le {formatDate(patient.date_naissance)}</Badge>}
               {!patient.date_naissance && patient.tranche_age && <Badge>Tranche : {trancheLabel(patient.tranche_age)}</Badge>}
