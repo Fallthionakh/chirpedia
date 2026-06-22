@@ -6,10 +6,13 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { ArrowLeft, FileText, Save } from "lucide-react";
 import { PatientPicker, type PickedPatient } from "@/components/PatientPicker";
-import { DiagnosticsPicker, type Pathologie, saveConsultDiagnostics } from "@/components/DiagnosticsPicker";
+import { DiagnosticsPicker, type Pathologie, saveConsultDiagnostics, loadConsultDiagnostics } from "@/components/DiagnosticsPicker";
 import { PrescriptionDialog } from "@/components/PrescriptionDialog";
 
-const schema = z.object({ patient_id: z.string().optional() });
+const schema = z.object({
+  patient_id: z.string().optional(),
+  consultation_id: z.string().optional(),
+});
 
 export const Route = createFileRoute("/_authenticated/consultations/nouveau")({
   head: () => ({ meta: [{ title: "Nouvelle consultation — CHIRPED" }] }),
@@ -30,11 +33,14 @@ function diffJours(a?: string | null, b?: string | null) {
 function Page() {
   const search = Route.useSearch();
   const navigate = useNavigate();
+  const editing = !!search.consultation_id;
   const [patient, setPatient] = useState<PickedPatient | null>(null);
   const [principal, setPrincipal] = useState<Pathologie[]>([]);
   const [secondaire, setSecondaire] = useState<Pathologie[]>([]);
+  const today = new Date().toISOString().slice(0, 10);
   const [f, setF] = useState({
-    date_consultation: new Date().toISOString().slice(0, 10),
+    date_consultation: today,
+    date_premiere_consultation: "",
     date_survenue: "",
     date_premier_soin: "",
     motif: "",
@@ -44,19 +50,51 @@ function Page() {
     statut: "en_cours" as "en_cours" | "termine" | "arrive_decede",
   });
   const [saving, setSaving] = useState(false);
-  const [savedId, setSavedId] = useState<string | null>(null);
+  const [savedId, setSavedId] = useState<string | null>(search.consultation_id ?? null);
   const [prescOpen, setPrescOpen] = useState(false);
 
+  // Charger consultation existante (mode édition)
   useEffect(() => {
-    if (!search.patient_id) return;
+    if (!search.consultation_id) return;
+    (async () => {
+      const { data: c } = await supabase
+        .from("consultations")
+        .select("*, patient:patients!inner(id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent)")
+        .eq("id", search.consultation_id!)
+        .maybeSingle();
+      if (!c) return;
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const cc = c as any;
+      setPatient(cc.patient as PickedPatient);
+      setF({
+        date_consultation: cc.date_consultation ?? today,
+        date_premiere_consultation: cc.date_premiere_consultation ?? "",
+        date_survenue: cc.date_survenue ?? "",
+        date_premier_soin: cc.date_premier_soin ?? "",
+        motif: cc.motif ?? "",
+        plaintes: cc.plaintes ?? "",
+        examen_clinique: cc.examen_clinique ?? "",
+        conduite_a_tenir: cc.conduite_a_tenir ?? "",
+        statut: (cc.statut ?? "en_cours") as typeof f.statut,
+      });
+      const diags = await loadConsultDiagnostics(search.consultation_id!);
+      setPrincipal(diags.principal);
+      setSecondaire(diags.secondaire);
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search.consultation_id]);
+
+  useEffect(() => {
+    if (editing || !search.patient_id) return;
     (async () => {
       const { data } = await supabase.from("patients").select("id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent").eq("id", search.patient_id!).maybeSingle();
       if (data) setPatient(data as PickedPatient);
     })();
-  }, [search.patient_id]);
+  }, [search.patient_id, editing]);
 
-  const delaiConsult = useMemo(() => diffJours(f.date_survenue, f.date_consultation), [f.date_survenue, f.date_consultation]);
-  const delaiPriseEnCharge = useMemo(() => diffJours(f.date_consultation, f.date_premier_soin), [f.date_consultation, f.date_premier_soin]);
+  // Délais calculés à partir de la 1re consultation
+  const delaiConsult = useMemo(() => diffJours(f.date_survenue, f.date_premiere_consultation), [f.date_survenue, f.date_premiere_consultation]);
+  const delaiPriseEnCharge = useMemo(() => diffJours(f.date_premiere_consultation, f.date_consultation), [f.date_premiere_consultation, f.date_consultation]);
   const diagnosticPrincipalTxt = principal.map((p) => p.nom).join(", ") || null;
 
   const save = async () => {
@@ -64,8 +102,9 @@ function Page() {
     setSaving(true);
     try {
       const { data: u } = await supabase.auth.getUser();
-      const { data, error } = await supabase.from("consultations").insert({
+      const payload = {
         date_consultation: f.date_consultation,
+        date_premiere_consultation: f.date_premiere_consultation || null,
         date_survenue: f.date_survenue || null,
         date_premier_soin: f.date_premier_soin || null,
         motif: f.motif,
@@ -74,23 +113,32 @@ function Page() {
         conduite_a_tenir: f.conduite_a_tenir,
         statut: f.statut,
         patient_id: patient.id,
-        created_by: u.user?.id,
         diagnostic_principal: diagnosticPrincipalTxt,
         diagnostic_principal_pathologie_id: principal[0]?.id ?? null,
-      }).select("id").single();
-      if (error) throw error;
-      await saveConsultDiagnostics(data.id, principal, secondaire);
-      setSavedId(data.id);
-      toast.success("Consultation ajoutée");
-    } catch (e: any) {
-      const msg = e?.message ?? "Erreur";
-      if (e?.code === "23514" || /consultations_statut_check/i.test(msg)) {
-        toast.error(
-          `Statut « ${f.statut} » non autorisé en base de données. ` +
-          `Action : exécuter la migration qui ajoute « arrive_decede » à la contrainte consultations_statut_check, puis réessayer.`
-        );
+      };
+      let consultId: string;
+      if (editing && search.consultation_id) {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const { error } = await supabase.from("consultations").update(payload as any).eq("id", search.consultation_id);
+        if (error) throw error;
+        consultId = search.consultation_id;
+        toast.success("Consultation mise à jour");
       } else {
-        toast.error(`${msg}${e?.code ? ` (code ${e.code})` : ""}`);
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const { data, error } = await supabase.from("consultations").insert({ ...payload, created_by: u.user?.id } as any).select("id").single();
+        if (error) throw error;
+        consultId = data.id;
+        toast.success("Consultation ajoutée");
+      }
+      await saveConsultDiagnostics(consultId, principal, secondaire);
+      setSavedId(consultId);
+    } catch (e: unknown) {
+      const err = e as { message?: string; code?: string };
+      const msg = err?.message ?? "Erreur";
+      if (err?.code === "23514" || /consultations_statut_check/i.test(msg)) {
+        toast.error(`Statut « ${f.statut} » non autorisé en base de données.`);
+      } else {
+        toast.error(`${msg}${err?.code ? ` (code ${err.code})` : ""}`);
       }
     } finally { setSaving(false); }
   };
@@ -99,7 +147,7 @@ function Page() {
     <div className="mx-auto max-w-4xl space-y-5">
       <div className="flex items-center gap-3">
         <Link to="/consultations" className="inline-flex h-9 w-9 items-center justify-center rounded-md border bg-card hover:bg-accent"><ArrowLeft className="h-4 w-4" /></Link>
-        <h1 className="text-2xl font-semibold tracking-tight">Nouvelle consultation</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{editing ? "Modifier la consultation" : "Nouvelle consultation"}</h1>
       </div>
 
       <div className="rounded-lg border bg-card p-5 shadow-sm">
@@ -108,13 +156,14 @@ function Page() {
 
       <div className="rounded-lg border bg-card p-5 shadow-sm">
         <div className="grid gap-4 md:grid-cols-2">
-          <Input label="Date de consultation *" type="date" value={f.date_consultation} onChange={(v) => setF({ ...f, date_consultation: v })} />
-          <Input label="Motif" value={f.motif} onChange={(v) => setF({ ...f, motif: v })} />
+          <Input label="Date de la première consultation" type="date" value={f.date_premiere_consultation} onChange={(v) => setF({ ...f, date_premiere_consultation: v })} />
+          <Input label="Date de la consultation du jour *" type="date" value={f.date_consultation} onChange={(v) => setF({ ...f, date_consultation: v })} />
           <Input label="Date de survenue de la pathologie" type="date" value={f.date_survenue} onChange={(v) => setF({ ...f, date_survenue: v })} />
           <Input label="Date du premier soin" type="date" value={f.date_premier_soin} onChange={(v) => setF({ ...f, date_premier_soin: v })} />
+          <Input label="Motif" value={f.motif} onChange={(v) => setF({ ...f, motif: v })} className="md:col-span-2" />
           <div className="md:col-span-2 grid gap-2 rounded-md bg-secondary/40 p-3 text-sm sm:grid-cols-2">
-            <div><b>Délai de consultation :</b> {delaiConsult == null ? "—" : `${delaiConsult} jour${Math.abs(delaiConsult) > 1 ? "s" : ""}`}</div>
-            <div><b>Délai de prise en charge :</b> {delaiPriseEnCharge == null ? "—" : `${delaiPriseEnCharge} jour${Math.abs(delaiPriseEnCharge) > 1 ? "s" : ""}`}</div>
+            <div><b>Délai de consultation :</b> {delaiConsult == null ? "—" : `${delaiConsult} jour${Math.abs(delaiConsult) > 1 ? "s" : ""}`} <span className="text-xs text-muted-foreground">(survenue → 1ère consultation)</span></div>
+            <div><b>Délai de prise en charge :</b> {delaiPriseEnCharge == null ? "—" : `${delaiPriseEnCharge} jour${Math.abs(delaiPriseEnCharge) > 1 ? "s" : ""}`} <span className="text-xs text-muted-foreground">(1ère consultation → aujourd'hui)</span></div>
           </div>
           <Textarea label="Plaintes et symptômes" value={f.plaintes} onChange={(v) => setF({ ...f, plaintes: v })} className="md:col-span-2" />
           <Textarea label="Examen clinique" value={f.examen_clinique} onChange={(v) => setF({ ...f, examen_clinique: v })} className="md:col-span-2" />
@@ -140,14 +189,13 @@ function Page() {
           >
             <FileText className="h-4 w-4" />Prescrire des examens
           </button>
-          {savedId ? (
-            <Link to="/patients/$id" params={{ id: patient!.id }} search={{ tab: "consultations" }} className="inline-flex items-center gap-2 rounded-md bg-primary px-5 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90">
+          <button onClick={save} disabled={saving || !patient} className="inline-flex items-center gap-2 rounded-md bg-primary px-5 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60">
+            <Save className="h-4 w-4" />{saving ? "…" : editing ? "Mettre à jour" : "Enregistrer"}
+          </button>
+          {savedId && (
+            <Link to="/patients/$id" params={{ id: patient!.id }} search={{ tab: "consultations" }} className="inline-flex items-center gap-2 rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent">
               Aller au dossier
             </Link>
-          ) : (
-            <button onClick={save} disabled={saving || !patient} className="inline-flex items-center gap-2 rounded-md bg-primary px-5 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60">
-              <Save className="h-4 w-4" />{saving ? "…" : "Enregistrer"}
-            </button>
           )}
         </div>
       </div>
