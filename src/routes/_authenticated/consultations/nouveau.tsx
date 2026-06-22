@@ -225,7 +225,7 @@ function Page() {
           <button onClick={save} disabled={saving || !patient} className="inline-flex items-center gap-2 rounded-md bg-primary px-5 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60">
             <Save className="h-4 w-4" />{saving ? "…" : editing ? "Mettre à jour" : "Enregistrer"}
           </button>
-          {savedId && (
+          {savedId && patient && (
             <Link to="/patients/$id" params={{ id: patient.id }} search={{ tab: "consultations" }} className="inline-flex items-center gap-2 rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent">
               Aller au dossier
             </Link>
