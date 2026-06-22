@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { formatDate, DEVENIRS, STRUCTURES_REFERENCE, ageDisplay, typeAgeFor, trancheLabel } from "@/lib/medical";
+import { formatDate, DEVENIRS, STRUCTURES_REFERENCE, ageDisplay, typeAgeFor, trancheLabel, TRANCHES_AGE, sexeLabel } from "@/lib/medical";
 import { ArrowLeft, Plus, Stethoscope, BedDouble, Scissors, Trash2, FileImage, FileText, Download, Pencil, Eye, Upload, Printer, CheckCircle2, Clock, ExternalLink, ArrowUpRight, ClipboardList } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
@@ -113,7 +113,7 @@ function PatientDetail() {
             <div className="text-xs font-mono text-muted-foreground">N° {patient.numero_dossier}{patient.ancien_numero_dossier ? ` · ancien ${patient.ancien_numero_dossier}` : ""}</div>
             <h1 className="text-2xl font-semibold tracking-tight">{patient.prenom} {patient.nom}</h1>
             <div className="mt-1 flex flex-wrap gap-2 text-xs">
-              <Badge>{patient.sexe === "M" ? "Garçon" : "Fille"}</Badge>
+              <Badge>{sexeLabel(patient.sexe)}</Badge>
               <Badge>{ageDisplay(patient)}</Badge>
               {patient.date_naissance && <Badge>Né(e) le {formatDate(patient.date_naissance)}</Badge>}
               {!patient.date_naissance && patient.tranche_age && <Badge>Tranche : {trancheLabel(patient.tranche_age)}</Badge>}
@@ -282,6 +282,8 @@ function InfosTab({ patient, structureLabel, onDevenirSaved }: { patient: Patien
       <div className="lg:col-span-2"><HistoriqueCard patientId={patient.id} /></div>
       <div className="lg:col-span-2"><DernierCROCard patientId={patient.id} /></div>
 
+      <IdentityCard patient={patient} onSaved={onDevenirSaved} />
+
       <EditableInfoCard
         title="Identité & contact"
         patientId={patient.id}
@@ -340,6 +342,88 @@ function InfosTab({ patient, structureLabel, onDevenirSaved }: { patient: Patien
         </div>
       </Card>
     </div>
+  );
+}
+
+function IdentityCard({ patient, onSaved }: { patient: Patient; onSaved: () => void }) {
+  const [editing, setEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [v, setV] = useState({
+    prenom: patient.prenom,
+    nom: patient.nom,
+    sexe: patient.sexe as "M" | "F" | "I",
+    ancien_numero_dossier: patient.ancien_numero_dossier ?? "",
+    date_naissance: patient.date_naissance ?? "",
+    tranche_age: patient.tranche_age ?? "",
+  });
+  const start = () => {
+    setV({
+      prenom: patient.prenom,
+      nom: patient.nom,
+      sexe: patient.sexe as "M" | "F" | "I",
+      ancien_numero_dossier: patient.ancien_numero_dossier ?? "",
+      date_naissance: patient.date_naissance ?? "",
+      tranche_age: patient.tranche_age ?? "",
+    });
+    setEditing(true);
+  };
+  const save = async () => {
+    if (!v.prenom.trim() || !v.nom.trim()) return toast.error("Prénom et nom requis");
+    if (!v.date_naissance && !v.tranche_age) return toast.error("Date de naissance ou tranche d'âge requise");
+    setSaving(true);
+    const payload = {
+      prenom: v.prenom.trim(),
+      nom: v.nom.trim(),
+      sexe: v.sexe,
+      ancien_numero_dossier: v.ancien_numero_dossier.trim() || null,
+      date_naissance: v.date_naissance || null,
+      tranche_age: v.date_naissance ? null : (v.tranche_age || null),
+    };
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { error } = await supabase.from("patients").update(payload as any).eq("id", patient.id);
+    setSaving(false);
+    if (error) return toast.error(error.message);
+    toast.success("Identité mise à jour");
+    setEditing(false);
+    onSaved();
+  };
+  return (
+    <Card title="Identité" action={editing ? null : (
+      <button onClick={start} className="inline-flex items-center gap-1 rounded-md border bg-card px-2 py-1 text-xs hover:bg-accent"><Pencil className="h-3 w-3" /> Modifier</button>
+    )}>
+      {editing ? (
+        <div className="grid gap-3 md:grid-cols-2">
+          <label className="block"><span className="mb-1.5 block text-sm font-medium">Prénom</span><input value={v.prenom} onChange={(e) => setV({ ...v, prenom: e.target.value })} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
+          <label className="block"><span className="mb-1.5 block text-sm font-medium">Nom</span><input value={v.nom} onChange={(e) => setV({ ...v, nom: e.target.value })} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
+          <label className="block"><span className="mb-1.5 block text-sm font-medium">Sexe</span>
+            <select value={v.sexe} onChange={(e) => setV({ ...v, sexe: e.target.value as "M" | "F" | "I" })} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
+              <option value="M">Garçon</option><option value="F">Fille</option><option value="I">Indéterminé</option>
+            </select>
+          </label>
+          <label className="block"><span className="mb-1.5 block text-sm font-medium">Ancien n° dossier</span><input value={v.ancien_numero_dossier} onChange={(e) => setV({ ...v, ancien_numero_dossier: e.target.value })} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
+          <label className="block"><span className="mb-1.5 block text-sm font-medium">Date de naissance</span><input type="date" value={v.date_naissance} onChange={(e) => setV({ ...v, date_naissance: e.target.value, tranche_age: e.target.value ? "" : v.tranche_age })} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
+          <label className="block"><span className="mb-1.5 block text-sm font-medium">Tranche d'âge (si DDN inconnue)</span>
+            <select value={v.tranche_age} onChange={(e) => setV({ ...v, tranche_age: e.target.value })} disabled={!!v.date_naissance} className="w-full rounded-md border bg-background px-3 py-2 text-sm disabled:opacity-50">
+              <option value="">—</option>
+              {TRANCHES_AGE.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+            </select>
+          </label>
+          <div className="md:col-span-2 flex justify-end gap-2 pt-1">
+            <button onClick={() => setEditing(false)} disabled={saving} className="rounded-md border bg-card px-3 py-2 text-sm hover:bg-accent">Annuler</button>
+            <button onClick={save} disabled={saving} className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60">{saving ? "…" : "Enregistrer"}</button>
+          </div>
+        </div>
+      ) : (
+        <>
+          <Row k="Prénom" v={patient.prenom} />
+          <Row k="Nom" v={patient.nom} />
+          <Row k="Sexe" v={sexeLabel(patient.sexe)} />
+          <Row k="Ancien n° dossier" v={patient.ancien_numero_dossier ?? "—"} />
+          <Row k="Date de naissance" v={patient.date_naissance ? formatDate(patient.date_naissance) : "—"} />
+          <Row k="Tranche d'âge" v={trancheLabel(patient.tranche_age) ?? "—"} />
+        </>
+      )}
+    </Card>
   );
 }
 

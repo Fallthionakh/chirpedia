@@ -152,7 +152,7 @@ function Page() {
           <button onClick={toggleStatut} className="inline-flex items-center gap-1.5 rounded-md border bg-card px-3 py-2 text-sm hover:bg-accent">
             {isTermine ? <><Clock className="h-4 w-4" />Rouvrir</> : <><CheckCircle2 className="h-4 w-4" />Terminer</>}
           </button>
-          <Link to="/consultations/nouveau" search={{ patient_id: c.patient_id }} className="inline-flex items-center gap-1.5 rounded-md border bg-card px-3 py-2 text-sm hover:bg-accent"><Pencil className="h-4 w-4" />Modifier</Link>
+          <Link to="/consultations/nouveau" search={{ consultation_id: id }} className="inline-flex items-center gap-1.5 rounded-md border bg-card px-3 py-2 text-sm hover:bg-accent"><Pencil className="h-4 w-4" />Modifier</Link>
           <button onClick={imprimerFiche} className="inline-flex items-center gap-1.5 rounded-md border bg-card px-3 py-2 text-sm hover:bg-accent"><Printer className="h-4 w-4" />Imprimer</button>
           <button onClick={supprimerConsultation} className="inline-flex items-center gap-1.5 rounded-md border border-destructive/30 px-3 py-2 text-sm text-destructive hover:bg-destructive/10"><Trash2 className="h-4 w-4" />Supprimer</button>
         </div>

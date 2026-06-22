@@ -5,7 +5,7 @@ import { zodValidator } from "@tanstack/zod-adapter";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { ArrowLeft, Save, AlertTriangle, Stethoscope, BedDouble, Check, CalendarPlus } from "lucide-react";
-import { STRUCTURES_REFERENCE, TRANCHES_AGE, typeFromTranche } from "@/lib/medical";
+import { STRUCTURES_REFERENCE, TRANCHES_AGE, typeFromTranche, trancheFromAgeUnit } from "@/lib/medical";
 
 const searchSchema = z.object({
   rdv_date: z.string().optional(),
@@ -28,14 +28,16 @@ function NouveauPatient() {
   const [doublons, setDoublons] = useState<Doublon[] | null>(null);
   const [createdId, setCreatedId] = useState<string | null>(null);
   const [rdvCreated, setRdvCreated] = useState(false);
-  const [ageMode, setAgeMode] = useState<"ddn" | "tranche">("ddn");
+  const [ageMode, setAgeMode] = useState<"ddn" | "tranche" | "num">("ddn");
+  const [ageNum, setAgeNum] = useState<string>(""); // "1".."15" ou "inconnu"
+  const [ageUnit, setAgeUnit] = useState<"mois" | "ans">("ans");
   const [form, setForm] = useState({
     ancien_numero_dossier: "",
     prenom: "",
     nom: "",
-    sexe: "M" as "M" | "F",
+    sexe: "M" as "M" | "F" | "I",
     date_naissance: "",
-    tranche_age: "" as "" | "0_28j" | "29j_35m" | "3_6a" | "7_11a" | "12_15a" | "0j_15a",
+    tranche_age: "" as "" | "0_28j" | "29j_35m" | "3_6a" | "7_11a" | "12_15a" | "0j_15a" | "inconnu",
     adresse: "",
     telephone_parent: "",
     personne_a_contacter: "",
@@ -51,6 +53,11 @@ function NouveauPatient() {
     atcd_familiaux_autres: "",
   });
 
+  // Tranche calculée depuis âge numérique
+  const trancheCalculee = ageMode === "num"
+    ? (ageNum === "inconnu" ? "inconnu" : (ageNum ? trancheFromAgeUnit(Number(ageNum), ageUnit) : null))
+    : null;
+
   const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => setForm((f) => ({ ...f, [k]: v }));
 
   const doInsert = async (forceBis: boolean) => {
@@ -58,16 +65,20 @@ function NouveauPatient() {
     try {
       if (ageMode === "ddn" && !form.date_naissance) { toast.error("Date de naissance requise"); setSaving(false); return; }
       if (ageMode === "tranche" && !form.tranche_age) { toast.error("Tranche d'âge requise"); setSaving(false); return; }
+      if (ageMode === "num" && !ageNum) { toast.error("Âge requis"); setSaving(false); return; }
+      if (ageMode === "num" && ageNum !== "inconnu" && !trancheCalculee) { toast.error("Âge hors limites pédiatrie"); setSaving(false); return; }
+      const tranche_final = ageMode === "tranche" ? form.tranche_age : ageMode === "num" ? (trancheCalculee ?? null) : null;
       const { data: userRes } = await supabase.auth.getUser();
       const payload = {
         ...form,
         date_naissance: ageMode === "ddn" ? form.date_naissance : null,
-        tranche_age: ageMode === "tranche" ? form.tranche_age : null,
+        tranche_age: tranche_final,
         structure_reference: (form.structure_reference || null) as "poste_sante" | "centre_sante" | "hopital" | "lui_meme" | null,
         ancien_numero_dossier: form.ancien_numero_dossier || null,
         created_by: userRes.user?.id,
       };
-      const { data, error } = await supabase.from("patients").insert(payload).select("id,numero_dossier").single();
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { data, error } = await supabase.from("patients").insert(payload as any).select("id,numero_dossier").single();
       if (error) throw error;
       if (forceBis) {
         const nouveau = `${data.numero_dossier}-bis`;
@@ -173,16 +184,28 @@ function NouveauPatient() {
             <F label="Ancien numéro de dossier" value={form.ancien_numero_dossier} onChange={(v) => set("ancien_numero_dossier", v)} />
             <F label="Prénom *" value={form.prenom} onChange={(v) => set("prenom", v)} required />
             <F label="Nom *" value={form.nom} onChange={(v) => set("nom", v)} required />
-            <Select label="Sexe *" value={form.sexe} onChange={(v) => set("sexe", v as "M" | "F")} options={[{ value: "M", label: "Garçon" }, { value: "F", label: "Fille" }]} />
+            <Select label="Sexe *" value={form.sexe} onChange={(v) => set("sexe", v as "M" | "F" | "I")} options={[{ value: "M", label: "Garçon" }, { value: "F", label: "Fille" }, { value: "I", label: "Indéterminé" }]} />
             <div className="md:col-span-2 rounded-md border bg-secondary/30 p-3">
-              <div className="mb-2 flex items-center gap-4 text-sm">
+              <div className="mb-2 flex flex-wrap items-center gap-4 text-sm">
                 <span className="font-medium">Âge *</span>
                 <label className="flex items-center gap-1.5"><input type="radio" name="ageMode" checked={ageMode === "ddn"} onChange={() => setAgeMode("ddn")} />Date de naissance</label>
+                <label className="flex items-center gap-1.5"><input type="radio" name="ageMode" checked={ageMode === "num"} onChange={() => setAgeMode("num")} />Âge (valeur)</label>
                 <label className="flex items-center gap-1.5"><input type="radio" name="ageMode" checked={ageMode === "tranche"} onChange={() => setAgeMode("tranche")} />Tranche d'âge</label>
               </div>
-              {ageMode === "ddn" ? (
+              {ageMode === "ddn" && (
                 <F label="Date de naissance *" type="date" value={form.date_naissance} onChange={(v) => set("date_naissance", v)} required />
-              ) : (
+              )}
+              {ageMode === "num" && (
+                <div className="grid gap-3 md:grid-cols-3">
+                  <Select label="Valeur *" value={ageNum} onChange={setAgeNum} options={[{ value: "", label: "—" }, ...Array.from({ length: 15 }, (_, i) => ({ value: String(i + 1), label: String(i + 1) })), { value: "inconnu", label: "Inconnu" }]} />
+                  <Select label="Unité" value={ageUnit} onChange={(v) => setAgeUnit(v as "mois" | "ans")} options={[{ value: "ans", label: "Ans" }, { value: "mois", label: "Mois" }]} />
+                  <label className="block">
+                    <span className="mb-1.5 block text-sm font-medium">Tranche d'âge</span>
+                    <input value={trancheCalculee ? (TRANCHES_AGE.find((t) => t.value === trancheCalculee)?.label ?? "") : (ageNum === "inconnu" ? "Inconnu" : "")} readOnly className="w-full rounded-md border bg-muted px-3 py-2 text-sm text-muted-foreground" />
+                  </label>
+                </div>
+              )}
+              {ageMode === "tranche" && (
                 <div className="grid gap-3 md:grid-cols-2">
                   <Select label="Tranche d'âge *" value={form.tranche_age} onChange={(v) => set("tranche_age", v as typeof form.tranche_age)} options={[{ value: "", label: "—" }, ...TRANCHES_AGE.map((t) => ({ value: t.value, label: t.label }))]} />
                   <label className="block">

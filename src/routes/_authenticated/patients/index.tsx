@@ -16,7 +16,7 @@ type Patient = { id: string; numero_dossier: string; prenom: string; nom: string
 function PatientsList() {
   const [patients, setPatients] = useState<Patient[]>([]);
   const [q, setQ] = useState("");
-  const [sexe, setSexe] = useState<"tous" | "M" | "F">("tous");
+  const [sexe, setSexe] = useState<"tous" | "M" | "F" | "I">("tous");
   const [tranche, setTranche] = useState<string>("toutes");
   const [debut, setDebut] = useState("");
   const [fin, setFin] = useState("");
@@ -74,8 +74,8 @@ function PatientsList() {
 
       <div className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-3">
         <label className="block"><span className="mb-1 block text-xs font-medium">Sexe</span>
-          <select value={sexe} onChange={(e) => setSexe(e.target.value as "tous" | "M" | "F")} className="rounded-md border bg-background px-3 py-2 text-sm">
-            <option value="tous">Tous</option><option value="M">Garçon</option><option value="F">Fille</option>
+          <select value={sexe} onChange={(e) => setSexe(e.target.value as "tous" | "M" | "F" | "I")} className="rounded-md border bg-background px-3 py-2 text-sm">
+            <option value="tous">Tous</option><option value="M">Garçon</option><option value="F">Fille</option><option value="I">Indéterminé</option>
           </select>
         </label>
         <label className="block"><span className="mb-1 block text-xs font-medium">Tranche d'âge</span>
@@ -124,7 +124,7 @@ function PatientsList() {
                   )}
                   {ds && <span className="ml-2 inline-flex rounded-full bg-destructive/10 px-2 py-0.5 text-[10px] font-medium text-destructive" title={p.deletion_reason ?? ""}>Supprimé</span>}
                 </td>
-                <td className="px-4 py-3">{p.sexe === "M" ? "Garçon" : "Fille"}</td>
+                <td className="px-4 py-3">{p.sexe === "M" ? "Garçon" : p.sexe === "F" ? "Fille" : "Indéterminé"}</td>
                 <td className="px-4 py-3">{ageDisplay(p)}</td>
                 <td className="px-4 py-3 text-muted-foreground">{formatDate(p.date_enregistrement)}</td>
                 <td className="px-4 py-3">

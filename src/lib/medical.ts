@@ -1,4 +1,4 @@
-export type TrancheAgeValue = "0_28j" | "29j_35m" | "3_6a" | "7_11a" | "12_15a" | "0j_15a";
+export type TrancheAgeValue = "0_28j" | "29j_35m" | "3_6a" | "7_11a" | "12_15a" | "0j_15a" | "inconnu";
 
 export const TRANCHES_AGE: { value: TrancheAgeValue; label: string; type: string }[] = [
   { value: "0_28j", label: "0 à 28 jours", type: "NNE (Nouveau-né)" },
@@ -7,6 +7,7 @@ export const TRANCHES_AGE: { value: TrancheAgeValue; label: string; type: string
   { value: "7_11a", label: "7 à 11 ans", type: "Grande enfance" },
   { value: "12_15a", label: "12 à 15 ans", type: "Adolescence" },
   { value: "0j_15a", label: "0 jours à 15 ans", type: "Pédiatrie (tous âges)" },
+  { value: "inconnu", label: "Inconnu", type: "Inconnu" },
 ];
 
 export function trancheLabel(t: string | null | undefined): string | null {
@@ -17,6 +18,38 @@ export function trancheLabel(t: string | null | undefined): string | null {
 export function typeFromTranche(t: string | null | undefined): string | null {
   if (!t) return null;
   return TRANCHES_AGE.find((x) => x.value === t)?.type ?? null;
+}
+
+/** Calcule la tranche d'âge à partir d'une valeur numérique (1..15) ou "inconnu" + unité. */
+export function trancheFromAgeUnit(
+  value: number | "inconnu" | null | undefined,
+  unit: "mois" | "ans" | null | undefined,
+): TrancheAgeValue | null {
+  if (value === "inconnu") return "inconnu";
+  if (value == null || !unit) return null;
+  const v = Number(value);
+  if (!Number.isFinite(v) || v <= 0) return null;
+  if (unit === "mois") {
+    if (v < 36) return "29j_35m";
+    const ans = Math.floor(v / 12);
+    return ansToTranche(ans);
+  }
+  return ansToTranche(v);
+}
+function ansToTranche(ans: number): TrancheAgeValue | null {
+  if (ans < 1) return "29j_35m";
+  if (ans <= 2) return "29j_35m";
+  if (ans <= 6) return "3_6a";
+  if (ans <= 11) return "7_11a";
+  if (ans <= 15) return "12_15a";
+  return null;
+}
+
+export function sexeLabel(s: string | null | undefined): string {
+  if (s === "M") return "Garçon";
+  if (s === "F") return "Fille";
+  if (s === "I") return "Indéterminé";
+  return "—";
 }
 
 function typeFromDdn(dn: string | Date | null | undefined): string | null {
