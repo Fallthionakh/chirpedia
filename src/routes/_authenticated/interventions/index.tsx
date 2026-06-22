@@ -244,7 +244,7 @@ function ProgrammeSection({ reload, onReload, onEdit }: { reload: number; onRelo
               <tr key={r.id} className={`hover:bg-accent/40 ${r.statut === "annule" ? "opacity-50" : ""}`}>
                 <td className="px-4 py-3 whitespace-nowrap">{formatDate(r.date_prevue)}</td>
                 <td className="px-4 py-3 font-mono text-xs">{r.heure_prevue?.slice(0, 5) ?? "—"}</td>
-                <td className="px-4 py-3">{r.patient ? <Link to="/patients/$id" params={{ id: r.patient.id }} className="font-medium text-primary hover:underline">{r.patient.prenom} {r.patient.nom}</Link> : "—"}</td>
+                <td className="px-4 py-3">{r.patient ? (<><Link to="/patients/$id" params={{ id: r.patient.id }} className="font-medium text-primary hover:underline">{r.patient.prenom} {r.patient.nom}</Link><div className="text-xs font-mono text-muted-foreground">{r.patient.numero_dossier}{r.patient.ancien_numero_dossier && <span className="ml-2">· ancien : {r.patient.ancien_numero_dossier}</span>}</div></>) : "—"}</td>
                 <td className="px-4 py-3">{r.type_intervention}</td>
                 <td className="px-4 py-3 text-muted-foreground">{r.chirurgien ?? "—"}</td>
                 <td className="px-4 py-3 text-muted-foreground">{r.salle ?? "—"}</td>
