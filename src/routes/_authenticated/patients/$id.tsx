@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { formatDate, DEVENIRS, STRUCTURES_REFERENCE, ageDisplay, typeAgeFor, trancheLabel } from "@/lib/medical";
+import { formatDate, DEVENIRS, STRUCTURES_REFERENCE, ageDisplay, typeAgeFor, trancheLabel, TRANCHES_AGE, sexeLabel } from "@/lib/medical";
 import { ArrowLeft, Plus, Stethoscope, BedDouble, Scissors, Trash2, FileImage, FileText, Download, Pencil, Eye, Upload, Printer, CheckCircle2, Clock, ExternalLink, ArrowUpRight, ClipboardList } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
