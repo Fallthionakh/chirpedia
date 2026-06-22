@@ -77,7 +77,8 @@ function NouveauPatient() {
         ancien_numero_dossier: form.ancien_numero_dossier || null,
         created_by: userRes.user?.id,
       };
-      const { data, error } = await supabase.from("patients").insert(payload).select("id,numero_dossier").single();
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { data, error } = await supabase.from("patients").insert(payload as any).select("id,numero_dossier").single();
       if (error) throw error;
       if (forceBis) {
         const nouveau = `${data.numero_dossier}-bis`;
