@@ -9,7 +9,7 @@ export const Route = createFileRoute("/_authenticated/hospitalisations/")({
   component: List,
 });
 
-type Row = { id: string; date_entree: string; date_sortie: string | null; service: string | null; lit: string | null; diagnostic_entree: string | null; hospitalization_status: string | null; discharge_reason: string | null; patient: { id: string; prenom: string; nom: string; numero_dossier: string; ancien_numero_dossier: string | null; telephone_parent: string | null } | null };
+type Row = { id: string; date_entree: string; date_sortie: string | null; service: string | null; lit: string | null; diagnostic_entree: string | null; hospitalization_status: string | null; discharge_reason: string | null; modifie_le: string | null; patient: { id: string; prenom: string; nom: string; numero_dossier: string; ancien_numero_dossier: string | null; telephone_parent: string | null } | null };
 
 function badgeFor(h: Row) {
   if (h.hospitalization_status === "cloturee") {
@@ -35,7 +35,7 @@ function List() {
     setLoading(true);
     const t = setTimeout(async () => {
       let req = supabase.from("hospitalisations")
-        .select("id,date_entree,date_sortie,service,lit,diagnostic_entree,hospitalization_status,discharge_reason,patient:patients!inner(id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent)")
+        .select("id,date_entree,date_sortie,service,lit,diagnostic_entree,hospitalization_status,discharge_reason,modifie_le,patient:patients!inner(id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent)")
         .order("date_entree", { ascending: false })
         .limit(500);
       if (statut === "en_cours") req = req.is("date_sortie", null);
@@ -108,7 +108,7 @@ function List() {
                 <td className="px-4 py-3 text-muted-foreground">{h.service ?? "—"}</td>
                 <td className="px-4 py-3 text-muted-foreground">{h.lit ?? "—"}</td>
                 <td className="px-4 py-3"><Link to="/hospitalisations/$id" params={{ id: h.id }} className="hover:underline">{h.diagnostic_entree ?? "—"}</Link></td>
-                <td className="px-4 py-3"><span className={`rounded-full px-2 py-0.5 text-xs font-medium ${b.cls}`}>{b.label}</span></td>
+                <td className="px-4 py-3"><div className="flex flex-wrap gap-1.5"><span className={`rounded-full px-2 py-0.5 text-xs font-medium ${b.cls}`}>{b.label}</span>{h.modifie_le && <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-400">Modifiée</span>}</div></td>
               </tr>
               );
             })}

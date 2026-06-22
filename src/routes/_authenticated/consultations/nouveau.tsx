@@ -8,11 +8,13 @@ import { ArrowLeft, FileText, Save, Phone, User as UserIcon, Cake } from "lucide
 import { PatientPicker, type PickedPatient } from "@/components/PatientPicker";
 import { DiagnosticsPicker, type Pathologie, saveConsultDiagnostics, loadConsultDiagnostics } from "@/components/DiagnosticsPicker";
 import { PrescriptionDialog } from "@/components/PrescriptionDialog";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { sexeLabel, ageDisplay, formatDate } from "@/lib/medical";
 
 const schema = z.object({
   patient_id: z.string().optional(),
   consultation_id: z.string().optional(),
+  motif_modification: z.string().optional(),
 });
 
 export const Route = createFileRoute("/_authenticated/consultations/nouveau")({
@@ -53,6 +55,8 @@ function Page() {
   const [saving, setSaving] = useState(false);
   const [savedId, setSavedId] = useState<string | null>(search.consultation_id ?? null);
   const [modifieLe, setModifieLe] = useState<string | null>(null);
+  const [motifModification, setMotifModification] = useState(search.motif_modification ?? "");
+  const [motifOpen, setMotifOpen] = useState(false);
   const [prescOpen, setPrescOpen] = useState(false);
 
   // Charger consultation existante (mode édition)
@@ -100,7 +104,7 @@ function Page() {
   const delaiPriseEnCharge = useMemo(() => diffJours(f.date_premiere_consultation, f.date_premier_soin), [f.date_premiere_consultation, f.date_premier_soin]);
   const diagnosticPrincipalTxt = principal.map((p) => p.nom).join(", ") || null;
 
-  const save = async () => {
+  const doSave = async (motifModif?: string) => {
     if (!patient) return toast.error("Sélectionnez un patient");
     setSaving(true);
     try {
@@ -122,9 +126,10 @@ function Page() {
       let consultId: string;
       if (editing && search.consultation_id) {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const { error } = await supabase.from("consultations").update(payload as any).eq("id", search.consultation_id);
+        const { error } = await supabase.from("consultations").update({ ...payload, motif_modification: (motifModif ?? motifModification).trim() || null } as any).eq("id", search.consultation_id);
         if (error) throw error;
         consultId = search.consultation_id;
+        setModifieLe(new Date().toISOString());
         toast.success("Consultation mise à jour");
       } else {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -144,6 +149,25 @@ function Page() {
         toast.error(`${msg}${err?.code ? ` (code ${err.code})` : ""}`);
       }
     } finally { setSaving(false); }
+  };
+
+  const save = () => {
+    if (editing) {
+      if ((motifModification || search.motif_modification || "").trim()) {
+        void doSave((motifModification || search.motif_modification || "").trim());
+        return;
+      }
+      setMotifModification(motifModification || search.motif_modification || "");
+      setMotifOpen(true);
+      return;
+    }
+    void doSave();
+  };
+
+  const confirmModification = () => {
+    if (!motifModification.trim()) return toast.error("Veuillez renseigner le motif de modification");
+    setMotifOpen(false);
+    void doSave(motifModification);
   };
 
   return (
@@ -205,8 +229,8 @@ function Page() {
           <button onClick={save} disabled={saving || !patient} className="inline-flex items-center gap-2 rounded-md bg-primary px-5 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60">
             <Save className="h-4 w-4" />{saving ? "…" : editing ? "Mettre à jour" : "Enregistrer"}
           </button>
-          {savedId && (
-            <Link to="/patients/$id" params={{ id: patient!.id }} search={{ tab: "consultations" }} className="inline-flex items-center gap-2 rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent">
+          {savedId && patient && (
+            <Link to="/patients/$id" params={{ id: patient.id }} search={{ tab: "consultations" }} className="inline-flex items-center gap-2 rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent">
               Aller au dossier
             </Link>
           )}
@@ -218,11 +242,21 @@ function Page() {
           open={prescOpen}
           onClose={() => setPrescOpen(false)}
           patientId={patient.id}
-          patientLabel={`${patient.prenom} ${patient.nom}`}
+          patientLabel={[patient.prenom, patient.nom].filter(Boolean).join(" ")}
           diagnosticPrincipal={diagnosticPrincipalTxt}
           consultationId={savedId ?? undefined}
         />
       )}
+      <Dialog open={motifOpen} onOpenChange={setMotifOpen}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Motif de modification</DialogTitle></DialogHeader>
+          <textarea value={motifModification} onChange={(e) => setMotifModification(e.target.value)} rows={4} className="w-full rounded-md border bg-background px-3 py-2 text-sm" autoFocus />
+          <DialogFooter>
+            <button onClick={() => setMotifOpen(false)} disabled={saving} className="rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent">Annuler</button>
+            <button onClick={confirmModification} disabled={saving} className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60">{saving ? "…" : "Valider"}</button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
