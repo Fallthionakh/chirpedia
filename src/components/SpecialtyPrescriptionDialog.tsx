@@ -126,8 +126,21 @@ export function SpecialtyPrescriptionDialog({
     }
   };
 
-  const typeOptions = kind === "platre" ? PLATRE_TYPES : kind === "kine" ? KINE_TYPES : DILATATION_TYPES;
+  const platreTypeOptions = (p.segment === "Membre supérieur" ? PLATRE_TYPES_SUP : PLATRE_TYPES_INF);
+  const typeOptions = kind === "platre"
+    ? [...platreTypeOptions, ...extraPlatreTypes]
+    : kind === "kine" ? KINE_TYPES : DILATATION_TYPES;
   const typeLabel = kind === "platre" ? "Type de plâtre" : kind === "kine" ? "Type de kinésithérapie" : "Type de dilatation";
+
+  const addPlatreType = () => {
+    const t = newPlatreType.trim();
+    if (!t) return;
+    if (!extraPlatreTypes.includes(t) && !platreTypeOptions.includes(t)) {
+      setExtraPlatreTypes((x) => [...x, t]);
+    }
+    set("type_prescription", t);
+    setNewPlatreType("");
+  };
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
