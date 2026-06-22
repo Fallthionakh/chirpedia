@@ -144,7 +144,7 @@ function List() {
                       <td className="px-4 py-3 whitespace-nowrap">
                         <a href={target} onClick={(e) => e.preventDefault()} className="font-medium text-primary hover:underline">{formatDate(i.date_operatoire)}</a>
                       </td>
-                      <td className="px-4 py-3">{i.patient ? <span className="font-medium text-primary hover:underline">{i.patient.prenom} {i.patient.nom}</span> : "—"}</td>
+                      <td className="px-4 py-3">{i.patient ? (<><span className="font-medium text-primary hover:underline">{i.patient.prenom} {i.patient.nom}</span><div className="text-xs font-mono text-muted-foreground">{i.patient.numero_dossier}{i.patient.ancien_numero_dossier && <span className="ml-2">· ancien : {i.patient.ancien_numero_dossier}</span>}</div></>) : "—"}</td>
                       <td className="px-4 py-3">{i.type_intervention ?? "—"}</td>
                       <td className="px-4 py-3 text-muted-foreground">{i.chirurgien ?? "—"}</td>
                       <td className="px-4 py-3">
