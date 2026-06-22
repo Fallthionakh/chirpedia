@@ -128,19 +128,22 @@ export async function generatePrescriptionPdf(input: PrescriptionPdfInput) {
 export async function loadPrescriptionInput(id: string): Promise<PrescriptionPdfInput | null> {
   const { data } = await supabase
     .from("prescriptions")
-    .select("patient_id,type,examens,diagnostic_principal,notes,date_prescription,numero_vpa,date_vpa,decision_vpa")
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    .select("patient_id,type,examens,diagnostic_principal,notes,date_prescription,numero_vpa,date_vpa,decision_vpa,anesthesiste_vpa" as any)
     .eq("id", id)
     .maybeSingle();
   if (!data) return null;
-  const t = data.type as "laboratoire" | "imagerie" | "vpa";
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const d = data as any;
+  const t = d.type as "laboratoire" | "imagerie" | "vpa";
   return {
-    patientId: data.patient_id,
+    patientId: d.patient_id,
     type: t,
-    examens: (data.examens ?? []) as string[],
-    diagnosticPrincipal: data.diagnostic_principal,
-    notes: data.notes,
-    date: data.date_prescription,
-    vpa: t === "vpa" ? { numero: data.numero_vpa, date: data.date_vpa, decision: (data.decision_vpa as "apte" | "non_apte") ?? "apte" } : null,
+    examens: (d.examens ?? []) as string[],
+    diagnosticPrincipal: d.diagnostic_principal,
+    notes: d.notes,
+    date: d.date_prescription,
+    vpa: t === "vpa" ? { numero: d.numero_vpa, date: d.date_vpa, decision: (d.decision_vpa as "apte" | "non_apte" | "encours") ?? "encours", anesthesiste: d.anesthesiste_vpa ?? null } : null,
   };
 }
 
