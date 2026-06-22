@@ -720,7 +720,7 @@ function ConsultationEditDialog({ consult, onClose }: { consult: Consult; onClos
 }
 
 // ============ HOSPITALISATIONS ============
-type Hospi = { id: string; date_entree: string; date_sortie: string | null; service: string | null; lit: string | null; motif: string | null; diagnostic_entree: string | null; diagnostic_sortie: string | null; observations: string | null; devenir: string | null; devenir_commentaire: string | null; hospitalization_status: string | null; discharge_date: string | null; discharge_reason: string | null; discharge_summary: string | null; discharge_treatment: string | null };
+type Hospi = { id: string; date_entree: string; date_sortie: string | null; service: string | null; lit: string | null; motif: string | null; diagnostic_entree: string | null; diagnostic_sortie: string | null; observations: string | null; devenir: string | null; devenir_commentaire: string | null; hospitalization_status: string | null; discharge_date: string | null; discharge_reason: string | null; discharge_summary: string | null; discharge_treatment: string | null; modifie_le: string | null };
 
 function HospitalisationsTab({ patientId, onChange }: { patientId: string; onChange: () => void }) {
   const [items, setItems] = useState<Hospi[]>([]);
@@ -751,6 +751,7 @@ function HospitalisationsTab({ patientId, onChange }: { patientId: string; onCha
                 {cloturee
                   ? <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground"><FileText className="h-3 w-3" />Reporting</span>
                   : <span className="inline-flex items-center gap-1 rounded-full bg-success/15 px-2 py-0.5 text-xs font-medium text-success"><ExternalLink className="h-3 w-3" />En cours</span>}
+                {h.modifie_le && <span className="inline-flex items-center rounded-full bg-amber-500/10 px-2 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-400">Modifiée</span>}
                 <span className="text-xs text-muted-foreground">{h.service ?? "Service —"}</span>
               </div>
             </div>
