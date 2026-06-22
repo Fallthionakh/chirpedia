@@ -98,6 +98,7 @@ function PatientsList() {
           <thead className="bg-secondary/60 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">
             <tr>
               <th className="px-4 py-3">N° dossier</th>
+              <th className="px-4 py-3">Ancien n°</th>
               <th className="px-4 py-3">Patient</th>
               <th className="px-4 py-3">Sexe</th>
               <th className="px-4 py-3">Âge</th>
