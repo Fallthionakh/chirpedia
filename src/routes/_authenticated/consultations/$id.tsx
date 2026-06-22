@@ -1,8 +1,8 @@
 import { createFileRoute, Link, useRouter, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { formatDate } from "@/lib/medical";
-import { ArrowLeft, FileText, Printer, Download, Trash2, Pencil, CheckCircle2, Clock, Calendar, User, Stethoscope, ClipboardList, Activity, Lock, Eye } from "lucide-react";
+import { formatDate, sexeLabel, ageDisplay } from "@/lib/medical";
+import { ArrowLeft, FileText, Printer, Download, Trash2, Pencil, CheckCircle2, Clock, Calendar, User, Stethoscope, ClipboardList, Activity, Lock, Eye, Phone, Cake } from "lucide-react";
 import { toast } from "sonner";
 import { PrescriptionDialog } from "@/components/PrescriptionDialog";
 import { SpecialtyPrescriptionDialog } from "@/components/SpecialtyPrescriptionDialog";
@@ -17,10 +17,11 @@ export const Route = createFileRoute("/_authenticated/consultations/$id")({
   notFoundComponent: () => <div className="p-6 text-sm">Consultation introuvable.</div>,
 });
 
-type Patient = { id: string; prenom: string; nom: string; numero_dossier: string };
+type Patient = { id: string; prenom: string; nom: string; numero_dossier: string; telephone_parent: string | null; sexe: string | null; date_naissance: string | null; tranche_age: string | null };
 type Consult = {
   id: string;
   date_consultation: string;
+  date_premiere_consultation: string | null;
   date_survenue: string | null;
   date_premier_soin: string | null;
   motif: string | null;
@@ -29,6 +30,7 @@ type Consult = {
   conduite_a_tenir: string | null;
   diagnostic_principal: string | null;
   statut: string;
+  modifie_le: string | null;
   patient_id: string;
   patient: Patient | null;
 };
@@ -67,7 +69,7 @@ function Page() {
     setLoading(true);
     const { data: cons } = await supabase
       .from("consultations")
-      .select("id,date_consultation,date_survenue,date_premier_soin,motif,plaintes,examen_clinique,conduite_a_tenir,diagnostic_principal,statut,patient_id,patient:patients!inner(id,prenom,nom,numero_dossier)")
+      .select("id,date_consultation,date_premiere_consultation,date_survenue,date_premier_soin,motif,plaintes,examen_clinique,conduite_a_tenir,diagnostic_principal,statut,modifie_le,patient_id,patient:patients!inner(id,prenom,nom,numero_dossier,telephone_parent,sexe,date_naissance,tranche_age)")
       .eq("id", id).maybeSingle();
     setC(cons as unknown as Consult);
     if (cons) {
@@ -92,8 +94,8 @@ function Page() {
 
   useEffect(() => { load(); }, [load]);
 
-  const delaiConsult = useMemo(() => diffJours(c?.date_survenue, c?.date_consultation), [c]);
-  const delaiPEC = useMemo(() => diffJours(c?.date_consultation, c?.date_premier_soin), [c]);
+  const delaiConsult = useMemo(() => diffJours(c?.date_survenue, c?.date_premiere_consultation), [c]);
+  const delaiPEC = useMemo(() => diffJours(c?.date_premiere_consultation, c?.date_premier_soin), [c]);
 
   const supprimerPrescription = (pid: string) => {
     ask("prescriptions", pid, { label: "Prescription", onDone: load });
@@ -140,11 +142,19 @@ function Page() {
               )}
             </div>
             {c.patient && (
-              <p className="mt-1 text-sm text-muted-foreground">
-                <User className="mr-1 inline h-3.5 w-3.5" />
-                <Link to="/patients/$id" params={{ id: c.patient.id }} className="text-primary hover:underline">{c.patient.prenom} {c.patient.nom}</Link>
-                <span className="ml-2 font-mono text-xs">{c.patient.numero_dossier}</span>
-              </p>
+              <div className="mt-1 space-y-0.5 text-sm text-muted-foreground">
+                <p>
+                  <User className="mr-1 inline h-3.5 w-3.5" />
+                  <Link to="/patients/$id" params={{ id: c.patient.id }} className="text-primary hover:underline">{c.patient.prenom} {c.patient.nom}</Link>
+                  <span className="ml-2 font-mono text-xs">{c.patient.numero_dossier}</span>
+                </p>
+                <p className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
+                  <span className="inline-flex items-center gap-1"><Phone className="h-3 w-3" />{c.patient.telephone_parent || "—"}</span>
+                  <span className="inline-flex items-center gap-1"><Cake className="h-3 w-3" />{ageDisplay(c.patient)}</span>
+                  <span className="inline-flex items-center gap-1"><User className="h-3 w-3" />{sexeLabel(c.patient.sexe)}</span>
+                  {c.modifie_le && <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-0.5 font-medium text-amber-700 dark:text-amber-400">Modifié le {formatDate(c.modifie_le)}</span>}
+                </p>
+              </div>
             )}
           </div>
         </div>

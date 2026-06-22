@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Search, X } from "lucide-react";
 
-export type PickedPatient = { id: string; prenom: string; nom: string; numero_dossier: string; ancien_numero_dossier: string | null; telephone_parent: string | null };
+export type PickedPatient = { id: string; prenom: string; nom: string; numero_dossier: string; ancien_numero_dossier: string | null; telephone_parent: string | null; sexe?: string | null; date_naissance?: string | null; tranche_age?: string | null };
 
 export function PatientPicker({ value, onChange, label = "Patient *", excludeIds, includeIds }: { value: PickedPatient | null; onChange: (p: PickedPatient | null) => void; label?: string; excludeIds?: string[]; includeIds?: string[] }) {
   const [q, setQ] = useState("");
@@ -15,7 +15,7 @@ export function PatientPicker({ value, onChange, label = "Patient *", excludeIds
     if (includeIds && includeIds.length === 0) { setItems([]); return; }
     const t = setTimeout(async () => {
       const term = q.trim();
-      let req = supabase.from("patients").select("id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent").order("date_enregistrement", { ascending: false }).limit(50);
+      let req = supabase.from("patients").select("id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent,sexe,date_naissance,tranche_age").order("date_enregistrement", { ascending: false }).limit(50);
       if (includeIds && includeIds.length) req = req.in("id", includeIds);
       if (term) {
         const like = `%${term}%`;

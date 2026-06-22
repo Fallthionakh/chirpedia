@@ -4,10 +4,11 @@ import { z } from "zod";
 import { zodValidator } from "@tanstack/zod-adapter";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { ArrowLeft, FileText, Save } from "lucide-react";
+import { ArrowLeft, FileText, Save, Phone, User as UserIcon, Cake } from "lucide-react";
 import { PatientPicker, type PickedPatient } from "@/components/PatientPicker";
 import { DiagnosticsPicker, type Pathologie, saveConsultDiagnostics, loadConsultDiagnostics } from "@/components/DiagnosticsPicker";
 import { PrescriptionDialog } from "@/components/PrescriptionDialog";
+import { sexeLabel, ageDisplay, formatDate } from "@/lib/medical";
 
 const schema = z.object({
   patient_id: z.string().optional(),
@@ -51,6 +52,7 @@ function Page() {
   });
   const [saving, setSaving] = useState(false);
   const [savedId, setSavedId] = useState<string | null>(search.consultation_id ?? null);
+  const [modifieLe, setModifieLe] = useState<string | null>(null);
   const [prescOpen, setPrescOpen] = useState(false);
 
   // Charger consultation existante (mode édition)
@@ -59,13 +61,14 @@ function Page() {
     (async () => {
       const { data: c } = await supabase
         .from("consultations")
-        .select("*, patient:patients!inner(id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent)")
+        .select("*, patient:patients!inner(id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent,sexe,date_naissance,tranche_age)")
         .eq("id", search.consultation_id!)
         .maybeSingle();
       if (!c) return;
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const cc = c as any;
       setPatient(cc.patient as PickedPatient);
+      setModifieLe(cc.modifie_le ?? null);
       setF({
         date_consultation: cc.date_consultation ?? today,
         date_premiere_consultation: cc.date_premiere_consultation ?? "",
@@ -87,14 +90,14 @@ function Page() {
   useEffect(() => {
     if (editing || !search.patient_id) return;
     (async () => {
-      const { data } = await supabase.from("patients").select("id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent").eq("id", search.patient_id!).maybeSingle();
+      const { data } = await supabase.from("patients").select("id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent,sexe,date_naissance,tranche_age").eq("id", search.patient_id!).maybeSingle();
       if (data) setPatient(data as PickedPatient);
     })();
   }, [search.patient_id, editing]);
 
-  // Délais calculés à partir de la 1re consultation
+  // Délais calculés
   const delaiConsult = useMemo(() => diffJours(f.date_survenue, f.date_premiere_consultation), [f.date_survenue, f.date_premiere_consultation]);
-  const delaiPriseEnCharge = useMemo(() => diffJours(f.date_premiere_consultation, f.date_consultation), [f.date_premiere_consultation, f.date_consultation]);
+  const delaiPriseEnCharge = useMemo(() => diffJours(f.date_premiere_consultation, f.date_premier_soin), [f.date_premiere_consultation, f.date_premier_soin]);
   const diagnosticPrincipalTxt = principal.map((p) => p.nom).join(", ") || null;
 
   const save = async () => {
@@ -148,10 +151,20 @@ function Page() {
       <div className="flex items-center gap-3">
         <Link to="/consultations" className="inline-flex h-9 w-9 items-center justify-center rounded-md border bg-card hover:bg-accent"><ArrowLeft className="h-4 w-4" /></Link>
         <h1 className="text-2xl font-semibold tracking-tight">{editing ? "Modifier la consultation" : "Nouvelle consultation"}</h1>
+        {editing && modifieLe && (
+          <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2.5 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-400">Modifié le {formatDate(modifieLe)}</span>
+        )}
       </div>
 
       <div className="rounded-lg border bg-card p-5 shadow-sm">
         <PatientPicker value={patient} onChange={setPatient} />
+        {patient && (
+          <div className="mt-3 flex flex-wrap gap-3 rounded-md bg-secondary/40 p-3 text-sm">
+            <span className="inline-flex items-center gap-1.5"><Phone className="h-3.5 w-3.5 text-muted-foreground" /><b>Téléphone :</b> {patient.telephone_parent || "—"}</span>
+            <span className="inline-flex items-center gap-1.5"><Cake className="h-3.5 w-3.5 text-muted-foreground" /><b>Âge :</b> {ageDisplay(patient)}</span>
+            <span className="inline-flex items-center gap-1.5"><UserIcon className="h-3.5 w-3.5 text-muted-foreground" /><b>Sexe :</b> {sexeLabel(patient.sexe)}</span>
+          </div>
+        )}
       </div>
 
       <div className="rounded-lg border bg-card p-5 shadow-sm">
@@ -163,7 +176,7 @@ function Page() {
           <Input label="Motif" value={f.motif} onChange={(v) => setF({ ...f, motif: v })} className="md:col-span-2" />
           <div className="md:col-span-2 grid gap-2 rounded-md bg-secondary/40 p-3 text-sm sm:grid-cols-2">
             <div><b>Délai de consultation :</b> {delaiConsult == null ? "—" : `${delaiConsult} jour${Math.abs(delaiConsult) > 1 ? "s" : ""}`} <span className="text-xs text-muted-foreground">(survenue → 1ère consultation)</span></div>
-            <div><b>Délai de prise en charge :</b> {delaiPriseEnCharge == null ? "—" : `${delaiPriseEnCharge} jour${Math.abs(delaiPriseEnCharge) > 1 ? "s" : ""}`} <span className="text-xs text-muted-foreground">(1ère consultation → aujourd'hui)</span></div>
+            <div><b>Délai de prise en charge :</b> {delaiPriseEnCharge == null ? "—" : `${delaiPriseEnCharge} jour${Math.abs(delaiPriseEnCharge) > 1 ? "s" : ""}`} <span className="text-xs text-muted-foreground">(1ère consultation → premier soin)</span></div>
           </div>
           <Textarea label="Plaintes et symptômes" value={f.plaintes} onChange={(v) => setF({ ...f, plaintes: v })} className="md:col-span-2" />
           <Textarea label="Examen clinique" value={f.examen_clinique} onChange={(v) => setF({ ...f, examen_clinique: v })} className="md:col-span-2" />
