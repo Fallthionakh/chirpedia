@@ -29,6 +29,7 @@ function NouveauPatient() {
   const search = Route.useSearch();
   const [saving, setSaving] = useState(false);
   const [doublons, setDoublons] = useState<Doublon[] | null>(null);
+  const [matches, setMatches] = useState<Match[]>([]);
   const [createdId, setCreatedId] = useState<string | null>(null);
   const [rdvCreated, setRdvCreated] = useState(false);
   const [ageMode, setAgeMode] = useState<"ddn" | "tranche" | "num">("ddn");
