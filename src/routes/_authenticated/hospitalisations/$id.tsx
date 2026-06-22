@@ -1,8 +1,8 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDate } from "@/lib/medical";
-import { ArrowLeft, Activity, LogOut, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, Activity, LogOut, Plus, Trash2, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from "recharts";
@@ -21,6 +21,7 @@ type Hospi = {
   discharge_date: string | null; discharge_time: string | null; discharge_reason: string | null;
   discharge_summary: string | null; discharge_treatment: string | null;
   hospitalization_status: string; closed_at: string | null;
+  modifie_le: string | null; motif_modification: string | null;
   patient: { id: string; prenom: string; nom: string; numero_dossier: string } | null;
 };
 
@@ -45,6 +46,7 @@ function statusBadge(h: Hospi) {
 
 function HospiDetail() {
   const { id } = Route.useParams();
+  const navigate = useNavigate();
   const ask = useSoftDeleteCtx();
   const [h, setH] = useState<Hospi | null>(null);
   const [items, setItems] = useState<Surveillance[]>([]);
@@ -75,13 +77,23 @@ function HospiDetail() {
     ask("hospital_surveillance", sid, { label: `Surveillance du ${dateLabel}`, onDone: load });
   };
 
+  const modifierHospitalisation = () => {
+    const motif = window.prompt("Motif de modification de l'hospitalisation", h.motif_modification ?? "");
+    if (motif === null) return;
+    if (!motif.trim()) return toast.error("Motif de modification requis");
+    navigate({ to: "/hospitalisations/nouveau", search: { hospitalisation_id: id, motif_modification: motif.trim() } });
+  };
+
   return (
     <div className="mx-auto max-w-6xl space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <Link to="/hospitalisations" className="inline-flex h-9 w-9 items-center justify-center rounded-md border bg-card hover:bg-accent"><ArrowLeft className="h-4 w-4" /></Link>
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight">Hospitalisation</h1>
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-2xl font-semibold tracking-tight">Hospitalisation</h1>
+              {h.modifie_le && <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2.5 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-400"><Pencil className="h-3 w-3" />Modifiée</span>}
+            </div>
             <p className="text-sm text-muted-foreground">
               {h.patient ? <Link to="/patients/$id" params={{ id: h.patient.id }} className="text-primary hover:underline">{h.patient.prenom} {h.patient.nom}</Link> : "—"}
               {" · "}Entrée {formatDate(h.date_entree)}{h.discharge_date && ` · Exéat ${formatDate(h.discharge_date)}`}
@@ -90,6 +102,7 @@ function HospiDetail() {
         </div>
         <div className="flex items-center gap-2">
           <span className={`rounded-full px-3 py-1 text-xs font-medium ${badge.cls}`}>{badge.label}</span>
+          <button onClick={modifierHospitalisation} className="inline-flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm hover:bg-accent"><Pencil className="h-4 w-4" />Modifier</button>
           <button onClick={() => setSurvOpen(true)} disabled={closed} className="inline-flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm hover:bg-accent disabled:opacity-50"><Activity className="h-4 w-4" />Surveillance</button>
           <button onClick={() => setExeatOpen(true)} disabled={closed} className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"><LogOut className="h-4 w-4" />Exéat</button>
         </div>
@@ -100,6 +113,7 @@ function HospiDetail() {
           <KV k="Service" v={h.service} />
           <KV k="Lit" v={h.lit} />
           <KV k="Motif" v={h.motif} />
+          {h.modifie_le && <KV k="Motif de modification" v={h.motif_modification || "—"} />}
           <KV k="Diagnostic d'entrée" v={h.diagnostic_entree} />
           <KV k="Diagnostic de sortie" v={h.diagnostic_sortie} />
           <KV k="Observations" v={h.observations} />
