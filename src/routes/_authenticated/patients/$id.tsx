@@ -508,7 +508,7 @@ function EditableInfoCard({ title, patientId, fields, readOnly, onSaved }: { tit
 }
 
 // ============ CONSULTATIONS ============
-type Consult = { id: string; date_consultation: string; date_survenue: string | null; date_premier_soin: string | null; motif: string | null; plaintes: string | null; examen_clinique: string | null; diagnostic_principal: string | null; conduite_a_tenir: string | null; statut: string; deleted_at?: string | null; deletion_reason?: string | null };
+type Consult = { id: string; date_consultation: string; date_premiere_consultation: string | null; date_survenue: string | null; date_premier_soin: string | null; motif: string | null; plaintes: string | null; examen_clinique: string | null; diagnostic_principal: string | null; conduite_a_tenir: string | null; statut: string; modifie_le: string | null; deleted_at?: string | null; deletion_reason?: string | null };
 
 function ConsultationsTab({ patientId }: { patientId: string; onChange: () => void }) {
   const [items, setItems] = useState<Consult[]>([]);
@@ -516,7 +516,7 @@ function ConsultationsTab({ patientId }: { patientId: string; onChange: () => vo
   const load = useCallback(async () => {
     const { data } = await supabase
       .from("consultations")
-      .select("id,date_consultation,date_survenue,date_premier_soin,motif,diagnostic_principal,statut,deleted_at,deletion_reason")
+      .select("id,date_consultation,date_premiere_consultation,date_survenue,date_premier_soin,motif,diagnostic_principal,statut,modifie_le,deleted_at,deletion_reason")
       .eq("patient_id", patientId)
       .order("date_consultation", { ascending: false });
     setItems((data ?? []) as Consult[]);
@@ -546,8 +546,8 @@ function ConsultationsTab({ patientId }: { patientId: string; onChange: () => vo
             </thead>
             <tbody className="divide-y">
               {items.map((c) => {
-                const dc = diffJours(c.date_survenue, c.date_consultation);
-                const dp = diffJours(c.date_consultation, c.date_premier_soin);
+                const dc = diffJours(c.date_survenue, c.date_premiere_consultation);
+                const dp = diffJours(c.date_premiere_consultation, c.date_premier_soin);
                 const termine = c.statut === "termine";
                 const ds = !!c.deleted_at;
                 return (
@@ -567,6 +567,7 @@ function ConsultationsTab({ patientId }: { patientId: string; onChange: () => vo
                       {termine
                         ? <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-400"><CheckCircle2 className="h-3 w-3" />Terminée</span>
                         : <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-400"><Clock className="h-3 w-3" />En cours</span>}
+                      {c.modifie_le && <span className="ml-1 inline-flex items-center rounded-full bg-amber-500/10 px-2 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-400">Modifiée</span>}
                     </td>
                   </tr>
                 );
