@@ -1,8 +1,9 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDate } from "@/lib/medical";
-import { Plus, Search, Stethoscope } from "lucide-react";
+import { Pencil, Plus, Search, Stethoscope } from "lucide-react";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/consultations/")({
   head: () => ({ meta: [{ title: "Consultations — CHIRPED" }] }),
@@ -19,8 +20,12 @@ type Row = {
   patient: { id: string; prenom: string; nom: string; numero_dossier: string; ancien_numero_dossier: string | null; telephone_parent: string | null } | null;
 };
 
+type DerivedStatut = "en_cours" | "suivi" | "hospitalise" | "termine";
+type Enriched = Row & { derived: DerivedStatut };
+
 function ConsultationsList() {
-  const [items, setItems] = useState<Row[]>([]);
+  const navigate = useNavigate();
+  const [items, setItems] = useState<Enriched[]>([]);
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState("");
   const [filtreStatut, setFiltreStatut] = useState<"tous" | "en_cours" | "termine">("tous");
@@ -52,7 +57,36 @@ function ConsultationsList() {
             .filter(Boolean).some((v) => v!.toLowerCase().includes(term));
         });
       }
-      setItems(list);
+
+      // Derive statuts: hospitalisé (lié au patient après la consultation) / suivi (rendez-vous existe) / terminé / en_cours
+      const ids = list.map((c) => c.id);
+      const patientIds = Array.from(new Set(list.map((c) => c.patient?.id).filter(Boolean) as string[]));
+      const [rdvRes, hospRes] = await Promise.all([
+        ids.length ? supabase.from("rendez_vous").select("consultation_id").in("consultation_id", ids).is("deleted_at", null) : Promise.resolve({ data: [] as { consultation_id: string | null }[] }),
+        patientIds.length ? supabase.from("hospitalisations").select("patient_id,date_entree").in("patient_id", patientIds).is("deleted_at", null) : Promise.resolve({ data: [] as { patient_id: string; date_entree: string }[] }),
+      ]);
+      const rdvSet = new Set((rdvRes.data ?? []).map((r) => r.consultation_id).filter(Boolean) as string[]);
+      const hospByPatient = new Map<string, string[]>();
+      (hospRes.data ?? []).forEach((h) => {
+        const arr = hospByPatient.get(h.patient_id) ?? [];
+        arr.push(h.date_entree);
+        hospByPatient.set(h.patient_id, arr);
+      });
+      const enriched: Enriched[] = list.map((c) => {
+        let derived: DerivedStatut;
+        if (c.statut === "en_cours") derived = "en_cours";
+        else if (rdvSet.has(c.id)) derived = "suivi";
+        else if (c.patient && (hospByPatient.get(c.patient.id) ?? []).some((d) => d >= c.date_consultation.slice(0, 10))) derived = "hospitalise";
+        else derived = "termine";
+        return { ...c, derived };
+      });
+      const rank: Record<DerivedStatut, number> = { en_cours: 0, suivi: 1, hospitalise: 2, termine: 3 };
+      enriched.sort((a, b) => {
+        const r = rank[a.derived] - rank[b.derived];
+        if (r !== 0) return r;
+        return b.date_consultation.localeCompare(a.date_consultation);
+      });
+      setItems(enriched);
       setLoading(false);
     }, 200);
     return () => clearTimeout(t);
@@ -60,6 +94,13 @@ function ConsultationsList() {
 
   const reset = () => { setDebut(""); setFin(""); setMotif(""); setDiag(""); setFiltreStatut("tous"); };
   const hasF = !!debut || !!fin || !!motif || !!diag || filtreStatut !== "tous";
+
+  const handleModifier = (id: string) => {
+    const motif = window.prompt("Motif de la modification :", "");
+    if (motif === null) return;
+    if (!motif.trim()) { toast.error("Motif requis"); return; }
+    navigate({ to: "/consultations/nouveau", search: { consultation_id: id, motif_modification: motif.trim() } });
+  };
 
   return (
     <div className="space-y-5">
@@ -74,7 +115,7 @@ function ConsultationsList() {
       <div className="flex flex-wrap items-center gap-3">
         <div className="relative flex-1 min-w-[260px]">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher patient (nom, prénom, n° dossier, téléphone)…" className="w-full rounded-md border bg-card py-2.5 pl-9 pr-3 text-sm" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher patient (nom, prénom, n° dossier, ancien n°, téléphone)…" className="w-full rounded-md border bg-card py-2.5 pl-9 pr-3 text-sm" />
         </div>
         <div className="flex items-center gap-1 rounded-md border bg-card p-1 text-xs">
           {([["tous", "Tous"], ["en_cours", "En cours"], ["termine", "Terminées"]] as const).map(([v, l]) => (
@@ -95,28 +136,36 @@ function ConsultationsList() {
       <div className="overflow-hidden rounded-lg border bg-card shadow-sm">
         <table className="w-full text-sm">
           <thead className="bg-secondary/60 text-left text-xs uppercase text-muted-foreground">
-            <tr><th className="px-4 py-3">Date</th><th className="px-4 py-3">Statut</th><th className="px-4 py-3">Patient</th><th className="px-4 py-3">Motif</th><th className="px-4 py-3">Diagnostic principal</th></tr>
+            <tr><th className="px-4 py-3">Date</th><th className="px-4 py-3">Statut</th><th className="px-4 py-3">Patient</th><th className="px-4 py-3">Motif</th><th className="px-4 py-3">Diagnostic principal</th><th className="px-4 py-3 text-right">Actions</th></tr>
           </thead>
           <tbody className="divide-y">
-            {loading && <tr><td colSpan={5} className="p-8 text-center text-muted-foreground">Chargement…</td></tr>}
-            {!loading && items.length === 0 && <tr><td colSpan={5} className="p-10 text-center text-muted-foreground"><Stethoscope className="mx-auto mb-2 h-6 w-6" />Aucune consultation.</td></tr>}
+            {loading && <tr><td colSpan={6} className="p-8 text-center text-muted-foreground">Chargement…</td></tr>}
+            {!loading && items.length === 0 && <tr><td colSpan={6} className="p-10 text-center text-muted-foreground"><Stethoscope className="mx-auto mb-2 h-6 w-6" />Aucune consultation.</td></tr>}
             {items.map((c) => (
               <tr key={c.id} className="hover:bg-accent/40">
                 <td className="px-4 py-3 whitespace-nowrap">
                   <Link to="/consultations/$id" params={{ id: c.id }} className="font-medium text-primary hover:underline">{formatDate(c.date_consultation)}</Link>
                 </td>
                 <td className="px-4 py-3 whitespace-nowrap">
-                  <div className="flex flex-wrap gap-1.5"><StatutBadge statut={c.statut} />{c.modifie_le && <span className="inline-flex items-center rounded-full bg-amber-500/10 px-2.5 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-400">Modifiée</span>}</div>
+                  <div className="flex flex-wrap gap-1.5"><StatutBadge statut={c.derived} />{c.modifie_le && <span className="inline-flex items-center rounded-full bg-amber-500/10 px-2.5 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-400">Modifiée</span>}</div>
                 </td>
                 <td className="px-4 py-3">
                   {c.patient ? (
                     <Link to="/patients/$id" params={{ id: c.patient.id }} className="font-medium hover:underline">{c.patient.prenom} {c.patient.nom}</Link>
                   ) : "—"}
-                  {c.patient && <div className="text-xs font-mono text-muted-foreground">{c.patient.numero_dossier}</div>}
+                  {c.patient && (
+                    <div className="text-xs font-mono text-muted-foreground">
+                      {c.patient.numero_dossier}
+                      {c.patient.ancien_numero_dossier && <span className="ml-2 normal-case">· ancien : {c.patient.ancien_numero_dossier}</span>}
+                    </div>
+                  )}
                 </td>
                 <td className="px-4 py-3 text-muted-foreground">{c.motif ?? "—"}</td>
                 <td className="px-4 py-3">
                   <Link to="/consultations/$id" params={{ id: c.id }} className="hover:underline">{c.diagnostic_principal ?? "—"}</Link>
+                </td>
+                <td className="px-4 py-3 text-right">
+                  <button onClick={() => handleModifier(c.id)} title="Modifier la consultation" className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"><Pencil className="h-4 w-4" /></button>
                 </td>
               </tr>
             ))}
@@ -127,7 +176,16 @@ function ConsultationsList() {
   );
 }
 
-function StatutBadge({ statut }: { statut: string }) {
-  if (statut === "termine") return <span className="inline-flex items-center rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">Terminée</span>;
-  return <span className="inline-flex items-center rounded-full bg-amber-500/10 px-2.5 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-400">En cours</span>;
+function StatutBadge({ statut }: { statut: DerivedStatut }) {
+  switch (statut) {
+    case "en_cours":
+      return <span className="inline-flex items-center rounded-full bg-amber-500/10 px-2.5 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-400">En cours</span>;
+    case "suivi":
+      return <span className="inline-flex items-center rounded-full bg-sky-500/10 px-2.5 py-0.5 text-xs font-medium text-sky-700 dark:text-sky-400">Rendez-vous suivi</span>;
+    case "hospitalise":
+      return <span className="inline-flex items-center rounded-full bg-violet-500/10 px-2.5 py-0.5 text-xs font-medium text-violet-700 dark:text-violet-400">Hospitalisé</span>;
+    case "termine":
+    default:
+      return <span className="inline-flex items-center rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">Terminée</span>;
+  }
 }
