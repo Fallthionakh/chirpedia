@@ -30,7 +30,7 @@ function PatientsList() {
   useEffect(() => {
     setLoading(true);
     const t = setTimeout(async () => {
-      let req = supabase.from("patients").select("id,numero_dossier,prenom,nom,sexe,date_naissance,tranche_age,date_enregistrement,deleted_at,deletion_reason").order("date_enregistrement", { ascending: false }).limit(500);
+      let req = supabase.from("patients").select("id,numero_dossier,ancien_numero_dossier,prenom,nom,sexe,date_naissance,tranche_age,date_enregistrement,deleted_at,deletion_reason").order("date_enregistrement", { ascending: false }).limit(500);
       if (q.trim()) {
         const term = `%${q.trim()}%`;
         req = req.or(`prenom.ilike.${term},nom.ilike.${term},numero_dossier.ilike.${term},ancien_numero_dossier.ilike.${term},telephone_parent.ilike.${term},telephone_urgence.ilike.${term}`);
