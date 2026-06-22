@@ -41,7 +41,7 @@ type Prog = {
   id: string; patient_id: string; date_prevue: string; heure_prevue: string | null;
   type_intervention: string; chirurgien: string | null; salle: string | null; statut: string; commentaire: string | null;
   numero_vpa: number | null; date_vpa: string | null; responsable_vpa: string | null; note: string | null;
-  patient: { id: string; prenom: string; nom: string; numero_dossier: string } | null;
+  patient: { id: string; prenom: string; nom: string; numero_dossier: string; ancien_numero_dossier: string | null } | null;
 };
 
 function List() {
@@ -144,7 +144,7 @@ function List() {
                       <td className="px-4 py-3 whitespace-nowrap">
                         <a href={target} onClick={(e) => e.preventDefault()} className="font-medium text-primary hover:underline">{formatDate(i.date_operatoire)}</a>
                       </td>
-                      <td className="px-4 py-3">{i.patient ? <span className="font-medium text-primary hover:underline">{i.patient.prenom} {i.patient.nom}</span> : "—"}</td>
+                      <td className="px-4 py-3">{i.patient ? (<><span className="font-medium text-primary hover:underline">{i.patient.prenom} {i.patient.nom}</span><div className="text-xs font-mono text-muted-foreground">{i.patient.numero_dossier}{i.patient.ancien_numero_dossier && <span className="ml-2">· ancien : {i.patient.ancien_numero_dossier}</span>}</div></>) : "—"}</td>
                       <td className="px-4 py-3">{i.type_intervention ?? "—"}</td>
                       <td className="px-4 py-3 text-muted-foreground">{i.chirurgien ?? "—"}</td>
                       <td className="px-4 py-3">
@@ -177,7 +177,7 @@ function ProgrammeSection({ reload, onReload, onEdit }: { reload: number; onRelo
 
   useEffect(() => {
     (async () => {
-      let req = supabase.from("programmation_interventions").select("id,patient_id,date_prevue,heure_prevue,type_intervention,chirurgien,salle,statut,commentaire,numero_vpa,date_vpa,responsable_vpa,note,patient:patients(id,prenom,nom,numero_dossier)").gte("date_prevue", debut).lte("date_prevue", fin).order("date_prevue").order("heure_prevue");
+      let req = supabase.from("programmation_interventions").select("id,patient_id,date_prevue,heure_prevue,type_intervention,chirurgien,salle,statut,commentaire,numero_vpa,date_vpa,responsable_vpa,note,patient:patients(id,prenom,nom,numero_dossier,ancien_numero_dossier)").gte("date_prevue", debut).lte("date_prevue", fin).order("date_prevue").order("heure_prevue");
       if (statutF !== "tous") req = req.eq("statut", statutF as "programme" | "annule" | "reporte" | "realise");
       const { data } = await req;
       setRows((data ?? []) as unknown as Prog[]);
@@ -244,7 +244,7 @@ function ProgrammeSection({ reload, onReload, onEdit }: { reload: number; onRelo
               <tr key={r.id} className={`hover:bg-accent/40 ${r.statut === "annule" ? "opacity-50" : ""}`}>
                 <td className="px-4 py-3 whitespace-nowrap">{formatDate(r.date_prevue)}</td>
                 <td className="px-4 py-3 font-mono text-xs">{r.heure_prevue?.slice(0, 5) ?? "—"}</td>
-                <td className="px-4 py-3">{r.patient ? <Link to="/patients/$id" params={{ id: r.patient.id }} className="font-medium text-primary hover:underline">{r.patient.prenom} {r.patient.nom}</Link> : "—"}</td>
+                <td className="px-4 py-3">{r.patient ? (<><Link to="/patients/$id" params={{ id: r.patient.id }} className="font-medium text-primary hover:underline">{r.patient.prenom} {r.patient.nom}</Link><div className="text-xs font-mono text-muted-foreground">{r.patient.numero_dossier}{r.patient.ancien_numero_dossier && <span className="ml-2">· ancien : {r.patient.ancien_numero_dossier}</span>}</div></>) : "—"}</td>
                 <td className="px-4 py-3">{r.type_intervention}</td>
                 <td className="px-4 py-3 text-muted-foreground">{r.chirurgien ?? "—"}</td>
                 <td className="px-4 py-3 text-muted-foreground">{r.salle ?? "—"}</td>
