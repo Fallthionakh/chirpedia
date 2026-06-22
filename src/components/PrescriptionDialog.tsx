@@ -43,9 +43,9 @@ export function PrescriptionDialog({
   // VPA fields
   const [numeroVpa, setNumeroVpa] = useState("");
   const [dateVpa, setDateVpa] = useState(new Date().toISOString().slice(0, 10));
-  const [decisionVpa, setDecisionVpa] = useState<"apte" | "non_apte">("apte");
+  const [decisionVpa, setDecisionVpa] = useState<"apte" | "non_apte" | "encours">("encours");
+  const [anesthesisteVpa, setAnesthesisteVpa] = useState("");
 
-  const [cros, setCros] = useState<CroRow[]>([]);
   const [specialty, setSpecialty] = useState<SpecialtyKind | null>(null);
 
   useEffect(() => {
