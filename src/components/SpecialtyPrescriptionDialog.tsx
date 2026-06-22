@@ -12,7 +12,17 @@ import {
 } from "@/lib/specialty-prescription-pdf";
 
 export const PLATRE_SEGMENTS = ["Membre supérieur", "Membre inférieur"];
-export const PLATRE_TYPES = [
+export const PLATRE_TYPES_SUP = [
+  "Mayo clinic",
+  "Blount",
+  "Attelle BABP",
+  "Attelle manchette",
+  "BABP circulaire",
+  "Manchette circulaire",
+  "Gantelet plâtrée",
+  "Syndactylie",
+];
+export const PLATRE_TYPES_INF = [
   "Attelle cruro-pédieuse",
   "Attelle botte",
   "Plâtre cruro-pédieux circulaire",
@@ -21,6 +31,8 @@ export const PLATRE_TYPES = [
   "Syndactylie",
   "Plâtre pelvi-pédieux en semi-flexion",
 ];
+// kept for backward compatibility
+export const PLATRE_TYPES = [...PLATRE_TYPES_SUP, ...PLATRE_TYPES_INF];
 export const PLATRE_INTERV_TYPES = ["Réalisation", "Réfection", "Ablation", "Renforcement", "Libération"];
 export const KINE_TYPES = [
   "Mobilisation passive",
