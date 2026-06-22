@@ -95,6 +95,9 @@ export function SpecialtyPrescriptionDialog({
     }
   }, [open, prescriptionId, kind, patientId, diagnostic, indication]);
 
+  const [extraPlatreTypes, setExtraPlatreTypes] = useState<string[]>([]);
+  const [newPlatreType, setNewPlatreType] = useState("");
+
   const set = <K extends keyof SpecialtyPrescription>(k: K, v: SpecialtyPrescription[K]) => setP((x) => ({ ...x, [k]: v }));
 
   const save = async () => {
