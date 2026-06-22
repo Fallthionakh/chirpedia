@@ -1,8 +1,19 @@
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Search, X } from "lucide-react";
+import { sexeLabel, calculerAge, trancheLabel } from "@/lib/medical";
 
 export type PickedPatient = { id: string; prenom: string; nom: string; numero_dossier: string; ancien_numero_dossier: string | null; telephone_parent: string | null; sexe?: string | null; date_naissance?: string | null; tranche_age?: string | null };
+
+function patientMeta(p: PickedPatient): string {
+  const parts: string[] = [];
+  if (p.sexe) parts.push(sexeLabel(p.sexe));
+  if (p.date_naissance) parts.push(calculerAge(p.date_naissance));
+  else if (p.tranche_age === "inconnu") parts.push("Âge inconnu");
+  else if (p.tranche_age) { const l = trancheLabel(p.tranche_age); if (l) parts.push(l); }
+  if (p.telephone_parent) parts.push(`☎ ${p.telephone_parent}`);
+  return parts.join(" · ");
+}
 
 export function PatientPicker({ value, onChange, label = "Patient *", excludeIds, includeIds }: { value: PickedPatient | null; onChange: (p: PickedPatient | null) => void; label?: string; excludeIds?: string[]; includeIds?: string[] }) {
   const [q, setQ] = useState("");
