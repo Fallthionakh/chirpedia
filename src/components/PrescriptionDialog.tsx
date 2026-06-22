@@ -94,7 +94,7 @@ export function PrescriptionDialog({
     diagnosticPrincipal,
     notes: notes || null,
     date: type === "vpa" ? dateVpa : date,
-    vpa: type === "vpa" ? { numero: numeroVpa || null, date: dateVpa || null, decision: decisionVpa } : null,
+    vpa: type === "vpa" ? { numero: numeroVpa || null, date: dateVpa || null, decision: decisionVpa, anesthesiste: anesthesisteVpa || null } : null,
   });
 
   const enregistrer = async () => {
@@ -102,7 +102,7 @@ export function PrescriptionDialog({
     setSaving(true);
     try {
       const { data: u } = await supabase.auth.getUser();
-      const { error } = await supabase.from("prescriptions").insert({
+      const payload: Record<string, unknown> = {
         patient_id: patientId,
         consultation_id: consultationId ?? null,
         hospitalisation_id: hospitalisationId ?? null,
@@ -114,8 +114,11 @@ export function PrescriptionDialog({
         numero_vpa: type === "vpa" ? (numeroVpa.trim() || null) : null,
         date_vpa: type === "vpa" ? (dateVpa || null) : null,
         decision_vpa: type === "vpa" ? decisionVpa : null,
+        anesthesiste_vpa: type === "vpa" ? (anesthesisteVpa.trim() || null) : null,
         created_by: u.user?.id,
-      });
+      };
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { error } = await (supabase.from("prescriptions") as any).insert(payload);
       if (error) throw error;
       toast.success(type === "vpa" ? "VPA enregistrée" : "Prescription enregistrée");
     } catch (e) {
