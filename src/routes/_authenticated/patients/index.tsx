@@ -11,7 +11,7 @@ export const Route = createFileRoute("/_authenticated/patients/")({
   component: PatientsList,
 });
 
-type Patient = { id: string; numero_dossier: string; prenom: string; nom: string; sexe: string; date_naissance: string | null; tranche_age: string | null; date_enregistrement: string; deleted_at?: string | null; deletion_reason?: string | null };
+type Patient = { id: string; numero_dossier: string; ancien_numero_dossier: string | null; prenom: string; nom: string; sexe: string; date_naissance: string | null; tranche_age: string | null; date_enregistrement: string; deleted_at?: string | null; deletion_reason?: string | null };
 
 function PatientsList() {
   const [patients, setPatients] = useState<Patient[]>([]);
