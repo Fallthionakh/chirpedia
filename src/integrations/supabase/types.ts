@@ -904,6 +904,7 @@ export type Database = {
       }
       prescriptions: {
         Row: {
+          anesthesiste_vpa: string | null
           consultation_id: string | null
           created_at: string
           created_by: string | null
@@ -924,6 +925,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          anesthesiste_vpa?: string | null
           consultation_id?: string | null
           created_at?: string
           created_by?: string | null
@@ -944,6 +946,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          anesthesiste_vpa?: string | null
           consultation_id?: string | null
           created_at?: string
           created_by?: string | null
