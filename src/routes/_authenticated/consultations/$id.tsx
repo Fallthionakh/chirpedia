@@ -42,8 +42,12 @@ type SpPresc = SpecialtyPrescription & { deleted_at?: string | null; deletion_re
 
 function diffJours(a?: string | null, b?: string | null) {
   if (!a || !b) return null;
-  const d = (new Date(b).getTime() - new Date(a).getTime()) / 86_400_000;
-  return Number.isFinite(d) ? Math.round(d) : null;
+  const da = String(a).slice(0, 10);
+  const db = String(b).slice(0, 10);
+  const ta = Date.UTC(+da.slice(0, 4), +da.slice(5, 7) - 1, +da.slice(8, 10));
+  const tb = Date.UTC(+db.slice(0, 4), +db.slice(5, 7) - 1, +db.slice(8, 10));
+  if (!Number.isFinite(ta) || !Number.isFinite(tb)) return null;
+  return Math.round((tb - ta) / 86_400_000);
 }
 
 function Page() {
