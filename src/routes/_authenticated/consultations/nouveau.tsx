@@ -153,6 +153,10 @@ function Page() {
 
   const save = () => {
     if (editing) {
+      if ((motifModification || search.motif_modification || "").trim()) {
+        void doSave((motifModification || search.motif_modification || "").trim());
+        return;
+      }
       setMotifModification(motifModification || search.motif_modification || "");
       setMotifOpen(true);
       return;
