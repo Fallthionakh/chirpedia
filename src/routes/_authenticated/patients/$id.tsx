@@ -282,6 +282,8 @@ function InfosTab({ patient, structureLabel, onDevenirSaved }: { patient: Patien
       <div className="lg:col-span-2"><HistoriqueCard patientId={patient.id} /></div>
       <div className="lg:col-span-2"><DernierCROCard patientId={patient.id} /></div>
 
+      <IdentityCard patient={patient} onSaved={onDevenirSaved} />
+
       <EditableInfoCard
         title="Identité & contact"
         patientId={patient.id}
