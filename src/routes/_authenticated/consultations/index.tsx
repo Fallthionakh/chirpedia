@@ -58,14 +58,18 @@ function ConsultationsList() {
         });
       }
 
-      // Derive statuts: hospitalisé (lié au patient après la consultation) / suivi (rendez-vous existe) / terminé / en_cours
-      const ids = list.map((c) => c.id);
+      // Derive statuts: hospitalisé (hospitalisation patient après la consultation) / suivi (rendez-vous de suivi après) / terminé / en_cours
       const patientIds = Array.from(new Set(list.map((c) => c.patient?.id).filter(Boolean) as string[]));
       const [rdvRes, hospRes] = await Promise.all([
-        ids.length ? supabase.from("rendez_vous").select("consultation_id").in("consultation_id", ids).is("deleted_at", null) : Promise.resolve({ data: [] as { consultation_id: string | null }[] }),
+        patientIds.length ? supabase.from("rendez_vous").select("patient_id,date_rdv,type").in("patient_id", patientIds).is("deleted_at", null) : Promise.resolve({ data: [] as { patient_id: string; date_rdv: string; type: string }[] }),
         patientIds.length ? supabase.from("hospitalisations").select("patient_id,date_entree").in("patient_id", patientIds).is("deleted_at", null) : Promise.resolve({ data: [] as { patient_id: string; date_entree: string }[] }),
       ]);
-      const rdvSet = new Set((rdvRes.data ?? []).map((r) => r.consultation_id).filter(Boolean) as string[]);
+      const rdvByPatient = new Map<string, string[]>();
+      (rdvRes.data ?? []).forEach((r) => {
+        const arr = rdvByPatient.get(r.patient_id) ?? [];
+        arr.push(r.date_rdv);
+        rdvByPatient.set(r.patient_id, arr);
+      });
       const hospByPatient = new Map<string, string[]>();
       (hospRes.data ?? []).forEach((h) => {
         const arr = hospByPatient.get(h.patient_id) ?? [];
@@ -73,10 +77,11 @@ function ConsultationsList() {
         hospByPatient.set(h.patient_id, arr);
       });
       const enriched: Enriched[] = list.map((c) => {
+        const cd = c.date_consultation.slice(0, 10);
         let derived: DerivedStatut;
         if (c.statut === "en_cours") derived = "en_cours";
-        else if (rdvSet.has(c.id)) derived = "suivi";
-        else if (c.patient && (hospByPatient.get(c.patient.id) ?? []).some((d) => d >= c.date_consultation.slice(0, 10))) derived = "hospitalise";
+        else if (c.patient && (hospByPatient.get(c.patient.id) ?? []).some((d) => d >= cd)) derived = "hospitalise";
+        else if (c.patient && (rdvByPatient.get(c.patient.id) ?? []).some((d) => d >= cd)) derived = "suivi";
         else derived = "termine";
         return { ...c, derived };
       });
