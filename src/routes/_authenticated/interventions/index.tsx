@@ -41,7 +41,7 @@ type Prog = {
   id: string; patient_id: string; date_prevue: string; heure_prevue: string | null;
   type_intervention: string; chirurgien: string | null; salle: string | null; statut: string; commentaire: string | null;
   numero_vpa: number | null; date_vpa: string | null; responsable_vpa: string | null; note: string | null;
-  patient: { id: string; prenom: string; nom: string; numero_dossier: string } | null;
+  patient: { id: string; prenom: string; nom: string; numero_dossier: string; ancien_numero_dossier: string | null } | null;
 };
 
 function List() {
