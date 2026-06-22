@@ -53,12 +53,6 @@ export function PrescriptionDialog({
     (async () => {
       const { data } = await supabase.from("catalogue_examens").select("id,nom,categorie").eq("actif", true).order("nom");
       setCatalogue((data ?? []) as Examen[]);
-      const { data: croData } = await supabase
-        .from("operative_reports")
-        .select("*, intervention:interventions(date_operatoire,type_intervention,chirurgien)")
-        .eq("patient_id", patientId)
-        .order("report_date", { ascending: false });
-      setCros((croData ?? []) as unknown as CroRow[]);
     })();
   }, [open, patientId]);
 
