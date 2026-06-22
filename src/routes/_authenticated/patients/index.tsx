@@ -124,7 +124,7 @@ function PatientsList() {
                   )}
                   {ds && <span className="ml-2 inline-flex rounded-full bg-destructive/10 px-2 py-0.5 text-[10px] font-medium text-destructive" title={p.deletion_reason ?? ""}>Supprimé</span>}
                 </td>
-                <td className="px-4 py-3">{p.sexe === "M" ? "Garçon" : "Fille"}</td>
+                <td className="px-4 py-3">{p.sexe === "M" ? "Garçon" : p.sexe === "F" ? "Fille" : "Indéterminé"}</td>
                 <td className="px-4 py-3">{ageDisplay(p)}</td>
                 <td className="px-4 py-3 text-muted-foreground">{formatDate(p.date_enregistrement)}</td>
                 <td className="px-4 py-3">
