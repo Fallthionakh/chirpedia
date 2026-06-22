@@ -153,6 +153,7 @@ export type Database = {
           created_by: string | null
           date_consultation: string
           date_premier_soin: string | null
+          date_premiere_consultation: string | null
           date_survenue: string | null
           deleted_at: string | null
           deleted_by: string | null
@@ -174,6 +175,7 @@ export type Database = {
           created_by?: string | null
           date_consultation?: string
           date_premier_soin?: string | null
+          date_premiere_consultation?: string | null
           date_survenue?: string | null
           deleted_at?: string | null
           deleted_by?: string | null
@@ -195,6 +197,7 @@ export type Database = {
           created_by?: string | null
           date_consultation?: string
           date_premier_soin?: string | null
+          date_premiere_consultation?: string | null
           date_survenue?: string | null
           deleted_at?: string | null
           deleted_by?: string | null
@@ -1349,7 +1352,7 @@ export type Database = {
       prog_statut: "programme" | "annule" | "reporte" | "realise"
       rdv_statut: "prevu" | "annule" | "reporte" | "honore"
       rdv_type: "consultation" | "hospitalisation" | "intervention" | "autre"
-      sexe_type: "M" | "F"
+      sexe_type: "M" | "F" | "I"
       structure_reference:
         | "poste_sante"
         | "centre_sante"
@@ -1514,7 +1517,7 @@ export const Constants = {
       prog_statut: ["programme", "annule", "reporte", "realise"],
       rdv_statut: ["prevu", "annule", "reporte", "honore"],
       rdv_type: ["consultation", "hospitalisation", "intervention", "autre"],
-      sexe_type: ["M", "F"],
+      sexe_type: ["M", "F", "I"],
       structure_reference: [
         "poste_sante",
         "centre_sante",
