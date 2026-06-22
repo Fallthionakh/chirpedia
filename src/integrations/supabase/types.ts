@@ -166,6 +166,7 @@ export type Database = {
           modifie_le: string | null
           modifie_par: string | null
           motif: string | null
+          motif_modification: string | null
           patient_id: string
           plaintes: string | null
           statut: string
@@ -190,6 +191,7 @@ export type Database = {
           modifie_le?: string | null
           modifie_par?: string | null
           motif?: string | null
+          motif_modification?: string | null
           patient_id: string
           plaintes?: string | null
           statut?: string
@@ -214,6 +216,7 @@ export type Database = {
           modifie_le?: string | null
           modifie_par?: string | null
           motif?: string | null
+          motif_modification?: string | null
           patient_id?: string
           plaintes?: string | null
           statut?: string
@@ -467,7 +470,10 @@ export type Database = {
           hospitalization_status: string
           id: string
           lit: string | null
+          modifie_le: string | null
+          modifie_par: string | null
           motif: string | null
+          motif_modification: string | null
           observations: string | null
           patient_id: string
           service: string | null
@@ -494,7 +500,10 @@ export type Database = {
           hospitalization_status?: string
           id?: string
           lit?: string | null
+          modifie_le?: string | null
+          modifie_par?: string | null
           motif?: string | null
+          motif_modification?: string | null
           observations?: string | null
           patient_id: string
           service?: string | null
@@ -521,7 +530,10 @@ export type Database = {
           hospitalization_status?: string
           id?: string
           lit?: string | null
+          modifie_le?: string | null
+          modifie_par?: string | null
           motif?: string | null
+          motif_modification?: string | null
           observations?: string | null
           patient_id?: string
           service?: string | null
