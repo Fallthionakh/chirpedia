@@ -9,7 +9,7 @@ export type PrescriptionPdfInput = {
   diagnosticPrincipal: string | null;
   notes: string | null;
   date: string; // YYYY-MM-DD
-  vpa?: { numero: string | null; date: string | null; decision: "apte" | "non_apte" } | null;
+  vpa?: { numero: string | null; date: string | null; decision: "apte" | "non_apte" | "encours"; anesthesiste?: string | null } | null;
 };
 
 function fmt(d?: string | null) {
