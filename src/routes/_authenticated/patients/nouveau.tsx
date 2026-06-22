@@ -183,16 +183,28 @@ function NouveauPatient() {
             <F label="Ancien numéro de dossier" value={form.ancien_numero_dossier} onChange={(v) => set("ancien_numero_dossier", v)} />
             <F label="Prénom *" value={form.prenom} onChange={(v) => set("prenom", v)} required />
             <F label="Nom *" value={form.nom} onChange={(v) => set("nom", v)} required />
-            <Select label="Sexe *" value={form.sexe} onChange={(v) => set("sexe", v as "M" | "F")} options={[{ value: "M", label: "Garçon" }, { value: "F", label: "Fille" }]} />
+            <Select label="Sexe *" value={form.sexe} onChange={(v) => set("sexe", v as "M" | "F" | "I")} options={[{ value: "M", label: "Garçon" }, { value: "F", label: "Fille" }, { value: "I", label: "Indéterminé" }]} />
             <div className="md:col-span-2 rounded-md border bg-secondary/30 p-3">
-              <div className="mb-2 flex items-center gap-4 text-sm">
+              <div className="mb-2 flex flex-wrap items-center gap-4 text-sm">
                 <span className="font-medium">Âge *</span>
                 <label className="flex items-center gap-1.5"><input type="radio" name="ageMode" checked={ageMode === "ddn"} onChange={() => setAgeMode("ddn")} />Date de naissance</label>
+                <label className="flex items-center gap-1.5"><input type="radio" name="ageMode" checked={ageMode === "num"} onChange={() => setAgeMode("num")} />Âge (valeur)</label>
                 <label className="flex items-center gap-1.5"><input type="radio" name="ageMode" checked={ageMode === "tranche"} onChange={() => setAgeMode("tranche")} />Tranche d'âge</label>
               </div>
-              {ageMode === "ddn" ? (
+              {ageMode === "ddn" && (
                 <F label="Date de naissance *" type="date" value={form.date_naissance} onChange={(v) => set("date_naissance", v)} required />
-              ) : (
+              )}
+              {ageMode === "num" && (
+                <div className="grid gap-3 md:grid-cols-3">
+                  <Select label="Valeur *" value={ageNum} onChange={setAgeNum} options={[{ value: "", label: "—" }, ...Array.from({ length: 15 }, (_, i) => ({ value: String(i + 1), label: String(i + 1) })), { value: "inconnu", label: "Inconnu" }]} />
+                  <Select label="Unité" value={ageUnit} onChange={(v) => setAgeUnit(v as "mois" | "ans")} options={[{ value: "ans", label: "Ans" }, { value: "mois", label: "Mois" }]} />
+                  <label className="block">
+                    <span className="mb-1.5 block text-sm font-medium">Tranche d'âge</span>
+                    <input value={trancheCalculee ? (TRANCHES_AGE.find((t) => t.value === trancheCalculee)?.label ?? "") : (ageNum === "inconnu" ? "Inconnu" : "")} readOnly className="w-full rounded-md border bg-muted px-3 py-2 text-sm text-muted-foreground" />
+                  </label>
+                </div>
+              )}
+              {ageMode === "tranche" && (
                 <div className="grid gap-3 md:grid-cols-2">
                   <Select label="Tranche d'âge *" value={form.tranche_age} onChange={(v) => set("tranche_age", v as typeof form.tranche_age)} options={[{ value: "", label: "—" }, ...TRANCHES_AGE.map((t) => ({ value: t.value, label: t.label }))]} />
                   <label className="block">
