@@ -20,6 +20,9 @@ export const Route = createFileRoute("/_authenticated/patients/nouveau")({
 });
 
 type Doublon = { id: string; prenom: string; nom: string; numero_dossier: string; personne_a_contacter: string | null; telephone_parent: string | null };
+type PatientRow = { id: string; prenom: string; nom: string; numero_dossier: string; ancien_numero_dossier: string | null; sexe: string | null; date_naissance: string | null; tranche_age: string | null; telephone_parent: string | null };
+type Visit = { kind: "consultation" | "hospitalisation" | "vpa"; date: string; statut: string };
+type Match = PatientRow & { visit: Visit | null };
 
 function NouveauPatient() {
   const navigate = useNavigate();
