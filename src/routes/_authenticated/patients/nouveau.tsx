@@ -5,7 +5,7 @@ import { zodValidator } from "@tanstack/zod-adapter";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { ArrowLeft, Save, AlertTriangle, Stethoscope, BedDouble, Check, CalendarPlus } from "lucide-react";
-import { STRUCTURES_REFERENCE, TRANCHES_AGE, typeFromTranche } from "@/lib/medical";
+import { STRUCTURES_REFERENCE, TRANCHES_AGE, typeFromTranche, trancheFromAgeUnit } from "@/lib/medical";
 
 const searchSchema = z.object({
   rdv_date: z.string().optional(),
