@@ -1,8 +1,19 @@
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Search, X } from "lucide-react";
+import { sexeLabel, calculerAge, trancheLabel } from "@/lib/medical";
 
 export type PickedPatient = { id: string; prenom: string; nom: string; numero_dossier: string; ancien_numero_dossier: string | null; telephone_parent: string | null; sexe?: string | null; date_naissance?: string | null; tranche_age?: string | null };
+
+function patientMeta(p: PickedPatient): string {
+  const parts: string[] = [];
+  if (p.sexe) parts.push(sexeLabel(p.sexe));
+  if (p.date_naissance) parts.push(calculerAge(p.date_naissance));
+  else if (p.tranche_age === "inconnu") parts.push("Âge inconnu");
+  else if (p.tranche_age) { const l = trancheLabel(p.tranche_age); if (l) parts.push(l); }
+  if (p.telephone_parent) parts.push(`☎ ${p.telephone_parent}`);
+  return parts.join(" · ");
+}
 
 export function PatientPicker({ value, onChange, label = "Patient *", excludeIds, includeIds }: { value: PickedPatient | null; onChange: (p: PickedPatient | null) => void; label?: string; excludeIds?: string[]; includeIds?: string[] }) {
   const [q, setQ] = useState("");
@@ -42,6 +53,7 @@ export function PatientPicker({ value, onChange, label = "Patient *", excludeIds
           <div className="text-sm">
             <div className="font-medium">{value.prenom} {value.nom}</div>
             <div className="text-xs font-mono text-muted-foreground">{value.numero_dossier}{value.ancien_numero_dossier ? ` · ancien ${value.ancien_numero_dossier}` : ""}</div>
+            {patientMeta(value) && <div className="text-xs text-muted-foreground">{patientMeta(value)}</div>}
           </div>
           <button type="button" onClick={() => onChange(null)} className="rounded p-1 hover:bg-accent"><X className="h-4 w-4" /></button>
         </div>
@@ -64,7 +76,8 @@ export function PatientPicker({ value, onChange, label = "Patient *", excludeIds
                 <button type="button" key={p.id} onClick={() => { onChange(p); setOpen(false); setQ(""); }} className="flex w-full items-center justify-between px-3 py-2 text-left hover:bg-accent">
                   <div>
                     <div className="text-sm font-medium">{p.prenom} {p.nom}</div>
-                    <div className="text-xs text-muted-foreground">N° {p.numero_dossier}{p.telephone_parent ? ` · ${p.telephone_parent}` : ""}</div>
+                    <div className="text-xs text-muted-foreground">N° {p.numero_dossier}{p.ancien_numero_dossier ? ` · ancien ${p.ancien_numero_dossier}` : ""}</div>
+                    {patientMeta(p) && <div className="text-xs text-muted-foreground">{patientMeta(p)}</div>}
                   </div>
                 </button>
               ))}
