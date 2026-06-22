@@ -215,6 +215,39 @@ function NouveauPatient() {
         </div>
       )}
 
+      {matches.length > 0 && (
+        <div className="rounded-lg border border-primary/30 bg-primary/5 p-4">
+          <div className="mb-3 flex items-center gap-2 text-sm font-medium">
+            <AlertTriangle className="h-4 w-4 text-primary" />
+            Patient(s) trouvé(s) avec un numéro similaire — sélectionnez pour le considérer comme ancien patient.
+          </div>
+          <ul className="divide-y rounded-md border bg-card">
+            {matches.map((m) => {
+              const ageStr = m.date_naissance ? calculerAge(m.date_naissance) : m.tranche_age === "inconnu" ? "Âge inconnu" : (trancheLabel(m.tranche_age) ?? "—");
+              const visitLabel = m.visit ? (m.visit.kind === "vpa" ? "VPA" : m.visit.kind === "consultation" ? "Consultation" : "Hospitalisation") : "Aucune visite";
+              const visitStatut = m.visit?.statut === "en_cours" ? "En cours" : m.visit?.statut === "termine" ? "Terminée" : m.visit?.statut === "arrive_decede" ? "Décédé" : m.visit?.statut === "hospitalise" ? "Hospitalisé" : m.visit?.statut ?? "";
+              return (
+                <li key={m.id} className="flex flex-col gap-2 p-3 text-sm md:flex-row md:items-center md:justify-between">
+                  <div className="min-w-0">
+                    <div className="font-medium">{m.prenom} {m.nom} <span className="ml-1 text-xs font-mono text-muted-foreground">N° {m.numero_dossier}{m.ancien_numero_dossier ? ` · ancien ${m.ancien_numero_dossier}` : ""}</span></div>
+                    <div className="text-xs text-muted-foreground">{sexeLabel(m.sexe)} · {ageStr}{m.telephone_parent ? ` · ☎ ${m.telephone_parent}` : ""}</div>
+                    <div className="text-xs text-muted-foreground">Dernière visite : {visitLabel}{m.visit ? ` · ${m.visit.date} · ${visitStatut}` : ""}</div>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" onClick={() => navigate({ to: "/patients/$id", params: { id: m.id } })} className="inline-flex items-center gap-1 rounded-md border bg-card px-2.5 py-1.5 text-xs hover:bg-accent"><FolderOpen className="h-3.5 w-3.5" />Dossier</button>
+                    <button type="button" onClick={() => navigate({ to: "/consultations/nouveau", search: { patient_id: m.id } })} className="inline-flex items-center gap-1 rounded-md bg-primary px-2.5 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90"><Stethoscope className="h-3.5 w-3.5" />Consultation</button>
+                    <button type="button" onClick={() => navigate({ to: "/hospitalisations/nouveau", search: { patient_id: m.id } })} className="inline-flex items-center gap-1 rounded-md bg-primary px-2.5 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90"><BedDouble className="h-3.5 w-3.5" />Hospitalisation</button>
+                    <button type="button" onClick={() => navigate({ to: "/interventions/nouveau", search: { patient_id: m.id } })} className="inline-flex items-center gap-1 rounded-md border bg-card px-2.5 py-1.5 text-xs hover:bg-accent"><ClipboardList className="h-3.5 w-3.5" />Intervention</button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="mt-3 text-xs text-muted-foreground">Ou continuez ci-dessous pour créer un nouveau patient.</div>
+        </div>
+      )}
+
+
       <form onSubmit={onSubmit} className="space-y-6">
         <Section title="Informations administratives">
           <Grid>
