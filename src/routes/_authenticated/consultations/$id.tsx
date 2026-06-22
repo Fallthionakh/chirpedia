@@ -42,8 +42,12 @@ type SpPresc = SpecialtyPrescription & { deleted_at?: string | null; deletion_re
 
 function diffJours(a?: string | null, b?: string | null) {
   if (!a || !b) return null;
-  const d = (new Date(b).getTime() - new Date(a).getTime()) / 86_400_000;
-  return Number.isFinite(d) ? Math.round(d) : null;
+  const da = String(a).slice(0, 10);
+  const db = String(b).slice(0, 10);
+  const ta = Date.UTC(+da.slice(0, 4), +da.slice(5, 7) - 1, +da.slice(8, 10));
+  const tb = Date.UTC(+db.slice(0, 4), +db.slice(5, 7) - 1, +db.slice(8, 10));
+  if (!Number.isFinite(ta) || !Number.isFinite(tb)) return null;
+  return Math.round((tb - ta) / 86_400_000);
 }
 
 function Page() {
@@ -225,7 +229,7 @@ function Page() {
                     </td>
                     <td className="px-3 py-2 text-muted-foreground">
                       {p.type === "vpa"
-                        ? `N° ${p.numero_vpa ?? "—"} · ${p.decision_vpa === "non_apte" ? "NON APTE" : p.decision_vpa === "apte" ? "APTE" : "—"}`
+                        ? `N° ${p.numero_vpa ?? "—"} · ${p.decision_vpa === "non_apte" ? "NON APTE" : p.decision_vpa === "apte" ? "APTE" : p.decision_vpa === "encours" ? "EN COURS" : "—"}`
                         : `${p.examens.slice(0, 4).join(", ")}${p.examens.length > 4 ? `, +${p.examens.length - 4}` : ""}`}
                     </td>
                     <td className="px-3 py-2">

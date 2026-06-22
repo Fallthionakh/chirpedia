@@ -1,4 +1,4 @@
-export type TrancheAgeValue = "0_28j" | "29j_35m" | "3_6a" | "7_11a" | "12_15a";
+export type TrancheAgeValue = "0_28j" | "29j_35m" | "3_6a" | "7_11a" | "12_15a" | "0j_15a";
 
 export const TRANCHES_AGE: { value: TrancheAgeValue; label: string; type: string }[] = [
   { value: "0_28j", label: "0 à 28 jours", type: "NNE (Nouveau-né)" },
@@ -6,6 +6,7 @@ export const TRANCHES_AGE: { value: TrancheAgeValue; label: string; type: string
   { value: "3_6a", label: "3 à 6 ans", type: "Petit enfant" },
   { value: "7_11a", label: "7 à 11 ans", type: "Grande enfance" },
   { value: "12_15a", label: "12 à 15 ans", type: "Adolescence" },
+  { value: "0j_15a", label: "0 jours à 15 ans", type: "Pédiatrie (tous âges)" },
 ];
 
 export function trancheLabel(t: string | null | undefined): string | null {

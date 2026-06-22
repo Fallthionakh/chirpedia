@@ -12,7 +12,17 @@ import {
 } from "@/lib/specialty-prescription-pdf";
 
 export const PLATRE_SEGMENTS = ["Membre supérieur", "Membre inférieur"];
-export const PLATRE_TYPES = [
+export const PLATRE_TYPES_SUP = [
+  "Mayo clinic",
+  "Blount",
+  "Attelle BABP",
+  "Attelle manchette",
+  "BABP circulaire",
+  "Manchette circulaire",
+  "Gantelet plâtrée",
+  "Syndactylie",
+];
+export const PLATRE_TYPES_INF = [
   "Attelle cruro-pédieuse",
   "Attelle botte",
   "Plâtre cruro-pédieux circulaire",
@@ -21,6 +31,8 @@ export const PLATRE_TYPES = [
   "Syndactylie",
   "Plâtre pelvi-pédieux en semi-flexion",
 ];
+// kept for backward compatibility
+export const PLATRE_TYPES = [...PLATRE_TYPES_SUP, ...PLATRE_TYPES_INF];
 export const PLATRE_INTERV_TYPES = ["Réalisation", "Réfection", "Ablation", "Renforcement", "Libération"];
 export const KINE_TYPES = [
   "Mobilisation passive",
@@ -83,6 +95,9 @@ export function SpecialtyPrescriptionDialog({
     }
   }, [open, prescriptionId, kind, patientId, diagnostic, indication]);
 
+  const [extraPlatreTypes, setExtraPlatreTypes] = useState<string[]>([]);
+  const [newPlatreType, setNewPlatreType] = useState("");
+
   const set = <K extends keyof SpecialtyPrescription>(k: K, v: SpecialtyPrescription[K]) => setP((x) => ({ ...x, [k]: v }));
 
   const save = async () => {
@@ -111,8 +126,21 @@ export function SpecialtyPrescriptionDialog({
     }
   };
 
-  const typeOptions = kind === "platre" ? PLATRE_TYPES : kind === "kine" ? KINE_TYPES : DILATATION_TYPES;
+  const platreTypeOptions = (p.segment === "Membre supérieur" ? PLATRE_TYPES_SUP : PLATRE_TYPES_INF);
+  const typeOptions = kind === "platre"
+    ? [...platreTypeOptions, ...extraPlatreTypes]
+    : kind === "kine" ? KINE_TYPES : DILATATION_TYPES;
   const typeLabel = kind === "platre" ? "Type de plâtre" : kind === "kine" ? "Type de kinésithérapie" : "Type de dilatation";
+
+  const addPlatreType = () => {
+    const t = newPlatreType.trim();
+    if (!t) return;
+    if (!extraPlatreTypes.includes(t) && !platreTypeOptions.includes(t)) {
+      setExtraPlatreTypes((x) => [...x, t]);
+    }
+    set("type_prescription", t);
+    setNewPlatreType("");
+  };
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
@@ -138,6 +166,18 @@ export function SpecialtyPrescriptionDialog({
                 <select value={p.type_prescription ?? ""} onChange={(e) => set("type_prescription", e.target.value || null)} className={INPUT}>
                   <option value="">—</option>{typeOptions.map((s) => <option key={s} value={s}>{s}</option>)}
                 </select>
+              </Field>
+              <Field label="Ajouter un nouveau type de plâtre" full>
+                <div className="flex gap-2">
+                  <input
+                    value={newPlatreType}
+                    onChange={(e) => setNewPlatreType(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addPlatreType(); } }}
+                    placeholder="Nom du nouveau type de plâtre…"
+                    className={INPUT}
+                  />
+                  <button type="button" onClick={addPlatreType} className="shrink-0 rounded-md border bg-card px-3 text-sm hover:bg-accent">Ajouter</button>
+                </div>
               </Field>
               <Field label="Type d'intervention">
                 <select value={p.intervention_type ?? ""} onChange={(e) => set("intervention_type", e.target.value || null)} className={INPUT}>

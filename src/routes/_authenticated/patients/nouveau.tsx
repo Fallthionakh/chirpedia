@@ -35,7 +35,7 @@ function NouveauPatient() {
     nom: "",
     sexe: "M" as "M" | "F",
     date_naissance: "",
-    tranche_age: "" as "" | "0_28j" | "29j_35m" | "3_6a" | "7_11a" | "12_15a",
+    tranche_age: "" as "" | "0_28j" | "29j_35m" | "3_6a" | "7_11a" | "12_15a" | "0j_15a",
     adresse: "",
     telephone_parent: "",
     personne_a_contacter: "",
