@@ -74,8 +74,8 @@ function PatientsList() {
 
       <div className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-3">
         <label className="block"><span className="mb-1 block text-xs font-medium">Sexe</span>
-          <select value={sexe} onChange={(e) => setSexe(e.target.value as "tous" | "M" | "F")} className="rounded-md border bg-background px-3 py-2 text-sm">
-            <option value="tous">Tous</option><option value="M">Garçon</option><option value="F">Fille</option>
+          <select value={sexe} onChange={(e) => setSexe(e.target.value as "tous" | "M" | "F" | "I")} className="rounded-md border bg-background px-3 py-2 text-sm">
+            <option value="tous">Tous</option><option value="M">Garçon</option><option value="F">Fille</option><option value="I">Indéterminé</option>
           </select>
         </label>
         <label className="block"><span className="mb-1 block text-xs font-medium">Tranche d'âge</span>
