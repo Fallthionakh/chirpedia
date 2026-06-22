@@ -163,6 +163,8 @@ export type Database = {
           examen_clinique: string | null
           groupe_diagnostique_id: string | null
           id: string
+          modifie_le: string | null
+          modifie_par: string | null
           motif: string | null
           patient_id: string
           plaintes: string | null
@@ -185,6 +187,8 @@ export type Database = {
           examen_clinique?: string | null
           groupe_diagnostique_id?: string | null
           id?: string
+          modifie_le?: string | null
+          modifie_par?: string | null
           motif?: string | null
           patient_id: string
           plaintes?: string | null
@@ -207,6 +211,8 @@ export type Database = {
           examen_clinique?: string | null
           groupe_diagnostique_id?: string | null
           id?: string
+          modifie_le?: string | null
+          modifie_par?: string | null
           motif?: string | null
           patient_id?: string
           plaintes?: string | null
