@@ -167,6 +167,18 @@ export function SpecialtyPrescriptionDialog({
                   <option value="">—</option>{typeOptions.map((s) => <option key={s} value={s}>{s}</option>)}
                 </select>
               </Field>
+              <Field label="Ajouter un nouveau type de plâtre" full>
+                <div className="flex gap-2">
+                  <input
+                    value={newPlatreType}
+                    onChange={(e) => setNewPlatreType(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addPlatreType(); } }}
+                    placeholder="Nom du nouveau type de plâtre…"
+                    className={INPUT}
+                  />
+                  <button type="button" onClick={addPlatreType} className="shrink-0 rounded-md border bg-card px-3 text-sm hover:bg-accent">Ajouter</button>
+                </div>
+              </Field>
               <Field label="Type d'intervention">
                 <select value={p.intervention_type ?? ""} onChange={(e) => set("intervention_type", e.target.value || null)} className={INPUT}>
                   <option value="">—</option>{PLATRE_INTERV_TYPES.map((s) => <option key={s} value={s}>{s}</option>)}
