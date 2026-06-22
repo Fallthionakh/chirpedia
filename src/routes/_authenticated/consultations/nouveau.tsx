@@ -153,7 +153,7 @@ function Page() {
 
   const save = () => {
     if (editing) {
-      setMotifModification((v) => v || search.motif_modification || "");
+      setMotifModification(motifModification || search.motif_modification || "");
       setMotifOpen(true);
       return;
     }
@@ -238,7 +238,7 @@ function Page() {
           open={prescOpen}
           onClose={() => setPrescOpen(false)}
           patientId={patient.id}
-          patientLabel={`${patient.prenom} ${patient.nom}`}
+          patientLabel={[patient.prenom, patient.nom].filter(Boolean).join(" ")}
           diagnosticPrincipal={diagnosticPrincipalTxt}
           consultationId={savedId ?? undefined}
         />
