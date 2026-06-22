@@ -28,14 +28,16 @@ function NouveauPatient() {
   const [doublons, setDoublons] = useState<Doublon[] | null>(null);
   const [createdId, setCreatedId] = useState<string | null>(null);
   const [rdvCreated, setRdvCreated] = useState(false);
-  const [ageMode, setAgeMode] = useState<"ddn" | "tranche">("ddn");
+  const [ageMode, setAgeMode] = useState<"ddn" | "tranche" | "num">("ddn");
+  const [ageNum, setAgeNum] = useState<string>(""); // "1".."15" ou "inconnu"
+  const [ageUnit, setAgeUnit] = useState<"mois" | "ans">("ans");
   const [form, setForm] = useState({
     ancien_numero_dossier: "",
     prenom: "",
     nom: "",
-    sexe: "M" as "M" | "F",
+    sexe: "M" as "M" | "F" | "I",
     date_naissance: "",
-    tranche_age: "" as "" | "0_28j" | "29j_35m" | "3_6a" | "7_11a" | "12_15a" | "0j_15a",
+    tranche_age: "" as "" | "0_28j" | "29j_35m" | "3_6a" | "7_11a" | "12_15a" | "0j_15a" | "inconnu",
     adresse: "",
     telephone_parent: "",
     personne_a_contacter: "",
@@ -50,6 +52,11 @@ function NouveauPatient() {
     atcd_familiaux_hereditaires: "",
     atcd_familiaux_autres: "",
   });
+
+  // Tranche calculée depuis âge numérique
+  const trancheCalculee = ageMode === "num"
+    ? (ageNum === "inconnu" ? "inconnu" : (ageNum ? trancheFromAgeUnit(Number(ageNum), ageUnit) : null))
+    : null;
 
   const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => setForm((f) => ({ ...f, [k]: v }));
 
