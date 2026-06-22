@@ -9,9 +9,10 @@ import { PatientPicker, type PickedPatient } from "@/components/PatientPicker";
 import { PathologieCombobox } from "@/components/PathologieCombobox";
 import { BedPicker } from "@/components/BedPicker";
 import { PrescriptionDialog } from "@/components/PrescriptionDialog";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DEVENIRS } from "@/lib/medical";
 
-const schema = z.object({ patient_id: z.string().optional() });
+const schema = z.object({ patient_id: z.string().optional(), hospitalisation_id: z.string().optional(), motif_modification: z.string().optional() });
 
 export const Route = createFileRoute("/_authenticated/hospitalisations/nouveau")({
   head: () => ({ meta: [{ title: "Nouvelle hospitalisation — CHIRPED" }] }),
@@ -21,6 +22,7 @@ export const Route = createFileRoute("/_authenticated/hospitalisations/nouveau")
 
 function Page() {
   const search = Route.useSearch();
+  const editing = !!search.hospitalisation_id;
   const [patient, setPatient] = useState<PickedPatient | null>(null);
   const [hospitalizedIds, setHospitalizedIds] = useState<string[]>([]);
 
@@ -32,19 +34,50 @@ function Page() {
   }, []);
   const [f, setF] = useState({ date_entree: new Date().toISOString().slice(0, 10), date_sortie: "", service: "", lit: "", motif: "", diagnostic_entree: "", diagnostic_sortie: "", observations: "", devenir: "", devenir_commentaire: "" });
   const [saving, setSaving] = useState(false);
-  const [savedId, setSavedId] = useState<string | null>(null);
+  const [savedId, setSavedId] = useState<string | null>(search.hospitalisation_id ?? null);
+  const [modifieLe, setModifieLe] = useState<string | null>(null);
+  const [motifModification, setMotifModification] = useState(search.motif_modification ?? "");
+  const [motifOpen, setMotifOpen] = useState(false);
   const [prescOpen, setPrescOpen] = useState(false);
 
   useEffect(() => {
-    if (!search.patient_id) return;
+    if (!search.hospitalisation_id) return;
+    (async () => {
+      const { data } = await supabase
+        .from("hospitalisations")
+        .select("*,patient:patients!inner(id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent)")
+        .eq("id", search.hospitalisation_id!)
+        .maybeSingle();
+      if (!data) return;
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const h = data as any;
+      setPatient(h.patient as PickedPatient);
+      setModifieLe(h.modifie_le ?? null);
+      setF({
+        date_entree: h.date_entree ?? new Date().toISOString().slice(0, 10),
+        date_sortie: h.date_sortie ?? "",
+        service: h.service ?? "",
+        lit: h.lit ?? "",
+        motif: h.motif ?? "",
+        diagnostic_entree: h.diagnostic_entree ?? "",
+        diagnostic_sortie: h.diagnostic_sortie ?? "",
+        observations: h.observations ?? "",
+        devenir: h.devenir ?? "",
+        devenir_commentaire: h.devenir_commentaire ?? "",
+      });
+    })();
+  }, [search.hospitalisation_id]);
+
+  useEffect(() => {
+    if (editing || !search.patient_id) return;
     (async () => {
       const { data } = await supabase.from("patients").select("id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent").eq("id", search.patient_id!).maybeSingle();
       if (data) setPatient(data as PickedPatient);
     })();
-  }, [search.patient_id]);
+  }, [search.patient_id, editing]);
 
   useEffect(() => {
-    if (!patient) return;
+    if (editing || !patient) return;
     (async () => {
       const { data } = await supabase.from("consultations").select("motif,diagnostic_principal,plaintes,examen_clinique").eq("patient_id", patient.id).order("date_consultation", { ascending: false }).limit(1).maybeSingle();
       if (!data) return;
@@ -55,36 +88,65 @@ function Page() {
         observations: prev.observations || [data.plaintes, data.examen_clinique].filter(Boolean).join("\n\n"),
       }));
     })();
-  }, [patient]);
+  }, [patient, editing]);
 
-  const save = async () => {
+  const doSave = async (motifModif?: string) => {
     if (!patient) return toast.error("Sélectionnez un patient");
     setSaving(true);
     try {
       const { data: u } = await supabase.auth.getUser();
-      const { data, error } = await supabase.from("hospitalisations").insert({
+      const payload = {
         ...f,
         date_sortie: f.date_sortie || null,
         devenir: (f.devenir || null) as "gueri" | "ameliore" | "stable" | "refere" | "transfere" | "decede" | "perdu_de_vue" | null,
         devenir_commentaire: f.devenir_commentaire || null,
         patient_id: patient.id,
-        created_by: u.user?.id,
-      }).select("id").single();
-      if (error) throw error;
-      setSavedId(data.id);
-      toast.success("Hospitalisation ajoutée");
+      };
+      if (editing && search.hospitalisation_id) {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const { error } = await supabase.from("hospitalisations").update({ ...payload, motif_modification: (motifModif ?? motifModification).trim() || null } as any).eq("id", search.hospitalisation_id);
+        if (error) throw error;
+        setModifieLe(new Date().toISOString());
+        toast.success("Hospitalisation mise à jour");
+      } else {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const { data, error } = await supabase.from("hospitalisations").insert({ ...payload, created_by: u.user?.id } as any).select("id").single();
+        if (error) throw error;
+        setSavedId(data.id);
+        toast.success("Hospitalisation ajoutée");
+      }
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Erreur");
     } finally { setSaving(false); }
+  };
+
+  const save = () => {
+    if (editing) {
+      if ((motifModification || search.motif_modification || "").trim()) {
+        void doSave((motifModification || search.motif_modification || "").trim());
+        return;
+      }
+      setMotifModification(motifModification || search.motif_modification || "");
+      setMotifOpen(true);
+      return;
+    }
+    void doSave();
+  };
+
+  const confirmModification = () => {
+    if (!motifModification.trim()) return toast.error("Veuillez renseigner le motif de modification");
+    setMotifOpen(false);
+    void doSave(motifModification);
   };
 
   return (
     <div className="mx-auto max-w-4xl space-y-5">
       <div className="flex items-center gap-3">
         <Link to="/hospitalisations" className="inline-flex h-9 w-9 items-center justify-center rounded-md border bg-card hover:bg-accent"><ArrowLeft className="h-4 w-4" /></Link>
-        <h1 className="text-2xl font-semibold tracking-tight">Nouvelle hospitalisation</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{editing ? "Modifier l'hospitalisation" : "Nouvelle hospitalisation"}</h1>
+        {editing && modifieLe && <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2.5 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-400">Modifiée le {new Date(modifieLe).toLocaleDateString("fr-FR")}</span>}
       </div>
-      <div className="rounded-lg border bg-card p-5 shadow-sm"><PatientPicker value={patient} onChange={setPatient} excludeIds={hospitalizedIds} /></div>
+      <div className="rounded-lg border bg-card p-5 shadow-sm"><PatientPicker value={patient} onChange={setPatient} excludeIds={editing ? hospitalizedIds.filter((x) => x !== patient?.id) : hospitalizedIds} /></div>
       <div className="rounded-lg border bg-card p-5 shadow-sm">
         {patient && <p className="mb-3 text-xs text-muted-foreground">Champs pré-remplis depuis la dernière consultation (modifiables).</p>}
         <div className="grid gap-4 md:grid-cols-2">
