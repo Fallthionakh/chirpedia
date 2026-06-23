@@ -1,71 +1,80 @@
-# Corrections du module Consultation
+# Plan : Actions post-consultation + module Traitement
 
-## 1. Modifier une consultation (terminée ou en cours)
+## 1. Boutons d'action en fin de consultation
+Dans `src/routes/_authenticated/consultations/$id.tsx`, après l'enregistrement, afficher trois boutons :
 
-- Dans `src/routes/_authenticated/consultations/$id.tsx`, le bouton **Modifier** est déjà présent mais il n'est probablement pas visible quand la consultation est terminée (et le bouton **Rouvrir** est nécessaire avant modification). On le rend **toujours actif** (terminée comme en cours), avec un libellé clair.
-- Ajouter une colonne `modifie_le timestamptz` et `modifie_par uuid` sur `consultations` (migration) ; mise à jour automatique à chaque UPDATE via un trigger `BEFORE UPDATE`.
-- Dans `consultations/nouveau.tsx` (mode édition), afficher en en-tête le badge **« Modifié le … »** quand `modifie_le` existe, et envoyer l'`UPDATE` même quand `statut = termine`.
-- Sur la fiche `$id.tsx`, afficher la même mention "Modifié le …" sous le titre quand applicable.
+- **Rendez-vous** → ouvre un dialog (nouveau composant `RendezVousDialog`) avec date, heure, motif, type, commentaire. Insert dans `rendez_vous` (patient_id pré-rempli, type=`consultation` par défaut). Apparaît automatiquement dans l'agenda existant via la table partagée.
+- **Hospitaliser** → redirige vers `/hospitalisations/nouveau?patient_id=<id>` (pré-sélection du patient via `PatientPicker`). Le patient figure ensuite dans la liste des hospitalisations.
+- **Traitement** → ouvre la page Traitement (point 2).
 
-## 2. Corriger les formules de délais
+## 2. Page / Dialog Traitement (prescription infirmière)
 
-Définitions demandées :
-- **Délai de consultation** = `date_premiere_consultation − date_survenue`
-- **Délai de prise en charge** = `date_premier_soin − date_premiere_consultation`
+Nouveau composant `TraitementDialog` accessible depuis la consultation **et** la fiche d'hospitalisation. Deux onglets :
 
-Modifier :
-- `src/routes/_authenticated/consultations/nouveau.tsx` :
-  - `delaiPriseEnCharge` : passer de `première → consultation_du_jour` à `première → premier_soin`.
-  - Mettre à jour le libellé d'aide « (1ère consultation → premier soin) ».
-- `src/routes/_authenticated/consultations/$id.tsx` :
-  - `delaiConsult` : passer de `survenue → consultation` à `survenue → première`.
-  - `delaiPEC` : passer de `consultation → premier_soin` à `première → premier_soin`.
-  - Charger `date_premiere_consultation` dans le `select` (actuellement absent).
-- Idem dans le dossier patient (`patients/$id.tsx`) et rapports si le calcul y est utilisé : remplacer toutes les occurrences pour garantir la cohérence (aucune régression sur les autres écrans).
+### Onglet Médicament
+- Médicament (texte libre + autocomplétion future)
+- **Forme pharmaceutique** : combobox alimenté par une table `formes_pharmaceutiques` (flacon, bouteille, gélule, comprimé, suppositoire, sérum salé, sérum glucosé…). Bouton « + Ajouter » si absent.
+- **Voie d'administration** : combobox table `voies_administration` (orale, IV, IM, SC, rectale, cutanée…). Ajout possible.
+- Posologie (texte)
+- Date/heure de début, fréquence (toutes les X heures), durée
+- **Délai de retard** : nombre + unité (min/heure/jour) — au-delà, le statut bascule en « en retard ».
 
-## 3. Permettre d'ajouter une pathologie depuis Diagnostic principal / secondaire
+### Onglet Acte
+- Acte : combobox table `actes_infirmiers` (pose voie veineuse, prélèvement, contrôle signes vitaux…). Ajout possible.
+- Date/heure planifiée, fréquence, délai de retard, instructions.
 
-Le composant `DiagnosticsPicker` propose déjà « Ajouter "…" », mais l'INSERT sur `public.pathologies` est actuellement **réservé aux administrateurs** (correction de sécurité précédente). Les secrétaires/médecins ne peuvent donc pas ajouter à la volée.
+Chaque ligne enregistrée dans une nouvelle table `traitements` avec ses occurrences planifiées dans `traitement_executions` (status : `a_faire` / `fait` / `en_retard` — `en_retard` calculé dynamiquement).
 
-Migration :
-- Ajouter une politique `INSERT` sur `public.pathologies` autorisant les rôles cliniques (`chirurgien`, `medecin_anesthesiste`, `infirmier`, `administrateur`) — pas `secretaire` si vous préférez restreindre (à confirmer si besoin, par défaut on inclut les cliniciens).
-- Conserver la politique admin pour UPDATE/DELETE.
+## 3. Intégration dans Surveillance hospitalière
 
-UI : le picker fonctionne déjà — vérifier qu'aucun toast d'erreur RLS n'apparaît après la migration.
+Dans `hospitalisations/$id.tsx`, le dialog « Nouvelle surveillance » reçoit une nouvelle section **Traitements à exécuter** :
+- Liste les `traitement_executions` du patient dont `scheduled_at` est ≤ maintenant + fenêtre, triées par heure.
+- Une ligne par exécution avec : libellé (médicament/acte + posologie/voie), heure prévue, **badge statut** :
+  - vert « Fait »
+  - bleu « À faire »
+  - rouge « En retard » (si `now > scheduled_at + delai_retard` et non fait)
+- Clic sur la ligne → popup : checkbox « Effectué », date, heure (pré-remplies à maintenant), observation. Enregistre dans `traitement_executions` (`done_at`, `done_by`, `observation`).
 
-## 4. Afficher téléphone, âge et sexe du patient dans la consultation
+La section Traitement de la surveillance existante (constantes vitales) reste inchangée ; on ajoute juste ce panneau au-dessus du formulaire des constantes.
 
-- Étendre `PickedPatient` (dans `PatientPicker.tsx`) avec `sexe`, `date_naissance`, `tranche_age`, `age_valeur`, `age_unite`.
-- Charger ces colonnes dans :
-  - le picker (`select`),
-  - le chargement initial par `patient_id` dans `consultations/nouveau.tsx`,
-  - le chargement initial en mode édition.
-- Sous la carte « Patient sélectionné » afficher un petit bandeau :
-  - **Téléphone** : `telephone_parent`
-  - **Âge** : valeur calculée (préférer `age_valeur + age_unite`, sinon dérivé de `date_naissance`, sinon `tranche_age`)
-  - **Sexe** : libellé via `sexeLabel()` (`M`, `F`, `Indéterminé`)
-- Sur la fiche `$id.tsx`, ajouter ces 3 informations près du nom du patient dans l'en-tête.
+## 4. Base de données (migration)
 
-## Détails techniques
+Tables ajoutées (toutes avec GRANT + RLS basée sur `has_any_role`) :
 
 ```text
-consultations (migration)
-├── + modifie_le      timestamptz
-├── + modifie_par     uuid references auth.users
-└── trigger BEFORE UPDATE → set modifie_le = now(), modifie_par = auth.uid()
+formes_pharmaceutiques(id, libelle UNIQUE)
+voies_administration(id, libelle UNIQUE)
+actes_infirmiers(id, libelle UNIQUE)
 
-pathologies (migration)
-└── + policy INSERT TO authenticated USING/WITH CHECK
-       has_role(auth.uid(),'chirurgien'|'medecin_anesthesiste'|'infirmier'|'administrateur')
+traitements(
+  id, patient_id, consultation_id NULL, hospitalisation_id NULL,
+  type ('medicament'|'acte'),
+  medicament TEXT, forme_id, voie_id, posologie TEXT,
+  acte_id, instructions TEXT,
+  debut_at TIMESTAMPTZ, frequence_heures INT, duree_jours INT,
+  retard_valeur INT, retard_unite ('minute'|'heure'|'jour'),
+  cree_par, created_at, updated_at, deleted_at
+)
+
+traitement_executions(
+  id, traitement_id, scheduled_at TIMESTAMPTZ,
+  done_at TIMESTAMPTZ NULL, done_by UUID NULL, observation TEXT
+)
 ```
 
-Fichiers modifiés :
-- `src/routes/_authenticated/consultations/nouveau.tsx`
-- `src/routes/_authenticated/consultations/$id.tsx`
-- `src/components/PatientPicker.tsx`
-- Nouvelle migration SQL (colonnes + trigger + policy pathologies)
-- Pas de changement aux PDF/rapports si les formules y sont déjà absentes (à vérifier rapidement à l'implémentation).
+Seed initial des listes (formes, voies, actes courants).
 
-## Question
+RLS : `infirmier`, `chirurgien`, `medecin_anesthesiste`, `administrateur` peuvent lire/écrire ; les médecins créent les `traitements`, l'infirmier marque les exécutions.
 
-Souhaitez-vous que les **secrétaires** puissent aussi ajouter des pathologies, ou seulement les rôles cliniques (chirurgien, anesthésiste, infirmier, admin) ? Par défaut je restreins aux cliniques.
+## 5. Fichiers touchés
+- `supabase/migrations/<new>.sql` (tables + seed + policies + GRANT)
+- `src/components/RendezVousDialog.tsx` (nouveau)
+- `src/components/TraitementDialog.tsx` (nouveau)
+- `src/components/SurveillanceTraitements.tsx` (nouveau — panneau dans surveillance)
+- `src/routes/_authenticated/consultations/$id.tsx` (3 boutons d'action)
+- `src/routes/_authenticated/hospitalisations/$id.tsx` (intégration surveillance + bouton Traitement)
+- `src/routes/_authenticated/hospitalisations/nouveau.tsx` (pré-remplissage `patient_id` via querystring)
+
+## Hors périmètre
+- Notifications push / rappels automatiques
+- Génération automatique d'ordonnance PDF pour ces traitements (peut être ajouté ensuite)
