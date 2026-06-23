@@ -180,7 +180,7 @@ export function SurveillanceTraitements({ patientId, hospitalisationId }: { pati
           </thead>
           <tbody className="divide-y">
             {items.map((e) => {
-              const info = deriveStatus(e, now, seuilMin);
+              const info = deriveStatus(e, now, seuilMin, forceGlobal);
               const st = info.status;
               const badge = st === "fait"
                 ? { cls: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400", icon: <CheckCircle2 className="h-3 w-3" />, label: "Fait" }
