@@ -114,18 +114,26 @@ export function SurveillanceTraitements({ patientId, hospitalisationId }: { pati
           </thead>
           <tbody className="divide-y">
             {items.map((e) => {
-              const st = deriveStatus(e, now);
+              const info = deriveStatus(e, now);
+              const st = info.status;
               const badge = st === "fait"
                 ? { cls: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400", icon: <CheckCircle2 className="h-3 w-3" />, label: "Fait" }
                 : st === "en_retard"
                 ? { cls: "bg-destructive/15 text-destructive", icon: <AlertTriangle className="h-3 w-3" />, label: "En retard" }
                 : { cls: "bg-amber-500/15 text-amber-700 dark:text-amber-400", icon: <Clock className="h-3 w-3" />, label: "À faire" };
+              const sub = st === "fait"
+                ? (Math.abs(info.deltaMs) < 60_000 ? "à l'heure" : info.deltaMs >= 0 ? `retard ${formatDelta(info.deltaMs)}` : `avance ${formatDelta(info.deltaMs)}`)
+                : st === "en_retard"
+                ? `dépassement : ${formatDelta(info.deltaMs)}`
+                : (info.deltaMs <= 0 ? "maintenant" : `dans ${formatDelta(info.deltaMs)}`);
+              const subCls = st === "en_retard" ? "text-destructive" : "text-muted-foreground";
               return (
                 <tr key={e.id} className={e.done_at ? "opacity-70" : ""}>
                   <td className="px-2 py-2 whitespace-nowrap">{new Date(e.scheduled_at).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</td>
                   <td className="px-2 py-2">{labelExec(e.traitement)}</td>
                   <td className="px-2 py-2">
                     <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 ${badge.cls}`}>{badge.icon}{badge.label}</span>
+                    <div className={`mt-0.5 text-[11px] ${subCls}`}>{sub}</div>
                   </td>
                   <td className="px-2 py-2 text-right">
                     <button onClick={() => setEditing(e)} className="rounded border px-2 py-1 hover:bg-accent">
