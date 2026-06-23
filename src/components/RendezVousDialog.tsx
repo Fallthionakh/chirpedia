@@ -17,7 +17,7 @@ export function RendezVousDialog({ open, onClose, patientId, patientLabel, onSav
   const [f, setF] = useState({
     date_rdv: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10),
     heure_rdv: "09:00",
-    type: "consultation" as "consultation" | "suivi" | "vpa" | "intervention",
+    type: "consultation" as "consultation" | "hospitalisation" | "intervention" | "autre",
     motif: defaultMotif ?? "",
     commentaire: "",
   });
