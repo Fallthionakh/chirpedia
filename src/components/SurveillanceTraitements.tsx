@@ -72,6 +72,26 @@ export function SurveillanceTraitements({ patientId, hospitalisationId }: { pati
   const [items, setItems] = useState<Exec[]>([]);
   const [editing, setEditing] = useState<Exec | null>(null);
   const [, setTick] = useState(0);
+  const [seuilMin, setSeuilMin] = useState<number | null>(() => {
+    if (typeof window === "undefined") return null;
+    const raw = window.localStorage.getItem(SEUIL_KEY);
+    if (raw === null || raw === "") return null;
+    const n = Number(raw);
+    return Number.isFinite(n) && n >= 0 ? n : null;
+  });
+
+  const updateSeuil = (val: string) => {
+    if (val === "") {
+      setSeuilMin(null);
+      window.localStorage.removeItem(SEUIL_KEY);
+    } else {
+      const n = Math.max(0, Math.floor(Number(val)));
+      if (Number.isFinite(n)) {
+        setSeuilMin(n);
+        window.localStorage.setItem(SEUIL_KEY, String(n));
+      }
+    }
+  };
 
   const load = useCallback(async () => {
     const { data: trts } = await supabase
