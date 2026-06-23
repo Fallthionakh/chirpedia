@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from "recharts";
 import { useSoftDeleteCtx } from "@/components/DeleteReasonDialog";
-import { TraitementDialog } from "@/components/TraitementDialog";
+import { TraitementHospitalisationDialog } from "@/components/TraitementHospitalisationDialog";
 import { SurveillanceTraitements } from "@/components/SurveillanceTraitements";
 
 export const Route = createFileRoute("/_authenticated/hospitalisations/$id")({
@@ -199,7 +199,7 @@ function HospiDetail() {
 
       <SurveillanceDialog open={survOpen} onClose={() => setSurvOpen(false)} hospitalisationId={id} patientId={h.patient_id} onSaved={load} />
       <ExeatDialog open={exeatOpen} onClose={() => setExeatOpen(false)} hospitalisation={h} onSaved={load} />
-      <TraitementDialog open={trtOpen} onClose={() => setTrtOpen(false)} patientId={h.patient_id} patientLabel={h.patient ? `${h.patient.prenom} ${h.patient.nom}` : undefined} hospitalisationId={id} onSaved={load} />
+      <TraitementHospitalisationDialog open={trtOpen} onClose={() => setTrtOpen(false)} patientId={h.patient_id} patientLabel={h.patient ? `${h.patient.prenom} ${h.patient.nom}` : undefined} hospitalisationId={id} onSaved={load} />
     </div>
   );
 }
