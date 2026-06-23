@@ -268,8 +268,12 @@ function SurveillanceDialog({ open, onClose, hospitalisationId, patientId, onSav
   };
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-2xl">
+      <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
         <DialogHeader><DialogTitle>Nouvelle surveillance</DialogTitle></DialogHeader>
+        <div className="mb-4">
+          <SurveillanceTraitements patientId={patientId} hospitalisationId={hospitalisationId} />
+        </div>
+        <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Constantes</div>
         <div className="grid gap-3 md:grid-cols-2">
           <Field label="Date et heure" type="datetime-local" value={f.observation_date} onChange={(v) => setF({ ...f, observation_date: v })} />
           <div />
