@@ -127,8 +127,23 @@ export function SurveillanceTraitements({ patientId, hospitalisationId }: { pati
   const now = Date.now();
   return (
     <div className="space-y-2">
-      <div className="flex items-center gap-2 text-sm font-semibold text-primary">
-        <Activity className="h-4 w-4" />Traitements à exécuter
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2 text-sm font-semibold text-primary">
+          <Activity className="h-4 w-4" />Traitements à exécuter
+        </div>
+        <label className="flex items-center gap-2 text-xs text-muted-foreground">
+          Seuil « En retard »
+          <input
+            type="number"
+            min={0}
+            step={1}
+            value={seuilMin ?? ""}
+            onChange={(ev) => updateSeuil(ev.target.value)}
+            placeholder="par traitement"
+            className="w-24 rounded-md border bg-background px-2 py-1 text-xs"
+          />
+          mn
+        </label>
       </div>
       <div className="overflow-hidden rounded-md border">
         <table className="w-full text-xs">
@@ -142,7 +157,7 @@ export function SurveillanceTraitements({ patientId, hospitalisationId }: { pati
           </thead>
           <tbody className="divide-y">
             {items.map((e) => {
-              const info = deriveStatus(e, now);
+              const info = deriveStatus(e, now, seuilMin);
               const st = info.status;
               const badge = st === "fait"
                 ? { cls: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400", icon: <CheckCircle2 className="h-3 w-3" />, label: "Fait" }
