@@ -23,14 +23,32 @@ type Exec = {
   } | null;
 };
 
-function deriveStatus(e: Exec, now: number): "fait" | "a_faire" | "en_retard" {
-  if (e.done_at) return "fait";
+function formatDelta(ms: number): string {
+  const abs = Math.abs(ms);
+  const min = Math.floor(abs / 60_000);
+  if (min < 1) return "moins d'1 mn";
+  if (min < 60) return `${min} mn`;
+  const h = Math.floor(min / 60);
+  const restM = min % 60;
+  if (h < 24) return restM ? `${h} h ${restM} mn` : `${h} h`;
+  const j = Math.floor(h / 24);
+  const restH = h % 24;
+  return restH ? `${j} j ${restH} h` : `${j} j`;
+}
+
+type StatusInfo = { status: "fait" | "a_faire" | "en_retard"; deltaMs: number };
+
+function deriveStatus(e: Exec, now: number): StatusInfo {
   const sched = new Date(e.scheduled_at).getTime();
+  if (e.done_at) {
+    return { status: "fait", deltaMs: new Date(e.done_at).getTime() - sched };
+  }
   const t = e.traitement;
-  if (!t) return sched < now ? "en_retard" : "a_faire";
-  const mult = t.retard_unite === "minute" ? 60_000 : t.retard_unite === "heure" ? 3_600_000 : 86_400_000;
-  const limite = sched + t.retard_valeur * mult;
-  return now > limite ? "en_retard" : (sched <= now ? "a_faire" : "a_faire");
+  const mult = t ? (t.retard_unite === "minute" ? 60_000 : t.retard_unite === "heure" ? 3_600_000 : 86_400_000) : 60_000;
+  const limite = sched + (t?.retard_valeur ?? 0) * mult;
+  if (now > limite) return { status: "en_retard", deltaMs: now - sched };
+  if (sched > now) return { status: "a_faire", deltaMs: sched - now };
+  return { status: "a_faire", deltaMs: 0 };
 }
 
 function labelExec(t: Exec["traitement"]): string {
