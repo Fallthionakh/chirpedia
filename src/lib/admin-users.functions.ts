@@ -109,7 +109,7 @@ export const updateAppUser = createServerFn({ method: "POST" })
     if (data.password) authUpdate.password = data.password;
     if (Object.keys(authUpdate).length > 0) {
       const { error } = await supabaseAdmin.auth.admin.updateUserById(data.userId, { ...authUpdate, email_confirm: true });
-      if (error) throw new Error(error.message);
+      if (error) throw new Error(translateAuthError(error.message));
     }
 
     const profileUpdate: { email?: string; prenom?: string; nom?: string } = {};
