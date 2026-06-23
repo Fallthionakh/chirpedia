@@ -18,6 +18,42 @@ type Props = {
 type Unite = "minute" | "heure" | "jour";
 
 export function TraitementDialog({ open, onClose, patientId, patientLabel, consultationId, hospitalisationId, onSaved }: Props) {
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>Prescrire un traitement{patientLabel ? ` — ${patientLabel}` : ""}</DialogTitle>
+        </DialogHeader>
+        <TraitementPrescriptionForm
+          patientId={patientId}
+          consultationId={consultationId}
+          hospitalisationId={hospitalisationId}
+          onSaved={() => {
+            onSaved?.();
+            onClose();
+          }}
+          onCancel={onClose}
+        />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function TraitementPrescriptionForm({
+  patientId,
+  consultationId,
+  hospitalisationId,
+  onSaved,
+  onCancel,
+  submitLabel = "Prescrire",
+}: {
+  patientId: string;
+  consultationId?: string | null;
+  hospitalisationId?: string | null;
+  onSaved?: () => void;
+  onCancel?: () => void;
+  submitLabel?: string;
+}) {
   const [tab, setTab] = useState<"medicament" | "acte">("medicament");
   const [formes, setFormes] = useState<Option[]>([]);
   const [voies, setVoies] = useState<Option[]>([]);
@@ -51,20 +87,18 @@ export function TraitementDialog({ open, onClose, patientId, patientLabel, consu
     retard_unite: "minute" as Unite,
   });
 
-  const loadLists = async () => {
-    const [{ data: f }, { data: v }, { data: ac }] = await Promise.all([
-      supabase.from("formes_pharmaceutiques").select("id,libelle").order("libelle"),
-      supabase.from("voies_administration").select("id,libelle").order("libelle"),
-      supabase.from("actes_infirmiers").select("id,libelle").order("libelle"),
-    ]);
-    setFormes((f ?? []) as Option[]);
-    setVoies((v ?? []) as Option[]);
-    setActes((ac ?? []) as Option[]);
-  };
-
   useEffect(() => {
-    if (open) loadLists();
-  }, [open]);
+    (async () => {
+      const [{ data: f }, { data: v }, { data: ac }] = await Promise.all([
+        supabase.from("formes_pharmaceutiques").select("id,libelle").order("libelle"),
+        supabase.from("voies_administration").select("id,libelle").order("libelle"),
+        supabase.from("actes_infirmiers").select("id,libelle").order("libelle"),
+      ]);
+      setFormes((f ?? []) as Option[]);
+      setVoies((v ?? []) as Option[]);
+      setActes((ac ?? []) as Option[]);
+    })();
+  }, []);
 
   const addOption = async (table: "formes_pharmaceutiques" | "voies_administration" | "actes_infirmiers", current: Option[], setter: (l: Option[]) => void, fieldSetter: (id: string) => void) => {
     const libelle = window.prompt("Nouveau libellé");
@@ -147,7 +181,6 @@ export function TraitementDialog({ open, onClose, patientId, patientLabel, consu
       }
       toast.success("Traitement prescrit");
       onSaved?.();
-      onClose();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Erreur");
     } finally {
@@ -156,60 +189,56 @@ export function TraitementDialog({ open, onClose, patientId, patientLabel, consu
   };
 
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>Prescrire un traitement{patientLabel ? ` — ${patientLabel}` : ""}</DialogTitle>
-        </DialogHeader>
+    <>
+      <div className="mb-3 inline-flex rounded-md border bg-secondary/40 p-1">
+        <button onClick={() => setTab("medicament")} className={`inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-sm ${tab === "medicament" ? "bg-card shadow-sm" : "text-muted-foreground"}`}>
+          <Pill className="h-4 w-4" />Médicament
+        </button>
+        <button onClick={() => setTab("acte")} className={`inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-sm ${tab === "acte" ? "bg-card shadow-sm" : "text-muted-foreground"}`}>
+          <Stethoscope className="h-4 w-4" />Acte
+        </button>
+      </div>
 
-        <div className="mb-3 inline-flex rounded-md border bg-secondary/40 p-1">
-          <button onClick={() => setTab("medicament")} className={`inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-sm ${tab === "medicament" ? "bg-card shadow-sm" : "text-muted-foreground"}`}>
-            <Pill className="h-4 w-4" />Médicament
-          </button>
-          <button onClick={() => setTab("acte")} className={`inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-sm ${tab === "acte" ? "bg-card shadow-sm" : "text-muted-foreground"}`}>
-            <Stethoscope className="h-4 w-4" />Acte
-          </button>
+      {tab === "medicament" ? (
+        <div className="grid gap-3 md:grid-cols-2">
+          <label className="block md:col-span-2">
+            <span className="mb-1.5 block text-sm font-medium">Médicament</span>
+            <input value={m.medicament} onChange={(e) => setM({ ...m, medicament: e.target.value })} className="w-full rounded-md border bg-background px-3 py-2 text-sm" placeholder="Ex. Paracétamol 500 mg" />
+          </label>
+          <PickerWithAdd label="Forme pharmaceutique" value={m.forme_id} onChange={(v) => setM({ ...m, forme_id: v })} options={formes} onAdd={() => addOption("formes_pharmaceutiques", formes, setFormes, (id) => setM({ ...m, forme_id: id }))} />
+          <PickerWithAdd label="Voie d'administration" value={m.voie_id} onChange={(v) => setM({ ...m, voie_id: v })} options={voies} onAdd={() => addOption("voies_administration", voies, setVoies, (id) => setM({ ...m, voie_id: id }))} />
+          <label className="block md:col-span-2">
+            <span className="mb-1.5 block text-sm font-medium">Posologie</span>
+            <input value={m.posologie} onChange={(e) => setM({ ...m, posologie: e.target.value })} className="w-full rounded-md border bg-background px-3 py-2 text-sm" placeholder="Ex. 1 cp x 3/j" />
+          </label>
+          <Field label="Début" type="datetime-local" value={m.debut_at} onChange={(v) => setM({ ...m, debut_at: v })} />
+          <Field label="Fréquence (heures)" type="number" value={m.frequence_heures} onChange={(v) => setM({ ...m, frequence_heures: v })} />
+          <Field label="Durée (jours)" type="number" value={m.duree_jours} onChange={(v) => setM({ ...m, duree_jours: v })} />
+          <DelayPicker valeur={m.retard_valeur} unite={m.retard_unite} onValeur={(v) => setM({ ...m, retard_valeur: v })} onUnite={(u) => setM({ ...m, retard_unite: u })} />
         </div>
+      ) : (
+        <div className="grid gap-3 md:grid-cols-2">
+          <PickerWithAdd label="Acte" value={a.acte_id} onChange={(v) => setA({ ...a, acte_id: v })} options={actes} onAdd={() => addOption("actes_infirmiers", actes, setActes, (id) => setA({ ...a, acte_id: id }))} className="md:col-span-2" />
+          <label className="block md:col-span-2">
+            <span className="mb-1.5 block text-sm font-medium">Instructions</span>
+            <textarea value={a.instructions} onChange={(e) => setA({ ...a, instructions: e.target.value })} rows={2} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+          </label>
+          <Field label="Début" type="datetime-local" value={a.debut_at} onChange={(v) => setA({ ...a, debut_at: v })} />
+          <Field label="Fréquence (heures, vide = 1 fois)" type="number" value={a.frequence_heures} onChange={(v) => setA({ ...a, frequence_heures: v })} />
+          <Field label="Durée (jours)" type="number" value={a.duree_jours} onChange={(v) => setA({ ...a, duree_jours: v })} />
+          <DelayPicker valeur={a.retard_valeur} unite={a.retard_unite} onValeur={(v) => setA({ ...a, retard_valeur: v })} onUnite={(u) => setA({ ...a, retard_unite: u })} />
+        </div>
+      )}
 
-        {tab === "medicament" ? (
-          <div className="grid gap-3 md:grid-cols-2">
-            <label className="block md:col-span-2">
-              <span className="mb-1.5 block text-sm font-medium">Médicament</span>
-              <input value={m.medicament} onChange={(e) => setM({ ...m, medicament: e.target.value })} className="w-full rounded-md border bg-background px-3 py-2 text-sm" placeholder="Ex. Paracétamol 500 mg" />
-            </label>
-            <PickerWithAdd label="Forme pharmaceutique" value={m.forme_id} onChange={(v) => setM({ ...m, forme_id: v })} options={formes} onAdd={() => addOption("formes_pharmaceutiques", formes, setFormes, (id) => setM({ ...m, forme_id: id }))} />
-            <PickerWithAdd label="Voie d'administration" value={m.voie_id} onChange={(v) => setM({ ...m, voie_id: v })} options={voies} onAdd={() => addOption("voies_administration", voies, setVoies, (id) => setM({ ...m, voie_id: id }))} />
-            <label className="block md:col-span-2">
-              <span className="mb-1.5 block text-sm font-medium">Posologie</span>
-              <input value={m.posologie} onChange={(e) => setM({ ...m, posologie: e.target.value })} className="w-full rounded-md border bg-background px-3 py-2 text-sm" placeholder="Ex. 1 cp x 3/j" />
-            </label>
-            <Field label="Début" type="datetime-local" value={m.debut_at} onChange={(v) => setM({ ...m, debut_at: v })} />
-            <Field label="Fréquence (heures)" type="number" value={m.frequence_heures} onChange={(v) => setM({ ...m, frequence_heures: v })} />
-            <Field label="Durée (jours)" type="number" value={m.duree_jours} onChange={(v) => setM({ ...m, duree_jours: v })} />
-            <DelayPicker valeur={m.retard_valeur} unite={m.retard_unite} onValeur={(v) => setM({ ...m, retard_valeur: v })} onUnite={(u) => setM({ ...m, retard_unite: u })} />
-          </div>
-        ) : (
-          <div className="grid gap-3 md:grid-cols-2">
-            <PickerWithAdd label="Acte" value={a.acte_id} onChange={(v) => setA({ ...a, acte_id: v })} options={actes} onAdd={() => addOption("actes_infirmiers", actes, setActes, (id) => setA({ ...a, acte_id: id }))} className="md:col-span-2" />
-            <label className="block md:col-span-2">
-              <span className="mb-1.5 block text-sm font-medium">Instructions</span>
-              <textarea value={a.instructions} onChange={(e) => setA({ ...a, instructions: e.target.value })} rows={2} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
-            </label>
-            <Field label="Début" type="datetime-local" value={a.debut_at} onChange={(v) => setA({ ...a, debut_at: v })} />
-            <Field label="Fréquence (heures, vide = 1 fois)" type="number" value={a.frequence_heures} onChange={(v) => setA({ ...a, frequence_heures: v })} />
-            <Field label="Durée (jours)" type="number" value={a.duree_jours} onChange={(v) => setA({ ...a, duree_jours: v })} />
-            <DelayPicker valeur={a.retard_valeur} unite={a.retard_unite} onValeur={(v) => setA({ ...a, retard_valeur: v })} onUnite={(u) => setA({ ...a, retard_unite: u })} />
-          </div>
-        )}
-
-        <DialogFooter>
-          <button onClick={onClose} className="rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent">Annuler</button>
-          <button onClick={save} disabled={saving} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60">
-            <Plus className="h-4 w-4" />{saving ? "…" : "Prescrire"}
-          </button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      <DialogFooter className="mt-4">
+        {onCancel ? (
+          <button onClick={onCancel} className="rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent">Annuler</button>
+        ) : null}
+        <button onClick={save} disabled={saving} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60">
+          <Plus className="h-4 w-4" />{saving ? "…" : submitLabel}
+        </button>
+      </DialogFooter>
+    </>
   );
 }
 
