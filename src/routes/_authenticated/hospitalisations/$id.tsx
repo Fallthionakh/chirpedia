@@ -2,11 +2,13 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDate } from "@/lib/medical";
-import { ArrowLeft, Activity, LogOut, Plus, Trash2, Pencil } from "lucide-react";
+import { ArrowLeft, Activity, LogOut, Plus, Trash2, Pencil, Pill } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from "recharts";
 import { useSoftDeleteCtx } from "@/components/DeleteReasonDialog";
+import { TraitementDialog } from "@/components/TraitementDialog";
+import { SurveillanceTraitements } from "@/components/SurveillanceTraitements";
 
 export const Route = createFileRoute("/_authenticated/hospitalisations/$id")({
   head: () => ({ meta: [{ title: "Détail hospitalisation — CHIRPED" }] }),
