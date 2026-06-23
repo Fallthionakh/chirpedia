@@ -38,18 +38,19 @@ function formatDelta(ms: number): string {
 
 type StatusInfo = { status: "fait" | "a_faire" | "en_retard"; deltaMs: number };
 
-function deriveStatus(e: Exec, now: number, seuilMinOverride: number | null): StatusInfo {
+function deriveStatus(e: Exec, now: number, seuilMinOverride: number | null, forceGlobal: boolean): StatusInfo {
   const sched = new Date(e.scheduled_at).getTime();
   if (e.done_at) {
     return { status: "fait", deltaMs: new Date(e.done_at).getTime() - sched };
   }
   let toleranceMs: number;
-  if (seuilMinOverride !== null) {
+  if (forceGlobal && seuilMinOverride !== null) {
     toleranceMs = seuilMinOverride * 60_000;
   } else {
     const t = e.traitement;
     const mult = t ? (t.retard_unite === "minute" ? 60_000 : t.retard_unite === "heure" ? 3_600_000 : 86_400_000) : 60_000;
-    toleranceMs = (t?.retard_valeur ?? 0) * mult;
+    const perTrait = (t?.retard_valeur ?? 0) * mult;
+    toleranceMs = perTrait > 0 || seuilMinOverride === null ? perTrait : seuilMinOverride * 60_000;
   }
   const limite = sched + toleranceMs;
   if (now > limite) return { status: "en_retard", deltaMs: now - sched };
@@ -58,6 +59,7 @@ function deriveStatus(e: Exec, now: number, seuilMinOverride: number | null): St
 }
 
 const SEUIL_KEY = "surveillance.seuil_retard_min";
+const FORCE_KEY = "surveillance.seuil_force_global";
 
 function labelExec(t: Exec["traitement"]): string {
   if (!t) return "—";
@@ -91,6 +93,15 @@ export function SurveillanceTraitements({ patientId, hospitalisationId }: { pati
         window.localStorage.setItem(SEUIL_KEY, String(n));
       }
     }
+  };
+
+  const [forceGlobal, setForceGlobal] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    return window.localStorage.getItem(FORCE_KEY) === "1";
+  });
+  const updateForce = (v: boolean) => {
+    setForceGlobal(v);
+    window.localStorage.setItem(FORCE_KEY, v ? "1" : "0");
   };
 
   const load = useCallback(async () => {
@@ -131,23 +142,35 @@ export function SurveillanceTraitements({ patientId, hospitalisationId }: { pati
         <div className="flex items-center gap-2 text-sm font-semibold text-primary">
           <Activity className="h-4 w-4" />Traitements à exécuter
         </div>
-        <label className="flex items-center gap-2 text-xs text-muted-foreground">
-          Seuil « En retard »
-          <input
-            type="number"
-            min={0}
-            step={1}
-            value={seuilMin ?? ""}
-            onChange={(ev) => updateSeuil(ev.target.value)}
-            placeholder="par traitement"
-            className="w-24 rounded-md border bg-background px-2 py-1 text-xs"
-          />
-          mn
-        </label>
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="flex items-center gap-2 text-xs text-muted-foreground">
+            Seuil « En retard »
+            <input
+              type="number"
+              min={0}
+              step={1}
+              value={seuilMin ?? ""}
+              onChange={(ev) => updateSeuil(ev.target.value)}
+              placeholder="par traitement"
+              className="w-24 rounded-md border bg-background px-2 py-1 text-xs"
+            />
+            mn
+          </label>
+          <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <input
+              type="checkbox"
+              checked={forceGlobal}
+              disabled={seuilMin === null}
+              onChange={(ev) => updateForce(ev.target.checked)}
+            />
+            Forcer pour tous les traitements
+          </label>
+        </div>
       </div>
       <div className="overflow-hidden rounded-md border">
         <table className="w-full text-xs">
           <thead className="bg-secondary/60 text-left uppercase text-muted-foreground">
+
             <tr>
               <th className="px-2 py-2">Heure prévue</th>
               <th className="px-2 py-2">Traitement</th>
@@ -157,7 +180,7 @@ export function SurveillanceTraitements({ patientId, hospitalisationId }: { pati
           </thead>
           <tbody className="divide-y">
             {items.map((e) => {
-              const info = deriveStatus(e, now, seuilMin);
+              const info = deriveStatus(e, now, seuilMin, forceGlobal);
               const st = info.status;
               const badge = st === "fait"
                 ? { cls: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400", icon: <CheckCircle2 className="h-3 w-3" />, label: "Fait" }
