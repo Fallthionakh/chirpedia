@@ -69,7 +69,7 @@ export const createAppUser = createServerFn({ method: "POST" })
       email_confirm: true,
       user_metadata: { prenom: data.prenom, nom: data.nom },
     });
-    if (error) throw new Error(error.message);
+    if (error) throw new Error(translateAuthError(error.message));
     const uid = created.user!.id;
     const roles = validRoles(data.roles);
     await supabaseAdmin.from("user_roles").delete().eq("user_id", uid);
