@@ -66,6 +66,8 @@ function Page() {
   const [specPresc, setSpecPresc] = useState<SpPresc[]>([]);
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
+  const [rdvOpen, setRdvOpen] = useState(false);
+  const [trtOpen, setTrtOpen] = useState(false);
   const [specEdit, setSpecEdit] = useState<{ kind: SpecialtyKind; id?: string } | null>(null);
 
   const load = useCallback(async () => {
