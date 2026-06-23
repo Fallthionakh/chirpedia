@@ -72,13 +72,21 @@ function Page() {
     setSaving(true);
     try {
       const { data: u } = await supabase.auth.getUser();
-      const { error } = await supabase.from("interventions").insert({
+      const { data: inserted, error } = await supabase.from("interventions").insert({
         ...f,
         evolution: (f.evolution || null) as "favorable" | "defavorable" | null,
         patient_id: patient.id,
         created_by: u.user?.id,
-      });
+      }).select("id").maybeSingle();
       if (error) throw error;
+      // Marquer la programmation correspondante comme réalisée (retirée du programme)
+      if (inserted?.id) {
+        await supabase
+          .from("programmation_interventions")
+          .update({ statut: "realise", intervention_id: inserted.id })
+          .eq("patient_id", patient.id)
+          .in("statut", ["programme", "reporte"]);
+      }
       toast.success("Intervention ajoutée");
       navigate({ to: "/patients/$id", params: { id: patient.id } });
     } catch (e) {
