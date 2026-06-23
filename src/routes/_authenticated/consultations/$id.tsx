@@ -2,10 +2,12 @@ import { createFileRoute, Link, useRouter, useNavigate } from "@tanstack/react-r
 import { useEffect, useMemo, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDate, sexeLabel, ageDisplay } from "@/lib/medical";
-import { ArrowLeft, FileText, Printer, Download, Trash2, Pencil, CheckCircle2, Clock, Calendar, User, Stethoscope, ClipboardList, Activity, Lock, Eye, Phone, Cake } from "lucide-react";
+import { ArrowLeft, FileText, Printer, Download, Trash2, Pencil, CheckCircle2, Clock, Calendar, User, Stethoscope, ClipboardList, Activity, Lock, Eye, Phone, Cake, CalendarPlus, BedDouble, Pill } from "lucide-react";
 import { toast } from "sonner";
 import { PrescriptionDialog } from "@/components/PrescriptionDialog";
 import { SpecialtyPrescriptionDialog } from "@/components/SpecialtyPrescriptionDialog";
+import { RendezVousDialog } from "@/components/RendezVousDialog";
+import { TraitementDialog } from "@/components/TraitementDialog";
 import { downloadPrescriptionRecord, printPrescriptionRecord, viewPrescriptionRecord } from "@/lib/prescriptions-pdf";
 import { downloadSpecialtyPrescription, printSpecialtyPrescription, viewSpecialtyPrescription, KIND_LABELS, type SpecialtyKind, type SpecialtyPrescription } from "@/lib/specialty-prescription-pdf";
 import { useSoftDeleteCtx } from "@/components/DeleteReasonDialog";
