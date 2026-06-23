@@ -350,6 +350,24 @@ function Page() {
           consultationId={c.id}
         />
       )}
+      {c.patient && (
+        <RendezVousDialog
+          open={rdvOpen}
+          onClose={() => setRdvOpen(false)}
+          patientId={c.patient_id}
+          patientLabel={`${c.patient.prenom} ${c.patient.nom}`}
+          defaultMotif={c.motif}
+        />
+      )}
+      {c.patient && (
+        <TraitementDialog
+          open={trtOpen}
+          onClose={() => setTrtOpen(false)}
+          patientId={c.patient_id}
+          patientLabel={`${c.patient.prenom} ${c.patient.nom}`}
+          consultationId={c.id}
+        />
+      )}
     </div>
   );
 }
