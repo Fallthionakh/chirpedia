@@ -140,6 +140,9 @@ function Page() {
       }
       await saveConsultDiagnostics(consultId, principal, secondaire);
       setSavedId(consultId);
+      if (!editing) {
+        navigate({ to: "/consultations/$id", params: { id: consultId } });
+      }
     } catch (e: unknown) {
       const err = e as { message?: string; code?: string };
       const msg = err?.message ?? "Erreur";
