@@ -55,6 +55,7 @@ function HospiDetail() {
   const [loading, setLoading] = useState(true);
   const [survOpen, setSurvOpen] = useState(false);
   const [exeatOpen, setExeatOpen] = useState(false);
+  const [trtOpen, setTrtOpen] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
