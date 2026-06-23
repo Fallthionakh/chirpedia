@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from "recharts";
 import { useSoftDeleteCtx } from "@/components/DeleteReasonDialog";
-import { TraitementDialog } from "@/components/TraitementDialog";
+import { TraitementHospitalisationDialog } from "@/components/TraitementHospitalisationDialog";
 import { SurveillanceTraitements } from "@/components/SurveillanceTraitements";
 
 export const Route = createFileRoute("/_authenticated/hospitalisations/$id")({
