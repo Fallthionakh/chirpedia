@@ -144,20 +144,31 @@ export function SurveillanceTraitements({ patientId, hospitalisationId }: { pati
         </div>
         <label className="flex items-center gap-2 text-xs text-muted-foreground">
           Seuil « En retard »
-          <input
-            type="number"
-            min={0}
-            step={1}
-            value={seuilMin ?? ""}
-            onChange={(ev) => updateSeuil(ev.target.value)}
-            placeholder="par traitement"
-            className="w-24 rounded-md border bg-background px-2 py-1 text-xs"
-          />
-          mn
-        </label>
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="flex items-center gap-2 text-xs text-muted-foreground">
+            Seuil « En retard »
+            <input
+              type="number"
+              min={0}
+              step={1}
+              value={seuilMin ?? ""}
+              onChange={(ev) => updateSeuil(ev.target.value)}
+              placeholder="par traitement"
+              className="w-24 rounded-md border bg-background px-2 py-1 text-xs"
+            />
+            mn
+          </label>
+          <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <input
+              type="checkbox"
+              checked={forceGlobal}
+              disabled={seuilMin === null}
+              onChange={(ev) => updateForce(ev.target.checked)}
+            />
+            Forcer pour tous les traitements
+          </label>
+        </div>
       </div>
-      <div className="overflow-hidden rounded-md border">
-        <table className="w-full text-xs">
           <thead className="bg-secondary/60 text-left uppercase text-muted-foreground">
             <tr>
               <th className="px-2 py-2">Heure prévue</th>
