@@ -38,18 +38,26 @@ function formatDelta(ms: number): string {
 
 type StatusInfo = { status: "fait" | "a_faire" | "en_retard"; deltaMs: number };
 
-function deriveStatus(e: Exec, now: number): StatusInfo {
+function deriveStatus(e: Exec, now: number, seuilMinOverride: number | null): StatusInfo {
   const sched = new Date(e.scheduled_at).getTime();
   if (e.done_at) {
     return { status: "fait", deltaMs: new Date(e.done_at).getTime() - sched };
   }
-  const t = e.traitement;
-  const mult = t ? (t.retard_unite === "minute" ? 60_000 : t.retard_unite === "heure" ? 3_600_000 : 86_400_000) : 60_000;
-  const limite = sched + (t?.retard_valeur ?? 0) * mult;
+  let toleranceMs: number;
+  if (seuilMinOverride !== null) {
+    toleranceMs = seuilMinOverride * 60_000;
+  } else {
+    const t = e.traitement;
+    const mult = t ? (t.retard_unite === "minute" ? 60_000 : t.retard_unite === "heure" ? 3_600_000 : 86_400_000) : 60_000;
+    toleranceMs = (t?.retard_valeur ?? 0) * mult;
+  }
+  const limite = sched + toleranceMs;
   if (now > limite) return { status: "en_retard", deltaMs: now - sched };
   if (sched > now) return { status: "a_faire", deltaMs: sched - now };
   return { status: "a_faire", deltaMs: 0 };
 }
+
+const SEUIL_KEY = "surveillance.seuil_retard_min";
 
 function labelExec(t: Exec["traitement"]): string {
   if (!t) return "—";
