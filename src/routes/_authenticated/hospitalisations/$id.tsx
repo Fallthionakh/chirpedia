@@ -243,7 +243,7 @@ function Chart({ title, data, keys }: { title: string; data: Surveillance[]; key
   );
 }
 
-function SurveillanceDialog({ open, onClose, hospitalisationId, onSaved }: { open: boolean; onClose: () => void; hospitalisationId: string; onSaved: () => void }) {
+function SurveillanceDialog({ open, onClose, hospitalisationId, patientId, onSaved }: { open: boolean; onClose: () => void; hospitalisationId: string; patientId: string; onSaved: () => void }) {
   const [f, setF] = useState({ observation_date: new Date().toISOString().slice(0, 16), systolic_bp: "", diastolic_bp: "", temperature: "", pulse: "", respiratory_rate: "", urine_output: "", observations: "" });
   const [saving, setSaving] = useState(false);
   const save = async () => {
