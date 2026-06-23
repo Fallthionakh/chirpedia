@@ -14,6 +14,24 @@ export type Database = {
   }
   public: {
     Tables: {
+      actes_infirmiers: {
+        Row: {
+          created_at: string
+          id: string
+          libelle: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          libelle: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          libelle?: string
+        }
+        Relationships: []
+      }
       audit_log: {
         Row: {
           action: string
@@ -364,6 +382,24 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      formes_pharmaceutiques: {
+        Row: {
+          created_at: string
+          id: string
+          libelle: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          libelle: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          libelle?: string
+        }
+        Relationships: []
       }
       groupes_diagnostiques: {
         Row: {
@@ -1278,6 +1314,165 @@ export type Database = {
           },
         ]
       }
+      traitement_executions: {
+        Row: {
+          created_at: string
+          done_at: string | null
+          done_by: string | null
+          id: string
+          observation: string | null
+          scheduled_at: string
+          traitement_id: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          done_at?: string | null
+          done_by?: string | null
+          id?: string
+          observation?: string | null
+          scheduled_at: string
+          traitement_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          done_at?: string | null
+          done_by?: string | null
+          id?: string
+          observation?: string | null
+          scheduled_at?: string
+          traitement_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "traitement_executions_traitement_id_fkey"
+            columns: ["traitement_id"]
+            isOneToOne: false
+            referencedRelation: "traitements"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      traitements: {
+        Row: {
+          acte_id: string | null
+          consultation_id: string | null
+          created_at: string
+          cree_par: string | null
+          debut_at: string
+          deleted_at: string | null
+          deleted_by: string | null
+          deletion_reason: string | null
+          duree_jours: number | null
+          forme_id: string | null
+          frequence_heures: number | null
+          hospitalisation_id: string | null
+          id: string
+          instructions: string | null
+          medicament: string | null
+          patient_id: string
+          posologie: string | null
+          retard_unite: string
+          retard_valeur: number
+          type: string
+          updated_at: string
+          voie_id: string | null
+        }
+        Insert: {
+          acte_id?: string | null
+          consultation_id?: string | null
+          created_at?: string
+          cree_par?: string | null
+          debut_at?: string
+          deleted_at?: string | null
+          deleted_by?: string | null
+          deletion_reason?: string | null
+          duree_jours?: number | null
+          forme_id?: string | null
+          frequence_heures?: number | null
+          hospitalisation_id?: string | null
+          id?: string
+          instructions?: string | null
+          medicament?: string | null
+          patient_id: string
+          posologie?: string | null
+          retard_unite?: string
+          retard_valeur?: number
+          type: string
+          updated_at?: string
+          voie_id?: string | null
+        }
+        Update: {
+          acte_id?: string | null
+          consultation_id?: string | null
+          created_at?: string
+          cree_par?: string | null
+          debut_at?: string
+          deleted_at?: string | null
+          deleted_by?: string | null
+          deletion_reason?: string | null
+          duree_jours?: number | null
+          forme_id?: string | null
+          frequence_heures?: number | null
+          hospitalisation_id?: string | null
+          id?: string
+          instructions?: string | null
+          medicament?: string | null
+          patient_id?: string
+          posologie?: string | null
+          retard_unite?: string
+          retard_valeur?: number
+          type?: string
+          updated_at?: string
+          voie_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "traitements_acte_id_fkey"
+            columns: ["acte_id"]
+            isOneToOne: false
+            referencedRelation: "actes_infirmiers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "traitements_consultation_id_fkey"
+            columns: ["consultation_id"]
+            isOneToOne: false
+            referencedRelation: "consultations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "traitements_forme_id_fkey"
+            columns: ["forme_id"]
+            isOneToOne: false
+            referencedRelation: "formes_pharmaceutiques"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "traitements_hospitalisation_id_fkey"
+            columns: ["hospitalisation_id"]
+            isOneToOne: false
+            referencedRelation: "hospitalisations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "traitements_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "traitements_voie_id_fkey"
+            columns: ["voie_id"]
+            isOneToOne: false
+            referencedRelation: "voies_administration"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       types_interventions: {
         Row: {
           created_at: string
@@ -1314,6 +1509,24 @@ export type Database = {
           id?: string
           role?: Database["public"]["Enums"]["app_role"]
           user_id?: string
+        }
+        Relationships: []
+      }
+      voies_administration: {
+        Row: {
+          created_at: string
+          id: string
+          libelle: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          libelle: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          libelle?: string
         }
         Relationships: []
       }

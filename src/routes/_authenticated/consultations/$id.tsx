@@ -2,10 +2,12 @@ import { createFileRoute, Link, useRouter, useNavigate } from "@tanstack/react-r
 import { useEffect, useMemo, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDate, sexeLabel, ageDisplay } from "@/lib/medical";
-import { ArrowLeft, FileText, Printer, Download, Trash2, Pencil, CheckCircle2, Clock, Calendar, User, Stethoscope, ClipboardList, Activity, Lock, Eye, Phone, Cake } from "lucide-react";
+import { ArrowLeft, FileText, Printer, Download, Trash2, Pencil, CheckCircle2, Clock, Calendar, User, Stethoscope, ClipboardList, Activity, Lock, Eye, Phone, Cake, CalendarPlus, BedDouble, Pill } from "lucide-react";
 import { toast } from "sonner";
 import { PrescriptionDialog } from "@/components/PrescriptionDialog";
 import { SpecialtyPrescriptionDialog } from "@/components/SpecialtyPrescriptionDialog";
+import { RendezVousDialog } from "@/components/RendezVousDialog";
+import { TraitementDialog } from "@/components/TraitementDialog";
 import { downloadPrescriptionRecord, printPrescriptionRecord, viewPrescriptionRecord } from "@/lib/prescriptions-pdf";
 import { downloadSpecialtyPrescription, printSpecialtyPrescription, viewSpecialtyPrescription, KIND_LABELS, type SpecialtyKind, type SpecialtyPrescription } from "@/lib/specialty-prescription-pdf";
 import { useSoftDeleteCtx } from "@/components/DeleteReasonDialog";
@@ -64,6 +66,8 @@ function Page() {
   const [specPresc, setSpecPresc] = useState<SpPresc[]>([]);
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
+  const [rdvOpen, setRdvOpen] = useState(false);
+  const [trtOpen, setTrtOpen] = useState(false);
   const [specEdit, setSpecEdit] = useState<{ kind: SpecialtyKind; id?: string } | null>(null);
 
   const load = useCallback(async () => {
@@ -195,6 +199,16 @@ function Page() {
         <div className="grid gap-2 border-t bg-secondary/30 p-4 text-sm sm:grid-cols-2">
           <div><span className="font-medium">Délai de consultation :</span> {delaiConsult == null ? "—" : `${delaiConsult} jour${Math.abs(delaiConsult) > 1 ? "s" : ""}`}</div>
           <div><span className="font-medium">Délai de prise en charge :</span> {delaiPEC == null ? "—" : `${delaiPEC} jour${Math.abs(delaiPEC) > 1 ? "s" : ""}`}</div>
+        </div>
+      </section>
+
+      {/* Actions de suite */}
+      <section className="rounded-xl border bg-card p-4 shadow-sm print:hidden">
+        <div className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Suite de consultation</div>
+        <div className="flex flex-wrap gap-2">
+          <button onClick={() => setRdvOpen(true)} className="inline-flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm hover:bg-accent"><CalendarPlus className="h-4 w-4" />Rendez-vous</button>
+          <button onClick={() => navigate({ to: "/hospitalisations/nouveau", search: { patient_id: c.patient_id } })} className="inline-flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm hover:bg-accent"><BedDouble className="h-4 w-4" />Hospitaliser</button>
+          <button onClick={() => setTrtOpen(true)} className="inline-flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm hover:bg-accent"><Pill className="h-4 w-4" />Traitement</button>
         </div>
       </section>
 
@@ -333,6 +347,24 @@ function Page() {
           indication={c.motif}
           kind={specEdit.kind}
           prescriptionId={specEdit.id}
+          consultationId={c.id}
+        />
+      )}
+      {c.patient && (
+        <RendezVousDialog
+          open={rdvOpen}
+          onClose={() => setRdvOpen(false)}
+          patientId={c.patient_id}
+          patientLabel={`${c.patient.prenom} ${c.patient.nom}`}
+          defaultMotif={c.motif}
+        />
+      )}
+      {c.patient && (
+        <TraitementDialog
+          open={trtOpen}
+          onClose={() => setTrtOpen(false)}
+          patientId={c.patient_id}
+          patientLabel={`${c.patient.prenom} ${c.patient.nom}`}
           consultationId={c.id}
         />
       )}

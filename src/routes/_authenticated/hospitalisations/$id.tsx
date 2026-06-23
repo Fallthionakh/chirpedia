@@ -2,11 +2,13 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDate } from "@/lib/medical";
-import { ArrowLeft, Activity, LogOut, Plus, Trash2, Pencil } from "lucide-react";
+import { ArrowLeft, Activity, LogOut, Plus, Trash2, Pencil, Pill } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from "recharts";
 import { useSoftDeleteCtx } from "@/components/DeleteReasonDialog";
+import { TraitementDialog } from "@/components/TraitementDialog";
+import { SurveillanceTraitements } from "@/components/SurveillanceTraitements";
 
 export const Route = createFileRoute("/_authenticated/hospitalisations/$id")({
   head: () => ({ meta: [{ title: "Détail hospitalisation — CHIRPED" }] }),
@@ -53,6 +55,7 @@ function HospiDetail() {
   const [loading, setLoading] = useState(true);
   const [survOpen, setSurvOpen] = useState(false);
   const [exeatOpen, setExeatOpen] = useState(false);
+  const [trtOpen, setTrtOpen] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -103,6 +106,7 @@ function HospiDetail() {
         <div className="flex items-center gap-2">
           <span className={`rounded-full px-3 py-1 text-xs font-medium ${badge.cls}`}>{badge.label}</span>
           <button onClick={modifierHospitalisation} className="inline-flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm hover:bg-accent"><Pencil className="h-4 w-4" />Modifier</button>
+          <button onClick={() => setTrtOpen(true)} disabled={closed} className="inline-flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm hover:bg-accent disabled:opacity-50"><Pill className="h-4 w-4" />Traitement</button>
           <button onClick={() => setSurvOpen(true)} disabled={closed} className="inline-flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm hover:bg-accent disabled:opacity-50"><Activity className="h-4 w-4" />Surveillance</button>
           <button onClick={() => setExeatOpen(true)} disabled={closed} className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"><LogOut className="h-4 w-4" />Exéat</button>
         </div>
@@ -193,8 +197,9 @@ function HospiDetail() {
         </Card>
       )}
 
-      <SurveillanceDialog open={survOpen} onClose={() => setSurvOpen(false)} hospitalisationId={id} onSaved={load} />
+      <SurveillanceDialog open={survOpen} onClose={() => setSurvOpen(false)} hospitalisationId={id} patientId={h.patient_id} onSaved={load} />
       <ExeatDialog open={exeatOpen} onClose={() => setExeatOpen(false)} hospitalisation={h} onSaved={load} />
+      <TraitementDialog open={trtOpen} onClose={() => setTrtOpen(false)} patientId={h.patient_id} patientLabel={h.patient ? `${h.patient.prenom} ${h.patient.nom}` : undefined} hospitalisationId={id} onSaved={load} />
     </div>
   );
 }
@@ -238,7 +243,7 @@ function Chart({ title, data, keys }: { title: string; data: Surveillance[]; key
   );
 }
 
-function SurveillanceDialog({ open, onClose, hospitalisationId, onSaved }: { open: boolean; onClose: () => void; hospitalisationId: string; onSaved: () => void }) {
+function SurveillanceDialog({ open, onClose, hospitalisationId, patientId, onSaved }: { open: boolean; onClose: () => void; hospitalisationId: string; patientId: string; onSaved: () => void }) {
   const [f, setF] = useState({ observation_date: new Date().toISOString().slice(0, 16), systolic_bp: "", diastolic_bp: "", temperature: "", pulse: "", respiratory_rate: "", urine_output: "", observations: "" });
   const [saving, setSaving] = useState(false);
   const save = async () => {
@@ -263,8 +268,12 @@ function SurveillanceDialog({ open, onClose, hospitalisationId, onSaved }: { ope
   };
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-2xl">
+      <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
         <DialogHeader><DialogTitle>Nouvelle surveillance</DialogTitle></DialogHeader>
+        <div className="mb-4">
+          <SurveillanceTraitements patientId={patientId} hospitalisationId={hospitalisationId} />
+        </div>
+        <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Constantes</div>
         <div className="grid gap-3 md:grid-cols-2">
           <Field label="Date et heure" type="datetime-local" value={f.observation_date} onChange={(v) => setF({ ...f, observation_date: v })} />
           <div />
