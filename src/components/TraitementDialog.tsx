@@ -132,7 +132,7 @@ export function TraitementDialog({ open, onClose, patientId, patientLabel, consu
         throw new Error("Acte requis");
       }
 
-      const { data: trt, error } = await supabase.from("traitements").insert(payload).select("id,debut_at,frequence_heures,duree_jours").single();
+      const { data: trt, error } = await supabase.from("traitements").insert(payload as never).select("id,debut_at,frequence_heures,duree_jours").single();
       if (error) throw error;
 
       const sched = buildSchedule(
