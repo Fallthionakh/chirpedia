@@ -202,6 +202,16 @@ function Page() {
         </div>
       </section>
 
+      {/* Actions de suite */}
+      <section className="rounded-xl border bg-card p-4 shadow-sm print:hidden">
+        <div className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Suite de consultation</div>
+        <div className="flex flex-wrap gap-2">
+          <button onClick={() => setRdvOpen(true)} className="inline-flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm hover:bg-accent"><CalendarPlus className="h-4 w-4" />Rendez-vous</button>
+          <button onClick={() => navigate({ to: "/hospitalisations/nouveau", search: { patient_id: c.patient_id } })} className="inline-flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm hover:bg-accent"><BedDouble className="h-4 w-4" />Hospitaliser</button>
+          <button onClick={() => setTrtOpen(true)} className="inline-flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm hover:bg-accent"><Pill className="h-4 w-4" />Traitement</button>
+        </div>
+      </section>
+
       {/* Clinique */}
       <section className="rounded-xl border bg-card p-6 shadow-sm">
         <div className="mb-4 flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
