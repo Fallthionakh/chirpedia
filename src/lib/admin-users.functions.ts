@@ -10,6 +10,16 @@ function validRoles(roles: string[]): AppRole[] {
   return cleaned as AppRole[];
 }
 
+function translateAuthError(msg: string): string {
+  const m = msg.toLowerCase();
+  if (m.includes("weak") || m.includes("pwned") || m.includes("known to be")) {
+    return "Mot de passe trop faible ou compromis. Choisissez-en un autre (mélangez majuscules, minuscules, chiffres et symboles).";
+  }
+  if (m.includes("should be at least")) return "Mot de passe trop court.";
+  if (m.includes("already registered") || m.includes("already been registered")) return "Cet email est déjà utilisé.";
+  return msg;
+}
+
 async function assertAdmin(ctx: { supabase: any; userId: string }) {
   const { data, error } = await ctx.supabase.rpc("has_role", {
     _user_id: ctx.userId,
