@@ -23,14 +23,32 @@ type Exec = {
   } | null;
 };
 
-function deriveStatus(e: Exec, now: number): "fait" | "a_faire" | "en_retard" {
-  if (e.done_at) return "fait";
+function formatDelta(ms: number): string {
+  const abs = Math.abs(ms);
+  const min = Math.floor(abs / 60_000);
+  if (min < 1) return "moins d'1 mn";
+  if (min < 60) return `${min} mn`;
+  const h = Math.floor(min / 60);
+  const restM = min % 60;
+  if (h < 24) return restM ? `${h} h ${restM} mn` : `${h} h`;
+  const j = Math.floor(h / 24);
+  const restH = h % 24;
+  return restH ? `${j} j ${restH} h` : `${j} j`;
+}
+
+type StatusInfo = { status: "fait" | "a_faire" | "en_retard"; deltaMs: number };
+
+function deriveStatus(e: Exec, now: number): StatusInfo {
   const sched = new Date(e.scheduled_at).getTime();
+  if (e.done_at) {
+    return { status: "fait", deltaMs: new Date(e.done_at).getTime() - sched };
+  }
   const t = e.traitement;
-  if (!t) return sched < now ? "en_retard" : "a_faire";
-  const mult = t.retard_unite === "minute" ? 60_000 : t.retard_unite === "heure" ? 3_600_000 : 86_400_000;
-  const limite = sched + t.retard_valeur * mult;
-  return now > limite ? "en_retard" : (sched <= now ? "a_faire" : "a_faire");
+  const mult = t ? (t.retard_unite === "minute" ? 60_000 : t.retard_unite === "heure" ? 3_600_000 : 86_400_000) : 60_000;
+  const limite = sched + (t?.retard_valeur ?? 0) * mult;
+  if (now > limite) return { status: "en_retard", deltaMs: now - sched };
+  if (sched > now) return { status: "a_faire", deltaMs: sched - now };
+  return { status: "a_faire", deltaMs: 0 };
 }
 
 function labelExec(t: Exec["traitement"]): string {
@@ -96,18 +114,26 @@ export function SurveillanceTraitements({ patientId, hospitalisationId }: { pati
           </thead>
           <tbody className="divide-y">
             {items.map((e) => {
-              const st = deriveStatus(e, now);
+              const info = deriveStatus(e, now);
+              const st = info.status;
               const badge = st === "fait"
                 ? { cls: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400", icon: <CheckCircle2 className="h-3 w-3" />, label: "Fait" }
                 : st === "en_retard"
                 ? { cls: "bg-destructive/15 text-destructive", icon: <AlertTriangle className="h-3 w-3" />, label: "En retard" }
                 : { cls: "bg-amber-500/15 text-amber-700 dark:text-amber-400", icon: <Clock className="h-3 w-3" />, label: "À faire" };
+              const sub = st === "fait"
+                ? (Math.abs(info.deltaMs) < 60_000 ? "à l'heure" : info.deltaMs >= 0 ? `retard ${formatDelta(info.deltaMs)}` : `avance ${formatDelta(info.deltaMs)}`)
+                : st === "en_retard"
+                ? `dépassement : ${formatDelta(info.deltaMs)}`
+                : (info.deltaMs <= 0 ? "maintenant" : `dans ${formatDelta(info.deltaMs)}`);
+              const subCls = st === "en_retard" ? "text-destructive" : "text-muted-foreground";
               return (
                 <tr key={e.id} className={e.done_at ? "opacity-70" : ""}>
                   <td className="px-2 py-2 whitespace-nowrap">{new Date(e.scheduled_at).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</td>
                   <td className="px-2 py-2">{labelExec(e.traitement)}</td>
                   <td className="px-2 py-2">
                     <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 ${badge.cls}`}>{badge.icon}{badge.label}</span>
+                    <div className={`mt-0.5 text-[11px] ${subCls}`}>{sub}</div>
                   </td>
                   <td className="px-2 py-2 text-right">
                     <button onClick={() => setEditing(e)} className="rounded border px-2 py-1 hover:bg-accent">
