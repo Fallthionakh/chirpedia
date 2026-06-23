@@ -781,34 +781,37 @@ function HospiReportingDialog({ hospi, onClose }: { hospi: Hospi; onClose: () =>
   const printReport = () => {
     const w = window.open("", "_blank", "width=900,height=700");
     if (!w) return;
+    const esc = (s: string | null | undefined) =>
+      (s ?? "—").toString().replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
     const html = `<!doctype html><html><head><meta charset="utf-8"><title>Reporting hospitalisation</title>
       <style>body{font-family:system-ui,sans-serif;padding:24px;color:#111;max-width:780px;margin:auto;}h1{font-size:20px;margin:0 0 4px;}h2{font-size:14px;color:#555;margin:0 0 16px;font-weight:500;}h3{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:#666;border-bottom:1px solid #ddd;padding-bottom:4px;margin-top:20px;}.grid{display:grid;grid-template-columns:160px 1fr;gap:6px 12px;font-size:13px;}dt{color:#666;}dd{margin:0;white-space:pre-wrap;}</style></head>
       <body>
         <h1>Reporting d'hospitalisation</h1>
-        <h2>Édité le ${formatDate(new Date())}</h2>
+        <h2>Édité le ${esc(formatDate(new Date()))}</h2>
         <h3>Séjour</h3>
         <dl class="grid">
-          <dt>Entrée</dt><dd>${formatDate(hospi.date_entree)}</dd>
-          <dt>Sortie</dt><dd>${hospi.discharge_date ? formatDate(hospi.discharge_date) : (hospi.date_sortie ? formatDate(hospi.date_sortie) : "—")}</dd>
-          <dt>Service / lit</dt><dd>${hospi.service ?? "—"}${hospi.lit ? " · lit " + hospi.lit : ""}</dd>
-          <dt>Motif</dt><dd>${hospi.motif ?? "—"}</dd>
-          <dt>Diagnostic d'entrée</dt><dd>${hospi.diagnostic_entree ?? "—"}</dd>
-          <dt>Diagnostic de sortie</dt><dd>${hospi.diagnostic_sortie ?? "—"}</dd>
+          <dt>Entrée</dt><dd>${esc(formatDate(hospi.date_entree))}</dd>
+          <dt>Sortie</dt><dd>${esc(hospi.discharge_date ? formatDate(hospi.discharge_date) : (hospi.date_sortie ? formatDate(hospi.date_sortie) : "—"))}</dd>
+          <dt>Service / lit</dt><dd>${esc(hospi.service)}${hospi.lit ? " · lit " + esc(hospi.lit) : ""}</dd>
+          <dt>Motif</dt><dd>${esc(hospi.motif)}</dd>
+          <dt>Diagnostic d'entrée</dt><dd>${esc(hospi.diagnostic_entree)}</dd>
+          <dt>Diagnostic de sortie</dt><dd>${esc(hospi.diagnostic_sortie)}</dd>
         </dl>
         <h3>Exéat</h3>
         <dl class="grid">
-          <dt>Motif</dt><dd>${hospi.discharge_reason ?? "—"}</dd>
-          <dt>Résumé de sortie</dt><dd>${hospi.discharge_summary ?? "—"}</dd>
-          <dt>Traitement de sortie</dt><dd>${hospi.discharge_treatment ?? "—"}</dd>
-          <dt>Devenir</dt><dd>${dev ?? "—"}</dd>
-          <dt>Commentaire</dt><dd>${hospi.devenir_commentaire ?? "—"}</dd>
+          <dt>Motif</dt><dd>${esc(hospi.discharge_reason)}</dd>
+          <dt>Résumé de sortie</dt><dd>${esc(hospi.discharge_summary)}</dd>
+          <dt>Traitement de sortie</dt><dd>${esc(hospi.discharge_treatment)}</dd>
+          <dt>Devenir</dt><dd>${esc(dev)}</dd>
+          <dt>Commentaire</dt><dd>${esc(hospi.devenir_commentaire)}</dd>
         </dl>
         <h3>Observations</h3>
-        <div style="font-size:13px;white-space:pre-wrap;">${hospi.observations ?? "—"}</div>
+        <div style="font-size:13px;white-space:pre-wrap;">${esc(hospi.observations)}</div>
         <script>window.onload=()=>window.print();</script>
       </body></html>`;
     w.document.write(html); w.document.close();
   };
+
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
