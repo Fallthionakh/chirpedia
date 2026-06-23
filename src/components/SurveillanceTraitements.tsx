@@ -95,6 +95,15 @@ export function SurveillanceTraitements({ patientId, hospitalisationId }: { pati
     }
   };
 
+  const [forceGlobal, setForceGlobal] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    return window.localStorage.getItem(FORCE_KEY) === "1";
+  });
+  const updateForce = (v: boolean) => {
+    setForceGlobal(v);
+    window.localStorage.setItem(FORCE_KEY, v ? "1" : "0");
+  };
+
   const load = useCallback(async () => {
     const { data: trts } = await supabase
       .from("traitements")
