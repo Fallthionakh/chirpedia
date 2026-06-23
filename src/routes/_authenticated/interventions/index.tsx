@@ -575,7 +575,7 @@ function ProgrammerDialog({ initial, onClose, onSaved }: { initial: Prog | null;
 function NouveauPatientInline({ onCancel, onCreated }: { onCancel: () => void; onCreated: (p: PickedPatient) => void }) {
   const [prenom, setPrenom] = useState("");
   const [nom, setNom] = useState("");
-  const [sexe, setSexe] = useState<"masculin" | "feminin" | "">("");
+  const [sexe, setSexe] = useState<"M" | "F" | "I" | "">("");
   const [dateNaissance, setDateNaissance] = useState("");
   const [trancheAge, setTrancheAge] = useState("");
   const [telephoneParent, setTelephoneParent] = useState("");
@@ -612,8 +612,8 @@ function NouveauPatientInline({ onCancel, onCreated }: { onCancel: () => void; o
         <label className="block"><span className="mb-1 block text-xs">Prénom *</span><input value={prenom} onChange={(e) => setPrenom(e.target.value)} className="w-full rounded-md border bg-background px-2 py-1.5 text-sm" /></label>
         <label className="block"><span className="mb-1 block text-xs">Nom *</span><input value={nom} onChange={(e) => setNom(e.target.value)} className="w-full rounded-md border bg-background px-2 py-1.5 text-sm" /></label>
         <label className="block"><span className="mb-1 block text-xs">Sexe *</span>
-          <select value={sexe} onChange={(e) => setSexe(e.target.value as "masculin" | "feminin" | "")} className="w-full rounded-md border bg-background px-2 py-1.5 text-sm">
-            <option value="">—</option><option value="masculin">Masculin</option><option value="feminin">Féminin</option>
+          <select value={sexe} onChange={(e) => setSexe(e.target.value as "M" | "F" | "I" | "")} className="w-full rounded-md border bg-background px-2 py-1.5 text-sm">
+            <option value="">—</option><option value="M">Masculin</option><option value="F">Féminin</option><option value="I">Indéterminé</option>
           </select>
         </label>
         <label className="block"><span className="mb-1 block text-xs">Date de naissance</span><input type="date" value={dateNaissance} onChange={(e) => setDateNaissance(e.target.value)} className="w-full rounded-md border bg-background px-2 py-1.5 text-sm" /></label>
