@@ -1082,8 +1082,10 @@ export type Database = {
           created_by: string | null
           date_prevue: string
           date_vpa: string | null
+          diagnostic: string | null
           heure_prevue: string | null
           id: string
+          indication: string | null
           intervention_id: string | null
           note: string | null
           numero_vpa: number | null
@@ -1101,8 +1103,10 @@ export type Database = {
           created_by?: string | null
           date_prevue: string
           date_vpa?: string | null
+          diagnostic?: string | null
           heure_prevue?: string | null
           id?: string
+          indication?: string | null
           intervention_id?: string | null
           note?: string | null
           numero_vpa?: number | null
@@ -1120,8 +1124,10 @@ export type Database = {
           created_by?: string | null
           date_prevue?: string
           date_vpa?: string | null
+          diagnostic?: string | null
           heure_prevue?: string | null
           id?: string
+          indication?: string | null
           intervention_id?: string | null
           note?: string | null
           numero_vpa?: number | null

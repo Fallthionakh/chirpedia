@@ -1,8 +1,8 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { formatDate } from "@/lib/medical";
-import { Plus, Scissors, Search, CalendarPlus, Download, Eye, Pencil, X, Check } from "lucide-react";
+import { formatDate, ageDisplay } from "@/lib/medical";
+import { Plus, Scissors, Search, CalendarPlus, Download, Eye, Pencil, X, Check, Printer, UserPlus } from "lucide-react";
 import { PatientPicker, type PickedPatient } from "@/components/PatientPicker";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { toast } from "sonner";
@@ -41,7 +41,8 @@ type Prog = {
   id: string; patient_id: string; date_prevue: string; heure_prevue: string | null;
   type_intervention: string; chirurgien: string | null; salle: string | null; statut: string; commentaire: string | null;
   numero_vpa: number | null; date_vpa: string | null; responsable_vpa: string | null; note: string | null;
-  patient: { id: string; prenom: string; nom: string; numero_dossier: string; ancien_numero_dossier: string | null } | null;
+  diagnostic: string | null; indication: string | null;
+  patient: { id: string; prenom: string; nom: string; numero_dossier: string; ancien_numero_dossier: string | null; date_naissance: string | null; tranche_age: string | null } | null;
 };
 
 function List() {
@@ -166,21 +167,50 @@ function List() {
   );
 }
 
+type PeriodMode = "jour" | "semaine" | "mois" | "custom";
+
+function rangeForMode(mode: PeriodMode, anchor: string): { debut: string; fin: string } {
+  const d = new Date(anchor + "T00:00:00");
+  if (mode === "jour") return { debut: anchor, fin: anchor };
+  if (mode === "semaine") {
+    const day = (d.getDay() + 6) % 7; // lundi=0
+    const start = new Date(d); start.setDate(d.getDate() - day);
+    const end = new Date(start); end.setDate(start.getDate() + 6);
+    return { debut: start.toISOString().slice(0, 10), fin: end.toISOString().slice(0, 10) };
+  }
+  if (mode === "mois") {
+    const start = new Date(d.getFullYear(), d.getMonth(), 1);
+    const end = new Date(d.getFullYear(), d.getMonth() + 1, 0);
+    return { debut: start.toISOString().slice(0, 10), fin: end.toISOString().slice(0, 10) };
+  }
+  return { debut: anchor, fin: anchor };
+}
+
 function ProgrammeSection({ reload, onReload, onEdit }: { reload: number; onReload: () => void; onEdit: (p: Prog) => void }) {
   const today = new Date().toISOString().slice(0, 10);
-  const in30 = new Date(Date.now() + 30 * 86400_000).toISOString().slice(0, 10);
-  const [debut, setDebut] = useState(today);
-  const [fin, setFin] = useState(in30);
+  const [mode, setMode] = useState<PeriodMode>("semaine");
+  const [anchor, setAnchor] = useState(today);
+  const initial = rangeForMode("semaine", today);
+  const [debut, setDebut] = useState(initial.debut);
+  const [fin, setFin] = useState(initial.fin);
   const [statutF, setStatutF] = useState<string>("tous");
   const [rows, setRows] = useState<Prog[]>([]);
   const [voir, setVoir] = useState<Prog | null>(null);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    if (mode === "custom") return;
+    const r = rangeForMode(mode, anchor);
+    setDebut(r.debut); setFin(r.fin);
+  }, [mode, anchor]);
 
   useEffect(() => {
     (async () => {
-      let req = supabase.from("programmation_interventions").select("id,patient_id,date_prevue,heure_prevue,type_intervention,chirurgien,salle,statut,commentaire,numero_vpa,date_vpa,responsable_vpa,note,patient:patients(id,prenom,nom,numero_dossier,ancien_numero_dossier)").gte("date_prevue", debut).lte("date_prevue", fin).order("date_prevue").order("heure_prevue");
+      let req = supabase.from("programmation_interventions").select("id,patient_id,date_prevue,heure_prevue,type_intervention,chirurgien,salle,statut,commentaire,numero_vpa,date_vpa,responsable_vpa,note,diagnostic,indication,patient:patients(id,prenom,nom,numero_dossier,ancien_numero_dossier,date_naissance,tranche_age)").gte("date_prevue", debut).lte("date_prevue", fin).order("date_prevue").order("heure_prevue");
       if (statutF !== "tous") req = req.eq("statut", statutF as "programme" | "annule" | "reporte" | "realise");
       const { data } = await req;
       setRows((data ?? []) as unknown as Prog[]);
+      setSelected(new Set());
     })();
   }, [debut, fin, statutF, reload]);
 
@@ -192,6 +222,19 @@ function ProgrammeSection({ reload, onReload, onEdit }: { reload: number; onRelo
     const { error } = await supabase.from("programmation_interventions").update({ statut: "annule", note }).eq("id", p.id);
     if (error) return toast.error(error.message);
     toast.success("Annulé"); onReload();
+  };
+  const reprogrammer = async (p: Prog) => {
+    const newDate = window.prompt("Nouvelle date (AAAA-MM-JJ) :", p.date_prevue);
+    if (!newDate) return;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(newDate)) return toast.error("Format invalide");
+    const newHeure = window.prompt("Nouvelle heure (HH:MM) — vide pour aucune :", p.heure_prevue?.slice(0, 5) ?? "");
+    if (newHeure === null) return;
+    const motif = window.prompt("Motif du report :", "");
+    if (motif === null) return;
+    const note = `[Report → ${newDate}${newHeure ? ` ${newHeure}` : ""}] ${motif.trim()}${p.note ? `\n${p.note}` : ""}`;
+    const { error } = await supabase.from("programmation_interventions").update({ date_prevue: newDate, heure_prevue: newHeure || null, statut: "reporte", note }).eq("id", p.id);
+    if (error) return toast.error(error.message);
+    toast.success("Reporté"); onReload();
   };
   const marquerRealise = async (p: Prog) => {
     const motif = window.prompt("Motif / observation (marquer effectué) :", "");
@@ -205,60 +248,146 @@ function ProgrammeSection({ reload, onReload, onEdit }: { reload: number; onRelo
 
   const computeStatut = (p: Prog) => {
     if (p.statut === "realise" || p.statut === "annule") return p.statut;
-    const today = new Date().toISOString().slice(0, 10);
     if (p.date_prevue < today) return "en_retard";
     return p.statut;
   };
 
-  const pdf = () => {
-    const doc = new jsPDF();
+  const pdfMass = (which: Prog[], titreExtra = "") => {
+    const doc = new jsPDF({ orientation: "landscape" });
     doc.setFontSize(14); doc.text("Programme opératoire — CHIRPED", 14, 15);
-    doc.setFontSize(10); doc.text(`Période : ${formatDate(debut)} → ${formatDate(fin)}`, 14, 22);
+    doc.setFontSize(10); doc.text(`Période : ${formatDate(debut)} → ${formatDate(fin)}${titreExtra ? ` — ${titreExtra}` : ""}`, 14, 22);
     autoTable(doc, {
       startY: 28,
-      head: [["Date", "Heure", "Patient", "N° dossier", "Type", "Chirurgien", "Salle", "Statut"]],
-      body: rows.map((r) => [formatDate(r.date_prevue), r.heure_prevue?.slice(0, 5) ?? "", r.patient ? `${r.patient.prenom} ${r.patient.nom}` : "—", r.patient?.numero_dossier ?? "", r.type_intervention, r.chirurgien ?? "", r.salle ?? "", r.statut]),
-      styles: { fontSize: 9 }, headStyles: { fillColor: [30, 64, 175] },
+      head: [["Date", "Heure", "Patient", "Âge", "N° dossier", "Ancien", "Diagnostic", "Indication", "Type", "Salle", "VPA", "Chirurgien", "Statut"]],
+      body: which.map((r) => [
+        formatDate(r.date_prevue),
+        r.heure_prevue?.slice(0, 5) ?? "",
+        r.patient ? `${r.patient.prenom} ${r.patient.nom}` : "—",
+        ageDisplay(r.patient),
+        r.patient?.numero_dossier ?? "",
+        r.patient?.ancien_numero_dossier ?? "",
+        r.diagnostic ?? "",
+        r.indication ?? "",
+        r.type_intervention,
+        r.salle ?? "",
+        r.numero_vpa != null ? `N°${r.numero_vpa}${r.date_vpa ? ` ${formatDate(r.date_vpa)}` : ""}` : "",
+        r.chirurgien ?? "",
+        computeStatut(r),
+      ]),
+      styles: { fontSize: 8 }, headStyles: { fillColor: [30, 64, 175] },
     });
     doc.save(`programme_operatoire_${debut}_${fin}.pdf`);
   };
 
+  const pdfIndividuel = (p: Prog) => {
+    const doc = new jsPDF();
+    doc.setFontSize(14); doc.text("Programme opératoire — Fiche individuelle", 14, 15);
+    const lines: [string, string][] = [
+      ["Patient", p.patient ? `${p.patient.prenom} ${p.patient.nom}` : "—"],
+      ["Âge", ageDisplay(p.patient)],
+      ["N° dossier", p.patient?.numero_dossier ?? "—"],
+      ["Ancien n°", p.patient?.ancien_numero_dossier ?? "—"],
+      ["Date", `${formatDate(p.date_prevue)}${p.heure_prevue ? ` à ${p.heure_prevue.slice(0,5)}` : ""}`],
+      ["Type", p.type_intervention],
+      ["Diagnostic", p.diagnostic ?? "—"],
+      ["Indication", p.indication ?? "—"],
+      ["Chirurgien", p.chirurgien ?? "—"],
+      ["Salle", p.salle ?? "—"],
+      ["VPA", p.numero_vpa != null ? `N° ${p.numero_vpa} · ${p.date_vpa ? formatDate(p.date_vpa) : ""} · ${p.responsable_vpa ?? ""}` : "—"],
+      ["Commentaire", p.commentaire ?? "—"],
+      ["Statut", computeStatut(p)],
+    ];
+    autoTable(doc, { startY: 22, head: [["Champ", "Valeur"]], body: lines, styles: { fontSize: 10 }, headStyles: { fillColor: [30, 64, 175] } });
+    doc.save(`programme_${p.patient?.numero_dossier ?? p.id}.pdf`);
+  };
+
+  const toggleAll = (checked: boolean) => setSelected(checked ? new Set(rows.map((r) => r.id)) : new Set());
+  const toggleOne = (id: string) => setSelected((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const selectedRows = rows.filter((r) => selected.has(r.id));
+
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-4">
-        <label className="block"><span className="mb-1 block text-xs font-medium">Du</span><input type="date" value={debut} onChange={(e) => setDebut(e.target.value)} className="rounded-md border bg-background px-3 py-2 text-sm" /></label>
-        <label className="block"><span className="mb-1 block text-xs font-medium">Au</span><input type="date" value={fin} onChange={(e) => setFin(e.target.value)} className="rounded-md border bg-background px-3 py-2 text-sm" /></label>
+        <div className="flex rounded-md border bg-background overflow-hidden">
+          {(["jour", "semaine", "mois", "custom"] as PeriodMode[]).map((m) => (
+            <button key={m} onClick={() => setMode(m)} className={`px-3 py-2 text-sm ${mode === m ? "bg-primary text-primary-foreground" : "hover:bg-accent"}`}>
+              {m === "jour" ? "Jour" : m === "semaine" ? "Semaine" : m === "mois" ? "Mois" : "Personnalisé"}
+            </button>
+          ))}
+        </div>
+        {mode !== "custom" ? (
+          <label className="block"><span className="mb-1 block text-xs font-medium">Référence</span><input type="date" value={anchor} onChange={(e) => setAnchor(e.target.value)} className="rounded-md border bg-background px-3 py-2 text-sm" /></label>
+        ) : (
+          <>
+            <label className="block"><span className="mb-1 block text-xs font-medium">Du</span><input type="date" value={debut} onChange={(e) => setDebut(e.target.value)} className="rounded-md border bg-background px-3 py-2 text-sm" /></label>
+            <label className="block"><span className="mb-1 block text-xs font-medium">Au</span><input type="date" value={fin} onChange={(e) => setFin(e.target.value)} className="rounded-md border bg-background px-3 py-2 text-sm" /></label>
+          </>
+        )}
         <label className="block"><span className="mb-1 block text-xs font-medium">Statut</span>
           <select value={statutF} onChange={(e) => setStatutF(e.target.value)} className="rounded-md border bg-background px-3 py-2 text-sm">
             <option value="tous">Tous</option><option value="programme">Programmé</option><option value="reporte">Reporté</option><option value="annule">Annulé</option><option value="realise">Réalisé</option>
           </select>
         </label>
-        <div className="ml-auto"><button onClick={pdf} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Download className="h-4 w-4" />Télécharger PDF</button></div>
+        <div className="text-xs text-muted-foreground">Période : <b>{formatDate(debut)}</b> → <b>{formatDate(fin)}</b></div>
+        <div className="ml-auto flex gap-2">
+          {selected.size > 0 && <button onClick={() => pdfMass(selectedRows, `${selected.size} sélectionné(s)`)} className="inline-flex items-center gap-2 rounded-md border px-3 py-2 text-sm hover:bg-accent"><Printer className="h-4 w-4" />PDF sélection ({selected.size})</button>}
+          <button onClick={() => pdfMass(rows)} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Download className="h-4 w-4" />PDF en masse</button>
+        </div>
       </div>
-      <div className="overflow-hidden rounded-lg border bg-card shadow-sm">
+      <div className="overflow-x-auto rounded-lg border bg-card shadow-sm">
         <table className="w-full text-sm">
-          <thead className="bg-secondary/60 text-left text-xs uppercase text-muted-foreground"><tr><th className="px-4 py-3">Date</th><th className="px-4 py-3">Heure</th><th className="px-4 py-3">Patient</th><th className="px-4 py-3">Type</th><th className="px-4 py-3">Chirurgien</th><th className="px-4 py-3">Salle</th><th className="px-4 py-3">Statut</th><th className="px-4 py-3 text-right">Actions</th></tr></thead>
+          <thead className="bg-secondary/60 text-left text-xs uppercase text-muted-foreground">
+            <tr>
+              <th className="px-2 py-3"><input type="checkbox" checked={rows.length > 0 && selected.size === rows.length} onChange={(e) => toggleAll(e.target.checked)} /></th>
+              <th className="px-3 py-3">Date</th>
+              <th className="px-3 py-3">Heure</th>
+              <th className="px-3 py-3">Patient</th>
+              <th className="px-3 py-3">Âge</th>
+              <th className="px-3 py-3">N° dossier</th>
+              <th className="px-3 py-3">Diagnostic</th>
+              <th className="px-3 py-3">Indication</th>
+              <th className="px-3 py-3">Type</th>
+              <th className="px-3 py-3">Salle</th>
+              <th className="px-3 py-3">VPA</th>
+              <th className="px-3 py-3">Chirurgien</th>
+              <th className="px-3 py-3">Commentaire</th>
+              <th className="px-3 py-3">Statut</th>
+              <th className="px-3 py-3 text-right">Actions</th>
+            </tr>
+          </thead>
           <tbody className="divide-y">
-            {rows.length === 0 && <tr><td colSpan={8} className="p-8 text-center text-muted-foreground">Aucune intervention programmée sur cette période.</td></tr>}
-            {rows.map((r) => (
-              <tr key={r.id} className={`hover:bg-accent/40 ${r.statut === "annule" ? "opacity-50" : ""}`}>
-                <td className="px-4 py-3 whitespace-nowrap">{formatDate(r.date_prevue)}</td>
-                <td className="px-4 py-3 font-mono text-xs">{r.heure_prevue?.slice(0, 5) ?? "—"}</td>
-                <td className="px-4 py-3">{r.patient ? (<><Link to="/patients/$id" params={{ id: r.patient.id }} className="font-medium text-primary hover:underline">{r.patient.prenom} {r.patient.nom}</Link><div className="text-xs font-mono text-muted-foreground">{r.patient.numero_dossier}{r.patient.ancien_numero_dossier && <span className="ml-2">· ancien : {r.patient.ancien_numero_dossier}</span>}</div></>) : "—"}</td>
-                <td className="px-4 py-3">{r.type_intervention}</td>
-                <td className="px-4 py-3 text-muted-foreground">{r.chirurgien ?? "—"}</td>
-                <td className="px-4 py-3 text-muted-foreground">{r.salle ?? "—"}</td>
-                <td className="px-4 py-3"><StatutBadge s={computeStatut(r)} /></td>
-                <td className="px-4 py-3">
-                  <div className="flex justify-end gap-1">
-                    <button onClick={() => setVoir(r)} title="Voir" className="rounded p-1 hover:bg-accent"><Eye className="h-4 w-4" /></button>
-                    {r.statut !== "realise" && r.statut !== "annule" && <button onClick={() => onEdit(r)} title="Modifier" className="rounded p-1 hover:bg-accent"><Pencil className="h-4 w-4" /></button>}
-                    {r.statut !== "realise" && r.statut !== "annule" && <button onClick={() => marquerRealise(r)} title="Marquer effectué" className="rounded p-1 hover:bg-accent text-success"><Check className="h-4 w-4" /></button>}
-                    {r.statut !== "annule" && r.statut !== "realise" && <button onClick={() => annuler(r)} title="Annuler" className="rounded p-1 hover:bg-accent text-amber-600"><X className="h-4 w-4" /></button>}
-                  </div>
-                </td>
-              </tr>
-            ))}
+            {rows.length === 0 && <tr><td colSpan={15} className="p-8 text-center text-muted-foreground">Aucune intervention programmée sur cette période.</td></tr>}
+            {rows.map((r) => {
+              const st = computeStatut(r);
+              return (
+                <tr key={r.id} className={`hover:bg-accent/40 ${r.statut === "annule" ? "opacity-50" : ""}`}>
+                  <td className="px-2 py-3"><input type="checkbox" checked={selected.has(r.id)} onChange={() => toggleOne(r.id)} /></td>
+                  <td className="px-3 py-3 whitespace-nowrap">{formatDate(r.date_prevue)}</td>
+                  <td className="px-3 py-3 font-mono text-xs">{r.heure_prevue?.slice(0, 5) ?? "—"}</td>
+                  <td className="px-3 py-3">{r.patient ? (<><Link to="/patients/$id" params={{ id: r.patient.id }} className="font-medium text-primary hover:underline">{r.patient.prenom} {r.patient.nom}</Link>{r.patient.ancien_numero_dossier && <div className="text-xs text-muted-foreground">ancien : {r.patient.ancien_numero_dossier}</div>}</>) : "—"}</td>
+                  <td className="px-3 py-3 whitespace-nowrap">{ageDisplay(r.patient)}</td>
+                  <td className="px-3 py-3 font-mono text-xs">{r.patient?.numero_dossier ?? "—"}</td>
+                  <td className="px-3 py-3 max-w-[180px] truncate" title={r.diagnostic ?? ""}>{r.diagnostic ?? "—"}</td>
+                  <td className="px-3 py-3 max-w-[180px] truncate" title={r.indication ?? ""}>{r.indication ?? "—"}</td>
+                  <td className="px-3 py-3">{r.type_intervention}</td>
+                  <td className="px-3 py-3 text-muted-foreground">{r.salle ?? "—"}</td>
+                  <td className="px-3 py-3 text-xs">{r.numero_vpa != null ? <span>N°{r.numero_vpa}{r.date_vpa && <span className="text-muted-foreground"> · {formatDate(r.date_vpa)}</span>}</span> : "—"}</td>
+                  <td className="px-3 py-3 text-muted-foreground">{r.chirurgien ?? "—"}</td>
+                  <td className="px-3 py-3 max-w-[160px] truncate" title={r.commentaire ?? ""}>{r.commentaire ?? "—"}</td>
+                  <td className="px-3 py-3"><StatutBadge s={st} /></td>
+                  <td className="px-3 py-3">
+                    <div className="flex justify-end gap-1">
+                      <button onClick={() => setVoir(r)} title="Voir" className="rounded p-1 hover:bg-accent"><Eye className="h-4 w-4" /></button>
+                      <button onClick={() => pdfIndividuel(r)} title="PDF individuel" className="rounded p-1 hover:bg-accent"><Printer className="h-4 w-4" /></button>
+                      {r.statut !== "realise" && r.statut !== "annule" && <button onClick={() => onEdit(r)} title="Modifier" className="rounded p-1 hover:bg-accent"><Pencil className="h-4 w-4" /></button>}
+                      {r.statut !== "realise" && r.statut !== "annule" && <button onClick={() => reprogrammer(r)} title="Reprogrammer" className="rounded p-1 hover:bg-accent text-amber-600"><CalendarPlus className="h-4 w-4" /></button>}
+                      {r.statut !== "realise" && r.statut !== "annule" && <button onClick={() => marquerRealise(r)} title="Marquer effectué" className="rounded p-1 hover:bg-accent text-success"><Check className="h-4 w-4" /></button>}
+                      {r.statut !== "annule" && r.statut !== "realise" && <button onClick={() => annuler(r)} title="Annuler" className="rounded p-1 hover:bg-accent text-destructive"><X className="h-4 w-4" /></button>}
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
@@ -267,12 +396,15 @@ function ProgrammeSection({ reload, onReload, onEdit }: { reload: number; onRelo
           <DialogContent>
             <DialogHeader><DialogTitle>Détail de la programmation</DialogTitle></DialogHeader>
             <div className="space-y-2 text-sm">
-              <div><b>Patient :</b> {voir.patient?.prenom} {voir.patient?.nom} ({voir.patient?.numero_dossier})</div>
+              <div><b>Patient :</b> {voir.patient?.prenom} {voir.patient?.nom} ({voir.patient?.numero_dossier}){voir.patient?.ancien_numero_dossier && <span className="text-muted-foreground"> · ancien {voir.patient.ancien_numero_dossier}</span>}</div>
+              <div><b>Âge :</b> {ageDisplay(voir.patient)}</div>
               <div><b>Date :</b> {formatDate(voir.date_prevue)} {voir.heure_prevue ? `à ${voir.heure_prevue.slice(0, 5)}` : ""}</div>
               <div><b>Type :</b> {voir.type_intervention}</div>
+              <div><b>Diagnostic :</b> {voir.diagnostic ?? "—"}</div>
+              <div><b>Indication :</b> {voir.indication ?? "—"}</div>
               <div><b>Chirurgien :</b> {voir.chirurgien ?? "—"}</div>
               <div><b>Salle :</b> {voir.salle ?? "—"}</div>
-              <div><b>Statut :</b> <StatutBadge s={voir.statut} /></div>
+              <div><b>Statut :</b> <StatutBadge s={computeStatut(voir)} /></div>
               {(voir.numero_vpa != null || voir.date_vpa || voir.responsable_vpa) && (
                 <div className="rounded-md bg-secondary/40 p-2">
                   <b>VPA :</b> N° {voir.numero_vpa ?? "—"} · {voir.date_vpa ? formatDate(voir.date_vpa) : "—"} · {voir.responsable_vpa ?? "—"}
@@ -281,6 +413,9 @@ function ProgrammeSection({ reload, onReload, onEdit }: { reload: number; onRelo
               {voir.commentaire && <div><b>Commentaire :</b> {voir.commentaire}</div>}
               {voir.note && <div><b>Note :</b> {voir.note}</div>}
             </div>
+            <DialogFooter>
+              <button onClick={() => pdfIndividuel(voir)} className="inline-flex items-center gap-2 rounded-md border px-4 py-2 text-sm hover:bg-accent"><Printer className="h-4 w-4" />Imprimer</button>
+            </DialogFooter>
           </DialogContent>
         </Dialog>
       )}
@@ -292,15 +427,18 @@ function StatutBadge({ s }: { s: string }) {
   const map: Record<string, string> = {
     programme: "bg-primary/15 text-primary", reporte: "bg-amber-500/15 text-amber-700", annule: "bg-muted text-muted-foreground", realise: "bg-success/15 text-success", en_retard: "bg-destructive/15 text-destructive",
   };
-  const labels: Record<string, string> = { programme: "Programmé", reporte: "Reporté", annule: "Annulé", realise: "Réalisé", en_retard: "En retard" };
+  const labels: Record<string, string> = { programme: "Programmé", reporte: "Reporté", annule: "Annulé", realise: "Fait", en_retard: "En retard" };
   return <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${map[s] ?? ""}`}>{labels[s] ?? s}</span>;
 }
 
 function ProgrammerDialog({ initial, onClose, onSaved }: { initial: Prog | null; onClose: () => void; onSaved: () => void }) {
   const [patient, setPatient] = useState<PickedPatient | null>(null);
+  const [addPatientMode, setAddPatientMode] = useState(false);
   const [date, setDate] = useState(initial?.date_prevue ?? new Date().toISOString().slice(0, 10));
   const [heure, setHeure] = useState(initial?.heure_prevue?.slice(0, 5) ?? "");
   const [type, setType] = useState(initial?.type_intervention ?? "");
+  const [diagnostic, setDiagnostic] = useState(initial?.diagnostic ?? "");
+  const [indication, setIndication] = useState(initial?.indication ?? "");
   const [chirurgien, setChirurgien] = useState(initial?.chirurgien ?? "");
   const [salle, setSalle] = useState(initial?.salle ?? "");
   const [commentaire, setCommentaire] = useState(initial?.commentaire ?? "");
@@ -321,7 +459,7 @@ function ProgrammerDialog({ initial, onClose, onSaved }: { initial: Prog | null;
     })();
     if (initial) {
       (async () => {
-        const { data } = await supabase.from("patients").select("id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent").eq("id", initial.patient_id).maybeSingle();
+        const { data } = await supabase.from("patients").select("id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent,sexe,date_naissance,tranche_age").eq("id", initial.patient_id).maybeSingle();
         if (data) setPatient(data as PickedPatient);
       })();
     }
@@ -353,6 +491,8 @@ function ProgrammerDialog({ initial, onClose, onSaved }: { initial: Prog | null;
       patient_id: patient.id, date_prevue: date, heure_prevue: heure || null,
       type_intervention: type.trim(), chirurgien: chirurgien || null, salle: salle || null,
       commentaire: commentaire || null,
+      diagnostic: diagnostic.trim() || null,
+      indication: indication.trim() || null,
       numero_vpa: numeroVpa.trim() ? Number(numeroVpa) : null,
       date_vpa: dateVpa || null,
       responsable_vpa: responsableVpa.trim() || null,
@@ -371,10 +511,24 @@ function ProgrammerDialog({ initial, onClose, onSaved }: { initial: Prog | null;
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-xl">
+      <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto">
         <DialogHeader><DialogTitle>{initial ? "Modifier la programmation" : "Programmer une intervention"}</DialogTitle></DialogHeader>
         <div className="space-y-3">
-          <PatientPicker value={patient} onChange={setPatient} />
+          {!addPatientMode ? (
+            <>
+              <PatientPicker value={patient} onChange={setPatient} />
+              {!patient && !initial && (
+                <button type="button" onClick={() => setAddPatientMode(true)} className="inline-flex items-center gap-2 text-xs text-primary hover:underline">
+                  <UserPlus className="h-3.5 w-3.5" />Patient introuvable ? Ajouter un nouveau patient
+                </button>
+              )}
+            </>
+          ) : (
+            <NouveauPatientInline
+              onCancel={() => setAddPatientMode(false)}
+              onCreated={(p) => { setPatient(p); setAddPatientMode(false); }}
+            />
+          )}
           <div className="grid grid-cols-2 gap-3">
             <label className="block"><span className="mb-1 block text-xs font-medium">Date *</span><input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
             <label className="block"><span className="mb-1 block text-xs font-medium">Heure</span><input type="time" value={heure} onChange={(e) => setHeure(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
@@ -392,6 +546,8 @@ function ProgrammerDialog({ initial, onClose, onSaved }: { initial: Prog | null;
               )}
             </div>
           </div>
+          <label className="block"><span className="mb-1 block text-xs font-medium">Diagnostic</span><textarea value={diagnostic} onChange={(e) => setDiagnostic(e.target.value)} rows={2} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
+          <label className="block"><span className="mb-1 block text-xs font-medium">Indication</span><textarea value={indication} onChange={(e) => setIndication(e.target.value)} rows={2} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
           <div className="grid grid-cols-2 gap-3">
             <label className="block"><span className="mb-1 block text-xs font-medium">Chirurgien</span><input value={chirurgien} onChange={(e) => setChirurgien(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
             <label className="block"><span className="mb-1 block text-xs font-medium">Salle</span><input value={salle} onChange={(e) => setSalle(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
@@ -413,5 +569,73 @@ function ProgrammerDialog({ initial, onClose, onSaved }: { initial: Prog | null;
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function NouveauPatientInline({ onCancel, onCreated }: { onCancel: () => void; onCreated: (p: PickedPatient) => void }) {
+  const [prenom, setPrenom] = useState("");
+  const [nom, setNom] = useState("");
+  const [sexe, setSexe] = useState<"M" | "F" | "I" | "">("");
+  const [dateNaissance, setDateNaissance] = useState("");
+  const [trancheAge, setTrancheAge] = useState("");
+  const [telephoneParent, setTelephoneParent] = useState("");
+  const [ancien, setAncien] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const save = async () => {
+    if (!prenom.trim() || !nom.trim()) return toast.error("Prénom et nom requis");
+    if (!sexe) return toast.error("Sexe requis");
+    if (!dateNaissance && !trancheAge) return toast.error("Indiquez la date de naissance ou la tranche d'âge");
+    setSaving(true);
+    const { data: u } = await supabase.auth.getUser();
+    const { data, error } = await supabase.from("patients").insert({
+      prenom: prenom.trim(), nom: nom.trim(), sexe,
+      date_naissance: dateNaissance || null,
+      tranche_age: dateNaissance ? null : (trancheAge || null),
+      telephone_parent: telephoneParent.trim() || null,
+      ancien_numero_dossier: ancien.trim() || null,
+      created_by: u.user?.id,
+    }).select("id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent,sexe,date_naissance,tranche_age").maybeSingle();
+    setSaving(false);
+    if (error || !data) return toast.error(error?.message ?? "Erreur");
+    toast.success("Patient créé");
+    onCreated(data as PickedPatient);
+  };
+
+  return (
+    <div className="rounded-md border bg-secondary/30 p-3 space-y-2">
+      <div className="flex items-center justify-between">
+        <div className="text-xs font-semibold uppercase text-muted-foreground">Nouveau patient</div>
+        <button type="button" onClick={onCancel} className="text-xs text-muted-foreground hover:text-foreground">Annuler</button>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <label className="block"><span className="mb-1 block text-xs">Prénom *</span><input value={prenom} onChange={(e) => setPrenom(e.target.value)} className="w-full rounded-md border bg-background px-2 py-1.5 text-sm" /></label>
+        <label className="block"><span className="mb-1 block text-xs">Nom *</span><input value={nom} onChange={(e) => setNom(e.target.value)} className="w-full rounded-md border bg-background px-2 py-1.5 text-sm" /></label>
+        <label className="block"><span className="mb-1 block text-xs">Sexe *</span>
+          <select value={sexe} onChange={(e) => setSexe(e.target.value as "M" | "F" | "I" | "")} className="w-full rounded-md border bg-background px-2 py-1.5 text-sm">
+            <option value="">—</option><option value="M">Masculin</option><option value="F">Féminin</option><option value="I">Indéterminé</option>
+          </select>
+        </label>
+        <label className="block"><span className="mb-1 block text-xs">Date de naissance</span><input type="date" value={dateNaissance} onChange={(e) => setDateNaissance(e.target.value)} className="w-full rounded-md border bg-background px-2 py-1.5 text-sm" /></label>
+        {!dateNaissance && (
+          <label className="block col-span-2"><span className="mb-1 block text-xs">Tranche d'âge (si date inconnue)</span>
+            <select value={trancheAge} onChange={(e) => setTrancheAge(e.target.value)} className="w-full rounded-md border bg-background px-2 py-1.5 text-sm">
+              <option value="">—</option>
+              <option value="0_28j">0 – 28 jours</option>
+              <option value="29j_35m">29 j – 35 mois</option>
+              <option value="3_6a">3 – 6 ans</option>
+              <option value="7_11a">7 – 11 ans</option>
+              <option value="12_15a">12 – 15 ans</option>
+              <option value="inconnu">Inconnu</option>
+            </select>
+          </label>
+        )}
+        <label className="block"><span className="mb-1 block text-xs">Téléphone parent</span><input value={telephoneParent} onChange={(e) => setTelephoneParent(e.target.value)} className="w-full rounded-md border bg-background px-2 py-1.5 text-sm" /></label>
+        <label className="block"><span className="mb-1 block text-xs">Ancien n° dossier</span><input value={ancien} onChange={(e) => setAncien(e.target.value)} className="w-full rounded-md border bg-background px-2 py-1.5 text-sm" /></label>
+      </div>
+      <div className="flex justify-end">
+        <button type="button" onClick={save} disabled={saving} className="rounded-md bg-primary px-3 py-1.5 text-sm text-primary-foreground disabled:opacity-60">{saving ? "…" : "Créer le patient"}</button>
+      </div>
+    </div>
   );
 }
