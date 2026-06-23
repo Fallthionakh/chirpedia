@@ -1152,12 +1152,14 @@ function IntervReportingDialog({ interv, cro, onClose }: { interv: Interv; cro?:
   const printReport = () => {
     const w = window.open("", "_blank", "width=900,height=700");
     if (!w) return;
-    const row = (k: string, v: string | null | undefined) => `<dt>${k}</dt><dd>${v ?? "—"}</dd>`;
+    const esc = (s: string | null | undefined) =>
+      (s ?? "—").toString().replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+    const row = (k: string, v: string | null | undefined) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`;
     const html = `<!doctype html><html><head><meta charset="utf-8"><title>Compte-rendu opératoire</title>
       <style>body{font-family:system-ui,sans-serif;padding:24px;color:#111;max-width:780px;margin:auto;}h1{font-size:20px;margin:0 0 4px;}h2{font-size:14px;color:#555;margin:0 0 16px;font-weight:500;}h3{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:#666;border-bottom:1px solid #ddd;padding-bottom:4px;margin-top:20px;}.grid{display:grid;grid-template-columns:180px 1fr;gap:6px 12px;font-size:13px;}dt{color:#666;}dd{margin:0;white-space:pre-wrap;}</style></head>
       <body>
         <h1>Compte-rendu opératoire</h1>
-        <h2>Édité le ${formatDate(new Date())}</h2>
+        <h2>Édité le ${esc(formatDate(new Date()))}</h2>
         <h3>Intervention</h3>
         <dl class="grid">
           ${row("Date opératoire", formatDate(interv.date_operatoire))}
@@ -1172,13 +1174,14 @@ function IntervReportingDialog({ interv, cro, onClose }: { interv: Interv; cro?:
           ${row("Complications", interv.complications)}
         </dl>
         <h3>Compte rendu</h3>
-        <div style="font-size:13px;white-space:pre-wrap;">${interv.compte_rendu ?? "—"}</div>
+        <div style="font-size:13px;white-space:pre-wrap;">${esc(interv.compte_rendu)}</div>
         <h3>Observation post-opératoire</h3>
-        <div style="font-size:13px;white-space:pre-wrap;">${interv.observation_postop ?? "—"}</div>
+        <div style="font-size:13px;white-space:pre-wrap;">${esc(interv.observation_postop)}</div>
         <script>window.onload=()=>window.print();</script>
       </body></html>`;
     w.document.write(html); w.document.close();
   };
+
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
