@@ -142,8 +142,6 @@ export function SurveillanceTraitements({ patientId, hospitalisationId }: { pati
         <div className="flex items-center gap-2 text-sm font-semibold text-primary">
           <Activity className="h-4 w-4" />Traitements à exécuter
         </div>
-        <label className="flex items-center gap-2 text-xs text-muted-foreground">
-          Seuil « En retard »
         <div className="flex flex-wrap items-center gap-3">
           <label className="flex items-center gap-2 text-xs text-muted-foreground">
             Seuil « En retard »
@@ -169,7 +167,10 @@ export function SurveillanceTraitements({ patientId, hospitalisationId }: { pati
           </label>
         </div>
       </div>
+      <div className="overflow-hidden rounded-md border">
+        <table className="w-full text-xs">
           <thead className="bg-secondary/60 text-left uppercase text-muted-foreground">
+
             <tr>
               <th className="px-2 py-2">Heure prévue</th>
               <th className="px-2 py-2">Traitement</th>
