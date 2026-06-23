@@ -48,10 +48,18 @@ export function SurveillanceTraitements({ patientId, hospitalisationId }: { pati
   const [, setTick] = useState(0);
 
   const load = useCallback(async () => {
+    const { data: trts } = await supabase
+      .from("traitements")
+      .select("id")
+      .eq("patient_id", patientId)
+      .is("deleted_at", null)
+      .or(`hospitalisation_id.eq.${hospitalisationId},hospitalisation_id.is.null`);
+    const ids = (trts ?? []).map((t: { id: string }) => t.id);
+    if (ids.length === 0) { setItems([]); return; }
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { data } = await (supabase.from("traitement_executions") as any)
-      .select("id,scheduled_at,done_at,observation,traitement:traitements!inner(id,type,medicament,posologie,instructions,retard_valeur,retard_unite,patient_id,hospitalisation_id,forme:formes_pharmaceutiques(libelle),voie:voies_administration(libelle),acte:actes_infirmiers(libelle))")
-      .or(`hospitalisation_id.eq.${hospitalisationId},and(patient_id.eq.${patientId},hospitalisation_id.is.null)`, { foreignTable: "traitements" })
+      .select("id,scheduled_at,done_at,observation,traitement:traitements!inner(id,type,medicament,posologie,instructions,retard_valeur,retard_unite,forme:formes_pharmaceutiques(libelle),voie:voies_administration(libelle),acte:actes_infirmiers(libelle))")
+      .in("traitement_id", ids)
       .order("scheduled_at");
     setItems((data ?? []) as Exec[]);
   }, [patientId, hospitalisationId]);
