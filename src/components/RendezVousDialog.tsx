@@ -67,10 +67,10 @@ export function RendezVousDialog({ open, onClose, patientId, patientLabel, onSav
           <label className="block md:col-span-2">
             <span className="mb-1.5 block text-sm font-medium">Type</span>
             <select value={f.type} onChange={(e) => setF({ ...f, type: e.target.value as typeof f.type })} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
-              <option value="consultation">Consultation</option>
-              <option value="suivi">Suivi</option>
-              <option value="vpa">VPA</option>
+              <option value="consultation">Consultation de suivi</option>
+              <option value="hospitalisation">Hospitalisation</option>
               <option value="intervention">Intervention</option>
+              <option value="autre">Autre</option>
             </select>
           </label>
           <label className="block md:col-span-2">
