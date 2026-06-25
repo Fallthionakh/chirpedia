@@ -179,7 +179,7 @@ function List() {
         </>
       )}
 
-      {progDialog && <ProgrammerDialog initial={progEdit} onClose={() => setProgDialog(false)} onSaved={() => { setProgDialog(false); setReload((x) => x + 1); }} />}
+      {progDialog && <ProgrammerDialog initial={progEdit} prefill={progPrefill} onClose={() => { setProgDialog(false); setProgPrefill(null); }} onSaved={() => { setProgDialog(false); setProgPrefill(null); setReload((x) => x + 1); }} />}
     </div>
   );
 }
