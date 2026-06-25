@@ -1,34 +1,65 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
-import { LayoutDashboard, Users, Stethoscope, BedDouble, Scissors, ListTree, LogOut, Menu, X, FileBarChart2, ClipboardList, ShieldCheck, CalendarClock, History, HeartPulse } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import {
+  LayoutDashboard, Users, Stethoscope, BedDouble, Scissors, ListTree, LogOut,
+  Menu, X, FileBarChart2, ClipboardList, ShieldCheck, CalendarClock, History,
+  HeartPulse, ChevronRight, ChevronLeft,
+} from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth, useRoles } from "@/hooks/use-auth";
 import { ROLE_LABELS, type AppRole, type Permission } from "@/lib/permissions";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
-type NavItem = { to: string; label: string; icon: typeof Users; perm: Permission };
+type NavItem = { to: string; label: string; icon: typeof Users; perm: Permission; group?: string };
 const navItems: NavItem[] = [
-  { to: "/dashboard", label: "Tableau de bord", icon: LayoutDashboard, perm: "dashboard.view" },
-  { to: "/patients", label: "Patients", icon: Users, perm: "patients.read" },
-  { to: "/consultations", label: "Consultations", icon: Stethoscope, perm: "consultations.read" },
-  { to: "/hospitalisations", label: "Hospitalisations", icon: BedDouble, perm: "hospitalisations.read" },
-  { to: "/lits", label: "Lits", icon: BedDouble, perm: "lits.read" },
-  { to: "/programme-operatoire", label: "Programme opératoire", icon: CalendarClock, perm: "programme.read" },
-  { to: "/interventions", label: "Interventions", icon: Scissors, perm: "interventions.read" },
-  { to: "/vpa", label: "VPA (Visite pré-anesthésique)", icon: HeartPulse, perm: "vpa.read" },
-
-  { to: "/pathologies", label: "Pathologies", icon: ListTree, perm: "pathologies.read" },
-  { to: "/rapports/consultations", label: "Rapport consultations", icon: ClipboardList, perm: "rapports.view" },
-  { to: "/rapports/hospitalisations", label: "Rapport hospitalisations", icon: FileBarChart2, perm: "rapports.view" },
-  { to: "/admin/utilisateurs", label: "Utilisateurs", icon: ShieldCheck, perm: "admin.users" },
-  { to: "/admin/audit", label: "Journal d'audit", icon: History, perm: "audit.view" },
+  { to: "/dashboard", label: "Tableau de bord", icon: LayoutDashboard, perm: "dashboard.view", group: "Pilotage" },
+  { to: "/patients", label: "Patients", icon: Users, perm: "patients.read", group: "Soins" },
+  { to: "/consultations", label: "Consultations", icon: Stethoscope, perm: "consultations.read", group: "Soins" },
+  { to: "/hospitalisations", label: "Hospitalisations", icon: BedDouble, perm: "hospitalisations.read", group: "Soins" },
+  { to: "/lits", label: "Lits", icon: BedDouble, perm: "lits.read", group: "Soins" },
+  { to: "/programme-operatoire", label: "Programme opératoire", icon: CalendarClock, perm: "programme.read", group: "Bloc" },
+  { to: "/interventions", label: "Interventions", icon: Scissors, perm: "interventions.read", group: "Bloc" },
+  { to: "/vpa", label: "Visite pré-anesthésique", icon: HeartPulse, perm: "vpa.read", group: "Bloc" },
+  { to: "/pathologies", label: "Pathologies", icon: ListTree, perm: "pathologies.read", group: "Référentiels" },
+  { to: "/rapports/consultations", label: "Rapport consultations", icon: ClipboardList, perm: "rapports.view", group: "Rapports" },
+  { to: "/rapports/hospitalisations", label: "Rapport hospitalisations", icon: FileBarChart2, perm: "rapports.view", group: "Rapports" },
+  { to: "/admin/utilisateurs", label: "Utilisateurs", icon: ShieldCheck, perm: "admin.users", group: "Administration" },
+  { to: "/admin/audit", label: "Journal d'audit", icon: History, perm: "audit.view", group: "Administration" },
 ];
+
+function buildCrumbs(pathname: string): { label: string; to?: string }[] {
+  const segments = pathname.split("/").filter(Boolean);
+  if (!segments.length) return [{ label: "Accueil" }];
+  const match = navItems.find((i) => pathname === i.to || pathname.startsWith(i.to + "/"));
+  const crumbs: { label: string; to?: string }[] = [{ label: "CHIRPEDIA", to: "/dashboard" }];
+  if (match) {
+    crumbs.push({ label: match.label, to: match.to });
+    if (pathname !== match.to) {
+      const rest = pathname.slice(match.to.length).split("/").filter(Boolean);
+      rest.forEach((s) => crumbs.push({ label: decodeURIComponent(s).replace(/-/g, " ") }));
+    }
+  } else {
+    segments.forEach((s) => crumbs.push({ label: decodeURIComponent(s).replace(/-/g, " ") }));
+  }
+  return crumbs;
+}
 
 export function AppLayout({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { roles, can } = useRoles(user?.id);
-  const [open, setOpen] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    return window.localStorage.getItem("chirpedia-sidebar") === "collapsed";
+  });
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+
+  useEffect(() => {
+    window.localStorage.setItem("chirpedia-sidebar", collapsed ? "collapsed" : "expanded");
+  }, [collapsed]);
+
+  useEffect(() => { setMobileOpen(false); }, [pathname]);
 
   const handleSignOut = async () => {
     await supabase.auth.signOut();
@@ -36,60 +67,142 @@ export function AppLayout({ children }: { children: ReactNode }) {
   };
 
   const visible = navItems.filter((i) => can(i.perm));
+  const grouped = visible.reduce<Record<string, NavItem[]>>((acc, item) => {
+    const g = item.group ?? "Autres";
+    (acc[g] ||= []).push(item);
+    return acc;
+  }, {});
   const roleLabel = roles.length
     ? roles.map((r) => ROLE_LABELS[r as AppRole] ?? r).join(", ")
     : "—";
+  const crumbs = buildCrumbs(pathname);
+  const initials = (user?.email ?? "?").slice(0, 2).toUpperCase();
+
+  const sidebarWidth = collapsed ? "w-[76px]" : "w-72";
 
   return (
-    <div className="flex min-h-screen bg-background">
-      <aside className={`fixed inset-y-0 left-0 z-40 w-64 transform border-r bg-sidebar text-sidebar-foreground transition-transform lg:static lg:translate-x-0 ${open ? "translate-x-0" : "-translate-x-full"}`}>
-        <div className="flex h-16 items-center justify-between border-b border-sidebar-border px-5">
-          <Link to="/dashboard" className="flex items-center gap-2" onClick={() => setOpen(false)}>
-            <div className="flex h-9 w-9 items-center justify-center rounded-md bg-primary text-primary-foreground">
+    <div className="flex min-h-dvh bg-background text-foreground">
+      <aside
+        className={`fixed inset-y-0 left-0 z-40 ${sidebarWidth} transform border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-all duration-300 ease-out lg:static lg:translate-x-0 ${mobileOpen ? "translate-x-0" : "-translate-x-full"}`}
+      >
+        <div className="flex h-16 items-center justify-between border-b border-sidebar-border px-4">
+          <Link to="/dashboard" className="flex items-center gap-2.5 overflow-hidden">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-brand text-primary-foreground shadow-glow">
               <Stethoscope className="h-5 w-5" />
             </div>
-            <div>
-              <div className="text-sm font-semibold leading-tight">CHIRPED</div>
-              <div className="text-[10px] text-muted-foreground">Chirurgie Pédiatrique</div>
-            </div>
+            {!collapsed && (
+              <div className="min-w-0 animate-fade-in">
+                <div className="font-display text-base font-bold leading-tight tracking-tight">CHIRPEDIA</div>
+                <div className="truncate text-[10px] uppercase tracking-wider text-muted-foreground">Chirurgie pédiatrique</div>
+              </div>
+            )}
           </Link>
-          <button className="lg:hidden" onClick={() => setOpen(false)} aria-label="Fermer le menu"><X className="h-5 w-5" /></button>
-        </div>
-        <nav className="flex flex-col gap-1 p-3">
-          {visible.map((item) => {
-            const active = pathname === item.to || pathname.startsWith(item.to + "/");
-            return (
-              <Link
-                key={item.to}
-                to={item.to}
-                onClick={() => setOpen(false)}
-                className={`flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition ${active ? "bg-sidebar-accent text-sidebar-accent-foreground" : "text-sidebar-foreground/80 hover:bg-sidebar-accent/60"}`}
-              >
-                <item.icon className="h-4 w-4" />
-                {item.label}
-              </Link>
-            );
-          })}
-        </nav>
-        <div className="absolute inset-x-0 bottom-0 border-t border-sidebar-border p-3">
-          <div className="px-2 pb-2">
-            <div className="truncate text-sm font-medium">{user?.email}</div>
-            <div className="text-xs text-muted-foreground" title={roleLabel}>{roleLabel}</div>
-          </div>
-          <button onClick={handleSignOut} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm text-sidebar-foreground/80 hover:bg-sidebar-accent">
-            <LogOut className="h-4 w-4" /> Déconnexion
+          <button className="rounded-md p-1.5 hover:bg-sidebar-accent lg:hidden" onClick={() => setMobileOpen(false)} aria-label="Fermer le menu">
+            <X className="h-4 w-4" />
           </button>
+        </div>
+
+        <nav className="flex flex-col gap-4 overflow-y-auto px-3 py-4" style={{ maxHeight: "calc(100dvh - 4rem - 5.5rem)" }}>
+          {Object.entries(grouped).map(([group, items]) => (
+            <div key={group} className="flex flex-col gap-1">
+              {!collapsed && (
+                <div className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  {group}
+                </div>
+              )}
+              {items.map((item) => {
+                const active = pathname === item.to || pathname.startsWith(item.to + "/");
+                return (
+                  <Link
+                    key={item.to}
+                    to={item.to}
+                    title={collapsed ? item.label : undefined}
+                    className={`group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-200 ${
+                      active
+                        ? "bg-primary/10 text-primary shadow-soft"
+                        : "text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                    } ${collapsed ? "justify-center" : ""}`}
+                  >
+                    {active && (
+                      <span className="absolute left-0 top-1/2 h-6 w-1 -translate-y-1/2 rounded-r-full bg-primary" />
+                    )}
+                    <item.icon className={`h-[18px] w-[18px] shrink-0 transition-transform ${active ? "scale-110" : "group-hover:scale-105"}`} />
+                    {!collapsed && <span className="truncate">{item.label}</span>}
+                  </Link>
+                );
+              })}
+            </div>
+          ))}
+        </nav>
+
+        <div className="absolute inset-x-0 bottom-0 border-t border-sidebar-border bg-sidebar p-3">
+          <div className={`flex items-center gap-3 rounded-xl bg-sidebar-accent/40 p-2 ${collapsed ? "justify-center" : ""}`}>
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-brand text-xs font-bold text-primary-foreground shadow-soft">
+              {initials}
+            </div>
+            {!collapsed && (
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-xs font-semibold">{user?.email}</div>
+                <div className="truncate text-[10px] text-muted-foreground" title={roleLabel}>{roleLabel}</div>
+              </div>
+            )}
+            {!collapsed && (
+              <button
+                onClick={handleSignOut}
+                aria-label="Déconnexion"
+                className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+              >
+                <LogOut className="h-4 w-4" />
+              </button>
+            )}
+          </div>
         </div>
       </aside>
 
-      {open && <div className="fixed inset-0 z-30 bg-black/40 lg:hidden" onClick={() => setOpen(false)} />}
+      {mobileOpen && (
+        <div className="fixed inset-0 z-30 bg-foreground/40 backdrop-blur-sm lg:hidden animate-fade-in" onClick={() => setMobileOpen(false)} />
+      )}
 
-      <div className="flex min-h-screen flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b bg-card/80 px-5 backdrop-blur lg:px-8">
-          <button className="lg:hidden" onClick={() => setOpen(true)} aria-label="Ouvrir le menu"><Menu className="h-5 w-5" /></button>
-          <div className="text-sm text-muted-foreground">Service de Chirurgie Pédiatrique</div>
+      <div className="flex min-h-dvh flex-1 flex-col">
+        <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-border bg-card/80 px-4 backdrop-blur-xl lg:px-8">
+          <button
+            className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-accent lg:hidden"
+            onClick={() => setMobileOpen(true)}
+            aria-label="Ouvrir le menu"
+          >
+            <Menu className="h-5 w-5" />
+          </button>
+          <button
+            className="hidden rounded-lg p-2 text-muted-foreground transition-colors hover:bg-accent lg:inline-flex"
+            onClick={() => setCollapsed((c) => !c)}
+            aria-label={collapsed ? "Déployer la barre latérale" : "Réduire la barre latérale"}
+          >
+            {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
+          </button>
+
+          <nav aria-label="Fil d'Ariane" className="hidden min-w-0 flex-1 items-center gap-1.5 text-sm md:flex">
+            {crumbs.map((c, i) => (
+              <span key={i} className="flex items-center gap-1.5 truncate">
+                {i > 0 && <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground/50" />}
+                {c.to && i < crumbs.length - 1 ? (
+                  <Link to={c.to} className="truncate text-muted-foreground transition-colors hover:text-foreground">
+                    {c.label}
+                  </Link>
+                ) : (
+                  <span className={`truncate capitalize ${i === crumbs.length - 1 ? "font-semibold text-foreground" : "text-muted-foreground"}`}>{c.label}</span>
+                )}
+              </span>
+            ))}
+          </nav>
+
+          <div className="ml-auto flex items-center gap-2">
+            <ThemeToggle />
+          </div>
         </header>
-        <main className="flex-1 px-5 py-6 lg:px-8 lg:py-8">{children}</main>
+
+        <main className="flex-1 px-4 py-6 lg:px-8 lg:py-8">
+          <div key={pathname} className="animate-fade-in">{children}</div>
+        </main>
       </div>
     </div>
   );
