@@ -15,7 +15,7 @@ export type AppRole = (typeof ROLES)[number];
 export const ROLE_LABELS: Record<AppRole, string> = {
   administrateur: "Administrateur",
   chirurgien: "Chirurgien pédiatre",
-  medecin_anesthesiste: "Médecin anesthésiste",
+  medecin_anesthesiste: "Médecin anesthésiste-réanimateur",
   infirmier: "Infirmier(ère)",
   technicien_radiologie: "Technicien de radiologie",
   secretaire: "Secrétaire médicale",
@@ -24,13 +24,14 @@ export const ROLE_LABELS: Record<AppRole, string> = {
 
 export const ROLE_DESCRIPTIONS: Record<AppRole, string> = {
   administrateur: "Accès complet à toutes les fonctionnalités.",
-  chirurgien: "Consultations, dossiers patients, hospitalisations, interventions, comptes rendus, prescriptions.",
-  medecin_anesthesiste: "Dossiers patients, bloc opératoire, interventions, surveillance.",
-  infirmier: "Dossiers patients, hospitalisations, surveillance, lits, prescriptions (lecture).",
+  chirurgien: "Consultations, dossiers patients, hospitalisations, interventions, comptes rendus, prescriptions, demandes VPA.",
+  medecin_anesthesiste: "Demandes VPA (rendez-vous, examens, réalisation, décision), dossiers patients, bloc opératoire, interventions, surveillance.",
+  infirmier: "Dossiers patients, hospitalisations, surveillance, lits, prescriptions (lecture), examens VPA.",
   technicien_radiologie: "Examens radiologiques et comptes rendus.",
   secretaire: "Création de dossiers, recherche patients, rendez-vous, admissions.",
   archiviste: "Consultation des dossiers, rapports et statistiques en lecture seule.",
 };
+
 
 export type Permission =
   | "dashboard.view"
@@ -47,6 +48,7 @@ export type Permission =
   | "rdv.read" | "rdv.write"
   | "pathologies.read" | "pathologies.write"
   | "programme.read" | "programme.write"
+  | "vpa.read" | "vpa.request" | "vpa.manage" | "vpa.exams"
   | "rapports.view"
   | "admin.users" | "admin.settings" | "audit.view";
 
@@ -65,9 +67,11 @@ const ALL: Permission[] = [
   "rdv.read","rdv.write",
   "pathologies.read","pathologies.write",
   "programme.read","programme.write",
+  "vpa.read","vpa.request","vpa.manage","vpa.exams",
   "rapports.view",
   "admin.users","admin.settings","audit.view",
 ];
+
 
 export const ROLE_PERMISSIONS: Record<AppRole, Permission[]> = {
   administrateur: ALL,
@@ -86,6 +90,7 @@ export const ROLE_PERMISSIONS: Record<AppRole, Permission[]> = {
     "rdv.read","rdv.write",
     "pathologies.read",
     "programme.read","programme.write",
+    "vpa.read","vpa.request",
     "rapports.view",
   ],
   medecin_anesthesiste: [
@@ -95,7 +100,10 @@ export const ROLE_PERMISSIONS: Record<AppRole, Permission[]> = {
     "surveillance.read","surveillance.write",
     "interventions.read","interventions.write",
     "operative_reports.read","operative_reports.write",
+    "prescriptions.read",
+    "examens.read",
     "programme.read",
+    "vpa.read","vpa.manage","vpa.exams","vpa.request",
   ],
   infirmier: [
     "dashboard.view",
@@ -105,12 +113,15 @@ export const ROLE_PERMISSIONS: Record<AppRole, Permission[]> = {
     "prescriptions.read",
     "lits.read","lits.manage",
     "examens.read",
+    "vpa.read","vpa.exams",
   ],
   technicien_radiologie: [
     "dashboard.view",
     "patients.read",
     "examens.read","examens.write",
+    "vpa.read","vpa.exams",
   ],
+
   secretaire: [
     "dashboard.view",
     "patients.read","patients.write",
@@ -125,8 +136,10 @@ export const ROLE_PERMISSIONS: Record<AppRole, Permission[]> = {
     "interventions.read",
     "operative_reports.read",
     "examens.read",
+    "vpa.read",
     "rapports.view",
   ],
+
 };
 
 export function hasPermission(roles: string[], perm: Permission): boolean {

@@ -38,11 +38,16 @@ export function PrescriptionDialog({
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
   const [saving, setSaving] = useState(false);
 
-  // VPA fields
+  // VPA fields (enrichis : demande complète)
   const [numeroVpa, setNumeroVpa] = useState("");
   const [dateVpa, setDateVpa] = useState(new Date().toISOString().slice(0, 10));
-  const [decisionVpa, setDecisionVpa] = useState<"apte" | "non_apte" | "encours">("encours");
-  const [anesthesisteVpa, setAnesthesisteVpa] = useState("");
+  const [vpaInterventionPrevue, setVpaInterventionPrevue] = useState("");
+  const [vpaDiagnostic, setVpaDiagnostic] = useState(diagnosticPrincipal ?? "");
+  const [vpaUrgence, setVpaUrgence] = useState<"programmee" | "urgente" | "tres_urgente">("programmee");
+  const [vpaDateSouhaitee, setVpaDateSouhaitee] = useState("");
+  const [vpaPoids, setVpaPoids] = useState("");
+  const [vpaObservations, setVpaObservations] = useState("");
+
 
   const [specialty, setSpecialty] = useState<SpecialtyKind | null>(null);
 
@@ -92,11 +97,27 @@ export function PrescriptionDialog({
     diagnosticPrincipal,
     notes: notes || null,
     date: type === "vpa" ? dateVpa : date,
-    vpa: type === "vpa" ? { numero: numeroVpa || null, date: dateVpa || null, decision: decisionVpa, anesthesiste: anesthesisteVpa || null } : null,
+    vpa: type === "vpa" ? { numero: numeroVpa || null, date: dateVpa || null, decision: "encours", anesthesiste: null } : null,
   });
+
+  const DEFAULT_EXAM_ITEMS: { code: string; libelle: string }[] = [
+    { code: "nfs", libelle: "NFS" },
+    { code: "groupe", libelle: "Groupe sanguin / Rhésus" },
+    { code: "coag", libelle: "Bilan de coagulation" },
+    { code: "glycemie", libelle: "Glycémie" },
+    { code: "iono", libelle: "Ionogramme sanguin" },
+    { code: "creat", libelle: "Créatininémie" },
+    { code: "ecg", libelle: "ECG" },
+    { code: "rx_thorax", libelle: "Radiographie thoracique" },
+    { code: "echo", libelle: "Échographie" },
+    { code: "scanner", libelle: "Scanner" },
+    { code: "irm", libelle: "IRM" },
+    { code: "autre", libelle: "Autres examens" },
+  ];
 
   const enregistrer = async () => {
     if (type !== "vpa" && examensFinals.length === 0) return toast.error("Sélectionnez au moins un examen");
+    if (type === "vpa" && !vpaInterventionPrevue.trim()) return toast.error("Indiquez l'intervention prévue");
     setSaving(true);
     try {
       const { data: u } = await supabase.auth.getUser();
@@ -108,21 +129,46 @@ export function PrescriptionDialog({
         date_prescription: type === "vpa" ? dateVpa : date,
         diagnostic_principal: diagnosticPrincipal,
         examens: type === "vpa" ? [] : examensFinals,
-        notes: notes || null,
+        notes: type === "vpa" ? (vpaObservations || null) : (notes || null),
         numero_vpa: type === "vpa" ? (numeroVpa.trim() || null) : null,
         date_vpa: type === "vpa" ? (dateVpa || null) : null,
-        decision_vpa: type === "vpa" ? decisionVpa : null,
-        anesthesiste_vpa: type === "vpa" ? (anesthesisteVpa.trim() || null) : null,
+        decision_vpa: null,
+        anesthesiste_vpa: null,
         created_by: u.user?.id,
       };
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { error } = await (supabase.from("prescriptions") as any).insert(payload);
+      const { data: pres, error } = await (supabase.from("prescriptions") as any).insert(payload).select("id").single();
       if (error) throw error;
-      toast.success(type === "vpa" ? "VPA enregistrée" : "Prescription enregistrée");
+
+      if (type === "vpa") {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const { data: vpa, error: vpaErr } = await (supabase.from("vpa_requests") as any).insert({
+          prescription_id: pres?.id ?? null,
+          patient_id: patientId,
+          consultation_id: consultationId ?? null,
+          intervention_prevue: vpaInterventionPrevue.trim(),
+          chirurgien_id: u.user?.id ?? null,
+          diagnostic: vpaDiagnostic.trim() || null,
+          niveau_urgence: vpaUrgence,
+          date_intervention_souhaitee: vpaDateSouhaitee || null,
+          observations_chirurgien: vpaObservations || null,
+          poids_demande: vpaPoids ? Number(vpaPoids) : null,
+          created_by: u.user?.id ?? null,
+        }).select("id").single();
+        if (vpaErr) throw vpaErr;
+        if (vpa?.id) {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          await (supabase.from("vpa_exam_items") as any).insert(
+            DEFAULT_EXAM_ITEMS.map((it) => ({ vpa_id: vpa.id, code: it.code, libelle: it.libelle }))
+          );
+        }
+      }
+      toast.success(type === "vpa" ? "Demande VPA enregistrée" : "Prescription enregistrée");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Erreur");
     } finally { setSaving(false); }
   };
+
 
   const telecharger = async () => {
     const doc = await buildPdf();
@@ -170,28 +216,50 @@ export function PrescriptionDialog({
           )}
 
           {type === "vpa" ? (
-            <div className="grid gap-3 sm:grid-cols-3">
-              <label className="block sm:col-span-1">
-                <span className="mb-1 block text-xs font-medium">N° VPA</span>
-                <input value={numeroVpa} onChange={(e) => setNumeroVpa(e.target.value)} placeholder="ex : VPA-2026-001" className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
-              </label>
-              <label className="block">
-                <span className="mb-1 block text-xs font-medium">Date demande VPA</span>
-                <input type="date" value={dateVpa} onChange={(e) => setDateVpa(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
-              </label>
-              <label className="block">
-                <span className="mb-1 block text-xs font-medium">Décision</span>
-                <select value={decisionVpa} onChange={(e) => setDecisionVpa(e.target.value as "apte" | "non_apte" | "encours")} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
-                  <option value="encours">En cours</option>
-                  <option value="apte">Apte</option>
-                  <option value="non_apte">Non apte</option>
-                </select>
-              </label>
-              <label className="block sm:col-span-3">
-                <span className="mb-1 block text-xs font-medium">Médecin anesthésiste-réanimateur ayant réalisé la VPA</span>
-                <input value={anesthesisteVpa} onChange={(e) => setAnesthesisteVpa(e.target.value)} placeholder="Nom du médecin" className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
-              </label>
+            <div className="space-y-3">
+              <div className="rounded-md bg-secondary/40 px-3 py-2 text-xs text-muted-foreground">
+                La VPA sera créée et transmise au médecin anesthésiste-réanimateur. Vous suivrez son statut dans le module <b>VPA</b>.
+              </div>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <label className="block">
+                  <span className="mb-1 block text-xs font-medium">N° VPA (optionnel)</span>
+                  <input value={numeroVpa} onChange={(e) => setNumeroVpa(e.target.value)} placeholder="VPA-2026-001" className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-xs font-medium">Date de la demande</span>
+                  <input type="date" value={dateVpa} onChange={(e) => setDateVpa(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-xs font-medium">Niveau d'urgence</span>
+                  <select value={vpaUrgence} onChange={(e) => setVpaUrgence(e.target.value as typeof vpaUrgence)} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
+                    <option value="programmee">Programmée</option>
+                    <option value="urgente">Urgente</option>
+                    <option value="tres_urgente">Très urgente</option>
+                  </select>
+                </label>
+                <label className="block sm:col-span-2">
+                  <span className="mb-1 block text-xs font-medium">Intervention prévue *</span>
+                  <input value={vpaInterventionPrevue} onChange={(e) => setVpaInterventionPrevue(e.target.value)} placeholder="ex : Cure de hernie inguinale droite" className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-xs font-medium">Date souhaitée</span>
+                  <input type="date" value={vpaDateSouhaitee} onChange={(e) => setVpaDateSouhaitee(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+                </label>
+                <label className="block sm:col-span-2">
+                  <span className="mb-1 block text-xs font-medium">Diagnostic</span>
+                  <input value={vpaDiagnostic} onChange={(e) => setVpaDiagnostic(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-xs font-medium">Poids (kg)</span>
+                  <input type="number" step="0.1" value={vpaPoids} onChange={(e) => setVpaPoids(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+                </label>
+                <label className="block sm:col-span-3">
+                  <span className="mb-1 block text-xs font-medium">Observations du chirurgien</span>
+                  <textarea value={vpaObservations} onChange={(e) => setVpaObservations(e.target.value)} rows={3} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+                </label>
+              </div>
             </div>
+
           ) : (
             <>
               <div className="grid max-h-64 grid-cols-2 gap-2 overflow-y-auto rounded-md border p-3">
@@ -219,10 +287,13 @@ export function PrescriptionDialog({
             </>
           )}
 
-          <label className="block">
-            <span className="mb-1 block text-xs font-medium">{type === "vpa" ? "Observations / Conclusion" : "Renseignements cliniques / Notes"}</span>
-            <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
-          </label>
+          {type !== "vpa" && (
+            <label className="block">
+              <span className="mb-1 block text-xs font-medium">Renseignements cliniques / Notes</span>
+              <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+            </label>
+          )}
+
 
           <div className="flex flex-wrap items-center gap-2 rounded-md border bg-secondary/30 px-3 py-2 text-xs">
             <span className="font-medium">Autres prescriptions :</span>

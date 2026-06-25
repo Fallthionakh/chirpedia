@@ -15,12 +15,14 @@ import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedPathologiesRouteImport } from './routes/_authenticated/pathologies'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
+import { Route as AuthenticatedVpaIndexRouteImport } from './routes/_authenticated/vpa/index'
 import { Route as AuthenticatedProgrammeOperatoireIndexRouteImport } from './routes/_authenticated/programme-operatoire/index'
 import { Route as AuthenticatedPatientsIndexRouteImport } from './routes/_authenticated/patients/index'
 import { Route as AuthenticatedLitsIndexRouteImport } from './routes/_authenticated/lits/index'
 import { Route as AuthenticatedInterventionsIndexRouteImport } from './routes/_authenticated/interventions/index'
 import { Route as AuthenticatedHospitalisationsIndexRouteImport } from './routes/_authenticated/hospitalisations/index'
 import { Route as AuthenticatedConsultationsIndexRouteImport } from './routes/_authenticated/consultations/index'
+import { Route as AuthenticatedVpaIdRouteImport } from './routes/_authenticated/vpa/$id'
 import { Route as AuthenticatedRapportsHospitalisationsRouteImport } from './routes/_authenticated/rapports/hospitalisations'
 import { Route as AuthenticatedRapportsConsultationsRouteImport } from './routes/_authenticated/rapports/consultations'
 import { Route as AuthenticatedPatientsNouveauRouteImport } from './routes/_authenticated/patients/nouveau'
@@ -64,6 +66,11 @@ const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
   path: '/dashboard',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedVpaIndexRoute = AuthenticatedVpaIndexRouteImport.update({
+  id: '/vpa/',
+  path: '/vpa/',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedProgrammeOperatoireIndexRoute =
   AuthenticatedProgrammeOperatoireIndexRouteImport.update({
     id: '/programme-operatoire/',
@@ -99,6 +106,11 @@ const AuthenticatedConsultationsIndexRoute =
     path: '/consultations/',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedVpaIdRoute = AuthenticatedVpaIdRouteImport.update({
+  id: '/vpa/$id',
+  path: '/vpa/$id',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedRapportsHospitalisationsRoute =
   AuthenticatedRapportsHospitalisationsRouteImport.update({
     id: '/rapports/hospitalisations',
@@ -187,12 +199,14 @@ export interface FileRoutesByFullPath {
   '/patients/nouveau': typeof AuthenticatedPatientsNouveauRoute
   '/rapports/consultations': typeof AuthenticatedRapportsConsultationsRoute
   '/rapports/hospitalisations': typeof AuthenticatedRapportsHospitalisationsRoute
+  '/vpa/$id': typeof AuthenticatedVpaIdRoute
   '/consultations/': typeof AuthenticatedConsultationsIndexRoute
   '/hospitalisations/': typeof AuthenticatedHospitalisationsIndexRoute
   '/interventions/': typeof AuthenticatedInterventionsIndexRoute
   '/lits/': typeof AuthenticatedLitsIndexRoute
   '/patients/': typeof AuthenticatedPatientsIndexRoute
   '/programme-operatoire/': typeof AuthenticatedProgrammeOperatoireIndexRoute
+  '/vpa/': typeof AuthenticatedVpaIndexRoute
   '/patients/$id/dossier': typeof AuthenticatedPatientsIdDossierRoute
 }
 export interface FileRoutesByTo {
@@ -212,12 +226,14 @@ export interface FileRoutesByTo {
   '/patients/nouveau': typeof AuthenticatedPatientsNouveauRoute
   '/rapports/consultations': typeof AuthenticatedRapportsConsultationsRoute
   '/rapports/hospitalisations': typeof AuthenticatedRapportsHospitalisationsRoute
+  '/vpa/$id': typeof AuthenticatedVpaIdRoute
   '/consultations': typeof AuthenticatedConsultationsIndexRoute
   '/hospitalisations': typeof AuthenticatedHospitalisationsIndexRoute
   '/interventions': typeof AuthenticatedInterventionsIndexRoute
   '/lits': typeof AuthenticatedLitsIndexRoute
   '/patients': typeof AuthenticatedPatientsIndexRoute
   '/programme-operatoire': typeof AuthenticatedProgrammeOperatoireIndexRoute
+  '/vpa': typeof AuthenticatedVpaIndexRoute
   '/patients/$id/dossier': typeof AuthenticatedPatientsIdDossierRoute
 }
 export interface FileRoutesById {
@@ -239,12 +255,14 @@ export interface FileRoutesById {
   '/_authenticated/patients/nouveau': typeof AuthenticatedPatientsNouveauRoute
   '/_authenticated/rapports/consultations': typeof AuthenticatedRapportsConsultationsRoute
   '/_authenticated/rapports/hospitalisations': typeof AuthenticatedRapportsHospitalisationsRoute
+  '/_authenticated/vpa/$id': typeof AuthenticatedVpaIdRoute
   '/_authenticated/consultations/': typeof AuthenticatedConsultationsIndexRoute
   '/_authenticated/hospitalisations/': typeof AuthenticatedHospitalisationsIndexRoute
   '/_authenticated/interventions/': typeof AuthenticatedInterventionsIndexRoute
   '/_authenticated/lits/': typeof AuthenticatedLitsIndexRoute
   '/_authenticated/patients/': typeof AuthenticatedPatientsIndexRoute
   '/_authenticated/programme-operatoire/': typeof AuthenticatedProgrammeOperatoireIndexRoute
+  '/_authenticated/vpa/': typeof AuthenticatedVpaIndexRoute
   '/_authenticated/patients/$id/dossier': typeof AuthenticatedPatientsIdDossierRoute
 }
 export interface FileRouteTypes {
@@ -266,12 +284,14 @@ export interface FileRouteTypes {
     | '/patients/nouveau'
     | '/rapports/consultations'
     | '/rapports/hospitalisations'
+    | '/vpa/$id'
     | '/consultations/'
     | '/hospitalisations/'
     | '/interventions/'
     | '/lits/'
     | '/patients/'
     | '/programme-operatoire/'
+    | '/vpa/'
     | '/patients/$id/dossier'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -291,12 +311,14 @@ export interface FileRouteTypes {
     | '/patients/nouveau'
     | '/rapports/consultations'
     | '/rapports/hospitalisations'
+    | '/vpa/$id'
     | '/consultations'
     | '/hospitalisations'
     | '/interventions'
     | '/lits'
     | '/patients'
     | '/programme-operatoire'
+    | '/vpa'
     | '/patients/$id/dossier'
   id:
     | '__root__'
@@ -317,12 +339,14 @@ export interface FileRouteTypes {
     | '/_authenticated/patients/nouveau'
     | '/_authenticated/rapports/consultations'
     | '/_authenticated/rapports/hospitalisations'
+    | '/_authenticated/vpa/$id'
     | '/_authenticated/consultations/'
     | '/_authenticated/hospitalisations/'
     | '/_authenticated/interventions/'
     | '/_authenticated/lits/'
     | '/_authenticated/patients/'
     | '/_authenticated/programme-operatoire/'
+    | '/_authenticated/vpa/'
     | '/_authenticated/patients/$id/dossier'
   fileRoutesById: FileRoutesById
 }
@@ -377,6 +401,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDashboardRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/vpa/': {
+      id: '/_authenticated/vpa/'
+      path: '/vpa'
+      fullPath: '/vpa/'
+      preLoaderRoute: typeof AuthenticatedVpaIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/programme-operatoire/': {
       id: '/_authenticated/programme-operatoire/'
       path: '/programme-operatoire'
@@ -417,6 +448,13 @@ declare module '@tanstack/react-router' {
       path: '/consultations'
       fullPath: '/consultations/'
       preLoaderRoute: typeof AuthenticatedConsultationsIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/vpa/$id': {
+      id: '/_authenticated/vpa/$id'
+      path: '/vpa/$id'
+      fullPath: '/vpa/$id'
+      preLoaderRoute: typeof AuthenticatedVpaIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/rapports/hospitalisations': {
@@ -534,12 +572,14 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedPatientsNouveauRoute: typeof AuthenticatedPatientsNouveauRoute
   AuthenticatedRapportsConsultationsRoute: typeof AuthenticatedRapportsConsultationsRoute
   AuthenticatedRapportsHospitalisationsRoute: typeof AuthenticatedRapportsHospitalisationsRoute
+  AuthenticatedVpaIdRoute: typeof AuthenticatedVpaIdRoute
   AuthenticatedConsultationsIndexRoute: typeof AuthenticatedConsultationsIndexRoute
   AuthenticatedHospitalisationsIndexRoute: typeof AuthenticatedHospitalisationsIndexRoute
   AuthenticatedInterventionsIndexRoute: typeof AuthenticatedInterventionsIndexRoute
   AuthenticatedLitsIndexRoute: typeof AuthenticatedLitsIndexRoute
   AuthenticatedPatientsIndexRoute: typeof AuthenticatedPatientsIndexRoute
   AuthenticatedProgrammeOperatoireIndexRoute: typeof AuthenticatedProgrammeOperatoireIndexRoute
+  AuthenticatedVpaIndexRoute: typeof AuthenticatedVpaIndexRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
@@ -561,6 +601,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
     AuthenticatedRapportsConsultationsRoute,
   AuthenticatedRapportsHospitalisationsRoute:
     AuthenticatedRapportsHospitalisationsRoute,
+  AuthenticatedVpaIdRoute: AuthenticatedVpaIdRoute,
   AuthenticatedConsultationsIndexRoute: AuthenticatedConsultationsIndexRoute,
   AuthenticatedHospitalisationsIndexRoute:
     AuthenticatedHospitalisationsIndexRoute,
@@ -569,6 +610,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedPatientsIndexRoute: AuthenticatedPatientsIndexRoute,
   AuthenticatedProgrammeOperatoireIndexRoute:
     AuthenticatedProgrammeOperatoireIndexRoute,
+  AuthenticatedVpaIndexRoute: AuthenticatedVpaIndexRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
@@ -583,13 +625,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}
