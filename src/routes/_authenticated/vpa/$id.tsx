@@ -92,9 +92,10 @@ function VpaDetail() {
   const saveItem = async (itemId: string, patch: Partial<ExamItem>) => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { error } = await (supabase.from("vpa_exam_items") as any).update(patch).eq("id", itemId);
-    if (error) return toast.error(error.message);
+    if (error) { toast.error(error.message); return; }
     await load();
   };
+
 
   const annuler = async () => {
     if (!confirm("Annuler définitivement cette demande VPA ?")) return;
