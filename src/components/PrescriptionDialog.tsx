@@ -48,6 +48,16 @@ export function PrescriptionDialog({
   const [vpaPoids, setVpaPoids] = useState("");
   const [vpaObservations, setVpaObservations] = useState("");
 
+  // Infos patient / chirurgien préremplies
+  const [patientInfo, setPatientInfo] = useState<{
+    numero_dossier?: string | null;
+    nom?: string | null;
+    prenom?: string | null;
+    sexe?: string | null;
+    date_naissance?: string | null;
+    poids?: number | null;
+  } | null>(null);
+  const [chirurgienLabel, setChirurgienLabel] = useState<string>("");
 
   const [specialty, setSpecialty] = useState<SpecialtyKind | null>(null);
 
@@ -56,8 +66,36 @@ export function PrescriptionDialog({
     (async () => {
       const { data } = await supabase.from("catalogue_examens").select("id,nom,categorie").eq("actif", true).order("nom");
       setCatalogue((data ?? []) as Examen[]);
+
+      // Patient
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { data: p } = await (supabase.from("patients") as any)
+        .select("numero_dossier,nom,prenom,sexe,date_naissance,poids")
+        .eq("id", patientId)
+        .maybeSingle();
+      if (p) {
+        setPatientInfo(p);
+        if (p.poids != null && !vpaPoids) setVpaPoids(String(p.poids));
+      }
+
+      // Chirurgien (utilisateur courant)
+      const { data: u } = await supabase.auth.getUser();
+      if (u.user?.id) {
+        const { data: prof } = await supabase.from("profiles").select("prenom,nom").eq("id", u.user.id).maybeSingle();
+        const label = [prof?.prenom, prof?.nom].filter(Boolean).join(" ").trim() || u.user.email || "";
+        setChirurgienLabel(label);
+      }
     })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, patientId]);
+
+  const ageStr = useMemo(() => {
+    if (!patientInfo?.date_naissance) return "";
+    const d = new Date(patientInfo.date_naissance);
+    const diff = Date.now() - d.getTime();
+    const years = Math.floor(diff / (365.25 * 24 * 3600 * 1000));
+    return years >= 0 ? `${years} ans` : "";
+  }, [patientInfo?.date_naissance]);
 
   const list = useMemo(
     () => catalogue.filter((e) => type !== "vpa" && e.categorie === type),
