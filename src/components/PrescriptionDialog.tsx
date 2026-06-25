@@ -59,6 +59,7 @@ export function PrescriptionDialog({
     poids?: number | null;
   } | null>(null);
   const [chirurgienLabel, setChirurgienLabel] = useState<string>("");
+  const [vpaActive, setVpaActive] = useState<{ id: string; statut: string } | null>(null);
 
   const [specialty, setSpecialty] = useState<SpecialtyKind | null>(null);
 
