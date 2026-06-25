@@ -5,6 +5,7 @@ import { Download, Printer, Save, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { generatePrescriptionPdf } from "@/lib/prescriptions-pdf";
 import { SpecialtyPrescriptionDialog } from "@/components/SpecialtyPrescriptionDialog";
+import { PathologieCombobox } from "@/components/PathologieCombobox";
 import type { SpecialtyKind } from "@/lib/specialty-prescription-pdf";
 
 type Examen = { id: string; nom: string; categorie: "laboratoire" | "imagerie" };
