@@ -2,14 +2,14 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDate, ageDisplay } from "@/lib/medical";
-import { ArrowLeft, Save, CalendarClock, FlaskConical, Stethoscope, ClipboardCheck, ListChecks, History as HistoryIcon, AlertTriangle, CheckCircle2, XCircle, FileText, Download, Printer, Play } from "lucide-react";
+import { ArrowLeft, Save, FlaskConical, Stethoscope, ClipboardCheck, ListChecks, History as HistoryIcon, AlertTriangle, CheckCircle2, XCircle, FileText, Download, Printer } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import { StatutBadge } from "./_components";
 import { useAuth, useRoles } from "@/hooks/use-auth";
 import { generateVpaSummaryPdf } from "@/lib/vpa-pdf";
 
-const TABS = ["demande", "rdv", "exams", "vpa", "resume", "decision"] as const;
+const TABS = ["demande", "exams", "vpa", "resume", "decision"] as const;
 type TabKey = typeof TABS[number];
 
 export const Route = createFileRoute("/_authenticated/vpa/$id")({
@@ -143,10 +143,9 @@ function VpaDetail() {
         </div>
       </div>
 
-      <Tabs defaultValue={tab ?? (canManage ? "rdv" : "demande")} className="w-full">
-        <TabsList className="grid w-full grid-cols-6">
+      <Tabs defaultValue={tab ?? "demande"} className="w-full">
+        <TabsList className="grid w-full grid-cols-5">
           <TabsTrigger value="demande"><ClipboardCheck className="mr-1 h-3.5 w-3.5" />Demande</TabsTrigger>
-          <TabsTrigger value="rdv"><CalendarClock className="mr-1 h-3.5 w-3.5" />Rendez-vous</TabsTrigger>
           <TabsTrigger value="exams"><FlaskConical className="mr-1 h-3.5 w-3.5" />Examens</TabsTrigger>
           <TabsTrigger value="vpa"><Stethoscope className="mr-1 h-3.5 w-3.5" />Réalisation VPA</TabsTrigger>
           <TabsTrigger value="resume"><FileText className="mr-1 h-3.5 w-3.5" />Résumé</TabsTrigger>
@@ -154,7 +153,6 @@ function VpaDetail() {
         </TabsList>
 
         <TabsContent value="demande"><DemandeTab vpa={vpa} patient={patient} /></TabsContent>
-        <TabsContent value="rdv"><RdvTab vpa={vpa} canManage={canManage} saving={saving} save={save} currentId={id} /></TabsContent>
         <TabsContent value="exams"><ExamsTab items={items} canExams={canExams} saveItem={saveItem} reload={load} /></TabsContent>
         <TabsContent value="vpa"><RealisationTab vpa={vpa} canManage={canManage} saving={saving} save={save} /></TabsContent>
         <TabsContent value="resume"><ResumeTab vpa={vpa} patient={patient} items={items} canManage={canManage} saving={saving} save={save} /></TabsContent>
@@ -222,116 +220,6 @@ function DemandeTab({ vpa, patient }: { vpa: Vpa; patient: { numero_dossier: str
   );
 }
 
-function RdvTab({ vpa, canManage, saving, save, currentId }: { vpa: Vpa; canManage: boolean; saving: boolean; save: (p: Partial<Vpa>, m?: string) => Promise<void>; currentId: string }) {
-  const [date, setDate] = useState<string>(vpa.rdv_date ?? "");
-  const [heure, setHeure] = useState<string>(vpa.rdv_heure ?? "");
-  const [lieu, setLieu] = useState<string>(vpa.rdv_lieu ?? "");
-  const [anesNom, setAnesNom] = useState<string>(vpa.anesthesiste_nom ?? "");
-  const [consignes, setConsignes] = useState<string>(vpa.rdv_consignes ?? "");
-  const [statut, setStatut] = useState<string>(vpa.rdv_statut ?? "non_fixe");
-  const navigate = useNavigate();
-
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const [fixes, setFixes] = useState<any[]>([]);
-  useEffect(() => {
-    (async () => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { data } = await (supabase.from("vpa_requests") as any)
-        .select("id,rdv_date,rdv_heure,rdv_lieu,rdv_statut,anesthesiste_nom,statut,patient:patients(prenom,nom,numero_dossier)")
-        .not("rdv_date", "is", null)
-        .neq("statut", "annulee")
-        .order("rdv_date", { ascending: true });
-      setFixes(data ?? []);
-    })();
-  }, [vpa.rdv_date, vpa.rdv_heure, vpa.rdv_statut]);
-
-  const submit = () => save({
-    rdv_date: date || null, rdv_heure: heure || null, rdv_lieu: lieu || null,
-    anesthesiste_nom: anesNom.trim() || null, rdv_consignes: consignes || null,
-    rdv_statut: date ? (statut === "non_fixe" ? "fixe" : statut) : "non_fixe",
-  }, "Rendez-vous enregistré");
-
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const demarrer = async (row: any) => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    await (supabase.from("vpa_requests") as any).update({ rdv_statut: "venu" }).eq("id", row.id);
-    toast.success("VPA démarrée");
-    navigate({ to: "/vpa/$id", params: { id: row.id }, search: { tab: "exams" } });
-  };
-
-  return (
-    <div className="space-y-4">
-      {/* Liste des rendez-vous fixés */}
-      <div className="rounded-md border bg-card">
-        <div className="flex items-center gap-2 border-b px-3 py-2 text-sm font-medium">
-          <CalendarClock className="h-4 w-4" />Rendez-vous fixés ({fixes.length})
-          <span className="ml-2 text-xs font-normal text-muted-foreground">Choisissez un patient pour démarrer la VPA.</span>
-        </div>
-        <div className="max-h-72 overflow-y-auto">
-          <table className="w-full text-sm">
-            <thead className="bg-muted/30 text-xs uppercase text-muted-foreground">
-              <tr>
-                <th className="px-3 py-2 text-left">Date</th>
-                <th className="px-3 py-2 text-left">Heure</th>
-                <th className="px-3 py-2 text-left">Patient</th>
-                <th className="px-3 py-2 text-left">Lieu</th>
-                <th className="px-3 py-2 text-left">Anesthésiste</th>
-                <th className="px-3 py-2 text-left">Statut</th>
-                <th className="px-3 py-2 text-right">Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {fixes.length === 0 && <tr><td colSpan={7} className="px-3 py-4 text-center text-muted-foreground">Aucun rendez-vous fixé.</td></tr>}
-              {fixes.map((r) => (
-                <tr key={r.id} className={`border-t hover:bg-muted/30 ${r.id === currentId ? "bg-primary/5" : ""}`}>
-                  <td className="px-3 py-2">{formatDate(r.rdv_date)}</td>
-                  <td className="px-3 py-2">{r.rdv_heure ? String(r.rdv_heure).slice(0, 5) : "—"}</td>
-                  <td className="px-3 py-2">{r.patient ? `${r.patient.prenom} ${r.patient.nom}` : "—"} <span className="ml-1 font-mono text-xs text-muted-foreground">{r.patient?.numero_dossier}</span></td>
-                  <td className="px-3 py-2">{r.rdv_lieu ?? "—"}</td>
-                  <td className="px-3 py-2">{r.anesthesiste_nom ?? "—"}</td>
-                  <td className="px-3 py-2"><StatutBadge statut={r.statut} /></td>
-                  <td className="px-3 py-2 text-right">
-                    <button onClick={() => demarrer(r)} className="inline-flex items-center gap-1 rounded-md border bg-card px-2 py-1 text-xs hover:bg-primary hover:text-primary-foreground"><Play className="h-3 w-3" />Démarrer la VPA</button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* Formulaire RDV de la VPA courante */}
-      <div className="space-y-3 rounded-md border bg-card p-4">
-        <div className="text-sm font-medium">Rendez-vous de cette demande</div>
-        <div className="grid gap-3 sm:grid-cols-3">
-          <Field label="Date du rendez-vous"><input disabled={!canManage} type="date" value={date} onChange={(e) => setDate(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></Field>
-          <Field label="Heure"><input disabled={!canManage} type="time" value={heure ?? ""} onChange={(e) => setHeure(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></Field>
-          <Field label="Lieu"><input disabled={!canManage} value={lieu} onChange={(e) => setLieu(e.target.value)} placeholder="Consultation anesthésie, salle 2…" className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></Field>
-          <Field label="Médecin anesthésiste-réanimateur affecté" className="sm:col-span-2">
-            <input disabled={!canManage} value={anesNom} onChange={(e) => setAnesNom(e.target.value)} placeholder="Dr. Nom Prénom" className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
-          </Field>
-          <Field label="Statut du rendez-vous">
-            <select disabled={!canManage} value={statut} onChange={(e) => setStatut(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
-              <option value="non_fixe">Non fixé</option>
-              <option value="fixe">Fixé</option>
-              <option value="venu">Patient venu</option>
-              <option value="absent">Patient absent</option>
-              <option value="reporte">Reporté</option>
-            </select>
-          </Field>
-          <Field label="Consignes avant rendez-vous" className="sm:col-span-3">
-            <textarea disabled={!canManage} value={consignes} onChange={(e) => setConsignes(e.target.value)} rows={3} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
-          </Field>
-        </div>
-        {canManage && (
-          <div className="flex justify-end">
-            <button onClick={submit} disabled={saving} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground hover:bg-primary/90 disabled:opacity-60"><Save className="h-4 w-4" />Enregistrer</button>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
 
 function ResumeTab({ vpa, patient, items, canManage, saving, save }: { vpa: Vpa; patient: { numero_dossier: string; prenom: string; nom: string; sexe: string | null; date_naissance: string | null } | null; items: ExamItem[]; canManage: boolean; saving: boolean; save: (p: Partial<Vpa>, m?: string) => Promise<void> }) {
   const [edit, setEdit] = useState(false);

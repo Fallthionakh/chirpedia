@@ -1,9 +1,9 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { ageDisplay, formatDate } from "@/lib/medical";
-import { HeartPulse, Search, Eye } from "lucide-react";
-import { StatutBadge, STATUT_LABELS } from "./_components";
+import { HeartPulse, Search, Eye, Zap, CalendarClock, Save, X } from "lucide-react";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/vpa/")({
   head: () => ({ meta: [{ title: "VPA — CHIRPED" }] }),
@@ -15,6 +15,8 @@ type VpaRow = {
   statut: string;
   rdv_date: string | null;
   rdv_heure: string | null;
+  rdv_lieu: string | null;
+  rdv_statut: string | null;
   intervention_prevue: string | null;
   niveau_urgence: string | null;
   decision: string | null;
@@ -24,33 +26,66 @@ type VpaRow = {
   patient: { id: string; prenom: string; nom: string; numero_dossier: string; sexe: string | null; date_naissance: string | null } | null;
 };
 
+// Mapping d'affichage des statuts pour la liste VPA
+const DISPLAY_STATUS: Record<string, { label: string; cls: string }> = {
+  programme: { label: "Programmé", cls: "bg-amber-100 text-amber-700" },
+  en_attente: { label: "En attente", cls: "bg-blue-100 text-blue-700" },
+  echeance: { label: "Échéance arrivée", cls: "bg-orange-100 text-orange-700" },
+  vpa_en_cours: { label: "VPA en cours", cls: "bg-purple-100 text-purple-700" },
+  validee: { label: "VPA validée", cls: "bg-emerald-100 text-emerald-700" },
+  non_validee: { label: "VPA non validée", cls: "bg-rose-100 text-rose-700" },
+  reportee: { label: "VPA reportée", cls: "bg-yellow-100 text-yellow-700" },
+  annulee: { label: "Annulée", cls: "bg-zinc-200 text-zinc-700" },
+};
+
+function computeDisplayStatus(r: VpaRow): keyof typeof DISPLAY_STATUS {
+  if (r.statut === "annulee") return "annulee";
+  if (r.decision === "validee") return "validee";
+  if (r.decision === "non_validee") return "non_validee";
+  if (r.decision === "reportee") return "reportee";
+  if (r.statut === "vpa_en_cours" || r.date_realisation_vpa) return "vpa_en_cours";
+  if (r.rdv_date) {
+    const today = new Date().toISOString().slice(0, 10);
+    return r.rdv_date >= today ? "en_attente" : "echeance";
+  }
+  return "programme";
+}
+
+function StatutPill({ k }: { k: keyof typeof DISPLAY_STATUS }) {
+  const s = DISPLAY_STATUS[k];
+  return <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${s.cls}`}>{s.label}</span>;
+}
+
 function VpaList() {
   const navigate = useNavigate();
   const [rows, setRows] = useState<VpaRow[]>([]);
   const [q, setQ] = useState("");
   const [statut, setStatut] = useState<string>("tous");
   const [loading, setLoading] = useState(true);
+  const [rdvFor, setRdvFor] = useState<VpaRow | null>(null);
 
-  useEffect(() => {
-    (async () => {
-      setLoading(true);
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { data } = await (supabase.from("vpa_requests") as any).select(
-        "id,statut,rdv_date,rdv_heure,intervention_prevue,niveau_urgence,decision,anesthesiste_nom,created_at,date_realisation_vpa,patient:patients(id,prenom,nom,numero_dossier,sexe,date_naissance)"
-      ).order("created_at", { ascending: false });
-      setRows((data ?? []) as VpaRow[]);
-      setLoading(false);
-    })();
-  }, []);
+  const reload = async () => {
+    setLoading(true);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { data } = await (supabase.from("vpa_requests") as any).select(
+      "id,statut,rdv_date,rdv_heure,rdv_lieu,rdv_statut,intervention_prevue,niveau_urgence,decision,anesthesiste_nom,created_at,date_realisation_vpa,patient:patients(id,prenom,nom,numero_dossier,sexe,date_naissance)"
+    ).order("created_at", { ascending: false });
+    setRows((data ?? []) as VpaRow[]);
+    setLoading(false);
+  };
+
+  useEffect(() => { reload(); }, []);
+
+  const enriched = useMemo(() => rows.map((r) => ({ ...r, display: computeDisplayStatus(r) })), [rows]);
 
   const counts = useMemo(() => {
-    const c: Record<string, number> = { tous: rows.length };
-    rows.forEach((r) => { c[r.statut] = (c[r.statut] ?? 0) + 1; });
+    const c: Record<string, number> = { tous: enriched.length };
+    enriched.forEach((r) => { c[r.display] = (c[r.display] ?? 0) + 1; });
     return c;
-  }, [rows]);
+  }, [enriched]);
 
-  const filtered = rows.filter((r) => {
-    if (statut !== "tous" && r.statut !== statut) return false;
+  const filtered = enriched.filter((r) => {
+    if (statut !== "tous" && r.display !== statut) return false;
     if (!q.trim()) return true;
     const s = q.toLowerCase();
     const p = r.patient;
@@ -62,7 +97,21 @@ function VpaList() {
     );
   });
 
-  const openRdv = (id: string) => navigate({ to: "/vpa/$id", params: { id }, search: { tab: "rdv" } });
+  const openDemande = (id: string) => navigate({ to: "/vpa/$id", params: { id }, search: { tab: "demande" } });
+
+  const recevoirUrgence = async (r: VpaRow) => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await (supabase.from("vpa_requests") as any)
+      .update({ niveau_urgence: "urgence", rdv_statut: "venu" })
+      .eq("id", r.id);
+    toast.success("Patient reçu en urgence");
+    navigate({ to: "/vpa/$id", params: { id: r.id }, search: { tab: "demande" } });
+  };
+
+  const onRowClick = (r: VpaRow & { display: string }) => {
+    if (r.display === "programme") setRdvFor(r);
+    else openDemande(r.id);
+  };
 
   return (
     <div className="space-y-4">
@@ -70,7 +119,7 @@ function VpaList() {
         <div className="flex h-10 w-10 items-center justify-center rounded-md bg-primary/10 text-primary"><HeartPulse className="h-5 w-5" /></div>
         <div>
           <h1 className="text-xl font-semibold">Visites pré-anesthésiques</h1>
-          <p className="text-sm text-muted-foreground">Demandes de VPA et leur statut. Cliquez un patient pour ouvrir son rendez-vous.</p>
+          <p className="text-sm text-muted-foreground">Demandes émises par les chirurgiens. Cliquez une demande « Programmé » pour fixer le rendez-vous.</p>
         </div>
       </div>
 
@@ -79,7 +128,7 @@ function VpaList() {
         <button onClick={() => setStatut("tous")} className={`rounded-full border px-3 py-1 text-xs ${statut === "tous" ? "bg-primary text-primary-foreground border-primary" : "bg-card"}`}>
           Tous <span className="ml-1 opacity-75">({counts.tous ?? 0})</span>
         </button>
-        {Object.entries(STATUT_LABELS).map(([k, v]) => (
+        {Object.entries(DISPLAY_STATUS).map(([k, v]) => (
           <button key={k} onClick={() => setStatut(k)} className={`rounded-full border px-3 py-1 text-xs ${statut === k ? "bg-primary text-primary-foreground border-primary" : "bg-card"}`}>
             {v.label} <span className="ml-1 opacity-75">({counts[k] ?? 0})</span>
           </button>
@@ -113,7 +162,7 @@ function VpaList() {
             {loading && <tr><td colSpan={10} className="px-3 py-6 text-center text-muted-foreground">Chargement…</td></tr>}
             {!loading && filtered.length === 0 && <tr><td colSpan={10} className="px-3 py-6 text-center text-muted-foreground">Aucune demande VPA.</td></tr>}
             {filtered.map((r) => (
-              <tr key={r.id} onClick={() => openRdv(r.id)} className="cursor-pointer border-t hover:bg-muted/30">
+              <tr key={r.id} onClick={() => onRowClick(r)} className="cursor-pointer border-t hover:bg-muted/30">
                 <td className="px-3 py-2 font-mono text-xs">{r.patient?.numero_dossier}</td>
                 <td className="px-3 py-2 font-medium text-primary hover:underline">{r.patient ? `${r.patient.prenom} ${r.patient.nom}` : "—"}</td>
                 <td className="px-3 py-2">{r.patient ? ageDisplay({ date_naissance: r.patient.date_naissance }) : "—"}</td>
@@ -122,16 +171,95 @@ function VpaList() {
                 <td className="px-3 py-2">{r.rdv_date ? `${formatDate(r.rdv_date)}${r.rdv_heure ? " " + r.rdv_heure.slice(0,5) : ""}` : "—"}</td>
                 <td className="px-3 py-2">{r.anesthesiste_nom ?? "—"}</td>
                 <td className="px-3 py-2">{r.decision ?? "—"}</td>
-                <td className="px-3 py-2"><StatutBadge statut={r.statut} /></td>
+                <td className="px-3 py-2"><StatutPill k={r.display as keyof typeof DISPLAY_STATUS} /></td>
                 <td className="px-3 py-2 text-right" onClick={(e) => e.stopPropagation()}>
-                  <Link to="/vpa/$id" params={{ id: r.id }} className="inline-flex items-center gap-1 rounded-md border bg-card px-2 py-1 text-xs hover:bg-accent">
-                    <Eye className="h-3.5 w-3.5" /> Ouvrir
-                  </Link>
+                  <div className="flex justify-end gap-1">
+                    <button onClick={() => recevoirUrgence(r)} title="Recevoir en urgence" className="inline-flex items-center gap-1 rounded-md border border-rose-300 bg-card px-2 py-1 text-xs text-rose-700 hover:bg-rose-50">
+                      <Zap className="h-3.5 w-3.5" /> Urgence
+                    </button>
+                    {r.display === "programme" && (
+                      <button onClick={() => setRdvFor(r)} className="inline-flex items-center gap-1 rounded-md border bg-card px-2 py-1 text-xs hover:bg-accent">
+                        <CalendarClock className="h-3.5 w-3.5" /> Fixer RDV
+                      </button>
+                    )}
+                    <button onClick={() => openDemande(r.id)} className="inline-flex items-center gap-1 rounded-md border bg-card px-2 py-1 text-xs hover:bg-accent">
+                      <Eye className="h-3.5 w-3.5" /> Ouvrir
+                    </button>
+                  </div>
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
+      </div>
+
+      {rdvFor && (
+        <RdvDialog
+          row={rdvFor}
+          onClose={() => setRdvFor(null)}
+          onSaved={async () => { setRdvFor(null); await reload(); }}
+        />
+      )}
+    </div>
+  );
+}
+
+function RdvDialog({ row, onClose, onSaved }: { row: VpaRow; onClose: () => void; onSaved: () => void | Promise<void> }) {
+  const [date, setDate] = useState(row.rdv_date ?? "");
+  const [heure, setHeure] = useState(row.rdv_heure ?? "");
+  const [lieu, setLieu] = useState(row.rdv_lieu ?? "");
+  const [anes, setAnes] = useState(row.anesthesiste_nom ?? "");
+  const [saving, setSaving] = useState(false);
+
+  const submit = async () => {
+    if (!date) { toast.error("Date requise"); return; }
+    setSaving(true);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { error } = await (supabase.from("vpa_requests") as any).update({
+      rdv_date: date, rdv_heure: heure || null, rdv_lieu: lieu || null,
+      anesthesiste_nom: anes.trim() || null, rdv_statut: "fixe",
+    }).eq("id", row.id);
+    setSaving(false);
+    if (error) { toast.error(error.message); return; }
+    toast.success("Rendez-vous fixé");
+    await onSaved();
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
+      <div className="w-full max-w-lg rounded-md border bg-card p-4 shadow-lg" onClick={(e) => e.stopPropagation()}>
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-base font-semibold">Fixer le rendez-vous VPA</h2>
+          <button onClick={onClose} className="rounded-md p-1 hover:bg-muted"><X className="h-4 w-4" /></button>
+        </div>
+        <p className="mb-3 text-xs text-muted-foreground">
+          {row.patient ? `${row.patient.prenom} ${row.patient.nom}` : ""}
+          {row.patient && ` — N° ${row.patient.numero_dossier}`}
+        </p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="block">
+            <span className="mb-1 block text-xs font-medium text-muted-foreground">Date *</span>
+            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-xs font-medium text-muted-foreground">Heure</span>
+            <input type="time" value={heure} onChange={(e) => setHeure(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+          </label>
+          <label className="block sm:col-span-2">
+            <span className="mb-1 block text-xs font-medium text-muted-foreground">Lieu</span>
+            <input value={lieu} onChange={(e) => setLieu(e.target.value)} placeholder="Consultation anesthésie…" className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+          </label>
+          <label className="block sm:col-span-2">
+            <span className="mb-1 block text-xs font-medium text-muted-foreground">Médecin anesthésiste-réanimateur</span>
+            <input value={anes} onChange={(e) => setAnes(e.target.value)} placeholder="Dr. Nom Prénom" className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+          </label>
+        </div>
+        <div className="mt-4 flex justify-end gap-2">
+          <button onClick={onClose} className="rounded-md border bg-card px-3 py-2 text-sm hover:bg-accent">Annuler</button>
+          <button onClick={submit} disabled={saving} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground hover:bg-primary/90 disabled:opacity-60">
+            <Save className="h-4 w-4" />Enregistrer
+          </button>
+        </div>
       </div>
     </div>
   );
