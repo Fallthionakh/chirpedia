@@ -202,14 +202,14 @@ function ReadOnly({ value }: { value: React.ReactNode }) {
   return <div className="min-h-9 rounded-md border bg-muted/30 px-3 py-2 text-sm">{value || <span className="text-muted-foreground">—</span>}</div>;
 }
 
-function DemandeTab({ vpa, patient }: { vpa: Vpa; patient: { numero_dossier: string; prenom: string; nom: string; sexe: string | null; date_naissance: string | null; poids: number | null } | null }) {
+function DemandeTab({ vpa, patient }: { vpa: Vpa; patient: { numero_dossier: string; prenom: string; nom: string; sexe: string | null; date_naissance: string | null } | null }) {
   return (
     <div className="grid gap-3 rounded-md border bg-card p-4 sm:grid-cols-3">
       <Field label="N° dossier"><ReadOnly value={patient?.numero_dossier} /></Field>
       <Field label="Patient"><ReadOnly value={patient ? `${patient.prenom} ${patient.nom}` : null} /></Field>
       <Field label="Âge"><ReadOnly value={ageDisplay({ date_naissance: patient?.date_naissance ?? null })} /></Field>
       <Field label="Sexe"><ReadOnly value={patient?.sexe} /></Field>
-      <Field label="Poids (kg)"><ReadOnly value={vpa.poids_demande ?? patient?.poids} /></Field>
+      <Field label="Poids (kg)"><ReadOnly value={vpa.poids_demande} /></Field>
       <Field label="Diagnostic"><ReadOnly value={vpa.diagnostic} /></Field>
       <Field label="Intervention prévue" className="sm:col-span-2"><ReadOnly value={vpa.intervention_prevue} /></Field>
       <Field label="Niveau d'urgence"><ReadOnly value={vpa.niveau_urgence} /></Field>
