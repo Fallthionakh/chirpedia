@@ -2,14 +2,21 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDate, ageDisplay } from "@/lib/medical";
-import { ArrowLeft, Save, CalendarClock, FlaskConical, Stethoscope, ClipboardCheck, ListChecks, History as HistoryIcon, AlertTriangle, CheckCircle2, XCircle } from "lucide-react";
+import { ArrowLeft, Save, CalendarClock, FlaskConical, Stethoscope, ClipboardCheck, ListChecks, History as HistoryIcon, AlertTriangle, CheckCircle2, XCircle, FileText, Download, Printer, Play } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import { StatutBadge } from "./_components";
 import { useAuth, useRoles } from "@/hooks/use-auth";
+import { generateVpaSummaryPdf } from "@/lib/vpa-pdf";
+
+const TABS = ["demande", "rdv", "exams", "vpa", "resume", "decision"] as const;
+type TabKey = typeof TABS[number];
 
 export const Route = createFileRoute("/_authenticated/vpa/$id")({
   head: () => ({ meta: [{ title: "Détail VPA — CHIRPED" }] }),
+  validateSearch: (s: Record<string, unknown>) => ({
+    tab: (TABS as readonly string[]).includes(s.tab as string) ? (s.tab as TabKey) : undefined,
+  }),
   component: VpaDetail,
 });
 
@@ -33,6 +40,7 @@ const MOTIFS: { value: string; label: string }[] = [
 
 function VpaDetail() {
   const { id } = Route.useParams();
+  const { tab } = Route.useSearch();
   const navigate = useNavigate();
   const { user } = useAuth();
   const { can } = useRoles(user?.id);
@@ -41,19 +49,38 @@ function VpaDetail() {
   const canExams = can("vpa.exams") || canManage;
 
   const [vpa, setVpa] = useState<Vpa | null>(null);
-  const [patient, setPatient] = useState<{ id: string; prenom: string; nom: string; numero_dossier: string; sexe: string | null; date_naissance: string | null; poids: number | null } | null>(null);
+  const [patient, setPatient] = useState<{ id: string; prenom: string; nom: string; numero_dossier: string; sexe: string | null; date_naissance: string | null } | null>(null);
   const [items, setItems] = useState<ExamItem[]>([]);
   const [history, setHistory] = useState<Hist[]>([]);
-  const [anesthesistes, setAnesthesistes] = useState<{ id: string; prenom: string | null; nom: string | null }[]>([]);
+  
   const [saving, setSaving] = useState(false);
 
   const load = useCallback(async () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { data: v } = await (supabase.from("vpa_requests") as any).select("*").eq("id", id).maybeSingle();
     if (!v) { toast.error("Demande VPA introuvable"); return; }
-    setVpa(v);
-    const { data: p } = await supabase.from("patients").select("id,prenom,nom,numero_dossier,sexe,date_naissance,poids").eq("id", v.patient_id).maybeSingle();
+
+    // Backfill silencieux des champs manquants depuis consultation / prescription
+    const { data: p } = await supabase.from("patients").select("id,prenom,nom,numero_dossier,sexe,date_naissance").eq("id", v.patient_id).maybeSingle();
     setPatient(p as never);
+
+    const patch: Record<string, unknown> = {};
+    if (!v.diagnostic && v.consultation_id) {
+      const { data: c } = await supabase.from("consultations").select("diagnostic_principal,plaintes").eq("id", v.consultation_id).maybeSingle();
+      if (c?.diagnostic_principal) patch.diagnostic = c.diagnostic_principal;
+      if (!v.observations_chirurgien && c?.plaintes) patch.observations_chirurgien = c.plaintes;
+    }
+    if (!v.observations_chirurgien && v.prescription_id) {
+      const { data: pr } = await supabase.from("prescriptions").select("notes").eq("id", v.prescription_id).maybeSingle();
+      if (pr?.notes) patch.observations_chirurgien = pr.notes;
+    }
+    if (Object.keys(patch).length > 0) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      await (supabase.from("vpa_requests") as any).update(patch).eq("id", id);
+      Object.assign(v, patch);
+    }
+    setVpa(v);
+
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { data: it } = await (supabase.from("vpa_exam_items") as any).select("*").eq("vpa_id", id).order("created_at");
     setItems((it ?? []) as ExamItem[]);
@@ -63,16 +90,6 @@ function VpaDetail() {
   }, [id]);
 
   useEffect(() => { load(); }, [load]);
-
-  useEffect(() => {
-    (async () => {
-      const { data: roles } = await supabase.from("user_roles").select("user_id").eq("role", "medecin_anesthesiste");
-      const ids = (roles ?? []).map((r) => r.user_id);
-      if (ids.length === 0) return;
-      const { data: profs } = await supabase.from("profiles").select("id,prenom,nom").in("id", ids);
-      setAnesthesistes((profs ?? []) as never);
-    })();
-  }, []);
 
   const save = async (patch: Partial<Vpa>, msg = "Modifications enregistrées") => {
     setSaving(true);
@@ -126,19 +143,21 @@ function VpaDetail() {
         </div>
       </div>
 
-      <Tabs defaultValue={canManage ? "rdv" : "demande"} className="w-full">
-        <TabsList className="grid w-full grid-cols-5">
+      <Tabs defaultValue={tab ?? (canManage ? "rdv" : "demande")} className="w-full">
+        <TabsList className="grid w-full grid-cols-6">
           <TabsTrigger value="demande"><ClipboardCheck className="mr-1 h-3.5 w-3.5" />Demande</TabsTrigger>
           <TabsTrigger value="rdv"><CalendarClock className="mr-1 h-3.5 w-3.5" />Rendez-vous</TabsTrigger>
           <TabsTrigger value="exams"><FlaskConical className="mr-1 h-3.5 w-3.5" />Examens</TabsTrigger>
           <TabsTrigger value="vpa"><Stethoscope className="mr-1 h-3.5 w-3.5" />Réalisation VPA</TabsTrigger>
+          <TabsTrigger value="resume"><FileText className="mr-1 h-3.5 w-3.5" />Résumé</TabsTrigger>
           <TabsTrigger value="decision"><CheckCircle2 className="mr-1 h-3.5 w-3.5" />Décision</TabsTrigger>
         </TabsList>
 
         <TabsContent value="demande"><DemandeTab vpa={vpa} patient={patient} /></TabsContent>
-        <TabsContent value="rdv"><RdvTab vpa={vpa} anesthesistes={anesthesistes} canManage={canManage} saving={saving} save={save} /></TabsContent>
+        <TabsContent value="rdv"><RdvTab vpa={vpa} canManage={canManage} saving={saving} save={save} currentId={id} /></TabsContent>
         <TabsContent value="exams"><ExamsTab items={items} canExams={canExams} saveItem={saveItem} reload={load} /></TabsContent>
         <TabsContent value="vpa"><RealisationTab vpa={vpa} canManage={canManage} saving={saving} save={save} /></TabsContent>
+        <TabsContent value="resume"><ResumeTab vpa={vpa} patient={patient} items={items} canManage={canManage} saving={saving} save={save} /></TabsContent>
         <TabsContent value="decision"><DecisionTab vpa={vpa} canManage={canManage} saving={saving} save={save} navigate={navigate} /></TabsContent>
       </Tabs>
 
@@ -185,14 +204,14 @@ function ReadOnly({ value }: { value: React.ReactNode }) {
   return <div className="min-h-9 rounded-md border bg-muted/30 px-3 py-2 text-sm">{value || <span className="text-muted-foreground">—</span>}</div>;
 }
 
-function DemandeTab({ vpa, patient }: { vpa: Vpa; patient: { numero_dossier: string; prenom: string; nom: string; sexe: string | null; date_naissance: string | null; poids: number | null } | null }) {
+function DemandeTab({ vpa, patient }: { vpa: Vpa; patient: { numero_dossier: string; prenom: string; nom: string; sexe: string | null; date_naissance: string | null } | null }) {
   return (
     <div className="grid gap-3 rounded-md border bg-card p-4 sm:grid-cols-3">
       <Field label="N° dossier"><ReadOnly value={patient?.numero_dossier} /></Field>
       <Field label="Patient"><ReadOnly value={patient ? `${patient.prenom} ${patient.nom}` : null} /></Field>
       <Field label="Âge"><ReadOnly value={ageDisplay({ date_naissance: patient?.date_naissance ?? null })} /></Field>
       <Field label="Sexe"><ReadOnly value={patient?.sexe} /></Field>
-      <Field label="Poids (kg)"><ReadOnly value={vpa.poids_demande ?? patient?.poids} /></Field>
+      <Field label="Poids (kg)"><ReadOnly value={vpa.poids_demande} /></Field>
       <Field label="Diagnostic"><ReadOnly value={vpa.diagnostic} /></Field>
       <Field label="Intervention prévue" className="sm:col-span-2"><ReadOnly value={vpa.intervention_prevue} /></Field>
       <Field label="Niveau d'urgence"><ReadOnly value={vpa.niveau_urgence} /></Field>
@@ -203,53 +222,218 @@ function DemandeTab({ vpa, patient }: { vpa: Vpa; patient: { numero_dossier: str
   );
 }
 
-function RdvTab({ vpa, anesthesistes, canManage, saving, save }: { vpa: Vpa; anesthesistes: { id: string; prenom: string | null; nom: string | null }[]; canManage: boolean; saving: boolean; save: (p: Partial<Vpa>, m?: string) => Promise<void> }) {
+function RdvTab({ vpa, canManage, saving, save, currentId }: { vpa: Vpa; canManage: boolean; saving: boolean; save: (p: Partial<Vpa>, m?: string) => Promise<void>; currentId: string }) {
   const [date, setDate] = useState<string>(vpa.rdv_date ?? "");
   const [heure, setHeure] = useState<string>(vpa.rdv_heure ?? "");
   const [lieu, setLieu] = useState<string>(vpa.rdv_lieu ?? "");
-  const [anesId, setAnesId] = useState<string>(vpa.anesthesiste_id ?? "");
+  const [anesNom, setAnesNom] = useState<string>(vpa.anesthesiste_nom ?? "");
   const [consignes, setConsignes] = useState<string>(vpa.rdv_consignes ?? "");
   const [statut, setStatut] = useState<string>(vpa.rdv_statut ?? "non_fixe");
+  const navigate = useNavigate();
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const [fixes, setFixes] = useState<any[]>([]);
+  useEffect(() => {
+    (async () => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { data } = await (supabase.from("vpa_requests") as any)
+        .select("id,rdv_date,rdv_heure,rdv_lieu,rdv_statut,anesthesiste_nom,statut,patient:patients(prenom,nom,numero_dossier)")
+        .not("rdv_date", "is", null)
+        .neq("statut", "annulee")
+        .order("rdv_date", { ascending: true });
+      setFixes(data ?? []);
+    })();
+  }, [vpa.rdv_date, vpa.rdv_heure, vpa.rdv_statut]);
 
   const submit = () => save({
     rdv_date: date || null, rdv_heure: heure || null, rdv_lieu: lieu || null,
-    anesthesiste_id: anesId || null, rdv_consignes: consignes || null,
+    anesthesiste_nom: anesNom.trim() || null, rdv_consignes: consignes || null,
     rdv_statut: date ? (statut === "non_fixe" ? "fixe" : statut) : "non_fixe",
   }, "Rendez-vous enregistré");
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const demarrer = async (row: any) => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await (supabase.from("vpa_requests") as any).update({ rdv_statut: "venu" }).eq("id", row.id);
+    toast.success("VPA démarrée");
+    if (row.id === currentId) {
+      window.location.hash = ""; // no-op
+      navigate({ to: "/vpa/$id", params: { id: row.id }, search: { tab: "vpa" } });
+    } else {
+      navigate({ to: "/vpa/$id", params: { id: row.id }, search: { tab: "vpa" } });
+    }
+  };
+
   return (
-    <div className="space-y-3 rounded-md border bg-card p-4">
-      <div className="grid gap-3 sm:grid-cols-3">
-        <Field label="Date du rendez-vous"><input disabled={!canManage} type="date" value={date} onChange={(e) => setDate(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></Field>
-        <Field label="Heure"><input disabled={!canManage} type="time" value={heure ?? ""} onChange={(e) => setHeure(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></Field>
-        <Field label="Lieu"><input disabled={!canManage} value={lieu} onChange={(e) => setLieu(e.target.value)} placeholder="Consultation anesthésie, salle 2…" className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></Field>
-        <Field label="Médecin anesthésiste-réanimateur affecté" className="sm:col-span-2">
-          <select disabled={!canManage} value={anesId} onChange={(e) => setAnesId(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
-            <option value="">— Non affecté —</option>
-            {anesthesistes.map((a) => <option key={a.id} value={a.id}>{a.prenom ?? ""} {a.nom ?? ""}</option>)}
-          </select>
-        </Field>
-        <Field label="Statut du rendez-vous">
-          <select disabled={!canManage} value={statut} onChange={(e) => setStatut(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
-            <option value="non_fixe">Non fixé</option>
-            <option value="fixe">Fixé</option>
-            <option value="venu">Patient venu</option>
-            <option value="absent">Patient absent</option>
-            <option value="reporte">Reporté</option>
-          </select>
-        </Field>
-        <Field label="Consignes avant rendez-vous" className="sm:col-span-3">
-          <textarea disabled={!canManage} value={consignes} onChange={(e) => setConsignes(e.target.value)} rows={3} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
-        </Field>
-      </div>
-      {canManage && (
-        <div className="flex justify-end">
-          <button onClick={submit} disabled={saving} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground hover:bg-primary/90 disabled:opacity-60"><Save className="h-4 w-4" />Enregistrer</button>
+    <div className="space-y-4">
+      {/* Liste des rendez-vous fixés */}
+      <div className="rounded-md border bg-card">
+        <div className="flex items-center gap-2 border-b px-3 py-2 text-sm font-medium">
+          <CalendarClock className="h-4 w-4" />Rendez-vous fixés ({fixes.length})
+          <span className="ml-2 text-xs font-normal text-muted-foreground">Choisissez un patient pour démarrer la VPA.</span>
         </div>
-      )}
+        <div className="max-h-72 overflow-y-auto">
+          <table className="w-full text-sm">
+            <thead className="bg-muted/30 text-xs uppercase text-muted-foreground">
+              <tr>
+                <th className="px-3 py-2 text-left">Date</th>
+                <th className="px-3 py-2 text-left">Heure</th>
+                <th className="px-3 py-2 text-left">Patient</th>
+                <th className="px-3 py-2 text-left">Lieu</th>
+                <th className="px-3 py-2 text-left">Anesthésiste</th>
+                <th className="px-3 py-2 text-left">Statut</th>
+                <th className="px-3 py-2 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {fixes.length === 0 && <tr><td colSpan={7} className="px-3 py-4 text-center text-muted-foreground">Aucun rendez-vous fixé.</td></tr>}
+              {fixes.map((r) => (
+                <tr key={r.id} className={`border-t hover:bg-muted/30 ${r.id === currentId ? "bg-primary/5" : ""}`}>
+                  <td className="px-3 py-2">{formatDate(r.rdv_date)}</td>
+                  <td className="px-3 py-2">{r.rdv_heure ? String(r.rdv_heure).slice(0, 5) : "—"}</td>
+                  <td className="px-3 py-2">{r.patient ? `${r.patient.prenom} ${r.patient.nom}` : "—"} <span className="ml-1 font-mono text-xs text-muted-foreground">{r.patient?.numero_dossier}</span></td>
+                  <td className="px-3 py-2">{r.rdv_lieu ?? "—"}</td>
+                  <td className="px-3 py-2">{r.anesthesiste_nom ?? "—"}</td>
+                  <td className="px-3 py-2"><StatutBadge statut={r.statut} /></td>
+                  <td className="px-3 py-2 text-right">
+                    <button onClick={() => demarrer(r)} className="inline-flex items-center gap-1 rounded-md border bg-card px-2 py-1 text-xs hover:bg-primary hover:text-primary-foreground"><Play className="h-3 w-3" />Démarrer la VPA</button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Formulaire RDV de la VPA courante */}
+      <div className="space-y-3 rounded-md border bg-card p-4">
+        <div className="text-sm font-medium">Rendez-vous de cette demande</div>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Field label="Date du rendez-vous"><input disabled={!canManage} type="date" value={date} onChange={(e) => setDate(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></Field>
+          <Field label="Heure"><input disabled={!canManage} type="time" value={heure ?? ""} onChange={(e) => setHeure(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></Field>
+          <Field label="Lieu"><input disabled={!canManage} value={lieu} onChange={(e) => setLieu(e.target.value)} placeholder="Consultation anesthésie, salle 2…" className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></Field>
+          <Field label="Médecin anesthésiste-réanimateur affecté" className="sm:col-span-2">
+            <input disabled={!canManage} value={anesNom} onChange={(e) => setAnesNom(e.target.value)} placeholder="Dr. Nom Prénom" className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+          </Field>
+          <Field label="Statut du rendez-vous">
+            <select disabled={!canManage} value={statut} onChange={(e) => setStatut(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
+              <option value="non_fixe">Non fixé</option>
+              <option value="fixe">Fixé</option>
+              <option value="venu">Patient venu</option>
+              <option value="absent">Patient absent</option>
+              <option value="reporte">Reporté</option>
+            </select>
+          </Field>
+          <Field label="Consignes avant rendez-vous" className="sm:col-span-3">
+            <textarea disabled={!canManage} value={consignes} onChange={(e) => setConsignes(e.target.value)} rows={3} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+          </Field>
+        </div>
+        {canManage && (
+          <div className="flex justify-end">
+            <button onClick={submit} disabled={saving} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground hover:bg-primary/90 disabled:opacity-60"><Save className="h-4 w-4" />Enregistrer</button>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
+
+function ResumeTab({ vpa, patient, items, canManage, saving, save }: { vpa: Vpa; patient: { numero_dossier: string; prenom: string; nom: string; sexe: string | null; date_naissance: string | null } | null; items: ExamItem[]; canManage: boolean; saving: boolean; save: (p: Partial<Vpa>, m?: string) => Promise<void> }) {
+  const [edit, setEdit] = useState(false);
+  const [recommandations, setReco] = useState<string>(vpa.recommandations ?? "");
+  const [observations, setObs] = useState<string>(vpa.observations_cliniques ?? "");
+  const [motif, setMotif] = useState<string>(vpa.motif ?? "");
+
+  const telecharger = () => {
+    const doc = generateVpaSummaryPdf(vpa, patient, items);
+    const nom = patient ? `${patient.nom}_${patient.prenom}` : "vpa";
+    doc.save(`VPA_${nom}_${new Date().toISOString().slice(0, 10)}.pdf`);
+  };
+
+  const imprimer = () => {
+    const doc = generateVpaSummaryPdf(vpa, patient, items);
+    doc.autoPrint();
+    const url = doc.output("bloburl");
+    window.open(url, "_blank");
+  };
+
+  const enregistrer = async () => {
+    await save({ recommandations: recommandations || null, observations_cliniques: observations || null, motif: motif || null }, "Résumé modifié");
+    setEdit(false);
+  };
+
+  const R = ({ label, value }: { label: string; value: React.ReactNode }) => (
+    <div className="grid grid-cols-3 gap-2 border-b py-1.5 last:border-0">
+      <div className="text-xs font-medium text-muted-foreground">{label}</div>
+      <div className="col-span-2 text-sm">{value || <span className="text-muted-foreground">—</span>}</div>
+    </div>
+  );
+
+  return (
+    <div className="space-y-4 rounded-md border bg-card p-4">
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        {canManage && !edit && <button onClick={() => setEdit(true)} className="rounded-md border bg-card px-3 py-1.5 text-xs hover:bg-accent">Modifier</button>}
+        {canManage && edit && (
+          <>
+            <button onClick={() => { setEdit(false); setReco(vpa.recommandations ?? ""); setObs(vpa.observations_cliniques ?? ""); setMotif(vpa.motif ?? ""); }} className="rounded-md border bg-card px-3 py-1.5 text-xs hover:bg-accent">Annuler</button>
+            <button onClick={enregistrer} disabled={saving} className="inline-flex items-center gap-1 rounded-md bg-primary px-3 py-1.5 text-xs text-primary-foreground hover:bg-primary/90"><Save className="h-3.5 w-3.5" />Enregistrer</button>
+          </>
+        )}
+        <button onClick={telecharger} className="inline-flex items-center gap-1 rounded-md border bg-card px-3 py-1.5 text-xs hover:bg-accent"><Download className="h-3.5 w-3.5" />Télécharger PDF</button>
+        <button onClick={imprimer} className="inline-flex items-center gap-1 rounded-md border bg-card px-3 py-1.5 text-xs hover:bg-accent"><Printer className="h-3.5 w-3.5" />Imprimer</button>
+      </div>
+
+      <Section title="Patient">
+        <R label="N° dossier" value={patient?.numero_dossier} />
+        <R label="Nom & prénom" value={patient ? `${patient.prenom} ${patient.nom}` : null} />
+        <R label="Âge" value={ageDisplay({ date_naissance: patient?.date_naissance ?? null })} />
+        <R label="Sexe" value={patient?.sexe} />
+      </Section>
+
+      <Section title="Demande chirurgicale">
+        <R label="Diagnostic" value={vpa.diagnostic} />
+        <R label="Intervention prévue" value={vpa.intervention_prevue} />
+        <R label="Niveau d'urgence" value={vpa.niveau_urgence} />
+        <R label="Date demande" value={formatDate(vpa.created_at)} />
+        <R label="Date souhaitée" value={vpa.date_intervention_souhaitee ? formatDate(vpa.date_intervention_souhaitee) : null} />
+        <R label="Observations chirurgien" value={vpa.observations_chirurgien} />
+      </Section>
+
+      <Section title="Rendez-vous">
+        <R label="Date RDV" value={vpa.rdv_date ? `${formatDate(vpa.rdv_date)} ${vpa.rdv_heure ? String(vpa.rdv_heure).slice(0, 5) : ""}` : null} />
+        <R label="Lieu" value={vpa.rdv_lieu} />
+        <R label="Médecin anesthésiste" value={vpa.anesthesiste_nom} />
+        <R label="Statut RDV" value={vpa.rdv_statut} />
+      </Section>
+
+      <Section title="Examens complémentaires">
+        {items.length === 0 && <div className="text-xs text-muted-foreground">Aucun examen.</div>}
+        {items.map((it) => (
+          <R key={it.id} label={it.libelle} value={`${it.demande ? "Demandé" : "—"} · ${it.resultat_disponible ? "Résultat dispo" : "En attente"}${it.observation ? " · " + it.observation : ""}`} />
+        ))}
+      </Section>
+
+      <Section title="Réalisation VPA">
+        <R label="Date réalisation" value={vpa.date_realisation_vpa ? formatDate(vpa.date_realisation_vpa) : null} />
+        <R label="ASA" value={vpa.asa} />
+        <R label="Risque anesthésique" value={vpa.risque_anesthesique} />
+        <R label="Mallampati" value={vpa.mallampati} />
+        <R label="Type anesthésie" value={Array.isArray(vpa.type_anesthesie) ? vpa.type_anesthesie.join(", ") : null} />
+        <R label="Allergies" value={vpa.allergies} />
+        <R label="Observations cliniques" value={edit ? <textarea value={observations} onChange={(e) => setObs(e.target.value)} rows={3} className="w-full rounded-md border bg-background px-2 py-1 text-sm" /> : vpa.observations_cliniques} />
+      </Section>
+
+      <Section title="Décision finale">
+        <R label="Décision" value={vpa.decision} />
+        <R label="Motif (catégorie)" value={vpa.motif_categorie} />
+        <R label="Motif détaillé" value={edit ? <textarea value={motif} onChange={(e) => setMotif(e.target.value)} rows={2} className="w-full rounded-md border bg-background px-2 py-1 text-sm" /> : vpa.motif} />
+        <R label="Nouvelle date proposée" value={vpa.nouvelle_date_proposee ? formatDate(vpa.nouvelle_date_proposee) : null} />
+        <R label="Recommandations" value={edit ? <textarea value={recommandations} onChange={(e) => setReco(e.target.value)} rows={3} className="w-full rounded-md border bg-background px-2 py-1 text-sm" /> : vpa.recommandations} />
+      </Section>
+    </div>
+  );
+}
+
 
 function ExamsTab({ items, canExams, saveItem, reload }: { items: ExamItem[]; canExams: boolean; saveItem: (id: string, patch: Partial<ExamItem>) => Promise<void>; reload: () => Promise<void> }) {
   const upload = async (it: ExamItem, file: File) => {

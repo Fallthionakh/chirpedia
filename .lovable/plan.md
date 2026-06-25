@@ -1,33 +1,64 @@
-## Problème
+## Reconfiguration du module VPA
 
-Cliquer sur "VPA (Visite pré-anesthésique)" mène à `/vpa` mais affiche la page 404 globale, alors que la route existe bien dans `routeTree.gen.ts`. J'ai reproduit le bug via Playwright : la console émet `Invariant failed: Expected to find a match below the root match in SPA mode`, puis le routeur retombe sur le `notFoundComponent` racine.
+### 1. Onglet « Demande » — préremplissage des champs
 
-## Cause
+**Problème** : les champs (N° dossier, Patient, Âge, Sexe, Observations chirurgien, Diagnostic, Intervention, Poids…) s'affichent vides pour les anciennes demandes créées avant l'enrichissement.
 
-Le fichier `src/routes/_authenticated/vpa/index.tsx` exporte deux choses :
+**Solution** dans `src/routes/_authenticated/vpa/$id.tsx` :
+- Au chargement de la VPA, si certains champs (`diagnostic`, `intervention_prevue`, `observations_chirurgien`, `poids_demande`, `niveau_urgence`) sont `null`, exécuter un *backfill* automatique :
+  - Lire la `consultation` liée (`consultation_id`) pour récupérer diagnostic principal et observations.
+  - Lire la `prescription` liée (`prescription_id`) pour récupérer `notes`, `numero_vpa`, `date_vpa`.
+  - Lire le `patient` pour `poids`, `sexe`, `date_naissance`, `numero_dossier`.
+  - Mettre à jour `vpa_requests` avec les valeurs trouvées puis recharger.
+- Toujours afficher les valeurs *patient* depuis la table `patients` (déjà fait) — vérifier que `patient` est bien chargé avant le rendu (état de chargement explicite).
 
-```ts
-export const Route = createFileRoute("/_authenticated/vpa/")({ ... })
-export function StatutBadge(...) { ... }   // ⚠️ export non-route
-```
+### 2. Résumé VPA (consultation, modification, téléchargement)
 
-Le code-splitter de TanStack Start s'attend, dans un fichier de route, à un export `Route` unique (avec quelques exports techniques connus). Tout export supplémentaire (ici `StatutBadge`, importé par `vpa/$id.tsx`) casse le découpage du module de route côté client : la route `/_authenticated/vpa/` n'est plus instanciée correctement lors de l'hydratation SPA, d'où l'invariant et le rendu du 404 racine.
+**Nouvel onglet « Résumé »** dans la page détail :
+- Vue synthétique de toutes les rubriques (Demande + RDV + Examens cochés + Réalisation + Décision) dans un format imprimable.
+- Bouton **Modifier** : ouvre un mode édition inline des champs clés (motif, conclusions, décision, observations).
+- Bouton **Télécharger PDF** : génère un PDF via `jspdf` (nouvelle fonction `generateVpaSummaryPdf` dans `src/lib/vpa-pdf.ts`) contenant : entête patient, demande chirurgien, RDV, anesthésiste, examens, examen clinique/voies aériennes, ASA, décision finale, signature.
+- Bouton **Imprimer** (réutilise le PDF avec `autoPrint`).
 
-À titre de comparaison, `interventions/index.tsx` n'exporte que `Route` et fonctionne sans souci.
+### 3. Médecin anesthésiste-réanimateur en saisie libre
 
-## Correctif
+**Onglet « Rendez-vous »** :
+- Remplacer le `<select>` des anesthésistes par un `<input type="text">` libre lié à un nouveau champ `anesthesiste_nom` (texte) dans `vpa_requests`.
+- Conserver `anesthesiste_id` optionnel (auto-rempli si l'utilisateur connecté est anesthésiste, sinon laissé vide).
+- Migration : ajouter `anesthesiste_nom TEXT` à `vpa_requests`.
 
-1. Créer `src/routes/_authenticated/vpa/_components.tsx` (fichier non-route, donc ignoré par le code-splitter) contenant :
-   - la map `STATUT_LABELS`
-   - le composant `StatutBadge`
-2. Dans `src/routes/_authenticated/vpa/index.tsx` :
-   - retirer `export function StatutBadge` et la constante `STATUT_LABELS`
-   - importer `StatutBadge` et `STATUT_LABELS` depuis `./_components`
-3. Dans `src/routes/_authenticated/vpa/$id.tsx` :
-   - remplacer `import { StatutBadge } from "./index"` par `import { StatutBadge } from "./_components"`
+### 4. Clic patient dans la liste → page Rendez-vous
 
-## Vérification
+**Liste `/vpa`** (`index.tsx`) :
+- Cliquer sur une ligne (au lieu du bouton « Ouvrir ») redirige vers `/vpa/$id?tab=rdv` (paramètre de recherche `tab`).
+- Dans `$id.tsx`, lire le param `tab` et l'utiliser comme `defaultValue` du `<Tabs>`.
 
-Relancer le scénario Playwright : connexion → clic sur "VPA" dans la sidebar → la liste VPA s'affiche, plus de 404, plus d'erreur `Invariant failed` dans la console.
+**Onglet Rendez-vous enrichi** :
+- En haut de l'onglet, afficher la **liste de tous les rendez-vous VPA fixés** (toutes demandes confondues, regroupées par date) avec : patient, heure, lieu, anesthésiste, statut RDV.
+- Chaque ligne a un bouton **« Démarrer la VPA »** qui :
+  - Met `rdv_statut = 'venu'` sur la VPA correspondante.
+  - Navigue vers l'onglet « Réalisation VPA » de cette VPA.
+- En dessous, le formulaire actuel de fixation/modification du RDV de la VPA courante.
 
-Aucune modification de schéma DB, de RLS ou de logique métier — uniquement une réorganisation de fichiers front pour respecter la contrainte du code-splitter TanStack.
+### 5. Page principale « Visites pré-anesthésiques » — demandes + statuts
+
+`src/routes/_authenticated/vpa/index.tsx` :
+- Ajouter un bandeau de **compteurs par statut** en haut (Nouvelle, RDV non fixé, RDV fixé, VPA en cours, Validée, Non validée, Reportée, Annulée) — cliquables pour filtrer.
+- Garder la table existante, ajouter colonne **Anesthésiste affecté** et **Décision**.
+- La colonne **Statut** utilise déjà `StatutBadge` — OK.
+
+### Détails techniques
+
+- **Migration SQL** : `ALTER TABLE public.vpa_requests ADD COLUMN anesthesiste_nom TEXT;`
+- **Nouveau fichier** : `src/lib/vpa-pdf.ts` (exporte `generateVpaSummaryPdf(vpa, patient, items)`).
+- **Routing** : `tab` en `validateSearch` Zod sur la route `/_authenticated/vpa/$id` (valeurs : `demande | rdv | exams | vpa | decision | resume`).
+- **Backfill** : exécuté une seule fois par chargement, conditionné par `vpa.diagnostic == null && consultation_id != null` etc. — silencieux (pas de toast).
+- Aucun changement à la création de la demande dans `PrescriptionDialog` (déjà correcte).
+
+### Fichiers modifiés/créés
+
+- `supabase/migrations/<new>.sql` (ajout colonne)
+- `src/routes/_authenticated/vpa/index.tsx` (compteurs, clic ligne, colonnes)
+- `src/routes/_authenticated/vpa/$id.tsx` (backfill, onglet Résumé, RDV liste, saisie libre anesthésiste, param `tab`)
+- `src/routes/_authenticated/vpa/_components.tsx` (helpers résumé)
+- `src/lib/vpa-pdf.ts` (nouveau)

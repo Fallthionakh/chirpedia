@@ -1626,6 +1626,7 @@ export type Database = {
           admission_soins_intensifs: boolean | null
           allergies: string | null
           anesthesiste_id: string | null
+          anesthesiste_nom: string | null
           antibioprophylaxie: string | null
           asa: string | null
           asthme: boolean | null
@@ -1699,6 +1700,7 @@ export type Database = {
           admission_soins_intensifs?: boolean | null
           allergies?: string | null
           anesthesiste_id?: string | null
+          anesthesiste_nom?: string | null
           antibioprophylaxie?: string | null
           asa?: string | null
           asthme?: boolean | null
@@ -1772,6 +1774,7 @@ export type Database = {
           admission_soins_intensifs?: boolean | null
           allergies?: string | null
           anesthesiste_id?: string | null
+          anesthesiste_nom?: string | null
           antibioprophylaxie?: string | null
           asa?: string | null
           asthme?: boolean | null
