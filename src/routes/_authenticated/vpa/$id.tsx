@@ -52,7 +52,7 @@ function VpaDetail() {
   const [patient, setPatient] = useState<{ id: string; prenom: string; nom: string; numero_dossier: string; sexe: string | null; date_naissance: string | null } | null>(null);
   const [items, setItems] = useState<ExamItem[]>([]);
   const [history, setHistory] = useState<Hist[]>([]);
-  const [anesthesistes, setAnesthesistes] = useState<{ id: string; prenom: string | null; nom: string | null }[]>([]);
+  
   const [saving, setSaving] = useState(false);
 
   const load = useCallback(async () => {
