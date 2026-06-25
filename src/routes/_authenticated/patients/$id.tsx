@@ -110,7 +110,7 @@ function PatientDetail() {
       )}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-start gap-3">
-          <Link to="/patients" className="inline-flex h-9 w-9 items-center justify-center rounded-md border bg-card hover:bg-accent"><ArrowLeft className="h-4 w-4" /></Link>
+          <BackButton fallback="/patients" />
           <div>
             <div className="text-xs font-mono text-muted-foreground">N° {patient.numero_dossier}{patient.ancien_numero_dossier ? ` · ancien ${patient.ancien_numero_dossier}` : ""}</div>
             <h1 className="text-2xl font-semibold tracking-tight">{patient.prenom} {patient.nom}</h1>
