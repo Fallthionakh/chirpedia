@@ -258,6 +258,19 @@ export function PrescriptionDialog({
               <div className="rounded-md bg-secondary/40 px-3 py-2 text-xs text-muted-foreground">
                 La VPA sera créée et transmise au médecin anesthésiste-réanimateur. Vous suivrez son statut dans le module <b>VPA</b>.
               </div>
+
+              {/* Infos patient préremplies (lecture seule) */}
+              <div className="rounded-md border bg-card px-3 py-2 text-sm">
+                <div className="mb-1 text-xs font-semibold uppercase text-muted-foreground">Patient</div>
+                <div className="grid gap-x-4 gap-y-1 sm:grid-cols-3">
+                  <div><span className="text-muted-foreground">N° dossier :</span> <b>{patientInfo?.numero_dossier ?? "—"}</b></div>
+                  <div className="sm:col-span-2"><span className="text-muted-foreground">Nom & prénom :</span> <b>{[patientInfo?.nom, patientInfo?.prenom].filter(Boolean).join(" ") || patientLabel}</b></div>
+                  <div><span className="text-muted-foreground">Âge :</span> <b>{ageStr || "—"}</b></div>
+                  <div><span className="text-muted-foreground">Sexe :</span> <b>{patientInfo?.sexe ?? "—"}</b></div>
+                  <div><span className="text-muted-foreground">Chirurgien demandeur :</span> <b>{chirurgienLabel || "—"}</b></div>
+                </div>
+              </div>
+
               <div className="grid gap-3 sm:grid-cols-3">
                 <label className="block">
                   <span className="mb-1 block text-xs font-medium">N° VPA (optionnel)</span>
