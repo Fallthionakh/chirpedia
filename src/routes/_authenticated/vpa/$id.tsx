@@ -256,12 +256,7 @@ function RdvTab({ vpa, canManage, saving, save, currentId }: { vpa: Vpa; canMana
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     await (supabase.from("vpa_requests") as any).update({ rdv_statut: "venu" }).eq("id", row.id);
     toast.success("VPA démarrée");
-    if (row.id === currentId) {
-      window.location.hash = ""; // no-op
-      navigate({ to: "/vpa/$id", params: { id: row.id }, search: { tab: "vpa" } });
-    } else {
-      navigate({ to: "/vpa/$id", params: { id: row.id }, search: { tab: "vpa" } });
-    }
+    navigate({ to: "/vpa/$id", params: { id: row.id }, search: { tab: "exams" } });
   };
 
   return (
