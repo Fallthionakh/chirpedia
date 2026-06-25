@@ -40,6 +40,7 @@ const MOTIFS: { value: string; label: string }[] = [
 
 function VpaDetail() {
   const { id } = Route.useParams();
+  const { tab } = Route.useSearch();
   const navigate = useNavigate();
   const { user } = useAuth();
   const { can } = useRoles(user?.id);
