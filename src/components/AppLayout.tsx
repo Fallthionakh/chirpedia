@@ -1,5 +1,5 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
-import { LayoutDashboard, Users, Stethoscope, BedDouble, Scissors, ListTree, LogOut, Menu, X, FileBarChart2, ClipboardList, ShieldCheck, CalendarClock, History } from "lucide-react";
+import { LayoutDashboard, Users, Stethoscope, BedDouble, Scissors, ListTree, LogOut, Menu, X, FileBarChart2, ClipboardList, ShieldCheck, CalendarClock, History, HeartPulse } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth, useRoles } from "@/hooks/use-auth";
@@ -14,6 +14,8 @@ const navItems: NavItem[] = [
   { to: "/lits", label: "Lits", icon: BedDouble, perm: "lits.read" },
   { to: "/programme-operatoire", label: "Programme opératoire", icon: CalendarClock, perm: "programme.read" },
   { to: "/interventions", label: "Interventions", icon: Scissors, perm: "interventions.read" },
+  { to: "/vpa", label: "VPA (Visite pré-anesthésique)", icon: HeartPulse, perm: "vpa.read" },
+
   { to: "/pathologies", label: "Pathologies", icon: ListTree, perm: "pathologies.read" },
   { to: "/rapports/consultations", label: "Rapport consultations", icon: ClipboardList, perm: "rapports.view" },
   { to: "/rapports/hospitalisations", label: "Rapport hospitalisations", icon: FileBarChart2, perm: "rapports.view" },

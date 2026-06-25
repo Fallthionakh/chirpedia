@@ -1,40 +1,86 @@
-## Objectif
+## Reconfiguration complète du module VPA
 
-Transformer le bouton « Traitement » de la fiche hospitalisation en un dialogue à 2 onglets permettant à la fois la prescription médicale et le suivi d'exécution par l'infirmier.
+### Constat préalable
+- Le rôle `medecin_anesthesiste` **existe déjà** dans l'application (libellé actuel : « Médecin anesthésiste »). Je le renommerai en « Médecin anesthésiste-réanimateur » et je lui donnerai les droits VPA dédiés — inutile d'en créer un second.
+- La VPA actuelle est un simple onglet de `PrescriptionDialog` avec 4 champs (`numero_vpa`, `date_vpa`, `decision_vpa`, `anesthesiste_vpa`) stockés sur `prescriptions`. C'est largement insuffisant pour le workflow demandé. Je vais créer un module VPA dédié, branché à la demande existante.
 
-## Modifications
+---
 
-### 1. Nouveau composant `TraitementHospitalisationDialog.tsx`
+### 1. Base de données (migration unique)
 
-Wrapper avec onglets shadcn `Tabs` :
+**a. Nouvelle table `vpa_requests`** (1 ligne par demande VPA, liée à la prescription d'origine et au patient)
 
-- **Onglet « Prescrire »** : intègre le contenu existant de `TraitementDialog` (formulaire de prescription médicament/acte avec planification).
-- **Onglet « Exécuter »** : intègre le composant existant `SurveillanceTraitements` (déjà opérationnel : liste des exécutions avec statut Fait / À faire / En retard, dépassement formaté en mn/h/j, popup pour marquer effectué avec date, heure, observation).
+Champs métier :
+- Lien : `prescription_id` (FK, la demande créée par le chirurgien dans « Demande examen »), `patient_id`, `consultation_id`, `intervention_prevue`, `chirurgien_id`, `diagnostic`, `niveau_urgence` (`programmee|urgente|tres_urgente`), `date_intervention_souhaitee`, `observations_chirurgien`, `poids_demande`.
+- Rendez-vous : `rdv_date`, `rdv_heure`, `rdv_lieu`, `anesthesiste_id` (FK profiles), `rdv_consignes`, `rdv_statut` (`non_fixe|fixe|venu|absent|reporte`).
+- VPA — antécédents : `atcd_medicaux`, `atcd_chirurgicaux`, `atcd_anesthesiques`, `allergies`, `asthme` (bool), `cardiopathie` (bool), `epilepsie` (bool), `drepanocytose` (bool), `diabete` (bool), `traitements_en_cours`, `autres_pathologies`.
+- Constantes : `poids`, `taille`, `temperature`, `ta_systolique`, `ta_diastolique`, `frequence_cardiaque`, `frequence_respiratoire`, `spo2`.
+- Examen clinique : `etat_general`, `exam_cardio`, `exam_respi`, `exam_neuro`, `observations_cliniques`.
+- Voies aériennes : `mallampati` (1-4), `ouverture_buccale`, `mobilite_cervicale`, `dentition`, `intubation_difficile` (bool), `voies_aeriennes_observation`.
+- Évaluation : `asa` (I-V), `risque_anesthesique` (`faible|modere|eleve`), `jeune_conforme` (bool), `heure_dernier_solide`, `heure_dernier_liquide`.
+- Plan : `type_anesthesie` (text[]), `technique_ventilation`, `monitoring`, `premedication`, `antibioprophylaxie`, `besoin_produits_sanguins` (bool), `besoin_reanimation_postop` (bool), `admission_soins_intensifs` (bool).
+- Décision : `decision` (`validee|non_validee|reportee`), `motif` (text), `motif_categorie` (`exams_incomplets|bio_anormale|infection|jeune_non_respecte|etat_instable|risque_eleve|avis_specialise|autre`), `recommandations`, `nouvelle_date_proposee`, `date_realisation_vpa`.
+- Statut global : `statut` (`nouvelle|rdv_non_fixe|rdv_fixe|exams_attente|exams_disponibles|vpa_en_cours|validee|non_validee|reportee|annulee`).
+- Standards : `created_by`, `created_at`, `updated_at`, `consulte_par_chirurgien_le`.
 
-Props : `open`, `onClose`, `patientId`, `patientLabel`, `hospitalisationId`, `onSaved`.
+Contraintes : `decision='non_validee'` ou `'reportee'` ⇒ `motif` NOT NULL (trigger).
+Trigger d'auto-statut : à chaque UPDATE, recalcule `statut` en fonction de `rdv_statut`, exams cochés, décision.
+Trigger `updated_at`.
 
-L'onglet « Exécuter » est l'onglet par défaut à l'ouverture (cas d'usage principal infirmier).
+**b. Table `vpa_exam_items`** (checklist examens préalables, 1..N par `vpa_request`)
+- `vpa_id` (FK cascade), `code` (`nfs|groupe|coag|glycemie|iono|creat|ecg|rx_thorax|echo|scanner|irm|autre`), `libelle`, `demande` (bool), `resultat_disponible` (bool), `date_realisation`, `fichier_url`, `observation`.
 
-### 2. `src/routes/_authenticated/hospitalisations/$id.tsx`
+**c. Table `vpa_history`** (traçabilité automatique)
+- `vpa_id`, `action` (`created|rdv_fixe|rdv_modifie|exams_verifies|vpa_realisee|decision|consultee_chirurgien|modifiee|annulee`), `details` (jsonb), `acteur_id`, `created_at`.
+- Trigger AFTER INSERT/UPDATE sur `vpa_requests` qui écrit une ligne par changement de statut/décision.
 
-- Remplacer l'import `TraitementDialog` par `TraitementHospitalisationDialog`.
-- Remplacer le rendu `<TraitementDialog .../>` (ligne ~202) par `<TraitementHospitalisationDialog .../>` avec les mêmes props.
-- Le bouton « Traitement » (ligne ~109) conserve son `onClick={() => setTrtOpen(true)}`.
+**d. RLS & GRANT** (sur les 3 tables)
+- Chirurgien : SELECT/INSERT/UPDATE sur ses propres demandes (création + lecture de la décision).
+- `medecin_anesthesiste` : SELECT toutes les demandes, UPDATE (rdv, vérif exams, réalisation VPA, décision).
+- `infirmier`, `technicien_radiologie` : SELECT + UPDATE des champs `vpa_exam_items` (résultats).
+- `administrateur` : tout.
+- GRANT standards (`authenticated`, `service_role`).
 
-### 3. Légers ajustements `SurveillanceTraitements.tsx`
+**e. Mise à jour du libellé du rôle**
+- Permissions `src/lib/permissions.ts` : renommer label `"Médecin anesthésiste"` → `"Médecin anesthésiste-réanimateur"`, étendre la liste de pages accessibles avec `/vpa`.
 
-- Aujourd'hui le composant est rendu dans `SurveillanceDialog` (popup d'ajout d'une surveillance). Il reste réutilisable tel quel : aucune modification de logique nécessaire.
-- Vérifier que la popup d'édition d'exécution (déjà présente via `editing`) fonctionne correctement quand le composant est rendu dans un Dialog parent (z-index, focus trap) — sinon ajuster.
+---
 
-## Détails techniques
+### 2. Workflow front
 
-- `Tabs` / `TabsList` / `TabsTrigger` / `TabsContent` depuis `@/components/ui/tabs`.
-- Le `DialogContent` passe en `max-w-3xl` pour accueillir la liste d'exécutions.
-- Pour éviter la duplication de code, le formulaire de prescription actuel de `TraitementDialog` est extrait en sous-composant `TraitementForm` exporté et réutilisé dans l'onglet « Prescrire ». `TraitementDialog` reste utilisable ailleurs (consultations) sans changement d'API.
-- Après une prescription (`onSaved`), basculer automatiquement vers l'onglet « Exécuter » et recharger la liste.
+**a. Côté chirurgien — onglet VPA de `PrescriptionDialog`**
+- Remplacer les 4 champs actuels par un formulaire compact : intervention prévue, diagnostic, niveau d'urgence, date souhaitée, poids, observations. Les infos patient (nom, âge, sexe, n° dossier) sont auto-affichées en lecture seule.
+- À l'enregistrement : crée la `prescription` (type=`vpa`, conservée pour la traçabilité existante) **et** une ligne `vpa_requests` (statut `nouvelle` → `rdv_non_fixe`) avec sa checklist `vpa_exam_items` par défaut (12 items, `demande=false`).
 
-## Hors-scope
+**b. Nouvelle page `/vpa` (liste — visible par anesthésiste, chirurgien, admin)**
+- Colonnes : N° dossier, patient, âge, intervention, chirurgien, date demande, date RDV, statut (badge couleur), actions.
+- Filtres : statut, urgence, anesthésiste affecté, période, recherche patient.
+- Actions selon rôle + statut : `Voir`, `Fixer RDV`, `Vérifier examens`, `Effectuer VPA`, `Valider décision`, `Annuler`.
 
-- Aucune modification de schéma base de données (les tables `traitements` et `traitement_executions` existent déjà).
-- Aucune modification du composant `TraitementDialog` utilisé depuis les consultations.
-- Aucune modification de la logique de calcul de statut (déjà implémentée).
+**c. Page détail `/vpa/$id` — 5 sections en onglets**
+1. **Demande** (lecture seule, alimentée par la prescription).
+2. **Rendez-vous** (édition anesthésiste/admin) : date, heure, lieu, anesthésiste affecté, consignes, statut RDV.
+3. **Examens complémentaires** : checklist `vpa_exam_items` éditable (cocher demandé, marquer résultat dispo, upload fichier via bucket `examens` existant, observation).
+4. **Réalisation VPA** (anesthésiste) : tous les blocs (antécédents, constantes, examen clinique, voies aériennes, évaluation, plan).
+5. **Décision** : radio `validée / non validée / reportée`. Si non validée/reportée → `motif_categorie` (select), `motif` (textarea), `recommandations`, `nouvelle_date_proposee` (si reportée) — **bouton désactivé** tant que ces champs ne sont pas remplis.
+
+**d. Côté chirurgien — bloc « Statut VPA » sur la fiche patient/consultation**
+- Affiche : statut, date RDV, date réalisation, décision, ASA, risque, type anesthésie, motif/recommandations.
+- Bouton « Programmer intervention » : **désactivé** sauf si `decision='validee'`. Cliquer marque automatiquement `consulte_par_chirurgien_le`.
+
+**e. Historique** : section dépliable en bas du détail VPA, lit `vpa_history` triée chrono décroissante.
+
+---
+
+### 3. Détails techniques
+
+- `medecin_anesthesiste` **n'est pas recréé** ; seul son libellé évolue. Si vous souhaitez malgré tout un second rôle distinct, dites-le-moi.
+- Bucket fichiers : `examens` (déjà présent) — clé `vpa/{vpa_id}/{exam_code}/{filename}`.
+- Tous les triggers (auto-statut, motif obligatoire, historique) sont en `SECURITY DEFINER` avec `search_path=public`.
+- Pas de changement de schéma sur `prescriptions` (rétrocompat), mais on n'enrichit plus ses 4 champs VPA : ils restent pour les anciens enregistrements.
+
+### Hors-scope
+- Notifications push/email à l'anesthésiste ou au chirurgien (peut être ajouté plus tard).
+- PDF récap VPA (à demander dans une 2e itération).
+
+Confirmez et je passe en build.

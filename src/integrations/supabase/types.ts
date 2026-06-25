@@ -1536,6 +1536,335 @@ export type Database = {
         }
         Relationships: []
       }
+      vpa_exam_items: {
+        Row: {
+          code: string
+          created_at: string
+          date_realisation: string | null
+          demande: boolean
+          fichier_url: string | null
+          id: string
+          libelle: string
+          observation: string | null
+          resultat_disponible: boolean
+          updated_at: string
+          vpa_id: string
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          date_realisation?: string | null
+          demande?: boolean
+          fichier_url?: string | null
+          id?: string
+          libelle: string
+          observation?: string | null
+          resultat_disponible?: boolean
+          updated_at?: string
+          vpa_id: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          date_realisation?: string | null
+          demande?: boolean
+          fichier_url?: string | null
+          id?: string
+          libelle?: string
+          observation?: string | null
+          resultat_disponible?: boolean
+          updated_at?: string
+          vpa_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vpa_exam_items_vpa_id_fkey"
+            columns: ["vpa_id"]
+            isOneToOne: false
+            referencedRelation: "vpa_requests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      vpa_history: {
+        Row: {
+          acteur_id: string | null
+          action: string
+          created_at: string
+          details: Json | null
+          id: string
+          vpa_id: string
+        }
+        Insert: {
+          acteur_id?: string | null
+          action: string
+          created_at?: string
+          details?: Json | null
+          id?: string
+          vpa_id: string
+        }
+        Update: {
+          acteur_id?: string | null
+          action?: string
+          created_at?: string
+          details?: Json | null
+          id?: string
+          vpa_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vpa_history_vpa_id_fkey"
+            columns: ["vpa_id"]
+            isOneToOne: false
+            referencedRelation: "vpa_requests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      vpa_requests: {
+        Row: {
+          admission_soins_intensifs: boolean | null
+          allergies: string | null
+          anesthesiste_id: string | null
+          antibioprophylaxie: string | null
+          asa: string | null
+          asthme: boolean | null
+          atcd_anesthesiques: string | null
+          atcd_chirurgicaux: string | null
+          atcd_medicaux: string | null
+          autres_pathologies: string | null
+          besoin_produits_sanguins: boolean | null
+          besoin_reanimation_postop: boolean | null
+          cardiopathie: boolean | null
+          chirurgien_id: string | null
+          consultation_id: string | null
+          consulte_par_chirurgien_le: string | null
+          created_at: string
+          created_by: string | null
+          date_intervention_souhaitee: string | null
+          date_realisation_vpa: string | null
+          decision: string | null
+          dentition: string | null
+          diabete: boolean | null
+          diagnostic: string | null
+          drepanocytose: boolean | null
+          epilepsie: boolean | null
+          etat_general: string | null
+          exam_cardio: string | null
+          exam_neuro: string | null
+          exam_respi: string | null
+          frequence_cardiaque: number | null
+          frequence_respiratoire: number | null
+          heure_dernier_liquide: string | null
+          heure_dernier_solide: string | null
+          id: string
+          intervention_prevue: string | null
+          intubation_difficile: boolean | null
+          jeune_conforme: boolean | null
+          mallampati: number | null
+          mobilite_cervicale: string | null
+          monitoring: string | null
+          motif: string | null
+          motif_categorie: string | null
+          niveau_urgence: string | null
+          nouvelle_date_proposee: string | null
+          observations_chirurgien: string | null
+          observations_cliniques: string | null
+          ouverture_buccale: string | null
+          patient_id: string
+          poids: number | null
+          poids_demande: number | null
+          premedication: string | null
+          prescription_id: string | null
+          rdv_consignes: string | null
+          rdv_date: string | null
+          rdv_heure: string | null
+          rdv_lieu: string | null
+          rdv_statut: string
+          recommandations: string | null
+          risque_anesthesique: string | null
+          spo2: number | null
+          statut: string
+          ta_diastolique: number | null
+          ta_systolique: number | null
+          taille: number | null
+          technique_ventilation: string | null
+          temperature: number | null
+          traitements_en_cours: string | null
+          type_anesthesie: string[] | null
+          updated_at: string
+          voies_aeriennes_observation: string | null
+        }
+        Insert: {
+          admission_soins_intensifs?: boolean | null
+          allergies?: string | null
+          anesthesiste_id?: string | null
+          antibioprophylaxie?: string | null
+          asa?: string | null
+          asthme?: boolean | null
+          atcd_anesthesiques?: string | null
+          atcd_chirurgicaux?: string | null
+          atcd_medicaux?: string | null
+          autres_pathologies?: string | null
+          besoin_produits_sanguins?: boolean | null
+          besoin_reanimation_postop?: boolean | null
+          cardiopathie?: boolean | null
+          chirurgien_id?: string | null
+          consultation_id?: string | null
+          consulte_par_chirurgien_le?: string | null
+          created_at?: string
+          created_by?: string | null
+          date_intervention_souhaitee?: string | null
+          date_realisation_vpa?: string | null
+          decision?: string | null
+          dentition?: string | null
+          diabete?: boolean | null
+          diagnostic?: string | null
+          drepanocytose?: boolean | null
+          epilepsie?: boolean | null
+          etat_general?: string | null
+          exam_cardio?: string | null
+          exam_neuro?: string | null
+          exam_respi?: string | null
+          frequence_cardiaque?: number | null
+          frequence_respiratoire?: number | null
+          heure_dernier_liquide?: string | null
+          heure_dernier_solide?: string | null
+          id?: string
+          intervention_prevue?: string | null
+          intubation_difficile?: boolean | null
+          jeune_conforme?: boolean | null
+          mallampati?: number | null
+          mobilite_cervicale?: string | null
+          monitoring?: string | null
+          motif?: string | null
+          motif_categorie?: string | null
+          niveau_urgence?: string | null
+          nouvelle_date_proposee?: string | null
+          observations_chirurgien?: string | null
+          observations_cliniques?: string | null
+          ouverture_buccale?: string | null
+          patient_id: string
+          poids?: number | null
+          poids_demande?: number | null
+          premedication?: string | null
+          prescription_id?: string | null
+          rdv_consignes?: string | null
+          rdv_date?: string | null
+          rdv_heure?: string | null
+          rdv_lieu?: string | null
+          rdv_statut?: string
+          recommandations?: string | null
+          risque_anesthesique?: string | null
+          spo2?: number | null
+          statut?: string
+          ta_diastolique?: number | null
+          ta_systolique?: number | null
+          taille?: number | null
+          technique_ventilation?: string | null
+          temperature?: number | null
+          traitements_en_cours?: string | null
+          type_anesthesie?: string[] | null
+          updated_at?: string
+          voies_aeriennes_observation?: string | null
+        }
+        Update: {
+          admission_soins_intensifs?: boolean | null
+          allergies?: string | null
+          anesthesiste_id?: string | null
+          antibioprophylaxie?: string | null
+          asa?: string | null
+          asthme?: boolean | null
+          atcd_anesthesiques?: string | null
+          atcd_chirurgicaux?: string | null
+          atcd_medicaux?: string | null
+          autres_pathologies?: string | null
+          besoin_produits_sanguins?: boolean | null
+          besoin_reanimation_postop?: boolean | null
+          cardiopathie?: boolean | null
+          chirurgien_id?: string | null
+          consultation_id?: string | null
+          consulte_par_chirurgien_le?: string | null
+          created_at?: string
+          created_by?: string | null
+          date_intervention_souhaitee?: string | null
+          date_realisation_vpa?: string | null
+          decision?: string | null
+          dentition?: string | null
+          diabete?: boolean | null
+          diagnostic?: string | null
+          drepanocytose?: boolean | null
+          epilepsie?: boolean | null
+          etat_general?: string | null
+          exam_cardio?: string | null
+          exam_neuro?: string | null
+          exam_respi?: string | null
+          frequence_cardiaque?: number | null
+          frequence_respiratoire?: number | null
+          heure_dernier_liquide?: string | null
+          heure_dernier_solide?: string | null
+          id?: string
+          intervention_prevue?: string | null
+          intubation_difficile?: boolean | null
+          jeune_conforme?: boolean | null
+          mallampati?: number | null
+          mobilite_cervicale?: string | null
+          monitoring?: string | null
+          motif?: string | null
+          motif_categorie?: string | null
+          niveau_urgence?: string | null
+          nouvelle_date_proposee?: string | null
+          observations_chirurgien?: string | null
+          observations_cliniques?: string | null
+          ouverture_buccale?: string | null
+          patient_id?: string
+          poids?: number | null
+          poids_demande?: number | null
+          premedication?: string | null
+          prescription_id?: string | null
+          rdv_consignes?: string | null
+          rdv_date?: string | null
+          rdv_heure?: string | null
+          rdv_lieu?: string | null
+          rdv_statut?: string
+          recommandations?: string | null
+          risque_anesthesique?: string | null
+          spo2?: number | null
+          statut?: string
+          ta_diastolique?: number | null
+          ta_systolique?: number | null
+          taille?: number | null
+          technique_ventilation?: string | null
+          temperature?: number | null
+          traitements_en_cours?: string | null
+          type_anesthesie?: string[] | null
+          updated_at?: string
+          voies_aeriennes_observation?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vpa_requests_consultation_id_fkey"
+            columns: ["consultation_id"]
+            isOneToOne: false
+            referencedRelation: "consultations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vpa_requests_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vpa_requests_prescription_id_fkey"
+            columns: ["prescription_id"]
+            isOneToOne: false
+            referencedRelation: "prescriptions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
