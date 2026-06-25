@@ -59,9 +59,29 @@ function VpaDetail() {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { data: v } = await (supabase.from("vpa_requests") as any).select("*").eq("id", id).maybeSingle();
     if (!v) { toast.error("Demande VPA introuvable"); return; }
-    setVpa(v);
+
+    // Backfill silencieux des champs manquants depuis consultation / prescription / patient
     const { data: p } = await supabase.from("patients").select("id,prenom,nom,numero_dossier,sexe,date_naissance,poids").eq("id", v.patient_id).maybeSingle();
     setPatient(p as never);
+
+    const patch: Record<string, unknown> = {};
+    if (!v.diagnostic && v.consultation_id) {
+      const { data: c } = await supabase.from("consultations").select("diagnostic_principal,plaintes").eq("id", v.consultation_id).maybeSingle();
+      if (c?.diagnostic_principal) patch.diagnostic = c.diagnostic_principal;
+      if (!v.observations_chirurgien && c?.plaintes) patch.observations_chirurgien = c.plaintes;
+    }
+    if (!v.observations_chirurgien && v.prescription_id) {
+      const { data: pr } = await supabase.from("prescriptions").select("notes").eq("id", v.prescription_id).maybeSingle();
+      if (pr?.notes) patch.observations_chirurgien = pr.notes;
+    }
+    if (!v.poids_demande && p?.poids) patch.poids_demande = p.poids;
+    if (Object.keys(patch).length > 0) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      await (supabase.from("vpa_requests") as any).update(patch).eq("id", id);
+      Object.assign(v, patch);
+    }
+    setVpa(v);
+
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { data: it } = await (supabase.from("vpa_exam_items") as any).select("*").eq("vpa_id", id).order("created_at");
     setItems((it ?? []) as ExamItem[]);
@@ -71,16 +91,6 @@ function VpaDetail() {
   }, [id]);
 
   useEffect(() => { load(); }, [load]);
-
-  useEffect(() => {
-    (async () => {
-      const { data: roles } = await supabase.from("user_roles").select("user_id").eq("role", "medecin_anesthesiste");
-      const ids = (roles ?? []).map((r) => r.user_id);
-      if (ids.length === 0) return;
-      const { data: profs } = await supabase.from("profiles").select("id,prenom,nom").in("id", ids);
-      setAnesthesistes((profs ?? []) as never);
-    })();
-  }, []);
 
   const save = async (patch: Partial<Vpa>, msg = "Modifications enregistrées") => {
     setSaving(true);
