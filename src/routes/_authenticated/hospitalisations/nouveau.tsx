@@ -8,6 +8,7 @@ import { ArrowLeft, FileText, Save } from "lucide-react";
 import { PatientPicker, type PickedPatient } from "@/components/PatientPicker";
 import { PathologieCombobox } from "@/components/PathologieCombobox";
 import { BedPicker } from "@/components/BedPicker";
+import { BackButton } from "@/components/BackButton";
 import { PrescriptionDialog } from "@/components/PrescriptionDialog";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DEVENIRS } from "@/lib/medical";
