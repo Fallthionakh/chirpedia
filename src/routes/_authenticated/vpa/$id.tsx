@@ -2,14 +2,21 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDate, ageDisplay } from "@/lib/medical";
-import { ArrowLeft, Save, CalendarClock, FlaskConical, Stethoscope, ClipboardCheck, ListChecks, History as HistoryIcon, AlertTriangle, CheckCircle2, XCircle } from "lucide-react";
+import { ArrowLeft, Save, CalendarClock, FlaskConical, Stethoscope, ClipboardCheck, ListChecks, History as HistoryIcon, AlertTriangle, CheckCircle2, XCircle, FileText, Download, Printer, Play } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import { StatutBadge } from "./_components";
 import { useAuth, useRoles } from "@/hooks/use-auth";
+import { generateVpaSummaryPdf } from "@/lib/vpa-pdf";
+
+const TABS = ["demande", "rdv", "exams", "vpa", "resume", "decision"] as const;
+type TabKey = typeof TABS[number];
 
 export const Route = createFileRoute("/_authenticated/vpa/$id")({
   head: () => ({ meta: [{ title: "Détail VPA — CHIRPED" }] }),
+  validateSearch: (s: Record<string, unknown>) => ({
+    tab: (TABS as readonly string[]).includes(s.tab as string) ? (s.tab as TabKey) : undefined,
+  }),
   component: VpaDetail,
 });
 
