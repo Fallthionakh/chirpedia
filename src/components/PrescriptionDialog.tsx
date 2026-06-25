@@ -270,6 +270,11 @@ export function PrescriptionDialog({
               <div className="rounded-md bg-secondary/40 px-3 py-2 text-xs text-muted-foreground">
                 La VPA sera créée et transmise au médecin anesthésiste-réanimateur. Vous suivrez son statut dans le module <b>VPA</b>.
               </div>
+              {vpaActive && (
+                <div className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                  Une demande de VPA est <b>déjà en cours</b> pour ce patient (statut : {vpaActive.statut}). Vous ne pouvez pas en créer une nouvelle tant qu'elle n'est pas validée, non validée, reportée ou annulée.
+                </div>
+              )}
 
               {/* Infos patient préremplies (lecture seule) */}
               <div className="rounded-md border bg-card px-3 py-2 text-sm">
