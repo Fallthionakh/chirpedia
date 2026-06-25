@@ -448,14 +448,14 @@ function StatutBadge({ s }: { s: string }) {
   return <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${map[s] ?? ""}`}>{labels[s] ?? s}</span>;
 }
 
-function ProgrammerDialog({ initial, onClose, onSaved }: { initial: Prog | null; onClose: () => void; onSaved: () => void }) {
+function ProgrammerDialog({ initial, prefill, onClose, onSaved }: { initial: Prog | null; prefill?: { patientId?: string; diagnostic?: string; indication?: string } | null; onClose: () => void; onSaved: () => void }) {
   const [patient, setPatient] = useState<PickedPatient | null>(null);
   const [addPatientMode, setAddPatientMode] = useState(false);
   const [date, setDate] = useState(initial?.date_prevue ?? new Date().toISOString().slice(0, 10));
   const [heure, setHeure] = useState(initial?.heure_prevue?.slice(0, 5) ?? "");
   const [type, setType] = useState(initial?.type_intervention ?? "");
-  const [diagnostic, setDiagnostic] = useState(initial?.diagnostic ?? "");
-  const [indication, setIndication] = useState(initial?.indication ?? "");
+  const [diagnostic, setDiagnostic] = useState(initial?.diagnostic ?? prefill?.diagnostic ?? "");
+  const [indication, setIndication] = useState(initial?.indication ?? prefill?.indication ?? "");
   const [chirurgien, setChirurgien] = useState(initial?.chirurgien ?? "");
   const [salle, setSalle] = useState(initial?.salle ?? "");
   const [commentaire, setCommentaire] = useState(initial?.commentaire ?? "");
@@ -474,13 +474,14 @@ function ProgrammerDialog({ initial, onClose, onSaved }: { initial: Prog | null;
       const { data } = await supabase.from("types_interventions").select("nom").order("nom");
       setTypes((data ?? []).map((d) => d.nom));
     })();
-    if (initial) {
+    const loadPatientId = initial?.patient_id ?? prefill?.patientId;
+    if (loadPatientId) {
       (async () => {
-        const { data } = await supabase.from("patients").select("id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent,sexe,date_naissance,tranche_age").eq("id", initial.patient_id).maybeSingle();
+        const { data } = await supabase.from("patients").select("id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent,sexe,date_naissance,tranche_age").eq("id", loadPatientId).maybeSingle();
         if (data) setPatient(data as PickedPatient);
       })();
     }
-  }, [initial]);
+  }, [initial, prefill]);
 
   useEffect(() => {
     const onDoc = (e: MouseEvent) => { if (typeRef.current && !typeRef.current.contains(e.target as Node)) setTypeOpen(false); };
