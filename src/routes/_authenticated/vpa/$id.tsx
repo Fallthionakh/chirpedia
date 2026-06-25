@@ -5,7 +5,7 @@ import { formatDate, ageDisplay } from "@/lib/medical";
 import { ArrowLeft, Save, CalendarClock, FlaskConical, Stethoscope, ClipboardCheck, ListChecks, History as HistoryIcon, AlertTriangle, CheckCircle2, XCircle } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
-import { StatutBadge } from "./index";
+import { StatutBadge } from "./_components";
 import { useAuth, useRoles } from "@/hooks/use-auth";
 
 export const Route = createFileRoute("/_authenticated/vpa/$id")({
