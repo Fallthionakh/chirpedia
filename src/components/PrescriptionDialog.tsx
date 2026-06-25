@@ -70,12 +70,11 @@ export function PrescriptionDialog({
       // Patient
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { data: p } = await (supabase.from("patients") as any)
-        .select("numero_dossier,nom,prenom,sexe,date_naissance,poids")
+        .select("numero_dossier,nom,prenom,sexe,date_naissance")
         .eq("id", patientId)
         .maybeSingle();
       if (p) {
         setPatientInfo(p);
-        if (p.poids != null && !vpaPoids) setVpaPoids(String(p.poids));
       }
 
       // Chirurgien (utilisateur courant)
