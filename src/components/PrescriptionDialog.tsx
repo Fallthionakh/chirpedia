@@ -373,7 +373,7 @@ export function PrescriptionDialog({
 
         <DialogFooter className="flex-wrap gap-2">
           <button onClick={onClose} className="rounded-md border px-4 py-2 text-sm">Fermer</button>
-          <button onClick={enregistrer} disabled={saving} className="inline-flex items-center gap-2 rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent disabled:opacity-60"><Save className="h-4 w-4" />Enregistrer</button>
+          <button onClick={enregistrer} disabled={saving || (type === "vpa" && !!vpaActive)} className="inline-flex items-center gap-2 rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent disabled:opacity-60"><Save className="h-4 w-4" />Enregistrer</button>
           <button onClick={imprimer} className="inline-flex items-center gap-2 rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent"><Printer className="h-4 w-4" />Imprimer</button>
           <button onClick={telecharger} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground hover:bg-primary/90"><Download className="h-4 w-4" />Télécharger PDF</button>
         </DialogFooter>
