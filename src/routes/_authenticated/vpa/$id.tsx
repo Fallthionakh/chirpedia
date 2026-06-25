@@ -60,8 +60,8 @@ function VpaDetail() {
     const { data: v } = await (supabase.from("vpa_requests") as any).select("*").eq("id", id).maybeSingle();
     if (!v) { toast.error("Demande VPA introuvable"); return; }
 
-    // Backfill silencieux des champs manquants depuis consultation / prescription / patient
-    const { data: p } = await supabase.from("patients").select("id,prenom,nom,numero_dossier,sexe,date_naissance,poids").eq("id", v.patient_id).maybeSingle();
+    // Backfill silencieux des champs manquants depuis consultation / prescription
+    const { data: p } = await supabase.from("patients").select("id,prenom,nom,numero_dossier,sexe,date_naissance").eq("id", v.patient_id).maybeSingle();
     setPatient(p as never);
 
     const patch: Record<string, unknown> = {};
@@ -74,7 +74,6 @@ function VpaDetail() {
       const { data: pr } = await supabase.from("prescriptions").select("notes").eq("id", v.prescription_id).maybeSingle();
       if (pr?.notes) patch.observations_chirurgien = pr.notes;
     }
-    if (!v.poids_demande && p?.poids) patch.poids_demande = p.poids;
     if (Object.keys(patch).length > 0) {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       await (supabase.from("vpa_requests") as any).update(patch).eq("id", id);
