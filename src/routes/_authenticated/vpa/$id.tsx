@@ -1,13 +1,14 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDate, ageDisplay } from "@/lib/medical";
-import { ArrowLeft, Save, FlaskConical, Stethoscope, ClipboardCheck, ListChecks, History as HistoryIcon, AlertTriangle, CheckCircle2, XCircle, FileText, Download, Printer } from "lucide-react";
+import { Save, FlaskConical, Stethoscope, ClipboardCheck, ListChecks, History as HistoryIcon, AlertTriangle, CheckCircle2, XCircle, FileText, Download, Printer, Plus } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import { StatutBadge } from "./_components";
 import { useAuth, useRoles } from "@/hooks/use-auth";
 import { generateVpaSummaryPdf } from "@/lib/vpa-pdf";
+import { BackButton } from "@/components/BackButton";
 
 const TABS = ["demande", "exams", "vpa", "resume", "decision"] as const;
 type TabKey = typeof TABS[number];
@@ -27,16 +28,64 @@ type ExamItem = any;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Hist = any;
 
-const MOTIFS: { value: string; label: string }[] = [
-  { value: "exams_incomplets", label: "Examens complémentaires incomplets" },
-  { value: "bio_anormale", label: "Résultats biologiques anormaux" },
-  { value: "infection", label: "Infection en cours" },
-  { value: "jeune_non_respecte", label: "Jeûne non respecté" },
-  { value: "etat_instable", label: "État clinique instable" },
-  { value: "risque_eleve", label: "Risque anesthésique élevé" },
-  { value: "avis_specialise", label: "Avis spécialisé nécessaire" },
-  { value: "autre", label: "Autre" },
-];
+type MotifCat = { value: string; label: string };
+
+function slugify(s: string) {
+  return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 60);
+}
+
+function MotifCategorieSelect({ value, onChange, disabled }: { value: string; onChange: (v: string) => void; disabled?: boolean }) {
+  const [items, setItems] = useState<MotifCat[]>([]);
+  const [adding, setAdding] = useState(false);
+  const [label, setLabel] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const load = useCallback(async () => {
+    const { data } = await supabase.from("vpa_motif_categories").select("value,label").order("label");
+    setItems((data as MotifCat[] | null) ?? []);
+  }, []);
+
+  useEffect(() => { load(); }, [load]);
+
+  const add = async () => {
+    const lbl = label.trim();
+    if (!lbl) return toast.error("Libellé requis");
+    const v = slugify(lbl);
+    if (!v) return toast.error("Libellé invalide");
+    setSaving(true);
+    const { error } = await supabase.from("vpa_motif_categories").insert({ value: v, label: lbl });
+    setSaving(false);
+    if (error) { toast.error(error.message); return; }
+    toast.success("Catégorie ajoutée");
+    setLabel(""); setAdding(false);
+    await load();
+    onChange(v);
+  };
+
+  return (
+    <div className="space-y-2">
+      <div className="flex gap-2">
+        <select disabled={disabled} value={value} onChange={(e) => onChange(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
+          <option value="">—</option>
+          {items.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
+        </select>
+        {!disabled && (
+          <button type="button" onClick={() => setAdding((s) => !s)} className="inline-flex items-center gap-1 rounded-md border bg-card px-2 py-1 text-xs hover:bg-accent">
+            <Plus className="h-3.5 w-3.5" />Ajouter
+          </button>
+        )}
+      </div>
+      {adding && (
+        <div className="flex gap-2">
+          <input autoFocus value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Nouvelle catégorie (ex. Hypertension non contrôlée)" className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+          <button type="button" disabled={saving} onClick={add} className="rounded-md bg-primary px-3 py-1.5 text-xs text-primary-foreground hover:bg-primary/90 disabled:opacity-50">Enregistrer</button>
+          <button type="button" onClick={() => { setAdding(false); setLabel(""); }} className="rounded-md border bg-card px-3 py-1.5 text-xs hover:bg-accent">Annuler</button>
+        </div>
+      )}
+    </div>
+  );
+}
 
 function VpaDetail() {
   const { id } = Route.useParams();
@@ -127,7 +176,7 @@ function VpaDetail() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-start gap-3">
-          <Link to="/vpa" className="mt-1 inline-flex items-center gap-1 rounded-md border bg-card px-2 py-1 text-xs hover:bg-accent"><ArrowLeft className="h-3.5 w-3.5" /> Retour</Link>
+          <BackButton fallback="/vpa" variant="pill" />
           <div>
             <h1 className="text-xl font-semibold">Visite pré-anesthésique</h1>
             <p className="text-sm text-muted-foreground">
@@ -551,10 +600,7 @@ function DecisionTab({ vpa, canManage, saving, save, navigate }: { vpa: Vpa; can
       {needsMotif && (
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Catégorie du motif *">
-            <select disabled={!canManage} value={motifCat} onChange={(e) => setMotifCat(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
-              <option value="">—</option>
-              {MOTIFS.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
-            </select>
+            <MotifCategorieSelect value={motifCat} onChange={setMotifCat} disabled={!canManage} />
           </Field>
           {decision === "reportee" && (
             <Field label="Nouvelle date proposée *">

@@ -9,6 +9,7 @@ import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianG
 import { useSoftDeleteCtx } from "@/components/DeleteReasonDialog";
 import { TraitementHospitalisationDialog } from "@/components/TraitementHospitalisationDialog";
 import { SurveillanceTraitements } from "@/components/SurveillanceTraitements";
+import { BackButton } from "@/components/BackButton";
 
 export const Route = createFileRoute("/_authenticated/hospitalisations/$id")({
   head: () => ({ meta: [{ title: "Détail hospitalisation — CHIRPED" }] }),
@@ -91,7 +92,7 @@ function HospiDetail() {
     <div className="mx-auto max-w-6xl space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <Link to="/hospitalisations" className="inline-flex h-9 w-9 items-center justify-center rounded-md border bg-card hover:bg-accent"><ArrowLeft className="h-4 w-4" /></Link>
+          <BackButton fallback="/hospitalisations" />
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-2xl font-semibold tracking-tight">Hospitalisation</h1>

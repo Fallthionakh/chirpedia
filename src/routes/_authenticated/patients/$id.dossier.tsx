@@ -3,6 +3,7 @@ import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDate, DEVENIRS, STRUCTURES_REFERENCE, ageDisplay, typeAgeFor } from "@/lib/medical";
 import { ArrowLeft, Printer, FileImage } from "lucide-react";
+import { BackButton } from "@/components/BackButton";
 
 export const Route = createFileRoute("/_authenticated/patients/$id/dossier")({
   head: () => ({ meta: [{ title: "Dossier complet — CHIRPED" }] }),
@@ -61,7 +62,7 @@ function DossierComplet() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
         <div className="flex items-center gap-3">
-          <Link to="/patients/$id" params={{ id }} className="inline-flex h-9 w-9 items-center justify-center rounded-md border bg-card hover:bg-accent"><ArrowLeft className="h-4 w-4" /></Link>
+          <BackButton fallback={`/patients/${id}`} />
           <div>
             <h1 className="text-xl font-semibold tracking-tight">Dossier médical complet</h1>
             <p className="text-sm text-muted-foreground">Filtrer par période, puis imprimer ou enregistrer en PDF.</p>

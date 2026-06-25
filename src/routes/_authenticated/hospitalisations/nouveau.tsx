@@ -8,6 +8,7 @@ import { ArrowLeft, FileText, Save } from "lucide-react";
 import { PatientPicker, type PickedPatient } from "@/components/PatientPicker";
 import { PathologieCombobox } from "@/components/PathologieCombobox";
 import { BedPicker } from "@/components/BedPicker";
+import { BackButton } from "@/components/BackButton";
 import { PrescriptionDialog } from "@/components/PrescriptionDialog";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DEVENIRS } from "@/lib/medical";
@@ -142,7 +143,7 @@ function Page() {
   return (
     <div className="mx-auto max-w-4xl space-y-5">
       <div className="flex items-center gap-3">
-        <Link to="/hospitalisations" className="inline-flex h-9 w-9 items-center justify-center rounded-md border bg-card hover:bg-accent"><ArrowLeft className="h-4 w-4" /></Link>
+        <BackButton fallback="/hospitalisations" />
         <h1 className="text-2xl font-semibold tracking-tight">{editing ? "Modifier l'hospitalisation" : "Nouvelle hospitalisation"}</h1>
         {editing && modifieLe && <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2.5 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-400">Modifiée le {new Date(modifieLe).toLocaleDateString("fr-FR")}</span>}
       </div>

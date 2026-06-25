@@ -1,29 +1,45 @@
-## Objectif
-Empêcher le chirurgien d'émettre une nouvelle demande de VPA pour un patient qui a déjà une demande en cours (statut différent de `validee`, `non_validee`, `reportee` ou `annulee`).
+## 1. Catégorie du motif — liste éditable
 
-## Règle métier
-Une demande VPA est considérée **active** (bloquante) si son `statut` est l'un de :
-- `rdv_non_fixe`
-- `rdv_fixe`
-- `vpa_en_cours`
+Actuellement, la liste « Catégorie du motif * » (page VPA, section Décision) est codée en dur (`MOTIFS` dans `src/routes/_authenticated/vpa/$id.tsx`). Objectif : permettre d'ajouter de nouvelles catégories qui sont persistées et réutilisables.
 
-Statuts non bloquants (autorisent une nouvelle demande) :
-- `validee`, `non_validee`, `reportee`, `annulee`
+### Backend
+- Nouvelle table `public.vpa_motif_categories` :
+  - `value` (slug unique, ex. `aptitude_insuffisante`)
+  - `label` (libellé affiché)
+  - `created_by`, timestamps standards
+- GRANTs + RLS :
+  - Lecture : tout utilisateur authentifié
+  - Insertion : tout utilisateur authentifié (les catégories sont partagées comme les pathologies)
+  - Pas de suppression / modification depuis l'app (évite de casser les VPA historiques qui référencent une `value`)
+- Seed initial avec les 4 valeurs actuelles (`aptitude`, `aptitude_avec_reserve`, `inaptitude_temporaire`, `inaptitude_definitive`).
 
-## Changements
+### UI
+Dans `src/routes/_authenticated/vpa/$id.tsx`, section décision :
+- Remplacer le `<select>` statique par un petit composant : `<select>` chargé depuis la table + bouton « + Ajouter » qui ouvre un mini-dialog (Label + slug auto-généré) → insert → refetch → sélection automatique de la nouvelle valeur.
+- Le composant React est local au fichier (pas de nouveau composant partagé), pour rester dans la portée de la demande.
 
-### 1. `src/components/PrescriptionDialog.tsx` (côté chirurgien)
-Avant de créer la demande VPA (lors du submit lorsque la case "Demander une VPA" est cochée) :
-- Requête `vpa_requests` filtrée par `patient_id` et `statut in (rdv_non_fixe, rdv_fixe, vpa_en_cours)`.
-- Si une demande existe → afficher un toast d'erreur explicite (« Une demande de VPA est déjà en cours pour ce patient ») et **ne pas créer** la nouvelle demande. La prescription/consultation continue son flux normal.
-- Désactiver également la case à cocher "Demander une VPA" (avec libellé d'aide) dès que le patient est sélectionné et qu'une VPA active est détectée, pour un feedback immédiat avant submit.
+## 2. Boutons « Retour » → page précédente
 
-### 2. `src/routes/_authenticated/vpa/index.tsx` (liste VPA)
-Aucun changement fonctionnel requis : la liste reflètera naturellement l'absence de doublons. (Optionnel : conserver l'affichage en l'état.)
+Aujourd'hui chaque page (consultations/$id, hospitalisations/$id, interventions/nouveau, patients/$id, vpa/$id, etc.) utilise `<Link to="/route-fixe">` pour son bouton retour, ce qui force toujours la même destination. Demande : revenir à la page précédente.
 
-### 3. Pas de migration nécessaire
-La contrainte est appliquée applicativement (cohérent avec le reste du module qui gère déjà les statuts via triggers). Pas d'index unique partiel en base pour rester souple si plus tard la règle évolue.
+### Approche
+- Remplacer ces `<Link to="...">` par un `<button onClick={() => router.history.back()}>` avec le même style et la même icône `ArrowLeft`.
+- Fallback : si `window.history.length <= 1` (entrée directe par URL), naviguer vers la route parente actuelle (`/patients`, `/vpa`, etc.) pour éviter un retour hors application.
+- Fichiers concernés :
+  - `src/routes/_authenticated/vpa/$id.tsx`
+  - `src/routes/_authenticated/consultations/$id.tsx`
+  - `src/routes/_authenticated/consultations/nouveau.tsx`
+  - `src/routes/_authenticated/hospitalisations/$id.tsx`
+  - `src/routes/_authenticated/hospitalisations/nouveau.tsx`
+  - `src/routes/_authenticated/interventions/nouveau.tsx`
+  - `src/routes/_authenticated/patients/$id.tsx`
+  - `src/routes/_authenticated/patients/$id.dossier.tsx`
+  - `src/routes/_authenticated/patients/nouveau.tsx`
+
+Les liens internes non-« retour » (ex. « Retour à la liste des interventions réalisées » qui pointe vers un onglet précis) ne sont pas touchés.
 
 ## Vérification
-- Tenter de créer une 2ᵉ VPA pour un patient ayant déjà une demande `rdv_non_fixe` → bloquée avec toast.
-- Après décision `validee`/`non_validee`/`reportee` ou annulation → nouvelle demande autorisée.
+
+- Créer une nouvelle catégorie depuis la décision VPA → elle apparaît dans la liste, est sélectionnée, et reste disponible après refresh / pour une autre VPA.
+- Depuis Patients → fiche patient → bouton retour : retourne à la page précédente (ex. dashboard) et non systématiquement à `/patients`.
+- Accès direct par URL à `/vpa/$id` puis clic retour : fallback vers `/vpa`.

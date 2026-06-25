@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { ArrowLeft, Save } from "lucide-react";
 import { PatientPicker, type PickedPatient } from "@/components/PatientPicker";
 import { PathologieCombobox } from "@/components/PathologieCombobox";
+import { BackButton } from "@/components/BackButton";
 
 const schema = z.object({ patient_id: z.string().optional() });
 
@@ -97,7 +98,7 @@ function Page() {
   return (
     <div className="mx-auto max-w-4xl space-y-5">
       <div className="flex items-center gap-3">
-        <Link to="/interventions" className="inline-flex h-9 w-9 items-center justify-center rounded-md border bg-card hover:bg-accent"><ArrowLeft className="h-4 w-4" /></Link>
+        <BackButton fallback="/interventions" />
         <h1 className="text-2xl font-semibold tracking-tight">Nouvelle intervention</h1>
       </div>
       <div className="rounded-lg border bg-card p-5 shadow-sm">
