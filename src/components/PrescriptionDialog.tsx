@@ -296,10 +296,10 @@ export function PrescriptionDialog({
                   <span className="mb-1 block text-xs font-medium">Date souhaitée</span>
                   <input type="date" value={vpaDateSouhaitee} onChange={(e) => setVpaDateSouhaitee(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
                 </label>
-                <label className="block sm:col-span-2">
-                  <span className="mb-1 block text-xs font-medium">Diagnostic</span>
-                  <input value={vpaDiagnostic} onChange={(e) => setVpaDiagnostic(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
-                </label>
+                <div className="sm:col-span-2">
+                  <PathologieCombobox label="Diagnostic" value={vpaDiagnostic} onChange={setVpaDiagnostic} placeholder="Choisir ou saisir un diagnostic…" />
+                </div>
+
                 <label className="block">
                   <span className="mb-1 block text-xs font-medium">Poids (kg)</span>
                   <input type="number" step="0.1" value={vpaPoids} onChange={(e) => setVpaPoids(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
