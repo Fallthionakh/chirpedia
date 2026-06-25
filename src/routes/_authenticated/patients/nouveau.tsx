@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { ArrowLeft, Save, AlertTriangle, Stethoscope, BedDouble, Check, CalendarPlus, FolderOpen, ClipboardList } from "lucide-react";
 import { STRUCTURES_REFERENCE, TRANCHES_AGE, typeFromTranche, trancheFromAgeUnit, sexeLabel, calculerAge, trancheLabel } from "@/lib/medical";
+import { BackButton } from "@/components/BackButton";
 
 const searchSchema = z.object({
   rdv_date: z.string().optional(),
