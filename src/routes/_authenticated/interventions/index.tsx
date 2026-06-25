@@ -71,8 +71,20 @@ function List() {
   const [loading, setLoading] = useState(true);
   const [progDialog, setProgDialog] = useState(false);
   const [progEdit, setProgEdit] = useState<Prog | null>(null);
+  const [progPrefill, setProgPrefill] = useState<{ patientId?: string; diagnostic?: string; indication?: string } | null>(null);
   const [reload, setReload] = useState(0);
   const backUrl = buildBackUrl(search);
+
+  // Auto-ouverture depuis VPA décision
+  useEffect(() => {
+    if (search.openProgrammer && search.patientId) {
+      setProgEdit(null);
+      setProgPrefill({ patientId: search.patientId, diagnostic: search.diagnostic, indication: search.indication });
+      setProgDialog(true);
+      navigate({ search: (s: typeof search) => ({ ...s, openProgrammer: 0, patientId: "", vpaId: "", diagnostic: "", indication: "" }), replace: true });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     setLoading(true);
