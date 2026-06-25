@@ -692,7 +692,10 @@ function DecisionTab({ vpa, canManage, saving, save, navigate }: { vpa: Vpa; can
       {vpa.decision === "validee" && (
         <div className="flex items-center justify-between rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm">
           <span><CheckCircle2 className="mr-1 inline h-4 w-4 text-emerald-600" />VPA validée — vous pouvez programmer l'intervention.</span>
-          <button onClick={async () => { await save({ consulte_par_chirurgien_le: new Date().toISOString() }, "Programmation lancée"); navigate({ to: "/interventions" }); }} className="rounded-md bg-emerald-600 px-3 py-1.5 text-xs text-white hover:bg-emerald-700">Programmer l'intervention</button>
+          <button onClick={async () => {
+            await save({ consulte_par_chirurgien_le: new Date().toISOString() }, "Programmation lancée");
+            navigate({ to: "/interventions", search: { tab: "programme", q: "", debut: "", fin: "", statut: "tous", type: "", chir: "", evo: "tous", openProgrammer: 1, patientId: vpa.patient_id, vpaId: vpa.id, diagnostic: vpa.diagnostic ?? "", indication: vpa.intervention_prevue ?? "" } as never });
+          }} className="rounded-md bg-emerald-600 px-3 py-1.5 text-xs text-white hover:bg-emerald-700">Programmer l'intervention</button>
         </div>
       )}
     </div>
