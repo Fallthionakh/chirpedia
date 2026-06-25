@@ -1,64 +1,29 @@
-## Reconfiguration du module VPA
+## Objectif
+Empêcher le chirurgien d'émettre une nouvelle demande de VPA pour un patient qui a déjà une demande en cours (statut différent de `validee`, `non_validee`, `reportee` ou `annulee`).
 
-### 1. Onglet « Demande » — préremplissage des champs
+## Règle métier
+Une demande VPA est considérée **active** (bloquante) si son `statut` est l'un de :
+- `rdv_non_fixe`
+- `rdv_fixe`
+- `vpa_en_cours`
 
-**Problème** : les champs (N° dossier, Patient, Âge, Sexe, Observations chirurgien, Diagnostic, Intervention, Poids…) s'affichent vides pour les anciennes demandes créées avant l'enrichissement.
+Statuts non bloquants (autorisent une nouvelle demande) :
+- `validee`, `non_validee`, `reportee`, `annulee`
 
-**Solution** dans `src/routes/_authenticated/vpa/$id.tsx` :
-- Au chargement de la VPA, si certains champs (`diagnostic`, `intervention_prevue`, `observations_chirurgien`, `poids_demande`, `niveau_urgence`) sont `null`, exécuter un *backfill* automatique :
-  - Lire la `consultation` liée (`consultation_id`) pour récupérer diagnostic principal et observations.
-  - Lire la `prescription` liée (`prescription_id`) pour récupérer `notes`, `numero_vpa`, `date_vpa`.
-  - Lire le `patient` pour `poids`, `sexe`, `date_naissance`, `numero_dossier`.
-  - Mettre à jour `vpa_requests` avec les valeurs trouvées puis recharger.
-- Toujours afficher les valeurs *patient* depuis la table `patients` (déjà fait) — vérifier que `patient` est bien chargé avant le rendu (état de chargement explicite).
+## Changements
 
-### 2. Résumé VPA (consultation, modification, téléchargement)
+### 1. `src/components/PrescriptionDialog.tsx` (côté chirurgien)
+Avant de créer la demande VPA (lors du submit lorsque la case "Demander une VPA" est cochée) :
+- Requête `vpa_requests` filtrée par `patient_id` et `statut in (rdv_non_fixe, rdv_fixe, vpa_en_cours)`.
+- Si une demande existe → afficher un toast d'erreur explicite (« Une demande de VPA est déjà en cours pour ce patient ») et **ne pas créer** la nouvelle demande. La prescription/consultation continue son flux normal.
+- Désactiver également la case à cocher "Demander une VPA" (avec libellé d'aide) dès que le patient est sélectionné et qu'une VPA active est détectée, pour un feedback immédiat avant submit.
 
-**Nouvel onglet « Résumé »** dans la page détail :
-- Vue synthétique de toutes les rubriques (Demande + RDV + Examens cochés + Réalisation + Décision) dans un format imprimable.
-- Bouton **Modifier** : ouvre un mode édition inline des champs clés (motif, conclusions, décision, observations).
-- Bouton **Télécharger PDF** : génère un PDF via `jspdf` (nouvelle fonction `generateVpaSummaryPdf` dans `src/lib/vpa-pdf.ts`) contenant : entête patient, demande chirurgien, RDV, anesthésiste, examens, examen clinique/voies aériennes, ASA, décision finale, signature.
-- Bouton **Imprimer** (réutilise le PDF avec `autoPrint`).
+### 2. `src/routes/_authenticated/vpa/index.tsx` (liste VPA)
+Aucun changement fonctionnel requis : la liste reflètera naturellement l'absence de doublons. (Optionnel : conserver l'affichage en l'état.)
 
-### 3. Médecin anesthésiste-réanimateur en saisie libre
+### 3. Pas de migration nécessaire
+La contrainte est appliquée applicativement (cohérent avec le reste du module qui gère déjà les statuts via triggers). Pas d'index unique partiel en base pour rester souple si plus tard la règle évolue.
 
-**Onglet « Rendez-vous »** :
-- Remplacer le `<select>` des anesthésistes par un `<input type="text">` libre lié à un nouveau champ `anesthesiste_nom` (texte) dans `vpa_requests`.
-- Conserver `anesthesiste_id` optionnel (auto-rempli si l'utilisateur connecté est anesthésiste, sinon laissé vide).
-- Migration : ajouter `anesthesiste_nom TEXT` à `vpa_requests`.
-
-### 4. Clic patient dans la liste → page Rendez-vous
-
-**Liste `/vpa`** (`index.tsx`) :
-- Cliquer sur une ligne (au lieu du bouton « Ouvrir ») redirige vers `/vpa/$id?tab=rdv` (paramètre de recherche `tab`).
-- Dans `$id.tsx`, lire le param `tab` et l'utiliser comme `defaultValue` du `<Tabs>`.
-
-**Onglet Rendez-vous enrichi** :
-- En haut de l'onglet, afficher la **liste de tous les rendez-vous VPA fixés** (toutes demandes confondues, regroupées par date) avec : patient, heure, lieu, anesthésiste, statut RDV.
-- Chaque ligne a un bouton **« Démarrer la VPA »** qui :
-  - Met `rdv_statut = 'venu'` sur la VPA correspondante.
-  - Navigue vers l'onglet « Réalisation VPA » de cette VPA.
-- En dessous, le formulaire actuel de fixation/modification du RDV de la VPA courante.
-
-### 5. Page principale « Visites pré-anesthésiques » — demandes + statuts
-
-`src/routes/_authenticated/vpa/index.tsx` :
-- Ajouter un bandeau de **compteurs par statut** en haut (Nouvelle, RDV non fixé, RDV fixé, VPA en cours, Validée, Non validée, Reportée, Annulée) — cliquables pour filtrer.
-- Garder la table existante, ajouter colonne **Anesthésiste affecté** et **Décision**.
-- La colonne **Statut** utilise déjà `StatutBadge` — OK.
-
-### Détails techniques
-
-- **Migration SQL** : `ALTER TABLE public.vpa_requests ADD COLUMN anesthesiste_nom TEXT;`
-- **Nouveau fichier** : `src/lib/vpa-pdf.ts` (exporte `generateVpaSummaryPdf(vpa, patient, items)`).
-- **Routing** : `tab` en `validateSearch` Zod sur la route `/_authenticated/vpa/$id` (valeurs : `demande | rdv | exams | vpa | decision | resume`).
-- **Backfill** : exécuté une seule fois par chargement, conditionné par `vpa.diagnostic == null && consultation_id != null` etc. — silencieux (pas de toast).
-- Aucun changement à la création de la demande dans `PrescriptionDialog` (déjà correcte).
-
-### Fichiers modifiés/créés
-
-- `supabase/migrations/<new>.sql` (ajout colonne)
-- `src/routes/_authenticated/vpa/index.tsx` (compteurs, clic ligne, colonnes)
-- `src/routes/_authenticated/vpa/$id.tsx` (backfill, onglet Résumé, RDV liste, saisie libre anesthésiste, param `tab`)
-- `src/routes/_authenticated/vpa/_components.tsx` (helpers résumé)
-- `src/lib/vpa-pdf.ts` (nouveau)
+## Vérification
+- Tenter de créer une 2ᵉ VPA pour un patient ayant déjà une demande `rdv_non_fixe` → bloquée avec toast.
+- Après décision `validee`/`non_validee`/`reportee` ou annulation → nouvelle demande autorisée.

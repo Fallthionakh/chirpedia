@@ -59,6 +59,7 @@ export function PrescriptionDialog({
     poids?: number | null;
   } | null>(null);
   const [chirurgienLabel, setChirurgienLabel] = useState<string>("");
+  const [vpaActive, setVpaActive] = useState<{ id: string; statut: string } | null>(null);
 
   const [specialty, setSpecialty] = useState<SpecialtyKind | null>(null);
 
@@ -85,6 +86,16 @@ export function PrescriptionDialog({
         const label = [prof?.prenom, prof?.nom].filter(Boolean).join(" ").trim() || u.user.email || "";
         setChirurgienLabel(label);
       }
+
+      // VPA active existante pour ce patient ?
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { data: existing } = await (supabase.from("vpa_requests") as any)
+        .select("id,statut")
+        .eq("patient_id", patientId)
+        .in("statut", ["rdv_non_fixe", "rdv_fixe", "vpa_en_cours"])
+        .limit(1)
+        .maybeSingle();
+      setVpaActive(existing ?? null);
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, patientId]);
@@ -156,6 +167,7 @@ export function PrescriptionDialog({
   const enregistrer = async () => {
     if (type !== "vpa" && examensFinals.length === 0) return toast.error("Sélectionnez au moins un examen");
     if (type === "vpa" && !vpaInterventionPrevue.trim()) return toast.error("Indiquez l'intervention prévue");
+    if (type === "vpa" && vpaActive) return toast.error("Une demande de VPA est déjà en cours pour ce patient. Attendez la décision (validée, non validée, reportée) ou son annulation avant d'en créer une nouvelle.");
     setSaving(true);
     try {
       const { data: u } = await supabase.auth.getUser();
@@ -258,6 +270,11 @@ export function PrescriptionDialog({
               <div className="rounded-md bg-secondary/40 px-3 py-2 text-xs text-muted-foreground">
                 La VPA sera créée et transmise au médecin anesthésiste-réanimateur. Vous suivrez son statut dans le module <b>VPA</b>.
               </div>
+              {vpaActive && (
+                <div className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                  Une demande de VPA est <b>déjà en cours</b> pour ce patient (statut : {vpaActive.statut}). Vous ne pouvez pas en créer une nouvelle tant qu'elle n'est pas validée, non validée, reportée ou annulée.
+                </div>
+              )}
 
               {/* Infos patient préremplies (lecture seule) */}
               <div className="rounded-md border bg-card px-3 py-2 text-sm">
@@ -356,7 +373,7 @@ export function PrescriptionDialog({
 
         <DialogFooter className="flex-wrap gap-2">
           <button onClick={onClose} className="rounded-md border px-4 py-2 text-sm">Fermer</button>
-          <button onClick={enregistrer} disabled={saving} className="inline-flex items-center gap-2 rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent disabled:opacity-60"><Save className="h-4 w-4" />Enregistrer</button>
+          <button onClick={enregistrer} disabled={saving || (type === "vpa" && !!vpaActive)} className="inline-flex items-center gap-2 rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent disabled:opacity-60"><Save className="h-4 w-4" />Enregistrer</button>
           <button onClick={imprimer} className="inline-flex items-center gap-2 rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent"><Printer className="h-4 w-4" />Imprimer</button>
           <button onClick={telecharger} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground hover:bg-primary/90"><Download className="h-4 w-4" />Télécharger PDF</button>
         </DialogFooter>
