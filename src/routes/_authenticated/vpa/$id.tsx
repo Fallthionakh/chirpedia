@@ -49,7 +49,7 @@ function VpaDetail() {
   const canExams = can("vpa.exams") || canManage;
 
   const [vpa, setVpa] = useState<Vpa | null>(null);
-  const [patient, setPatient] = useState<{ id: string; prenom: string; nom: string; numero_dossier: string; sexe: string | null; date_naissance: string | null; poids: number | null } | null>(null);
+  const [patient, setPatient] = useState<{ id: string; prenom: string; nom: string; numero_dossier: string; sexe: string | null; date_naissance: string | null } | null>(null);
   const [items, setItems] = useState<ExamItem[]>([]);
   const [history, setHistory] = useState<Hist[]>([]);
   const [anesthesistes, setAnesthesistes] = useState<{ id: string; prenom: string | null; nom: string | null }[]>([]);
