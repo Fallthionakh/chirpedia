@@ -86,6 +86,16 @@ export function PrescriptionDialog({
         const label = [prof?.prenom, prof?.nom].filter(Boolean).join(" ").trim() || u.user.email || "";
         setChirurgienLabel(label);
       }
+
+      // VPA active existante pour ce patient ?
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { data: existing } = await (supabase.from("vpa_requests") as any)
+        .select("id,statut")
+        .eq("patient_id", patientId)
+        .in("statut", ["rdv_non_fixe", "rdv_fixe", "vpa_en_cours"])
+        .limit(1)
+        .maybeSingle();
+      setVpaActive(existing ?? null);
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, patientId]);
