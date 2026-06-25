@@ -3,6 +3,7 @@ import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDate, DEVENIRS, STRUCTURES_REFERENCE, ageDisplay, typeAgeFor } from "@/lib/medical";
 import { ArrowLeft, Printer, FileImage } from "lucide-react";
+import { BackButton } from "@/components/BackButton";
 
 export const Route = createFileRoute("/_authenticated/patients/$id/dossier")({
   head: () => ({ meta: [{ title: "Dossier complet — CHIRPED" }] }),
