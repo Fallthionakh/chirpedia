@@ -12,6 +12,7 @@ import { SpecialtyPrescriptionDialog } from "@/components/SpecialtyPrescriptionD
 import { downloadSpecialtyPrescription, printSpecialtyPrescription, type SpecialtyKind, type SpecialtyPrescription, KIND_TITLES } from "@/lib/specialty-prescription-pdf";
 import { downloadPrescriptionRecord, printPrescriptionRecord, viewPrescriptionRecord } from "@/lib/prescriptions-pdf";
 import { useSoftDeleteCtx } from "@/components/DeleteReasonDialog";
+import { BackButton } from "@/components/BackButton";
 import { zodValidator, fallback } from "@tanstack/zod-adapter";
 import { z } from "zod";
 
