@@ -10,6 +10,7 @@ import { DiagnosticsPicker, type Pathologie, saveConsultDiagnostics, loadConsult
 import { PrescriptionDialog } from "@/components/PrescriptionDialog";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { sexeLabel, ageDisplay, formatDate } from "@/lib/medical";
+import { BackButton } from "@/components/BackButton";
 
 const schema = z.object({
   patient_id: z.string().optional(),
