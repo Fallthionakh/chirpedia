@@ -600,10 +600,7 @@ function DecisionTab({ vpa, canManage, saving, save, navigate }: { vpa: Vpa; can
       {needsMotif && (
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Catégorie du motif *">
-            <select disabled={!canManage} value={motifCat} onChange={(e) => setMotifCat(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
-              <option value="">—</option>
-              {MOTIFS.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
-            </select>
+            <MotifCategorieSelect value={motifCat} onChange={setMotifCat} disabled={!canManage} />
           </Field>
           {decision === "reportee" && (
             <Field label="Nouvelle date proposée *">
