@@ -167,6 +167,7 @@ export function PrescriptionDialog({
   const enregistrer = async () => {
     if (type !== "vpa" && examensFinals.length === 0) return toast.error("Sélectionnez au moins un examen");
     if (type === "vpa" && !vpaInterventionPrevue.trim()) return toast.error("Indiquez l'intervention prévue");
+    if (type === "vpa" && vpaActive) return toast.error("Une demande de VPA est déjà en cours pour ce patient. Attendez la décision (validée, non validée, reportée) ou son annulation avant d'en créer une nouvelle.");
     setSaving(true);
     try {
       const { data: u } = await supabase.auth.getUser();
