@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { ArrowLeft, Save } from "lucide-react";
 import { PatientPicker, type PickedPatient } from "@/components/PatientPicker";
 import { PathologieCombobox } from "@/components/PathologieCombobox";
+import { BackButton } from "@/components/BackButton";
 
 const schema = z.object({ patient_id: z.string().optional() });
 
