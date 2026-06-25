@@ -128,7 +128,7 @@ function VpaDetail() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-start gap-3">
-          <Link to="/vpa" className="mt-1 inline-flex items-center gap-1 rounded-md border bg-card px-2 py-1 text-xs hover:bg-accent"><ArrowLeft className="h-3.5 w-3.5" /> Retour</Link>
+          <BackButton fallback="/vpa" variant="pill" />
           <div>
             <h1 className="text-xl font-semibold">Visite pré-anesthésique</h1>
             <p className="text-sm text-muted-foreground">
