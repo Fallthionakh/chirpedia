@@ -117,7 +117,27 @@ function ConsultationsList() {
           <h1 className="text-2xl font-semibold tracking-tight">Consultations</h1>
           <p className="text-sm text-muted-foreground">Dernières consultations enregistrées.</p>
         </div>
-        <Link to="/consultations/nouveau" className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Plus className="h-4 w-4" />Nouvelle consultation</Link>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            disabled={items.length === 0}
+            onClick={() => downloadCsv("consultations", items, [
+              { header: "Date", value: (c) => c.date_consultation },
+              { header: "Statut", value: (c) => c.derived },
+              { header: "Patient", value: (c) => c.patient ? `${c.patient.prenom} ${c.patient.nom}` : "" },
+              { header: "N° dossier", value: (c) => c.patient?.numero_dossier },
+              { header: "Ancien n°", value: (c) => c.patient?.ancien_numero_dossier },
+              { header: "Téléphone", value: (c) => c.patient?.telephone_parent },
+              { header: "Motif", value: (c) => c.motif },
+              { header: "Diagnostic principal", value: (c) => c.diagnostic_principal },
+              { header: "Modifiée le", value: (c) => c.modifie_le },
+            ])}
+            className="inline-flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm font-medium hover:bg-accent disabled:opacity-50"
+          >
+            <Download className="h-4 w-4" /> Exporter CSV
+          </button>
+          <Link to="/consultations/nouveau" className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Plus className="h-4 w-4" />Nouvelle consultation</Link>
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
