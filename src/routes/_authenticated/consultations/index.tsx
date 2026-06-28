@@ -2,8 +2,9 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDate } from "@/lib/medical";
-import { Pencil, Plus, Search, Stethoscope } from "lucide-react";
+import { Download, Pencil, Plus, Search, Stethoscope } from "lucide-react";
 import { toast } from "sonner";
+import { downloadCsv } from "@/lib/csv-export";
 
 export const Route = createFileRoute("/_authenticated/consultations/")({
   head: () => ({ meta: [{ title: "Consultations — CHIRPED" }] }),
