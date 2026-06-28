@@ -52,10 +52,12 @@ function ConsultationsList() {
       const term = q.trim().toLowerCase();
       if (term) {
         list = list.filter((c) => {
-          if (!c.patient) return false;
           const p = c.patient;
-          return [p.prenom, p.nom, p.numero_dossier, p.ancien_numero_dossier, p.telephone_parent]
-            .filter(Boolean).some((v) => v!.toLowerCase().includes(term));
+          const haystack = [
+            p?.prenom, p?.nom, p?.numero_dossier, p?.ancien_numero_dossier, p?.telephone_parent,
+            c.motif, c.diagnostic_principal, c.statut,
+          ].filter(Boolean).map((v) => String(v).toLowerCase());
+          return haystack.some((v) => v.includes(term));
         });
       }
 
