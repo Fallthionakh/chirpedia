@@ -1,10 +1,11 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { Eye, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { Download, Eye, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { ageDisplay, formatDate, TRANCHES_AGE } from "@/lib/medical";
 import { useAuth, useRoles } from "@/hooks/use-auth";
 import { useSoftDeleteCtx } from "@/components/DeleteReasonDialog";
+import { downloadCsv } from "@/lib/csv-export";
 
 export const Route = createFileRoute("/_authenticated/patients/")({
   head: () => ({ meta: [{ title: "Patients — CHIRPED" }] }),
