@@ -60,9 +60,31 @@ function PatientsList() {
           <h1 className="text-2xl font-semibold tracking-tight">Patients</h1>
           <p className="text-sm text-muted-foreground">{patients.length} patient{patients.length > 1 ? "s" : ""}.</p>
         </div>
-        <Link to="/patients/nouveau" className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90">
-          <Plus className="h-4 w-4" /> Nouveau patient
-        </Link>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            disabled={patients.length === 0}
+            onClick={() => downloadCsv("patients", patients, [
+              { header: "N° dossier", value: (p) => p.numero_dossier },
+              { header: "Ancien n°", value: (p) => p.ancien_numero_dossier },
+              { header: "Prénom", value: (p) => p.prenom },
+              { header: "Nom", value: (p) => p.nom },
+              { header: "Sexe", value: (p) => p.sexe === "M" ? "Garçon" : p.sexe === "F" ? "Fille" : "Indéterminé" },
+              { header: "Date de naissance", value: (p) => p.date_naissance },
+              { header: "Âge", value: (p) => ageDisplay(p) },
+              { header: "Tranche d'âge", value: (p) => p.tranche_age },
+              { header: "Date d'enregistrement", value: (p) => p.date_enregistrement },
+              { header: "Supprimé", value: (p) => p.deleted_at ? "Oui" : "Non" },
+              { header: "Motif suppression", value: (p) => p.deletion_reason },
+            ])}
+            className="inline-flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm font-medium hover:bg-accent disabled:opacity-50"
+          >
+            <Download className="h-4 w-4" /> Exporter CSV
+          </button>
+          <Link to="/patients/nouveau" className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90">
+            <Plus className="h-4 w-4" /> Nouveau patient
+          </Link>
+        </div>
       </div>
 
       <div className="relative">
@@ -70,7 +92,7 @@ function PatientsList() {
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Rechercher par nom, prénom, n° de dossier ou téléphone…"
+          placeholder="Recherche multicritère : nom, prénom, n° dossier, téléphone, adresse, contact, antécédents…"
           className="w-full rounded-md border bg-card py-2.5 pl-9 pr-3 text-sm outline-none focus:border-ring focus:ring-2 focus:ring-ring"
         />
       </div>
