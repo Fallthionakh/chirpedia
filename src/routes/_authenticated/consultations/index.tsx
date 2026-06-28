@@ -2,8 +2,9 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDate } from "@/lib/medical";
-import { Pencil, Plus, Search, Stethoscope } from "lucide-react";
+import { Download, Pencil, Plus, Search, Stethoscope } from "lucide-react";
 import { toast } from "sonner";
+import { downloadCsv } from "@/lib/csv-export";
 
 export const Route = createFileRoute("/_authenticated/consultations/")({
   head: () => ({ meta: [{ title: "Consultations — CHIRPED" }] }),
@@ -51,10 +52,12 @@ function ConsultationsList() {
       const term = q.trim().toLowerCase();
       if (term) {
         list = list.filter((c) => {
-          if (!c.patient) return false;
           const p = c.patient;
-          return [p.prenom, p.nom, p.numero_dossier, p.ancien_numero_dossier, p.telephone_parent]
-            .filter(Boolean).some((v) => v!.toLowerCase().includes(term));
+          const haystack = [
+            p?.prenom, p?.nom, p?.numero_dossier, p?.ancien_numero_dossier, p?.telephone_parent,
+            c.motif, c.diagnostic_principal, c.statut,
+          ].filter(Boolean).map((v) => String(v).toLowerCase());
+          return haystack.some((v) => v.includes(term));
         });
       }
 
@@ -114,13 +117,33 @@ function ConsultationsList() {
           <h1 className="text-2xl font-semibold tracking-tight">Consultations</h1>
           <p className="text-sm text-muted-foreground">Dernières consultations enregistrées.</p>
         </div>
-        <Link to="/consultations/nouveau" className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Plus className="h-4 w-4" />Nouvelle consultation</Link>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            disabled={items.length === 0}
+            onClick={() => downloadCsv("consultations", items, [
+              { header: "Date", value: (c) => c.date_consultation },
+              { header: "Statut", value: (c) => c.derived },
+              { header: "Patient", value: (c) => c.patient ? `${c.patient.prenom} ${c.patient.nom}` : "" },
+              { header: "N° dossier", value: (c) => c.patient?.numero_dossier },
+              { header: "Ancien n°", value: (c) => c.patient?.ancien_numero_dossier },
+              { header: "Téléphone", value: (c) => c.patient?.telephone_parent },
+              { header: "Motif", value: (c) => c.motif },
+              { header: "Diagnostic principal", value: (c) => c.diagnostic_principal },
+              { header: "Modifiée le", value: (c) => c.modifie_le },
+            ])}
+            className="inline-flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm font-medium hover:bg-accent disabled:opacity-50"
+          >
+            <Download className="h-4 w-4" /> Exporter CSV
+          </button>
+          <Link to="/consultations/nouveau" className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Plus className="h-4 w-4" />Nouvelle consultation</Link>
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
         <div className="relative flex-1 min-w-[260px]">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher patient (nom, prénom, n° dossier, ancien n°, téléphone)…" className="w-full rounded-md border bg-card py-2.5 pl-9 pr-3 text-sm" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Recherche multicritère : patient, n° dossier, téléphone, motif, diagnostic, statut…" className="w-full rounded-md border bg-card py-2.5 pl-9 pr-3 text-sm" />
         </div>
         <div className="flex items-center gap-1 rounded-md border bg-card p-1 text-xs">
           {([["tous", "Tous"], ["en_cours", "En cours"], ["termine", "Terminées"]] as const).map(([v, l]) => (

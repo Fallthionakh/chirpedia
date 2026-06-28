@@ -1,10 +1,11 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { Eye, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { Download, Eye, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { ageDisplay, formatDate, TRANCHES_AGE } from "@/lib/medical";
 import { useAuth, useRoles } from "@/hooks/use-auth";
 import { useSoftDeleteCtx } from "@/components/DeleteReasonDialog";
+import { downloadCsv } from "@/lib/csv-export";
 
 export const Route = createFileRoute("/_authenticated/patients/")({
   head: () => ({ meta: [{ title: "Patients — CHIRPED" }] }),
@@ -33,7 +34,9 @@ function PatientsList() {
       let req = supabase.from("patients").select("id,numero_dossier,ancien_numero_dossier,prenom,nom,sexe,date_naissance,tranche_age,date_enregistrement,deleted_at,deletion_reason").order("date_enregistrement", { ascending: false }).limit(500);
       if (q.trim()) {
         const term = `%${q.trim()}%`;
-        req = req.or(`prenom.ilike.${term},nom.ilike.${term},numero_dossier.ilike.${term},ancien_numero_dossier.ilike.${term},telephone_parent.ilike.${term},telephone_urgence.ilike.${term}`);
+        req = req.or(
+          `prenom.ilike.${term},nom.ilike.${term},numero_dossier.ilike.${term},ancien_numero_dossier.ilike.${term},telephone_parent.ilike.${term},telephone_urgence.ilike.${term},adresse.ilike.${term},personne_a_contacter.ilike.${term},couverture_medicale.ilike.${term},structure_reference.ilike.${term},atcd_medicaux.ilike.${term},atcd_chirurgicaux.ilike.${term},atcd_allergiques.ilike.${term},atcd_medicamenteux.ilike.${term},atcd_familiaux_malformations.ilike.${term},atcd_familiaux_hereditaires.ilike.${term},atcd_familiaux_autres.ilike.${term},devenir_commentaire.ilike.${term}`
+        );
       }
       if (sexe !== "tous") req = req.eq("sexe", sexe);
       if (tranche !== "toutes") req = req.eq("tranche_age", tranche);
@@ -57,9 +60,31 @@ function PatientsList() {
           <h1 className="text-2xl font-semibold tracking-tight">Patients</h1>
           <p className="text-sm text-muted-foreground">{patients.length} patient{patients.length > 1 ? "s" : ""}.</p>
         </div>
-        <Link to="/patients/nouveau" className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90">
-          <Plus className="h-4 w-4" /> Nouveau patient
-        </Link>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            disabled={patients.length === 0}
+            onClick={() => downloadCsv("patients", patients, [
+              { header: "N° dossier", value: (p) => p.numero_dossier },
+              { header: "Ancien n°", value: (p) => p.ancien_numero_dossier },
+              { header: "Prénom", value: (p) => p.prenom },
+              { header: "Nom", value: (p) => p.nom },
+              { header: "Sexe", value: (p) => p.sexe === "M" ? "Garçon" : p.sexe === "F" ? "Fille" : "Indéterminé" },
+              { header: "Date de naissance", value: (p) => p.date_naissance },
+              { header: "Âge", value: (p) => ageDisplay(p) },
+              { header: "Tranche d'âge", value: (p) => p.tranche_age },
+              { header: "Date d'enregistrement", value: (p) => p.date_enregistrement },
+              { header: "Supprimé", value: (p) => p.deleted_at ? "Oui" : "Non" },
+              { header: "Motif suppression", value: (p) => p.deletion_reason },
+            ])}
+            className="inline-flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm font-medium hover:bg-accent disabled:opacity-50"
+          >
+            <Download className="h-4 w-4" /> Exporter CSV
+          </button>
+          <Link to="/patients/nouveau" className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90">
+            <Plus className="h-4 w-4" /> Nouveau patient
+          </Link>
+        </div>
       </div>
 
       <div className="relative">
@@ -67,7 +92,7 @@ function PatientsList() {
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Rechercher par nom, prénom, n° de dossier ou téléphone…"
+          placeholder="Recherche multicritère : nom, prénom, n° dossier, téléphone, adresse, contact, antécédents…"
           className="w-full rounded-md border bg-card py-2.5 pl-9 pr-3 text-sm outline-none focus:border-ring focus:ring-2 focus:ring-ring"
         />
       </div>
