@@ -31,6 +31,7 @@ function NouveauPatient() {
   const [saving, setSaving] = useState(false);
   const [doublons, setDoublons] = useState<Doublon[] | null>(null);
   const [matches, setMatches] = useState<Match[]>([]);
+  const [phoneMatches, setPhoneMatches] = useState<Match[]>([]);
   const [createdId, setCreatedId] = useState<string | null>(null);
   const [rdvCreated, setRdvCreated] = useState(false);
   const [ageMode, setAgeMode] = useState<"ddn" | "tranche" | "num">("ddn");
@@ -65,6 +66,26 @@ function NouveauPatient() {
 
   const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => setForm((f) => ({ ...f, [k]: v }));
 
+  // Recherche des visites des patients candidats
+  const enrichWithVisits = async (list: PatientRow[]): Promise<Match[]> => {
+    if (list.length === 0) return [];
+    const ids = list.map((p) => p.id);
+    const [c, h, v] = await Promise.all([
+      supabase.from("consultations").select("patient_id,date_consultation,statut,created_at").in("patient_id", ids).is("deleted_at", null).order("created_at", { ascending: false }),
+      supabase.from("hospitalisations").select("patient_id,date_entree,hospitalization_status,created_at").in("patient_id", ids).is("deleted_at", null).order("created_at", { ascending: false }),
+      supabase.from("prescriptions").select("patient_id,date_prescription,decision_vpa,created_at").in("patient_id", ids).eq("type", "vpa").is("deleted_at", null).order("created_at", { ascending: false }),
+    ]);
+    const latest = new Map<string, Visit>();
+    const consider = (pid: string, candidate: Visit) => {
+      const cur = latest.get(pid);
+      if (!cur || candidate.date > cur.date) latest.set(pid, candidate);
+    };
+    (c.data ?? []).forEach((r) => consider(r.patient_id, { kind: "consultation", date: r.date_consultation, statut: r.statut }));
+    (h.data ?? []).forEach((r) => consider(r.patient_id, { kind: "hospitalisation", date: r.date_entree, statut: r.hospitalization_status }));
+    (v.data ?? []).forEach((r) => consider(r.patient_id, { kind: "vpa", date: r.date_prescription, statut: r.decision_vpa ?? "—" }));
+    return list.map((p) => ({ ...p, visit: latest.get(p.id) ?? null }));
+  };
+
   // Lookup similar existing patients when "Ancien numéro de dossier" is filled
   useEffect(() => {
     const term = form.ancien_numero_dossier.trim();
@@ -77,26 +98,29 @@ function NouveauPatient() {
         .select("id,prenom,nom,numero_dossier,ancien_numero_dossier,sexe,date_naissance,tranche_age,telephone_parent")
         .or(`numero_dossier.ilike.${like},ancien_numero_dossier.ilike.${like}`)
         .limit(10);
-      const list = (pats ?? []) as PatientRow[];
-      if (list.length === 0) { if (!cancelled) setMatches([]); return; }
-      const ids = list.map((p) => p.id);
-      const [c, h, v] = await Promise.all([
-        supabase.from("consultations").select("patient_id,date_consultation,statut,created_at").in("patient_id", ids).is("deleted_at", null).order("created_at", { ascending: false }),
-        supabase.from("hospitalisations").select("patient_id,date_entree,hospitalization_status,created_at").in("patient_id", ids).is("deleted_at", null).order("created_at", { ascending: false }),
-        supabase.from("prescriptions").select("patient_id,date_prescription,decision_vpa,created_at").in("patient_id", ids).eq("type", "vpa").is("deleted_at", null).order("created_at", { ascending: false }),
-      ]);
-      const latest = new Map<string, Visit>();
-      const consider = (pid: string, candidate: Visit) => {
-        const cur = latest.get(pid);
-        if (!cur || candidate.date > cur.date) latest.set(pid, candidate);
-      };
-      (c.data ?? []).forEach((r) => consider(r.patient_id, { kind: "consultation", date: r.date_consultation, statut: r.statut }));
-      (h.data ?? []).forEach((r) => consider(r.patient_id, { kind: "hospitalisation", date: r.date_entree, statut: r.hospitalization_status }));
-      (v.data ?? []).forEach((r) => consider(r.patient_id, { kind: "vpa", date: r.date_prescription, statut: r.decision_vpa ?? "—" }));
-      if (!cancelled) setMatches(list.map((p) => ({ ...p, visit: latest.get(p.id) ?? null })));
+      const enriched = await enrichWithVisits((pats ?? []) as PatientRow[]);
+      if (!cancelled) setMatches(enriched);
     }, 300);
     return () => { cancelled = true; clearTimeout(t); };
   }, [form.ancien_numero_dossier]);
+
+  // Lookup similar existing patients when "Téléphone parent / tuteur" is filled
+  useEffect(() => {
+    const term = form.telephone_parent.replace(/\s+/g, "").trim();
+    if (term.length < 4) { setPhoneMatches([]); return; }
+    let cancelled = false;
+    const t = setTimeout(async () => {
+      const like = `%${term}%`;
+      const { data: pats } = await supabase
+        .from("patients")
+        .select("id,prenom,nom,numero_dossier,ancien_numero_dossier,sexe,date_naissance,tranche_age,telephone_parent")
+        .or(`telephone_parent.ilike.${like},telephone_urgence.ilike.${like}`)
+        .limit(10);
+      const enriched = await enrichWithVisits((pats ?? []) as PatientRow[]);
+      if (!cancelled) setPhoneMatches(enriched);
+    }, 300);
+    return () => { cancelled = true; clearTimeout(t); };
+  }, [form.telephone_parent]);
 
   const doInsert = async (forceBis: boolean) => {
     setSaving(true);
@@ -247,6 +271,43 @@ function NouveauPatient() {
           <div className="mt-3 text-xs text-muted-foreground">Ou continuez ci-dessous pour créer un nouveau patient.</div>
         </div>
       )}
+
+      {phoneMatches.length > 0 && (
+        <div className="rounded-lg border border-warning/40 bg-warning/5 p-4">
+          <div className="mb-3 flex items-center gap-2 text-sm font-medium">
+            <AlertTriangle className="h-4 w-4 text-warning" />
+            Patient(s) trouvé(s) avec un téléphone similaire — sélectionnez un dossier existant ou continuez pour créer un nouveau patient.
+          </div>
+          <ul className="divide-y rounded-md border bg-card">
+            {phoneMatches.map((m) => {
+              const ageStr = m.date_naissance ? calculerAge(m.date_naissance) : m.tranche_age === "inconnu" ? "Âge inconnu" : (trancheLabel(m.tranche_age) ?? "—");
+              const visitLabel = m.visit ? (m.visit.kind === "vpa" ? "VPA" : m.visit.kind === "consultation" ? "Consultation" : "Hospitalisation") : "Aucune visite";
+              const visitStatut = m.visit?.statut === "en_cours" ? "En cours" : m.visit?.statut === "termine" ? "Terminée" : m.visit?.statut === "arrive_decede" ? "Décédé" : m.visit?.statut === "hospitalise" ? "Hospitalisé" : m.visit?.statut ?? "";
+              return (
+                <li key={m.id} className="flex flex-col gap-2 p-3 text-sm md:flex-row md:items-center md:justify-between">
+                  <div className="min-w-0">
+                    <div className="font-medium">{m.prenom} {m.nom} <span className="ml-1 text-xs font-mono text-muted-foreground">N° {m.numero_dossier}{m.ancien_numero_dossier ? ` · ancien ${m.ancien_numero_dossier}` : ""}</span></div>
+                    <div className="text-xs text-muted-foreground">{sexeLabel(m.sexe)} · {ageStr}{m.telephone_parent ? ` · ☎ ${m.telephone_parent}` : ""}</div>
+                    <div className="text-xs text-muted-foreground">Dernière visite : {visitLabel}{m.visit ? ` · ${m.visit.date} · ${visitStatut}` : ""}</div>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" onClick={() => navigate({ to: "/patients/$id", params: { id: m.id } })} className="inline-flex items-center gap-1 rounded-md border bg-card px-2.5 py-1.5 text-xs hover:bg-accent"><FolderOpen className="h-3.5 w-3.5" />Dossier</button>
+                    <button type="button" onClick={() => navigate({ to: "/consultations/nouveau", search: { patient_id: m.id } })} className="inline-flex items-center gap-1 rounded-md bg-primary px-2.5 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90"><Stethoscope className="h-3.5 w-3.5" />Consultation</button>
+                    <button type="button" onClick={() => navigate({ to: "/hospitalisations/nouveau", search: { patient_id: m.id } })} className="inline-flex items-center gap-1 rounded-md bg-primary px-2.5 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90"><BedDouble className="h-3.5 w-3.5" />Hospitalisation</button>
+                    <button type="button" onClick={() => navigate({ to: "/interventions/nouveau", search: { patient_id: m.id } })} className="inline-flex items-center gap-1 rounded-md border bg-card px-2.5 py-1.5 text-xs hover:bg-accent"><ClipboardList className="h-3.5 w-3.5" />Intervention</button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="mt-3 flex items-center justify-between gap-2">
+            <span className="text-xs text-muted-foreground">Ou continuez ci-dessous pour créer un nouveau patient (passer outre).</span>
+            <button type="button" onClick={() => setPhoneMatches([])} className="rounded-md border bg-card px-3 py-1.5 text-xs hover:bg-accent">Ignorer</button>
+          </div>
+        </div>
+      )}
+
+
 
 
       <form onSubmit={onSubmit} className="space-y-6">
