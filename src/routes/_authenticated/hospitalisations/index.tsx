@@ -49,7 +49,7 @@ function List() {
       const { data } = await req;
       let list = (data ?? []) as unknown as Row[];
       const term = q.trim().toLowerCase();
-      if (term) list = list.filter((h) => h.patient && [h.patient.prenom, h.patient.nom, h.patient.numero_dossier, h.patient.ancien_numero_dossier, h.patient.telephone_parent].filter(Boolean).some((v) => v!.toLowerCase().includes(term)));
+      if (term) list = list.filter((h) => [h.patient?.prenom, h.patient?.nom, h.patient?.numero_dossier, h.patient?.ancien_numero_dossier, h.patient?.telephone_parent, h.service, h.lit, h.diagnostic_entree, h.hospitalization_status, h.discharge_reason].filter(Boolean).some((v) => String(v).toLowerCase().includes(term)));
       setItems(list);
       setLoading(false);
     }, 200);
