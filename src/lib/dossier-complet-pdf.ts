@@ -31,19 +31,15 @@ function val(v: unknown): string {
   return String(v);
 }
 
-export async function generateDossierCompletPdf(
-  patientId: string,
-  from: string,
-  to: string,
-) {
+export async function generateDossierCompletPdf(patientId: string) {
   const { data: patient } = await supabase.from("patients").select("*").eq("id", patientId).single();
   if (!patient) throw new Error("Patient introuvable");
 
   const [c, h, i, e] = await Promise.all([
-    supabase.from("consultations").select("*").eq("patient_id", patientId).gte("date_consultation", from).lte("date_consultation", to).order("date_consultation"),
-    supabase.from("hospitalisations").select("*").eq("patient_id", patientId).gte("date_entree", from).lte("date_entree", to).order("date_entree"),
-    supabase.from("interventions").select("*").eq("patient_id", patientId).gte("date_operatoire", from).lte("date_operatoire", to).order("date_operatoire"),
-    supabase.from("examens" as never).select("*").eq("patient_id", patientId).gte("date_examen", from).lte("date_examen", to).order("date_examen"),
+    supabase.from("consultations").select("*").eq("patient_id", patientId).order("date_consultation"),
+    supabase.from("hospitalisations").select("*").eq("patient_id", patientId).order("date_entree"),
+    supabase.from("interventions").select("*").eq("patient_id", patientId).order("date_operatoire"),
+    supabase.from("examens" as never).select("*").eq("patient_id", patientId).order("date_examen"),
   ]);
   const consultations = (c.data ?? []) as Row[];
   const hospis = (h.data ?? []) as Row[];
@@ -70,7 +66,10 @@ export async function generateDossierCompletPdf(
   doc.setFontSize(9); doc.setFont("helvetica", "normal");
   const sub = `N° ${val(patient.numero_dossier)}${patient.ancien_numero_dossier ? ` (anc. ${patient.ancien_numero_dossier})` : ""} · ${patient.sexe === "M" ? "Garçon" : patient.sexe === "F" ? "Fille" : "—"} · ${ageDisplay(patient)}${typeAgeFor(patient) ? ` · ${typeAgeFor(patient)}` : ""}${patient.date_naissance ? ` · Né(e) le ${formatDate(patient.date_naissance)}` : ""}`;
   doc.text(sub, 14, 42);
-  doc.text(`Période : ${formatDate(from)} → ${formatDate(to)}     Édité le : ${formatDate(new Date())}`, 14, 47);
+  const firstC = consultations[0]?.date_consultation as string | undefined;
+  const lastC = consultations[consultations.length - 1]?.date_consultation as string | undefined;
+  const periode = firstC && lastC ? `${formatDate(firstC)} → ${formatDate(lastC)}` : "Tout l'historique";
+  doc.text(`Période : ${periode}     Édité le : ${formatDate(new Date())}`, 14, 47);
 
   let y = 53;
 
@@ -217,8 +216,8 @@ export async function generateDossierCompletPdf(
   return { doc, patient };
 }
 
-export async function downloadDossierCompletPdf(patientId: string, from: string, to: string) {
-  const { doc, patient } = await generateDossierCompletPdf(patientId, from, to);
+export async function downloadDossierCompletPdf(patientId: string) {
+  const { doc, patient } = await generateDossierCompletPdf(patientId);
   const name = `Dossier_${(patient.nom ?? "").toString().replace(/\s+/g, "_")}_${(patient.prenom ?? "").toString().replace(/\s+/g, "_")}.pdf`;
   doc.save(name);
 }
