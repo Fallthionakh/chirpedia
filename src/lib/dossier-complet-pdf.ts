@@ -3,9 +3,9 @@ import autoTable from "jspdf-autotable";
 import { supabase } from "@/integrations/supabase/client";
 import { DEVENIRS, STRUCTURES_REFERENCE, formatDate, ageDisplay, typeAgeFor } from "@/lib/medical";
 
-// Light blue background (alice blue / sky-50)
-const BG: [number, number, number] = [224, 242, 254]; // tailwind sky-100
+const BG: [number, number, number] = [224, 242, 254]; // sky-100
 const HEADER_BLUE: [number, number, number] = [30, 64, 175];
+const ROW_ALT: [number, number, number] = [239, 246, 255]; // blue-50
 
 type Row = Record<string, unknown>;
 
@@ -26,10 +26,11 @@ function ensureSpace(doc: jsPDF, y: number, needed = 20): number {
   return y;
 }
 
-function val(v: unknown): string {
-  if (v === null || v === undefined || v === "") return "—";
-  return String(v);
-}
+const dash = (v: unknown): string => {
+  if (v === null || v === undefined) return "—";
+  const s = String(v).trim();
+  return s === "" ? "—" : s;
+};
 
 export async function generateDossierCompletPdf(patientId: string) {
   const { data: patient } = await supabase.from("patients").select("*").eq("id", patientId).single();
@@ -50,7 +51,6 @@ export async function generateDossierCompletPdf(patientId: string) {
   const W = doc.internal.pageSize.getWidth();
   paintBackground(doc);
 
-  // Header
   doc.setFont("helvetica", "bold"); doc.setFontSize(11);
   doc.setTextColor(HEADER_BLUE[0], HEADER_BLUE[1], HEADER_BLUE[2]);
   doc.text("CHIRPED — Service de Chirurgie Pédiatrique", 14, 14);
@@ -60,21 +60,20 @@ export async function generateDossierCompletPdf(patientId: string) {
   doc.setLineWidth(0.4); doc.line(14, 28, W - 14, 28);
   doc.setTextColor(0, 0, 0);
 
-  // Patient identity
   doc.setFontSize(13); doc.setFont("helvetica", "bold");
   doc.text(`${patient.prenom ?? ""} ${patient.nom ?? ""}`.trim() || "—", 14, 36);
   doc.setFontSize(9); doc.setFont("helvetica", "normal");
-  const sub = `N° ${val(patient.numero_dossier)}${patient.ancien_numero_dossier ? ` (anc. ${patient.ancien_numero_dossier})` : ""} · ${patient.sexe === "M" ? "Garçon" : patient.sexe === "F" ? "Fille" : "—"} · ${ageDisplay(patient)}${typeAgeFor(patient) ? ` · ${typeAgeFor(patient)}` : ""}${patient.date_naissance ? ` · Né(e) le ${formatDate(patient.date_naissance)}` : ""}`;
+  const sub = `N° ${dash(patient.numero_dossier)}${patient.ancien_numero_dossier ? ` (anc. ${patient.ancien_numero_dossier})` : ""} · ${patient.sexe === "M" ? "Garçon" : patient.sexe === "F" ? "Fille" : "—"} · ${ageDisplay(patient)}${typeAgeFor(patient) ? ` · ${typeAgeFor(patient)}` : ""}${patient.date_naissance ? ` · Né(e) le ${formatDate(patient.date_naissance)}` : ""}`;
   doc.text(sub, 14, 42);
   const firstC = consultations[0]?.date_consultation as string | undefined;
   const lastC = consultations[consultations.length - 1]?.date_consultation as string | undefined;
-  const periode = firstC && lastC ? `${formatDate(firstC)} → ${formatDate(lastC)}` : "Tout l'historique";
-  doc.text(`Période : ${periode}     Édité le : ${formatDate(new Date())}`, 14, 47);
+  const periode = firstC && lastC ? `${formatDate(firstC)} → ${formatDate(lastC)}` : "—";
+  doc.text(`Période suivie : ${periode}     Édité le : ${formatDate(new Date())}`, 14, 47);
 
   let y = 53;
 
   const sectionTitle = (title: string) => {
-    y = ensureSpace(doc, y, 12);
+    y = ensureSpace(doc, y, 14);
     doc.setFillColor(HEADER_BLUE[0], HEADER_BLUE[1], HEADER_BLUE[2]);
     doc.rect(14, y, W - 28, 6, "F");
     doc.setTextColor(255, 255, 255);
@@ -85,26 +84,44 @@ export async function generateDossierCompletPdf(patientId: string) {
   };
 
   const kvTable = (rows: Array<[string, unknown]>) => {
-    const body = rows
-      .filter(([, v]) => v !== null && v !== undefined && v !== "")
-      .map(([k, v]) => [k, String(v)]);
-    if (body.length === 0) {
-      doc.setFont("helvetica", "italic"); doc.setFontSize(9);
-      doc.setTextColor(100, 100, 100);
-      doc.text("Aucune donnée.", 16, y);
-      doc.setTextColor(0, 0, 0);
-      y += 6;
-      return;
-    }
+    const body = rows.map(([k, v]) => [k, dash(v)]);
     autoTable(doc, {
       startY: y,
       body,
       styles: { fontSize: 9, cellPadding: 2, fillColor: [255, 255, 255], textColor: [20, 20, 20], lineColor: [180, 200, 230], lineWidth: 0.1 },
-      columnStyles: { 0: { cellWidth: 55, fontStyle: "bold", fillColor: [219, 234, 254] } },
+      columnStyles: { 0: { cellWidth: 60, fontStyle: "bold", fillColor: [219, 234, 254] } },
       margin: { left: 14, right: 14 },
       didDrawPage: () => paintBackground(doc),
     });
-    // @ts-expect-error lastAutoTable injected
+    // @ts-expect-error lastAutoTable
+    y = (doc.lastAutoTable?.finalY ?? y) + 4;
+  };
+
+  const compactTable = (head: string[], body: string[][], colWidths?: number[]) => {
+    if (body.length === 0) {
+      doc.setFont("helvetica", "italic"); doc.setFontSize(9);
+      doc.setTextColor(100, 100, 100);
+      y = ensureSpace(doc, y, 8);
+      doc.text("Aucun enregistrement.", 16, y);
+      doc.setTextColor(0, 0, 0);
+      y += 6;
+      return;
+    }
+    const columnStyles: Record<number, { cellWidth: number }> = {};
+    colWidths?.forEach((w, idx) => { columnStyles[idx] = { cellWidth: w }; });
+    autoTable(doc, {
+      startY: y,
+      head: [head],
+      body,
+      styles: { fontSize: 8.5, cellPadding: 1.8, lineColor: [180, 200, 230], lineWidth: 0.1, overflow: "linebreak" },
+      headStyles: { fillColor: HEADER_BLUE, textColor: 255, fontStyle: "bold", fontSize: 8.5 },
+      bodyStyles: { fillColor: [255, 255, 255], textColor: [20, 20, 20] },
+      alternateRowStyles: { fillColor: ROW_ALT },
+      columnStyles,
+      margin: { left: 14, right: 14 },
+      didDrawPage: () => paintBackground(doc),
+    });
+    // @ts-expect-error lastAutoTable
     y = (doc.lastAutoTable?.finalY ?? y) + 4;
   };
 
@@ -133,79 +150,90 @@ export async function generateDossierCompletPdf(patientId: string) {
   ]);
 
   sectionTitle(`Consultations (${consultations.length})`);
-  if (consultations.length === 0) kvTable([]);
-  else consultations.forEach((cs) => {
-    y = ensureSpace(doc, y, 12);
-    doc.setFont("helvetica", "bold"); doc.setFontSize(9);
-    doc.text(formatDate(cs.date_consultation as string), 14, y); y += 4;
-    kvTable([
-      ["Motif", cs.motif],
-      ["Plaintes", cs.plaintes],
-      ["Examen clinique", cs.examen_clinique],
-      ["Diagnostic principal", cs.diagnostic_principal],
-      ["Conduite à tenir", cs.conduite_a_tenir],
-    ]);
-  });
+  compactTable(
+    ["Date", "Motif", "Diagnostic principal", "Conduite à tenir"],
+    consultations.map((cs) => [
+      formatDate(cs.date_consultation as string),
+      dash(cs.motif),
+      dash(cs.diagnostic_principal),
+      dash(cs.conduite_a_tenir),
+    ]),
+    [22, 40, 60, 60],
+  );
 
   sectionTitle(`Hospitalisations (${hospis.length})`);
-  if (hospis.length === 0) kvTable([]);
-  else hospis.forEach((hs) => {
-    y = ensureSpace(doc, y, 12);
-    const dev = DEVENIRS.find((d) => d.value === hs.devenir)?.label;
-    const sortie = hs.discharge_date ? formatDate(hs.discharge_date as string) : hs.date_sortie ? formatDate(hs.date_sortie as string) : "En cours";
-    doc.setFont("helvetica", "bold"); doc.setFontSize(9);
-    doc.text(`${formatDate(hs.date_entree as string)} → ${sortie}`, 14, y); y += 4;
-    kvTable([
-      ["Service / lit", `${val(hs.service)}${hs.lit ? " · lit " + hs.lit : ""}`],
-      ["Motif", hs.motif],
-      ["Diagnostic d'entrée", hs.diagnostic_entree],
-      ["Diagnostic de sortie", hs.diagnostic_sortie],
-      ["Devenir", dev],
-      ["Commentaire devenir", hs.devenir_commentaire],
-      ["Observations", hs.observations],
-      ["Motif d'exéat", hs.discharge_reason],
-      ["Résumé de sortie", hs.discharge_summary],
-      ["Traitement de sortie", hs.discharge_treatment],
-    ]);
-  });
+  compactTable(
+    ["Entrée", "Sortie", "Service", "Motif", "Diag. entrée", "Diag. sortie", "Devenir"],
+    hospis.map((hs) => [
+      formatDate(hs.date_entree as string),
+      hs.discharge_date ? formatDate(hs.discharge_date as string) : hs.date_sortie ? formatDate(hs.date_sortie as string) : "En cours",
+      dash(hs.service),
+      dash(hs.motif),
+      dash(hs.diagnostic_entree),
+      dash(hs.diagnostic_sortie),
+      dash(DEVENIRS.find((d) => d.value === hs.devenir)?.label),
+    ]),
+    [20, 20, 22, 30, 32, 32, 26],
+  );
 
   sectionTitle(`Interventions (${intervs.length})`);
-  if (intervs.length === 0) kvTable([]);
-  else intervs.forEach((it) => {
-    y = ensureSpace(doc, y, 12);
-    doc.setFont("helvetica", "bold"); doc.setFontSize(9);
-    doc.text(`${formatDate(it.date_operatoire as string)} — ${val(it.type_intervention)}`, 14, y); y += 4;
-    kvTable([
-      ["Diag. préop", it.diagnostic_preop],
-      ["Diag. postop", it.diagnostic_postop],
-      ["Chirurgien", it.chirurgien],
-      ["Aide", it.aide_operatoire],
-      ["Anesthésiste", it.anesthesiste],
-      ["Type anesthésie", it.type_anesthesie],
-      ["Compte rendu", it.compte_rendu],
-      ["Évolution", it.evolution],
-      ["Complications", it.complications],
-      ["Observation postop", it.observation_postop],
-    ]);
-  });
+  compactTable(
+    ["Date", "Type", "Diag. préop", "Diag. postop", "Chirurgien"],
+    intervs.map((it) => [
+      formatDate(it.date_operatoire as string),
+      dash(it.type_intervention),
+      dash(it.diagnostic_preop),
+      dash(it.diagnostic_postop),
+      dash(it.chirurgien),
+    ]),
+    [22, 40, 50, 50, 20],
+  );
 
   sectionTitle(`Examens complémentaires (${examens.length})`);
-  if (examens.length === 0) kvTable([]);
-  else examens.forEach((ex) => {
-    y = ensureSpace(doc, y, 12);
-    doc.setFont("helvetica", "bold"); doc.setFontSize(9);
-    doc.text(`${formatDate(ex.date_examen as string)} — ${val(ex.titre)} (${val(ex.type)})`, 14, y); y += 4;
-    kvTable([["Description", ex.description]]);
-  });
+  compactTable(
+    ["Date", "Type", "Titre", "Description"],
+    examens.map((ex) => [
+      formatDate(ex.date_examen as string),
+      dash(ex.type),
+      dash(ex.titre),
+      dash(ex.description),
+    ]),
+    [22, 25, 45, 90],
+  );
 
-  sectionTitle("Devenir global du patient");
+  // === Synthèse globale ===
+  sectionTitle("Synthèse globale du parcours");
+
+  const uniq = (arr: Array<unknown>) =>
+    Array.from(new Set(arr.map((v) => (v == null ? "" : String(v).trim())).filter((s) => s.length > 0))).sort();
+
+  const diagnostics = uniq([
+    ...consultations.map((cs) => cs.diagnostic_principal),
+    ...hospis.map((hs) => hs.diagnostic_sortie),
+    ...hospis.map((hs) => hs.diagnostic_entree),
+    ...intervs.map((it) => it.diagnostic_postop),
+  ]);
+  const motifs = uniq([
+    ...consultations.map((cs) => cs.motif),
+    ...hospis.map((hs) => hs.motif),
+  ]);
+  const typesInterv = uniq(intervs.map((it) => it.type_intervention));
+
   kvTable([
-    ["Statut", devenirLabel],
-    ["Date", patient.devenir_date ? formatDate(patient.devenir_date) : null],
-    ["Commentaire", patient.devenir_commentaire],
+    ["Total consultations", consultations.length],
+    ["Total hospitalisations", hospis.length],
+    ["Total interventions", intervs.length],
+    ["Total examens complémentaires", examens.length],
+    ["Période suivie", periode],
+    ["Diagnostics rencontrés", diagnostics.length ? diagnostics.map((d) => `• ${d}`).join("\n") : null],
+    ["Motifs", motifs.length ? motifs.map((m) => `• ${m}`).join("\n") : null],
+    ["Interventions réalisées", typesInterv.length ? typesInterv.map((t) => `• ${t}`).join("\n") : null],
+    ["Devenir global", devenirLabel],
+    ["Date du devenir", patient.devenir_date ? formatDate(patient.devenir_date) : null],
+    ["Commentaire devenir", patient.devenir_commentaire],
   ]);
 
-  // Footer page numbers
+  // Footer pages
   const total = doc.getNumberOfPages();
   for (let p = 1; p <= total; p++) {
     doc.setPage(p);
