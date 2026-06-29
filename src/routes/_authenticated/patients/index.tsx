@@ -6,7 +6,6 @@ import { ageDisplay, formatDate, TRANCHES_AGE } from "@/lib/medical";
 import { useAuth, useRoles } from "@/hooks/use-auth";
 import { useSoftDeleteCtx } from "@/components/DeleteReasonDialog";
 import { downloadCsv } from "@/lib/csv-export";
-import { matchesAllTokens, tokenize } from "@/lib/search";
 
 export const Route = createFileRoute("/_authenticated/patients/")({
   head: () => ({ meta: [{ title: "Patients — CHIRPED" }] }),
@@ -39,16 +38,16 @@ function PatientsList() {
       if (fin) req = req.lte("date_enregistrement", fin);
       const { data } = await req;
       let list = (data ?? []) as Patient[];
-      const tokens = tokenize(q);
-      if (tokens.length) {
-        list = list.filter((p) => matchesAllTokens([
+      const term = q.trim().toLowerCase();
+      if (term) {
+        list = list.filter((p) => [
           p.prenom, p.nom, p.numero_dossier, p.ancien_numero_dossier,
           p.telephone_parent, p.telephone_urgence, p.adresse, p.personne_a_contacter,
           p.couverture_medicale, p.structure_reference,
           p.atcd_medicaux, p.atcd_chirurgicaux, p.atcd_allergiques, p.atcd_medicamenteux,
           p.atcd_familiaux_malformations, p.atcd_familiaux_hereditaires, p.atcd_familiaux_autres,
           p.devenir_commentaire,
-        ], tokens));
+        ].filter(Boolean).some((v) => String(v).toLowerCase().includes(term)));
       }
       setPatients(list);
       setLoading(false);

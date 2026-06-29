@@ -4,7 +4,6 @@ import { supabase } from "@/integrations/supabase/client";
 import { formatDate } from "@/lib/medical";
 import { BedDouble, Download, Plus, Search } from "lucide-react";
 import { downloadCsv } from "@/lib/csv-export";
-import { matchesAllTokens, tokenize } from "@/lib/search";
 
 export const Route = createFileRoute("/_authenticated/hospitalisations/")({
   head: () => ({ meta: [{ title: "Hospitalisations — CHIRPED" }] }),
@@ -49,8 +48,8 @@ function List() {
       if (diag.trim()) req = req.ilike("diagnostic_entree", `%${diag.trim()}%`);
       const { data } = await req;
       let list = (data ?? []) as unknown as Row[];
-      const tokens = tokenize(q);
-      if (tokens.length) list = list.filter((h) => matchesAllTokens([h.patient?.prenom, h.patient?.nom, h.patient?.numero_dossier, h.patient?.ancien_numero_dossier, h.patient?.telephone_parent, h.service, h.lit, h.diagnostic_entree, h.hospitalization_status, h.discharge_reason], tokens));
+      const term = q.trim().toLowerCase();
+      if (term) list = list.filter((h) => [h.patient?.prenom, h.patient?.nom, h.patient?.numero_dossier, h.patient?.ancien_numero_dossier, h.patient?.telephone_parent, h.service, h.lit, h.diagnostic_entree, h.hospitalization_status, h.discharge_reason].filter(Boolean).some((v) => String(v).toLowerCase().includes(term)));
       setItems(list);
       setLoading(false);
     }, 200);
