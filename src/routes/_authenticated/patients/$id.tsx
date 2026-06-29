@@ -11,6 +11,7 @@ import { downloadOperativeReport, printOperativeReport, type OperativeReport } f
 import { SpecialtyPrescriptionDialog } from "@/components/SpecialtyPrescriptionDialog";
 import { downloadSpecialtyPrescription, printSpecialtyPrescription, type SpecialtyKind, type SpecialtyPrescription, KIND_TITLES } from "@/lib/specialty-prescription-pdf";
 import { downloadPrescriptionRecord, printPrescriptionRecord, viewPrescriptionRecord } from "@/lib/prescriptions-pdf";
+import { downloadDossierCompletPdf } from "@/lib/dossier-complet-pdf";
 import { useSoftDeleteCtx } from "@/components/DeleteReasonDialog";
 import { BackButton } from "@/components/BackButton";
 import { zodValidator, fallback } from "@tanstack/zod-adapter";
