@@ -1,56 +1,48 @@
-## Objectif
+## Diagnostic
 
-Fusionner tous les patients en doublon partageant le même **ancien numéro de dossier**. La fiche **la plus récente** (created_at max) devient la fiche maître ; toutes les fiches plus anciennes lui sont fusionnées puis archivées (soft-delete). Toutes les références dans les autres modules sont réaffectées au maître.
+Pour le patient SARR TEST, les données existent (7 consultations, 5 hospitalisations, 3 interventions) mais la plupart des champs sont vides en base. La version actuelle du PDF masque les lignes vides → l'utilisateur voit "Aucune donnée" et le dossier paraît vide.
 
-## Doublons détectés (8 groupes, 22 fiches à fusionner)
+De plus, la mise en page actuelle (une mini-table KV par consultation) est verbeuse alors que vous attendez un **résumé condensé regroupé par rubrique**, avec une synthèse globale à la fin.
 
-| Ancien n° | Fiches |
-|---|---|
-| 476/26 | 7 |
-| 311/06 | 5 |
-| 9579/26 | 4 |
-| 743/26 | 4 |
-| 927/26 | 3 |
-| 988/26 | 3 |
-| 358/26 | 2 |
-| 322/06/26 | 2 |
+## Refonte du PDF "Dossier complet"
 
-## Tables réaffectées (patient_id → maître)
+### 1. Identité & antécédents (inchangé)
+- En-tête bleu + identité patient
+- Toutes les rubriques affichées (même vides → "—"), pour montrer que la rubrique a été parcourue.
 
-`consultations`, `hospitalisations`, `interventions`, `programmation_interventions`, `operative_reports`, `vpa_requests`, `rendez_vous`, `prescriptions`, `specialty_prescriptions`, `traitements`, `examens`, `exam_files`, `intervention_files`.
+### 2. Rubrique Consultations
+Une **seule table compacte** listant toutes les consultations (1 ligne par consultation) :
 
-Les tables enfants (`consultation_diagnostics`, `traitement_executions`, `hospital_surveillance`, `vpa_exam_items`, `vpa_history`, `actes_infirmiers`) suivent automatiquement leur parent — pas de réaffectation nécessaire.
+```
+Date       | Motif        | Diagnostic principal      | Conduite à tenir
+2026-06-21 | —            | Adénolymphite mésent.     | —
+2026-06-22 | chute        | Anus anté posé            | —
+...
+```
 
-## Logique de fusion (par groupe d'ancien numéro)
+### 3. Rubrique Hospitalisations
+Une table compacte : `Entrée | Sortie | Service | Motif | Diag. entrée | Diag. sortie | Devenir`
 
-1. **Maître** = patient avec `created_at` max parmi le groupe.
-2. **Complétion** : pour chaque champ démographique/ATCD du maître qui est NULL ou vide, copier la valeur non-vide la plus récente trouvée parmi les doublons (`prenom`, `nom`, `sexe`, `date_naissance`, `adresse`, `telephone_parent`, `personne_a_contacter`, `telephone_urgence`, `couverture_medicale`, `structure_reference`, `atcd_*`, `devenir`, `devenir_date`, `devenir_commentaire`, `tranche_age`).
-3. **Réaffectation** : `UPDATE ... SET patient_id = master_id WHERE patient_id IN (duplicates)` sur les 13 tables listées.
-4. **Archivage des doublons** : soft-delete (`deleted_at = now()`, `deletion_reason = 'Fusionné dans <numero_dossier maître> (ancien <ancien_numero>)'`, `deleted_by = NULL`). Pas de DELETE physique — préserve l'audit et l'historique.
-5. **Journal** : insertion dans `audit_log` (`action='merge_patient'`, `table_name='patients'`, `row_id=master_id`, détails JSON avec liste des doublons fusionnés et tables touchées).
+### 4. Rubrique Interventions
+Une table compacte : `Date | Type | Diag. préop | Diag. postop | Chirurgien`
 
-## Prévention des futurs doublons
+### 5. Rubrique Examens complémentaires
+Une table compacte : `Date | Type | Titre | Description`
 
-Index unique partiel sur `patients(ancien_numero_dossier)` filtré `WHERE ancien_numero_dossier IS NOT NULL AND deleted_at IS NULL AND trim(ancien_numero_dossier) <> ''`. La saisie de nouveau patient garde déjà l'avertissement de doublon existant (étape précédente du projet) ; l'index ajoute une garantie côté base.
+### 6. Synthèse globale (en bas)
+Nouvelle section récapitulative portant sur l'ensemble du parcours :
+- **Total** : X consultations, Y hospitalisations, Z interventions, N examens
+- **Période suivie** : 1ʳᵉ → dernière consultation
+- **Diagnostics rencontrés** (dédupliqués) : liste à puces
+- **Motifs récurrents** : liste à puces
+- **Interventions réalisées** : liste des types
+- **Devenir global du patient** : statut + date + commentaire
 
-## Mise en œuvre
+### 7. Détails techniques
+- Fond bleu clair conservé sur toutes les pages.
+- Les champs vides affichent "—" (au lieu d'être filtrés) pour que toutes les rubriques restent visibles.
+- Tables avec retour à la ligne automatique (`cellWidth: 'wrap'` pour les colonnes longues).
+- En-têtes de table bleu foncé, fond cellules blanc, alternance possible bleu très clair.
 
-Une seule migration SQL idempotente :
-
-- Bloc `DO $$ ... $$` qui boucle sur tous les groupes `ancien_numero_dossier` ayant `COUNT(*) > 1` (non supprimés).
-- Pour chaque groupe : détermine `master_id`, complète les NULL, réaffecte les 13 tables, soft-delete les doublons, écrit l'entrée d'audit.
-- Crée ensuite l'index unique partiel.
-
-Pas de changement côté front : les écrans Patients/Consultations/Hospitalisations/Interventions/Programme opératoire/VPA filtrent déjà `deleted_at IS NULL` ou ré-affichent par `patient_id` — donc une fois les FK réaffectées, le maître affiche automatiquement l'historique consolidé (consultations, hospitalisations, CRO, etc.).
-
-## Vérifications post-migration
-
-- 0 groupe avec doublons actifs sur ancien numéro.
-- Total des lignes des 13 tables enfant inchangé avant/après (rien perdu, juste réaffecté).
-- Sondage sur 1-2 fiches maîtres : historique complet visible.
-
-## Détails techniques
-
-- Soft-delete plutôt que DELETE : conserve l'historique, réversible, compatible avec les politiques RLS existantes (`deleted_at IS NULL` filtre déjà partout).
-- Index unique partiel (pas contrainte) : autorise les fiches archivées à garder leur ancien numéro sans bloquer l'index.
-- Migration tournée en une seule transaction côté Supabase ; en cas d'échec, rollback complet.
+### Fichier modifié
+- `src/lib/dossier-complet-pdf.ts` : remplacer la boucle `consultations.forEach(kvTable)` par une seule `autoTable` compacte par rubrique + ajouter la section "Synthèse globale".
