@@ -128,11 +128,9 @@ function PatientDetail() {
         <div className="flex gap-2">
           <button
             onClick={async () => {
-              const to = new Date().toISOString().slice(0, 10);
-              const fromD = new Date(); fromD.setFullYear(fromD.getFullYear() - 10);
               try {
                 toast.loading("Génération du dossier complet…", { id: "dossier-pdf" });
-                await downloadDossierCompletPdf(id, fromD.toISOString().slice(0, 10), to);
+                await downloadDossierCompletPdf(id);
                 toast.success("Dossier complet téléchargé", { id: "dossier-pdf" });
               } catch (e) {
                 toast.error("Erreur lors de la génération", { id: "dossier-pdf", description: (e as Error).message });
