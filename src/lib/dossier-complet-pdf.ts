@@ -31,19 +31,15 @@ function val(v: unknown): string {
   return String(v);
 }
 
-export async function generateDossierCompletPdf(
-  patientId: string,
-  from: string,
-  to: string,
-) {
+export async function generateDossierCompletPdf(patientId: string) {
   const { data: patient } = await supabase.from("patients").select("*").eq("id", patientId).single();
   if (!patient) throw new Error("Patient introuvable");
 
   const [c, h, i, e] = await Promise.all([
-    supabase.from("consultations").select("*").eq("patient_id", patientId).gte("date_consultation", from).lte("date_consultation", to).order("date_consultation"),
-    supabase.from("hospitalisations").select("*").eq("patient_id", patientId).gte("date_entree", from).lte("date_entree", to).order("date_entree"),
-    supabase.from("interventions").select("*").eq("patient_id", patientId).gte("date_operatoire", from).lte("date_operatoire", to).order("date_operatoire"),
-    supabase.from("examens" as never).select("*").eq("patient_id", patientId).gte("date_examen", from).lte("date_examen", to).order("date_examen"),
+    supabase.from("consultations").select("*").eq("patient_id", patientId).order("date_consultation"),
+    supabase.from("hospitalisations").select("*").eq("patient_id", patientId).order("date_entree"),
+    supabase.from("interventions").select("*").eq("patient_id", patientId).order("date_operatoire"),
+    supabase.from("examens" as never).select("*").eq("patient_id", patientId).order("date_examen"),
   ]);
   const consultations = (c.data ?? []) as Row[];
   const hospis = (h.data ?? []) as Row[];
