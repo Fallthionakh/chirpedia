@@ -33,15 +33,20 @@ const dash = (v: unknown): string => {
 };
 
 export async function generateDossierCompletPdf(patientId: string) {
-  const { data: patient } = await supabase.from("patients").select("*").eq("id", patientId).single();
+  const { data: patient, error: patientError } = await supabase.from("patients").select("*").eq("id", patientId).single();
+  if (patientError) throw new Error(`Impossible de récupérer l'identité du patient : ${patientError.message}`);
   if (!patient) throw new Error("Patient introuvable");
 
   const [c, h, i, e] = await Promise.all([
-    supabase.from("consultations").select("*").eq("patient_id", patientId).order("date_consultation"),
-    supabase.from("hospitalisations").select("*").eq("patient_id", patientId).order("date_entree"),
+    supabase.from("consultations").select("*").eq("patient_id", patientId).is("deleted_at", null).order("date_consultation"),
+    supabase.from("hospitalisations").select("*").eq("patient_id", patientId).is("deleted_at", null).order("date_entree"),
     supabase.from("interventions").select("*").eq("patient_id", patientId).order("date_operatoire"),
-    supabase.from("examens" as never).select("*").eq("patient_id", patientId).order("date_examen"),
+    supabase.from("examens" as never).select("*").eq("patient_id", patientId).is("deleted_at", null).order("date_examen"),
   ]);
+  if (c.error) throw new Error(`Impossible de récupérer les consultations : ${c.error.message}`);
+  if (h.error) throw new Error(`Impossible de récupérer les hospitalisations : ${h.error.message}`);
+  if (i.error) throw new Error(`Impossible de récupérer les interventions : ${i.error.message}`);
+  if (e.error) throw new Error(`Impossible de récupérer les examens complémentaires : ${e.error.message}`);
   const consultations = (c.data ?? []) as Row[];
   const hospis = (h.data ?? []) as Row[];
   const intervs = (i.data ?? []) as Row[];
@@ -91,7 +96,9 @@ export async function generateDossierCompletPdf(patientId: string) {
       styles: { fontSize: 9, cellPadding: 2, fillColor: [255, 255, 255], textColor: [20, 20, 20], lineColor: [180, 200, 230], lineWidth: 0.1 },
       columnStyles: { 0: { cellWidth: 60, fontStyle: "bold", fillColor: [219, 234, 254] } },
       margin: { left: 14, right: 14 },
-      didDrawPage: () => paintBackground(doc),
+      willDrawPage: (data) => {
+        if (data.pageNumber > 1) paintBackground(doc);
+      },
     });
     // @ts-expect-error lastAutoTable
     y = (doc.lastAutoTable?.finalY ?? y) + 4;
@@ -119,7 +126,9 @@ export async function generateDossierCompletPdf(patientId: string) {
       alternateRowStyles: { fillColor: ROW_ALT },
       columnStyles,
       margin: { left: 14, right: 14 },
-      didDrawPage: () => paintBackground(doc),
+      willDrawPage: (data) => {
+        if (data.pageNumber > 1) paintBackground(doc);
+      },
     });
     // @ts-expect-error lastAutoTable
     y = (doc.lastAutoTable?.finalY ?? y) + 4;
@@ -203,6 +212,15 @@ export async function generateDossierCompletPdf(patientId: string) {
 
   // === Synthèse globale ===
   sectionTitle("Synthèse globale du parcours");
+
+  if (consultations.length === 0 && hospis.length === 0 && intervs.length === 0 && examens.length === 0) {
+    doc.setFont("helvetica", "italic");
+    doc.setFontSize(9);
+    doc.setTextColor(100, 100, 100);
+    doc.text("Aucune consultation, hospitalisation, intervention ou examen complémentaire enregistré pour ce patient.", 16, y);
+    doc.setTextColor(0, 0, 0);
+    y += 8;
+  }
 
   const uniq = (arr: Array<unknown>) =>
     Array.from(new Set(arr.map((v) => (v == null ? "" : String(v).trim())).filter((s) => s.length > 0))).sort();
