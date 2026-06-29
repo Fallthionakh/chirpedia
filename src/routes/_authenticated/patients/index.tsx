@@ -6,13 +6,14 @@ import { ageDisplay, formatDate, TRANCHES_AGE } from "@/lib/medical";
 import { useAuth, useRoles } from "@/hooks/use-auth";
 import { useSoftDeleteCtx } from "@/components/DeleteReasonDialog";
 import { downloadCsv } from "@/lib/csv-export";
+import { matchesAllTokens, tokenize } from "@/lib/search";
 
 export const Route = createFileRoute("/_authenticated/patients/")({
   head: () => ({ meta: [{ title: "Patients — CHIRPED" }] }),
   component: PatientsList,
 });
 
-type Patient = { id: string; numero_dossier: string; ancien_numero_dossier: string | null; prenom: string; nom: string; sexe: string; date_naissance: string | null; tranche_age: string | null; date_enregistrement: string; deleted_at?: string | null; deletion_reason?: string | null };
+type Patient = { id: string; numero_dossier: string; ancien_numero_dossier: string | null; prenom: string; nom: string; sexe: string; date_naissance: string | null; tranche_age: string | null; date_enregistrement: string; deleted_at?: string | null; deletion_reason?: string | null; telephone_parent?: string | null; telephone_urgence?: string | null; adresse?: string | null; personne_a_contacter?: string | null; couverture_medicale?: string | null; structure_reference?: string | null; atcd_medicaux?: string | null; atcd_chirurgicaux?: string | null; atcd_allergiques?: string | null; atcd_medicamenteux?: string | null; atcd_familiaux_malformations?: string | null; atcd_familiaux_hereditaires?: string | null; atcd_familiaux_autres?: string | null; devenir_commentaire?: string | null };
 
 function PatientsList() {
   const [patients, setPatients] = useState<Patient[]>([]);
@@ -31,19 +32,25 @@ function PatientsList() {
   useEffect(() => {
     setLoading(true);
     const t = setTimeout(async () => {
-      let req = supabase.from("patients").select("id,numero_dossier,ancien_numero_dossier,prenom,nom,sexe,date_naissance,tranche_age,date_enregistrement,deleted_at,deletion_reason").order("date_enregistrement", { ascending: false }).limit(500);
-      if (q.trim()) {
-        const term = `%${q.trim()}%`;
-        req = req.or(
-          `prenom.ilike.${term},nom.ilike.${term},numero_dossier.ilike.${term},ancien_numero_dossier.ilike.${term},telephone_parent.ilike.${term},telephone_urgence.ilike.${term},adresse.ilike.${term},personne_a_contacter.ilike.${term},couverture_medicale.ilike.${term},structure_reference.ilike.${term},atcd_medicaux.ilike.${term},atcd_chirurgicaux.ilike.${term},atcd_allergiques.ilike.${term},atcd_medicamenteux.ilike.${term},atcd_familiaux_malformations.ilike.${term},atcd_familiaux_hereditaires.ilike.${term},atcd_familiaux_autres.ilike.${term},devenir_commentaire.ilike.${term}`
-        );
-      }
+      let req = supabase.from("patients").select("id,numero_dossier,ancien_numero_dossier,prenom,nom,sexe,date_naissance,tranche_age,date_enregistrement,deleted_at,deletion_reason,telephone_parent,telephone_urgence,adresse,personne_a_contacter,couverture_medicale,structure_reference,atcd_medicaux,atcd_chirurgicaux,atcd_allergiques,atcd_medicamenteux,atcd_familiaux_malformations,atcd_familiaux_hereditaires,atcd_familiaux_autres,devenir_commentaire").order("date_enregistrement", { ascending: false }).limit(500);
       if (sexe !== "tous") req = req.eq("sexe", sexe);
       if (tranche !== "toutes") req = req.eq("tranche_age", tranche);
       if (debut) req = req.gte("date_enregistrement", debut);
       if (fin) req = req.lte("date_enregistrement", fin);
       const { data } = await req;
-      setPatients((data ?? []) as Patient[]);
+      let list = (data ?? []) as Patient[];
+      const tokens = tokenize(q);
+      if (tokens.length) {
+        list = list.filter((p) => matchesAllTokens([
+          p.prenom, p.nom, p.numero_dossier, p.ancien_numero_dossier,
+          p.telephone_parent, p.telephone_urgence, p.adresse, p.personne_a_contacter,
+          p.couverture_medicale, p.structure_reference,
+          p.atcd_medicaux, p.atcd_chirurgicaux, p.atcd_allergiques, p.atcd_medicamenteux,
+          p.atcd_familiaux_malformations, p.atcd_familiaux_hereditaires, p.atcd_familiaux_autres,
+          p.devenir_commentaire,
+        ], tokens));
+      }
+      setPatients(list);
       setLoading(false);
     }, 200);
     return () => clearTimeout(t);
