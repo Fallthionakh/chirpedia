@@ -66,7 +66,10 @@ export async function generateDossierCompletPdf(patientId: string) {
   doc.setFontSize(9); doc.setFont("helvetica", "normal");
   const sub = `N° ${val(patient.numero_dossier)}${patient.ancien_numero_dossier ? ` (anc. ${patient.ancien_numero_dossier})` : ""} · ${patient.sexe === "M" ? "Garçon" : patient.sexe === "F" ? "Fille" : "—"} · ${ageDisplay(patient)}${typeAgeFor(patient) ? ` · ${typeAgeFor(patient)}` : ""}${patient.date_naissance ? ` · Né(e) le ${formatDate(patient.date_naissance)}` : ""}`;
   doc.text(sub, 14, 42);
-  doc.text(`Période : ${formatDate(from)} → ${formatDate(to)}     Édité le : ${formatDate(new Date())}`, 14, 47);
+  const firstC = consultations[0]?.date_consultation as string | undefined;
+  const lastC = consultations[consultations.length - 1]?.date_consultation as string | undefined;
+  const periode = firstC && lastC ? `${formatDate(firstC)} → ${formatDate(lastC)}` : "Tout l'historique";
+  doc.text(`Période : ${periode}     Édité le : ${formatDate(new Date())}`, 14, 47);
 
   let y = 53;
 
