@@ -5,6 +5,7 @@ import { formatDate } from "@/lib/medical";
 import { Download, Pencil, Plus, Search, Stethoscope } from "lucide-react";
 import { toast } from "sonner";
 import { downloadCsv } from "@/lib/csv-export";
+import { matchesAllTokens, tokenize } from "@/lib/search";
 
 export const Route = createFileRoute("/_authenticated/consultations/")({
   head: () => ({ meta: [{ title: "Consultations — CHIRPED" }] }),
@@ -49,15 +50,14 @@ function ConsultationsList() {
       if (diag.trim()) req = req.ilike("diagnostic_principal", `%${diag.trim()}%`);
       const { data } = await req;
       let list = (data ?? []) as unknown as Row[];
-      const term = q.trim().toLowerCase();
-      if (term) {
+      const tokens = tokenize(q);
+      if (tokens.length) {
         list = list.filter((c) => {
           const p = c.patient;
-          const haystack = [
+          return matchesAllTokens([
             p?.prenom, p?.nom, p?.numero_dossier, p?.ancien_numero_dossier, p?.telephone_parent,
             c.motif, c.diagnostic_principal, c.statut,
-          ].filter(Boolean).map((v) => String(v).toLowerCase());
-          return haystack.some((v) => v.includes(term));
+          ], tokens);
         });
       }
 
