@@ -11,6 +11,7 @@ import { downloadOperativeReport, printOperativeReport, type OperativeReport } f
 import { SpecialtyPrescriptionDialog } from "@/components/SpecialtyPrescriptionDialog";
 import { downloadSpecialtyPrescription, printSpecialtyPrescription, type SpecialtyKind, type SpecialtyPrescription, KIND_TITLES } from "@/lib/specialty-prescription-pdf";
 import { downloadPrescriptionRecord, printPrescriptionRecord, viewPrescriptionRecord } from "@/lib/prescriptions-pdf";
+import { downloadDossierCompletPdf } from "@/lib/dossier-complet-pdf";
 import { useSoftDeleteCtx } from "@/components/DeleteReasonDialog";
 import { BackButton } from "@/components/BackButton";
 import { zodValidator, fallback } from "@tanstack/zod-adapter";
@@ -125,9 +126,22 @@ function PatientDetail() {
           </div>
         </div>
         <div className="flex gap-2">
-          <Link to="/patients/$id/dossier" params={{ id }} className="inline-flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm hover:bg-accent">
+          <button
+            onClick={async () => {
+              const to = new Date().toISOString().slice(0, 10);
+              const fromD = new Date(); fromD.setFullYear(fromD.getFullYear() - 10);
+              try {
+                toast.loading("Génération du dossier complet…", { id: "dossier-pdf" });
+                await downloadDossierCompletPdf(id, fromD.toISOString().slice(0, 10), to);
+                toast.success("Dossier complet téléchargé", { id: "dossier-pdf" });
+              } catch (e) {
+                toast.error("Erreur lors de la génération", { id: "dossier-pdf", description: (e as Error).message });
+              }
+            }}
+            className="inline-flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm hover:bg-accent"
+          >
             <Printer className="h-4 w-4" /> Dossier complet
-          </Link>
+          </button>
           <button onClick={onDelete} className="inline-flex items-center gap-2 rounded-md border border-destructive/30 px-3 py-2 text-sm text-destructive hover:bg-destructive/10">
             <Trash2 className="h-4 w-4" /> Supprimer
           </button>
