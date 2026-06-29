@@ -216,8 +216,8 @@ export async function generateDossierCompletPdf(patientId: string) {
   return { doc, patient };
 }
 
-export async function downloadDossierCompletPdf(patientId: string, from: string, to: string) {
-  const { doc, patient } = await generateDossierCompletPdf(patientId, from, to);
+export async function downloadDossierCompletPdf(patientId: string) {
+  const { doc, patient } = await generateDossierCompletPdf(patientId);
   const name = `Dossier_${(patient.nom ?? "").toString().replace(/\s+/g, "_")}_${(patient.prenom ?? "").toString().replace(/\s+/g, "_")}.pdf`;
   doc.save(name);
 }
