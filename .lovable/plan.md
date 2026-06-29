@@ -1,45 +1,56 @@
-## 1. Catégorie du motif — liste éditable
+## Objectif
 
-Actuellement, la liste « Catégorie du motif * » (page VPA, section Décision) est codée en dur (`MOTIFS` dans `src/routes/_authenticated/vpa/$id.tsx`). Objectif : permettre d'ajouter de nouvelles catégories qui sont persistées et réutilisables.
+Fusionner tous les patients en doublon partageant le même **ancien numéro de dossier**. La fiche **la plus récente** (created_at max) devient la fiche maître ; toutes les fiches plus anciennes lui sont fusionnées puis archivées (soft-delete). Toutes les références dans les autres modules sont réaffectées au maître.
 
-### Backend
-- Nouvelle table `public.vpa_motif_categories` :
-  - `value` (slug unique, ex. `aptitude_insuffisante`)
-  - `label` (libellé affiché)
-  - `created_by`, timestamps standards
-- GRANTs + RLS :
-  - Lecture : tout utilisateur authentifié
-  - Insertion : tout utilisateur authentifié (les catégories sont partagées comme les pathologies)
-  - Pas de suppression / modification depuis l'app (évite de casser les VPA historiques qui référencent une `value`)
-- Seed initial avec les 4 valeurs actuelles (`aptitude`, `aptitude_avec_reserve`, `inaptitude_temporaire`, `inaptitude_definitive`).
+## Doublons détectés (8 groupes, 22 fiches à fusionner)
 
-### UI
-Dans `src/routes/_authenticated/vpa/$id.tsx`, section décision :
-- Remplacer le `<select>` statique par un petit composant : `<select>` chargé depuis la table + bouton « + Ajouter » qui ouvre un mini-dialog (Label + slug auto-généré) → insert → refetch → sélection automatique de la nouvelle valeur.
-- Le composant React est local au fichier (pas de nouveau composant partagé), pour rester dans la portée de la demande.
+| Ancien n° | Fiches |
+|---|---|
+| 476/26 | 7 |
+| 311/06 | 5 |
+| 9579/26 | 4 |
+| 743/26 | 4 |
+| 927/26 | 3 |
+| 988/26 | 3 |
+| 358/26 | 2 |
+| 322/06/26 | 2 |
 
-## 2. Boutons « Retour » → page précédente
+## Tables réaffectées (patient_id → maître)
 
-Aujourd'hui chaque page (consultations/$id, hospitalisations/$id, interventions/nouveau, patients/$id, vpa/$id, etc.) utilise `<Link to="/route-fixe">` pour son bouton retour, ce qui force toujours la même destination. Demande : revenir à la page précédente.
+`consultations`, `hospitalisations`, `interventions`, `programmation_interventions`, `operative_reports`, `vpa_requests`, `rendez_vous`, `prescriptions`, `specialty_prescriptions`, `traitements`, `examens`, `exam_files`, `intervention_files`.
 
-### Approche
-- Remplacer ces `<Link to="...">` par un `<button onClick={() => router.history.back()}>` avec le même style et la même icône `ArrowLeft`.
-- Fallback : si `window.history.length <= 1` (entrée directe par URL), naviguer vers la route parente actuelle (`/patients`, `/vpa`, etc.) pour éviter un retour hors application.
-- Fichiers concernés :
-  - `src/routes/_authenticated/vpa/$id.tsx`
-  - `src/routes/_authenticated/consultations/$id.tsx`
-  - `src/routes/_authenticated/consultations/nouveau.tsx`
-  - `src/routes/_authenticated/hospitalisations/$id.tsx`
-  - `src/routes/_authenticated/hospitalisations/nouveau.tsx`
-  - `src/routes/_authenticated/interventions/nouveau.tsx`
-  - `src/routes/_authenticated/patients/$id.tsx`
-  - `src/routes/_authenticated/patients/$id.dossier.tsx`
-  - `src/routes/_authenticated/patients/nouveau.tsx`
+Les tables enfants (`consultation_diagnostics`, `traitement_executions`, `hospital_surveillance`, `vpa_exam_items`, `vpa_history`, `actes_infirmiers`) suivent automatiquement leur parent — pas de réaffectation nécessaire.
 
-Les liens internes non-« retour » (ex. « Retour à la liste des interventions réalisées » qui pointe vers un onglet précis) ne sont pas touchés.
+## Logique de fusion (par groupe d'ancien numéro)
 
-## Vérification
+1. **Maître** = patient avec `created_at` max parmi le groupe.
+2. **Complétion** : pour chaque champ démographique/ATCD du maître qui est NULL ou vide, copier la valeur non-vide la plus récente trouvée parmi les doublons (`prenom`, `nom`, `sexe`, `date_naissance`, `adresse`, `telephone_parent`, `personne_a_contacter`, `telephone_urgence`, `couverture_medicale`, `structure_reference`, `atcd_*`, `devenir`, `devenir_date`, `devenir_commentaire`, `tranche_age`).
+3. **Réaffectation** : `UPDATE ... SET patient_id = master_id WHERE patient_id IN (duplicates)` sur les 13 tables listées.
+4. **Archivage des doublons** : soft-delete (`deleted_at = now()`, `deletion_reason = 'Fusionné dans <numero_dossier maître> (ancien <ancien_numero>)'`, `deleted_by = NULL`). Pas de DELETE physique — préserve l'audit et l'historique.
+5. **Journal** : insertion dans `audit_log` (`action='merge_patient'`, `table_name='patients'`, `row_id=master_id`, détails JSON avec liste des doublons fusionnés et tables touchées).
 
-- Créer une nouvelle catégorie depuis la décision VPA → elle apparaît dans la liste, est sélectionnée, et reste disponible après refresh / pour une autre VPA.
-- Depuis Patients → fiche patient → bouton retour : retourne à la page précédente (ex. dashboard) et non systématiquement à `/patients`.
-- Accès direct par URL à `/vpa/$id` puis clic retour : fallback vers `/vpa`.
+## Prévention des futurs doublons
+
+Index unique partiel sur `patients(ancien_numero_dossier)` filtré `WHERE ancien_numero_dossier IS NOT NULL AND deleted_at IS NULL AND trim(ancien_numero_dossier) <> ''`. La saisie de nouveau patient garde déjà l'avertissement de doublon existant (étape précédente du projet) ; l'index ajoute une garantie côté base.
+
+## Mise en œuvre
+
+Une seule migration SQL idempotente :
+
+- Bloc `DO $$ ... $$` qui boucle sur tous les groupes `ancien_numero_dossier` ayant `COUNT(*) > 1` (non supprimés).
+- Pour chaque groupe : détermine `master_id`, complète les NULL, réaffecte les 13 tables, soft-delete les doublons, écrit l'entrée d'audit.
+- Crée ensuite l'index unique partiel.
+
+Pas de changement côté front : les écrans Patients/Consultations/Hospitalisations/Interventions/Programme opératoire/VPA filtrent déjà `deleted_at IS NULL` ou ré-affichent par `patient_id` — donc une fois les FK réaffectées, le maître affiche automatiquement l'historique consolidé (consultations, hospitalisations, CRO, etc.).
+
+## Vérifications post-migration
+
+- 0 groupe avec doublons actifs sur ancien numéro.
+- Total des lignes des 13 tables enfant inchangé avant/après (rien perdu, juste réaffecté).
+- Sondage sur 1-2 fiches maîtres : historique complet visible.
+
+## Détails techniques
+
+- Soft-delete plutôt que DELETE : conserve l'historique, réversible, compatible avec les politiques RLS existantes (`deleted_at IS NULL` filtre déjà partout).
+- Index unique partiel (pas contrainte) : autorise les fiches archivées à garder leur ancien numéro sans bloquer l'index.
+- Migration tournée en une seule transaction côté Supabase ; en cas d'échec, rollback complet.
