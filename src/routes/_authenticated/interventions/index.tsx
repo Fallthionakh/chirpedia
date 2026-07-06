@@ -122,14 +122,18 @@ function List() {
         </div>
         <div className="flex gap-2">
           <button onClick={() => { setProgEdit(null); setProgDialog(true); }} className="inline-flex items-center gap-2 rounded-md border bg-card px-4 py-2 text-sm font-medium hover:bg-accent"><CalendarPlus className="h-4 w-4" />Programmer</button>
-          <Link to="/interventions/nouveau" className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Plus className="h-4 w-4" />Nouvelle intervention</Link>
+          {!isSecretaire && (
+            <Link to="/interventions/nouveau" className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Plus className="h-4 w-4" />Nouvelle intervention</Link>
+          )}
         </div>
       </div>
 
-      <div className="flex gap-1 border-b">
-        <button onClick={() => setTab("programme")} className={`border-b-2 px-4 py-2 text-sm font-medium ${tab === "programme" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>Programme opératoire</button>
-        <button onClick={() => setTab("realisees")} className={`border-b-2 px-4 py-2 text-sm font-medium ${tab === "realisees" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>Interventions réalisées</button>
-      </div>
+      {!isSecretaire && (
+        <div className="flex gap-1 border-b">
+          <button onClick={() => setTab("programme")} className={`border-b-2 px-4 py-2 text-sm font-medium ${tab === "programme" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>Programme opératoire</button>
+          <button onClick={() => setTab("realisees")} className={`border-b-2 px-4 py-2 text-sm font-medium ${tab === "realisees" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>Interventions réalisées</button>
+        </div>
+      )}
 
       {tab === "programme" ? (
         <ProgrammeSection reload={reload} onReload={() => setReload((x) => x + 1)} onEdit={(p) => { setProgEdit(p); setProgDialog(true); }} />
