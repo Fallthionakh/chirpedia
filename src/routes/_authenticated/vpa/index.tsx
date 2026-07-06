@@ -136,15 +136,23 @@ function VpaList() {
     else openDemande(r.id);
   };
 
+  const sansRdv = enriched.filter((r) => !r.rdv_date && r.statut !== "annulee" && r.decision !== "validee");
+  const [pickerOpen, setPickerOpen] = useState(false);
+
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <div className="flex h-10 w-10 items-center justify-center rounded-md bg-primary/10 text-primary"><HeartPulse className="h-5 w-5" /></div>
-        <div>
+        <div className="flex-1">
           <h1 className="text-xl font-semibold">Visites pré-anesthésiques</h1>
           <p className="text-sm text-muted-foreground">Demandes émises par les chirurgiens. Cliquez une demande « Programmé » pour fixer le rendez-vous.</p>
         </div>
+        <button onClick={() => setPickerOpen(true)} className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90">
+          <CalendarClock className="h-4 w-4" /> Créer un rendez-vous VPA
+          {sansRdv.length > 0 && <span className="rounded-full bg-primary-foreground/20 px-2 py-0.5 text-xs">{sansRdv.length}</span>}
+        </button>
       </div>
+
 
       {/* Compteurs par statut */}
       <div className="flex flex-wrap gap-2">
