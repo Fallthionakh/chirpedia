@@ -1631,7 +1631,7 @@ function SpecialtyPrescriptionsTab({ patientId, patientLabel }: { patientId: str
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        {(["platre", "kine", "dilatation"] as SpecialtyKind[]).map((k) => (
+        {!isSecretaire && (["platre", "kine", "dilatation"] as SpecialtyKind[]).map((k) => (
           <button key={k} onClick={() => setDialog({ kind: k })} className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground hover:bg-primary/90">
             <Plus className="h-4 w-4" /> {KIND_TITLES[k]}
           </button>
