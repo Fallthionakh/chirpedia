@@ -1,5 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useIsSecretaire } from "@/hooks/use-role";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDate, ageDisplay } from "@/lib/medical";
 import { Plus, Scissors, Search, CalendarPlus, Download, Eye, Pencil, X, Check, Printer, UserPlus } from "lucide-react";
@@ -53,7 +54,8 @@ type Prog = {
 function List() {
   const search = Route.useSearch();
   const navigate = useNavigate({ from: "/interventions" });
-  const tab = search.tab;
+  const isSecretaire = useIsSecretaire();
+  const tab = isSecretaire ? "programme" : search.tab;
   const q = search.q;
   const debut = search.debut;
   const fin = search.fin;
@@ -120,14 +122,18 @@ function List() {
         </div>
         <div className="flex gap-2">
           <button onClick={() => { setProgEdit(null); setProgDialog(true); }} className="inline-flex items-center gap-2 rounded-md border bg-card px-4 py-2 text-sm font-medium hover:bg-accent"><CalendarPlus className="h-4 w-4" />Programmer</button>
-          <Link to="/interventions/nouveau" className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Plus className="h-4 w-4" />Nouvelle intervention</Link>
+          {!isSecretaire && (
+            <Link to="/interventions/nouveau" className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Plus className="h-4 w-4" />Nouvelle intervention</Link>
+          )}
         </div>
       </div>
 
-      <div className="flex gap-1 border-b">
-        <button onClick={() => setTab("programme")} className={`border-b-2 px-4 py-2 text-sm font-medium ${tab === "programme" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>Programme opératoire</button>
-        <button onClick={() => setTab("realisees")} className={`border-b-2 px-4 py-2 text-sm font-medium ${tab === "realisees" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>Interventions réalisées</button>
-      </div>
+      {!isSecretaire && (
+        <div className="flex gap-1 border-b">
+          <button onClick={() => setTab("programme")} className={`border-b-2 px-4 py-2 text-sm font-medium ${tab === "programme" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>Programme opératoire</button>
+          <button onClick={() => setTab("realisees")} className={`border-b-2 px-4 py-2 text-sm font-medium ${tab === "realisees" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>Interventions réalisées</button>
+        </div>
+      )}
 
       {tab === "programme" ? (
         <ProgrammeSection reload={reload} onReload={() => setReload((x) => x + 1)} onEdit={(p) => { setProgEdit(p); setProgDialog(true); }} />
@@ -204,6 +210,7 @@ function rangeForMode(mode: PeriodMode, anchor: string): { debut: string; fin: s
 }
 
 function ProgrammeSection({ reload, onReload, onEdit }: { reload: number; onReload: () => void; onEdit: (p: Prog) => void }) {
+  const isSecretaire = useIsSecretaire();
   const today = new Date().toISOString().slice(0, 10);
   const [mode, setMode] = useState<PeriodMode>("semaine");
   const [anchor, setAnchor] = useState(today);
@@ -381,7 +388,7 @@ function ProgrammeSection({ reload, onReload, onEdit }: { reload: number; onRelo
                   <td className="px-2 py-3"><input type="checkbox" checked={selected.has(r.id)} onChange={() => toggleOne(r.id)} /></td>
                   <td className="px-3 py-3 whitespace-nowrap">{formatDate(r.date_prevue)}</td>
                   <td className="px-3 py-3 font-mono text-xs">{r.heure_prevue?.slice(0, 5) ?? "—"}</td>
-                  <td className="px-3 py-3">{r.patient ? (<><Link to="/patients/$id" params={{ id: r.patient.id }} className="font-medium text-primary hover:underline">{r.patient.prenom} {r.patient.nom}</Link>{r.patient.ancien_numero_dossier && <div className="text-xs text-muted-foreground">ancien : {r.patient.ancien_numero_dossier}</div>}</>) : "—"}</td>
+                  <td className="px-3 py-3">{r.patient ? (<>{isSecretaire ? (<span className="font-medium">{r.patient.prenom} {r.patient.nom}</span>) : (<Link to="/patients/$id" params={{ id: r.patient.id }} className="font-medium text-primary hover:underline">{r.patient.prenom} {r.patient.nom}</Link>)}{r.patient.ancien_numero_dossier && <div className="text-xs text-muted-foreground">ancien : {r.patient.ancien_numero_dossier}</div>}</>) : "—"}</td>
                   <td className="px-3 py-3 whitespace-nowrap">{ageDisplay(r.patient)}</td>
                   <td className="px-3 py-3 font-mono text-xs">{r.patient?.numero_dossier ?? "—"}</td>
                   <td className="px-3 py-3 max-w-[180px] truncate" title={r.diagnostic ?? ""}>{r.diagnostic ?? "—"}</td>
@@ -398,8 +405,8 @@ function ProgrammeSection({ reload, onReload, onEdit }: { reload: number; onRelo
                       <button onClick={() => pdfIndividuel(r)} title="PDF individuel" className="rounded p-1 hover:bg-accent"><Printer className="h-4 w-4" /></button>
                       {r.statut !== "realise" && r.statut !== "annule" && <button onClick={() => onEdit(r)} title="Modifier" className="rounded p-1 hover:bg-accent"><Pencil className="h-4 w-4" /></button>}
                       {r.statut !== "realise" && r.statut !== "annule" && <button onClick={() => reprogrammer(r)} title="Reprogrammer" className="rounded p-1 hover:bg-accent text-amber-600"><CalendarPlus className="h-4 w-4" /></button>}
-                      {r.statut !== "realise" && r.statut !== "annule" && <button onClick={() => marquerRealise(r)} title="Marquer effectué" className="rounded p-1 hover:bg-accent text-success"><Check className="h-4 w-4" /></button>}
-                      {r.statut !== "annule" && r.statut !== "realise" && <button onClick={() => annuler(r)} title="Annuler" className="rounded p-1 hover:bg-accent text-destructive"><X className="h-4 w-4" /></button>}
+                      {r.statut !== "realise" && r.statut !== "annule" && !isSecretaire && <button onClick={() => marquerRealise(r)} title="Marquer effectué" className="rounded p-1 hover:bg-accent text-success"><Check className="h-4 w-4" /></button>}
+                      {r.statut !== "annule" && r.statut !== "realise" && !isSecretaire && <button onClick={() => annuler(r)} title="Annuler" className="rounded p-1 hover:bg-accent text-destructive"><X className="h-4 w-4" /></button>}
                     </div>
                   </td>
                 </tr>

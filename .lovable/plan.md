@@ -1,62 +1,38 @@
-# Plan — Rendez-vous, Patients, Droits Secrétaire
+## Objectif
 
-## 1. Calendrier des rendez-vous (Dashboard)
+Donner à la **Secrétaire** l'accès au **Programme opératoire** et à la page **Interventions**, mais uniquement pour :
+- consulter la liste du programme opératoire,
+- programmer / reprogrammer une intervention,
+- **sans redirection vers le dossier patient** quand elle clique sur un nom.
 
-- Chaque case du calendrier : afficher le **nombre de RDV** (déjà présent — améliorer visibilité).
-- Clic sur une date → dialog jour existant, enrichi :
-  - Chaque carte RDV affiche un **badge de statut calculé** :
-    - `du_jour` (date = aujourd'hui, non annulé)
-    - `programme` (date future)
-    - `depasse` (date passée, statut ≠ realise/annule)
-    - + statuts existants (annulé, reporté)
-  - Actions par RDV : Reprogrammer, Supprimer (déjà là), **Exporter PDF ticket**, **Imprimer ticket**.
-- Ajout d'une **vue Liste** globale des RDV avec onglets de tri : `Aujourd'hui`, `Semaine`, `Mois`, `Date précise`.
-- Bouton **➕ Nouveau rendez-vous** à côté du titre "Agenda des rendez-vous" (ouvre `RendezVousDialog` avec `PatientPicker`).
-- Bouton **🖨️ Impression groupée** : sélection d'une date ou intervalle → génère un PDF planche de tickets 6×5 cm.
+## Étapes
 
-## 2. Format PDF ticket 6×5 cm
+### 1. Permissions (`src/lib/permissions.ts`)
+Ajouter au rôle `secretaire` :
+- `programme.read`, `programme.write`
+- `interventions.read`
 
-- Nouveau util `src/lib/rdv-ticket-pdf.ts` avec `jsPDF` en format custom `[60, 50]` mm.
-- Contenu ticket : nom clinique / patient / date / heure / motif / médecin.
-- Fonctions : `genererTicketRdv(rdv)`, `genererPlancheTickets(rdvs[])` (une page A4 avec grille de tickets 6×5 cm coupables).
-- Actions : `telecharger` (save) + `imprimer` (window.print sur blob URL).
+Effet : les entrées de menu **Programme opératoire** et **Interventions** apparaissent dans la barre latérale pour la secrétaire (elles sont déjà gaterisées via `perm` dans `AppLayout.tsx`).
 
-## 3. Module Patients
+### 2. Page Interventions (`src/routes/_authenticated/interventions/index.tsx`)
+Utiliser `useIsSecretaire()` pour adapter l'UI :
 
-- Fiche patient (`/patients/$id`) : bouton **➕ Nouveau rendez-vous** dans l'en-tête, ouvre `RendezVousDialog` prérempli.
-- Après création patient : ajouter 4e bouton **➕ Ajouter un rendez-vous** dans le dialog de confirmation.
+- **En-tête**
+  - Masquer le bouton **« Nouvelle intervention »** (le bouton **« Programmer »** reste visible).
+- **Onglets**
+  - Masquer l'onglet **« Interventions réalisées »** et forcer `tab = "programme"`.
+- **Tableau du programme (`ProgrammeSection`)**
+  - Colonne *Patient* : afficher le nom en texte simple (pas de `<Link>` vers `/patients/$id`), pour rester sur la page.
+  - Colonne *Actions* : conserver **Voir**, **PDF individuel**, **Modifier**, **Reprogrammer**. Masquer **Marquer effectué** et **Annuler** (actions médicales / de clôture, hors périmètre secrétaire).
 
-## 4. Droits Secrétaire
-
-- Ajouter helper `useIsSecretaire()` basé sur `user_roles` (rôle `secretaire`).
-- **Masquer** partout pour secrétaire :
-  - Bouton "Nouvelle consultation" / "Ajouter consultation"
-  - Bouton "Nouvelle hospitalisation" / "Ajouter hospitalisation"
-- Dossier patient (`/patients/$id/dossier`) pour secrétaire :
-  - Onglet **Informations** : lecture + édition autorisée
-  - Autres onglets (Consultations, Hospitalisations, Prescriptions, Examens, Documents, Historique) : **lecture seule** (masquer boutons Ajouter/Modifier/Supprimer, désactiver formulaires).
+### 3. Vérification rapide
+- Se connecter comme secrétaire : les entrées de menu apparaissent.
+- La page `/interventions` s'ouvre sur l'onglet programme, sans bouton *Nouvelle intervention* ni onglet *Réalisées*.
+- Clic sur un nom de patient : aucune navigation.
+- Bouton *Programmer* et actions *Modifier / Reprogrammer* opérationnels.
 
 ## Détails techniques
 
-**Fichiers créés**
-- `src/lib/rdv-ticket-pdf.ts` — génération PDF ticket + planche
-- `src/lib/rdv-status.ts` — helper calcul statut affiché
-- `src/components/ImpressionGroupeeDialog.tsx` — sélecteur date/intervalle
-- `src/components/RendezVousListe.tsx` — vue liste avec tri
-- `src/hooks/use-role.tsx` — helpers `useIsSecretaire()`, `useCanWrite(module)`
-
-**Fichiers modifiés**
-- `src/routes/_authenticated/dashboard.tsx` — bouton nouveau RDV, ouverture vue liste, actions PDF/Imprimer par RDV, ImpressionGroupée
-- `src/routes/_authenticated/patients/$id.tsx` — bouton Nouveau RDV, masquage secrétaire
-- `src/routes/_authenticated/patients/nouveau.tsx` — 4e bouton dans confirmation
-- `src/routes/_authenticated/patients/$id.dossier.tsx` — droits secrétaire (lecture seule hors Informations)
-- `src/routes/_authenticated/consultations/index.tsx` — masquer "Nouvelle consultation" pour secrétaire
-- `src/routes/_authenticated/hospitalisations/index.tsx` — masquer "Nouvelle hospitalisation" pour secrétaire
-
-**Pas de migration DB nécessaire** — tout se fait côté UI en lisant `user_roles` déjà présent.
-
-## Points à confirmer
-
-1. **Format du ticket 6×5 cm** : contenu final proposé = Nom cabinet / Patient (Prénom Nom) / N° dossier / Date + Heure / Motif / Type. OK ?
-2. **Vue Liste RDV** : afficher dans le dashboard sous le calendrier, ou dans une page dédiée `/rendez-vous` ?
-3. **Impression = ouvrir dialogue navigateur** sur le PDF généré, correct ?
+- Aucun changement de schéma DB. Les RLS actuelles de `programmation_interventions` autorisent déjà les rôles authentifiés (à confirmer visuellement à l'exécution ; sinon on ajustera dans un second temps).
+- Le gate d'UI utilise `useIsSecretaire()` (helper existant dans `src/hooks/use-role.tsx`).
+- Le rôle `administrateur` n'est pas impacté (conserve tout via `ALL`).

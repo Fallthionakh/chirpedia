@@ -127,6 +127,8 @@ export const ROLE_PERMISSIONS: Record<AppRole, Permission[]> = {
     "patients.read","patients.write",
     "rdv.read","rdv.write",
     "hospitalisations.read","hospitalisations.write",
+    "programme.read","programme.write",
+    "interventions.read",
   ],
   archiviste: [
     "dashboard.view",
