@@ -368,6 +368,20 @@ function ResumeTab({ vpa, patient, items, canManage, saving, save }: { vpa: Vpa;
 
 
 function ExamsTab({ items, canExams, saveItem, reload }: { items: ExamItem[]; canExams: boolean; saveItem: (id: string, patch: Partial<ExamItem>) => Promise<void>; reload: () => Promise<void> }) {
+  const { id: vpaId } = Route.useParams();
+  const [catalogue, setCatalogue] = useState<{ id: string; nom: string; categorie: "laboratoire" | "imagerie" }[]>([]);
+  const [catTab, setCatTab] = useState<"laboratoire" | "imagerie">("laboratoire");
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [custom, setCustom] = useState("");
+  const [adding, setAdding] = useState(false);
+
+  useEffect(() => {
+    (async () => {
+      const { data } = await supabase.from("catalogue_examens").select("id,nom,categorie").eq("actif", true).order("nom");
+      setCatalogue((data ?? []) as { id: string; nom: string; categorie: "laboratoire" | "imagerie" }[]);
+    })();
+  }, []);
+
   const upload = async (it: ExamItem, file: File) => {
     const path = `vpa/${it.vpa_id}/${it.code}/${Date.now()}_${file.name}`;
     const { error } = await supabase.storage.from("examens").upload(path, file, { upsert: false });
@@ -377,35 +391,103 @@ function ExamsTab({ items, canExams, saveItem, reload }: { items: ExamItem[]; ca
     await reload();
   };
 
+  const supprimer = async (it: ExamItem) => {
+    if (!confirm(`Supprimer « ${it.libelle} » ?`)) return;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { error } = await (supabase.from("vpa_exam_items") as any).delete().eq("id", it.id);
+    if (error) return toast.error(error.message);
+    toast.success("Examen retiré");
+    await reload();
+  };
+
+  const codeFromLabel = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 40) || `ex_${Date.now()}`;
+
+  const ajouter = async () => {
+    const chosen = catalogue.filter((e) => picked.has(e.id) && e.categorie === catTab).map((e) => e.nom);
+    const extra = custom.trim() ? [custom.trim()] : [];
+    const all = [...chosen, ...extra];
+    if (all.length === 0) return toast.error("Sélectionnez ou saisissez un examen");
+    setAdding(true);
+    try {
+      const existing = new Set(items.map((it) => it.libelle.toLowerCase()));
+      const rows = all.filter((l) => !existing.has(l.toLowerCase())).map((l) => ({
+        vpa_id: vpaId, code: codeFromLabel(l), libelle: l, demande: true,
+      }));
+      if (rows.length === 0) { toast.info("Ces examens sont déjà présents"); }
+      else {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const { error } = await (supabase.from("vpa_exam_items") as any).insert(rows);
+        if (error) throw error;
+        toast.success(`${rows.length} examen(s) ajouté(s)`);
+      }
+      setPicked(new Set()); setCustom("");
+      await reload();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Erreur");
+    } finally { setAdding(false); }
+  };
+
+  const list = catalogue.filter((e) => e.categorie === catTab);
+  const toggle = (id: string) => setPicked((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+
   return (
-    <div className="rounded-md border bg-card">
-      <table className="w-full text-sm">
-        <thead className="bg-muted/40 text-xs uppercase text-muted-foreground">
-          <tr>
-            <th className="px-3 py-2 text-left">Examen</th>
-            <th className="px-3 py-2">Demandé</th>
-            <th className="px-3 py-2">Résultat dispo</th>
-            <th className="px-3 py-2 text-left">Date réalisation</th>
-            <th className="px-3 py-2 text-left">Fichier</th>
-            <th className="px-3 py-2 text-left">Observation</th>
-          </tr>
-        </thead>
-        <tbody>
-          {items.map((it) => (
-            <tr key={it.id} className="border-t">
-              <td className="px-3 py-2 font-medium">{it.libelle}</td>
-              <td className="px-3 py-2 text-center"><input disabled={!canExams} type="checkbox" checked={!!it.demande} onChange={(e) => saveItem(it.id, { demande: e.target.checked })} /></td>
-              <td className="px-3 py-2 text-center"><input disabled={!canExams} type="checkbox" checked={!!it.resultat_disponible} onChange={(e) => saveItem(it.id, { resultat_disponible: e.target.checked })} /></td>
-              <td className="px-3 py-2"><input disabled={!canExams} type="date" value={it.date_realisation ?? ""} onChange={(e) => saveItem(it.id, { date_realisation: e.target.value || null })} className="rounded-md border bg-background px-2 py-1 text-xs" /></td>
-              <td className="px-3 py-2">
-                {it.fichier_url ? <span className="text-xs text-emerald-600">Joint</span> : "—"}
-                {canExams && <input type="file" onChange={(e) => e.target.files?.[0] && upload(it, e.target.files[0])} className="block w-40 text-xs" />}
-              </td>
-              <td className="px-3 py-2"><input disabled={!canExams} value={it.observation ?? ""} onBlur={(e) => saveItem(it.id, { observation: e.target.value || null })} defaultValue={it.observation ?? ""} className="w-full rounded-md border bg-background px-2 py-1 text-xs" /></td>
+    <div className="space-y-4">
+      {canExams && (
+        <div className="rounded-md border bg-card p-3 space-y-3">
+          <div className="flex items-center gap-2 border-b">
+            {(["laboratoire", "imagerie"] as const).map((t) => (
+              <button key={t} onClick={() => { setCatTab(t); setPicked(new Set()); }} className={`border-b-2 px-3 py-2 text-sm font-medium capitalize ${catTab === t ? "border-primary text-primary" : "border-transparent text-muted-foreground"}`}>{t}</button>
+            ))}
+            <div className="ml-auto text-xs text-muted-foreground">Prescrire des examens complémentaires</div>
+          </div>
+          <div className="grid max-h-56 grid-cols-2 gap-2 overflow-y-auto rounded-md border p-3 sm:grid-cols-3">
+            {list.map((e) => (
+              <label key={e.id} className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={picked.has(e.id)} onChange={() => toggle(e.id)} />
+                {e.nom}
+              </label>
+            ))}
+            {list.length === 0 && <div className="col-span-full text-center text-sm text-muted-foreground">Catalogue vide.</div>}
+          </div>
+          <div className="flex gap-2">
+            <input value={custom} onChange={(e) => setCustom(e.target.value)} placeholder="Ajouter un examen non listé…" className="flex-1 rounded-md border bg-background px-3 py-2 text-sm" />
+            <button onClick={ajouter} disabled={adding} className="inline-flex items-center gap-1 rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground hover:bg-primary/90 disabled:opacity-60"><Plus className="h-4 w-4" />Ajouter</button>
+          </div>
+        </div>
+      )}
+
+      <div className="rounded-md border bg-card">
+        <table className="w-full text-sm">
+          <thead className="bg-muted/40 text-xs uppercase text-muted-foreground">
+            <tr>
+              <th className="px-3 py-2 text-left">Examen</th>
+              <th className="px-3 py-2">Demandé</th>
+              <th className="px-3 py-2">Résultat dispo</th>
+              <th className="px-3 py-2 text-left">Date réalisation</th>
+              <th className="px-3 py-2 text-left">Fichier</th>
+              <th className="px-3 py-2 text-left">Observation</th>
+              {canExams && <th className="px-3 py-2"></th>}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {items.length === 0 && <tr><td colSpan={canExams ? 7 : 6} className="px-3 py-6 text-center text-muted-foreground">Aucun examen. Utilisez « Prescrire des examens » ci-dessus.</td></tr>}
+            {items.map((it) => (
+              <tr key={it.id} className="border-t">
+                <td className="px-3 py-2 font-medium">{it.libelle}</td>
+                <td className="px-3 py-2 text-center"><input disabled={!canExams} type="checkbox" checked={!!it.demande} onChange={(e) => saveItem(it.id, { demande: e.target.checked })} /></td>
+                <td className="px-3 py-2 text-center"><input disabled={!canExams} type="checkbox" checked={!!it.resultat_disponible} onChange={(e) => saveItem(it.id, { resultat_disponible: e.target.checked })} /></td>
+                <td className="px-3 py-2"><input disabled={!canExams} type="date" value={it.date_realisation ?? ""} onChange={(e) => saveItem(it.id, { date_realisation: e.target.value || null })} className="rounded-md border bg-background px-2 py-1 text-xs" /></td>
+                <td className="px-3 py-2">
+                  {it.fichier_url ? <span className="text-xs text-emerald-600">Joint</span> : "—"}
+                  {canExams && <input type="file" onChange={(e) => e.target.files?.[0] && upload(it, e.target.files[0])} className="block w-40 text-xs" />}
+                </td>
+                <td className="px-3 py-2"><input disabled={!canExams} defaultValue={it.observation ?? ""} onBlur={(e) => saveItem(it.id, { observation: e.target.value || null })} className="w-full rounded-md border bg-background px-2 py-1 text-xs" /></td>
+                {canExams && <td className="px-3 py-2 text-right"><button onClick={() => supprimer(it)} className="rounded-md border bg-card px-2 py-1 text-xs hover:bg-destructive/10 hover:text-destructive">Retirer</button></td>}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
