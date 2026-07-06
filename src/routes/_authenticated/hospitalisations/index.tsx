@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { formatDate } from "@/lib/medical";
 import { BedDouble, Download, Plus, Search } from "lucide-react";
 import { downloadCsv } from "@/lib/csv-export";
+import { useIsSecretaire } from "@/hooks/use-role";
 
 export const Route = createFileRoute("/_authenticated/hospitalisations/")({
   head: () => ({ meta: [{ title: "Hospitalisations — CHIRPED" }] }),
@@ -22,6 +23,7 @@ function badgeFor(h: Row) {
 }
 
 function List() {
+  const isSecretaire = useIsSecretaire();
   const [items, setItems] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState("");
@@ -88,7 +90,7 @@ function List() {
           >
             <Download className="h-4 w-4" /> Exporter CSV
           </button>
-          <Link to="/hospitalisations/nouveau" className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Plus className="h-4 w-4" />Nouvelle hospitalisation</Link>
+          {!isSecretaire && <Link to="/hospitalisations/nouveau" className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Plus className="h-4 w-4" />Nouvelle hospitalisation</Link>}
         </div>
       </div>
       <div className="relative">

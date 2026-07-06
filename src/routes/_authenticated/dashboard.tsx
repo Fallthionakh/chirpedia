@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { Users, Stethoscope, BedDouble, Scissors, ChevronLeft, ChevronRight, Plus, X, CalendarPlus, Download, UserPlus } from "lucide-react";
+import { Users, Stethoscope, BedDouble, Scissors, ChevronLeft, ChevronRight, Plus, X, CalendarPlus, Download, UserPlus, Printer, Ticket } from "lucide-react";
 import { formatDate } from "@/lib/medical";
 import { ymd, moisGrille, MOIS_FR, JOURS_FR } from "@/lib/agenda";
 import { PatientPicker, type PickedPatient } from "@/components/PatientPicker";
@@ -10,6 +10,8 @@ import { toast } from "sonner";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { useSoftDeleteCtx } from "@/components/DeleteReasonDialog";
+import { RendezVousDialog } from "@/components/RendezVousDialog";
+import { telechargerTicketRdv, imprimerTicketRdv, telechargerPlancheTickets, imprimerPlancheTickets, type RdvTicket } from "@/lib/rdv-ticket-pdf";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({ meta: [{ title: "Tableau de bord — CHIRPED" }] }),
@@ -80,6 +82,7 @@ function Dashboard() {
   }, [rdvMois]);
 
   const rdvJour = useMemo(() => rdvMois.filter((r) => r.date_rdv === dateSel), [rdvMois, dateSel]);
+  const [imprGroup, setImprGroup] = useState(false);
 
   return (
     <div className="space-y-6">
@@ -108,12 +111,14 @@ function Dashboard() {
       </div>
 
       <div className="rounded-lg border bg-card shadow-sm">
-        <div className="flex items-center justify-between border-b px-5 py-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b px-5 py-4">
           <div className="flex items-center gap-3">
             <h2 className="font-semibold">Agenda des rendez-vous</h2>
             <span className="text-sm text-muted-foreground">{MOIS_FR[mois]} {annee}</span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <button onClick={() => setDateSel(ymd(new Date()))} className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90"><Plus className="h-3.5 w-3.5" />Nouveau rendez-vous</button>
+            <button onClick={() => setImprGroup(true)} className="inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs hover:bg-accent"><Ticket className="h-3.5 w-3.5" />Impression groupée</button>
             <button onClick={() => { const d = new Date(annee, mois - 1, 1); setAnnee(d.getFullYear()); setMois(d.getMonth()); }} className="rounded-md border p-1.5 hover:bg-accent"><ChevronLeft className="h-4 w-4" /></button>
             <button onClick={() => { const d = new Date(); setAnnee(d.getFullYear()); setMois(d.getMonth()); }} className="rounded-md border px-3 py-1.5 text-xs hover:bg-accent">Aujourd'hui</button>
             <button onClick={() => { const d = new Date(annee, mois + 1, 1); setAnnee(d.getFullYear()); setMois(d.getMonth()); }} className="rounded-md border p-1.5 hover:bg-accent"><ChevronRight className="h-4 w-4" /></button>
@@ -141,6 +146,7 @@ function Dashboard() {
       </div>
 
       {dateSel && <DialogJour dateISO={dateSel} rdvs={rdvJour} onClose={() => setDateSel(null)} onChange={() => setReload((x) => x + 1)} />}
+      {imprGroup && <ImpressionGroupeeDialog onClose={() => setImprGroup(false)} />}
     </div>
   );
 }
@@ -212,17 +218,19 @@ function RdvCard({ rdv, onChange }: { rdv: Rdv; onChange: () => void }) {
     if (rdv.patient) navigate({ to, search: { patient_id: rdv.patient.id } });
   };
 
+  const ticket: RdvTicket = { id: rdv.id, date_rdv: rdv.date_rdv, heure_rdv: rdv.heure_rdv, motif: rdv.motif, type: rdv.type, patient: rdv.patient };
+
   return (
     <div className={`rounded-md border p-3 ${rdv.statut === "annule" ? "opacity-50" : ""}`}>
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {rdv.heure_rdv && <span className="rounded bg-secondary px-2 py-0.5 text-xs font-mono">{rdv.heure_rdv.slice(0, 5)}</span>}
             <button onClick={() => setMenu((m) => !m)} className="font-medium hover:text-primary">{rdv.patient?.prenom} {rdv.patient?.nom}</button>
             <span className="text-xs text-muted-foreground">{rdv.patient?.numero_dossier}</span>
+            <RdvStatutBadge rdv={rdv} />
           </div>
           <div className="mt-1 text-xs text-muted-foreground">{rdv.type} {rdv.motif ? `· ${rdv.motif}` : ""}</div>
-          {rdv.statut !== "prevu" && <div className="mt-1 text-xs font-medium">{rdv.statut}</div>}
           {menu && (
             <div className="mt-2 flex flex-wrap gap-2">
               <button onClick={() => aller("/consultations/nouveau")} className="rounded border px-2 py-1 text-xs hover:bg-accent">→ Consultation</button>
@@ -239,12 +247,62 @@ function RdvCard({ rdv, onChange }: { rdv: Rdv; onChange: () => void }) {
           )}
         </div>
         <div className="flex flex-col gap-1">
+          <button onClick={() => telechargerTicketRdv(ticket)} title="Ticket PDF 6×5 cm" className="rounded border px-2 py-0.5 text-xs hover:bg-accent inline-flex items-center gap-1"><Download className="h-3 w-3" />PDF</button>
+          <button onClick={() => imprimerTicketRdv(ticket)} title="Imprimer ticket" className="rounded border px-2 py-0.5 text-xs hover:bg-accent inline-flex items-center gap-1"><Printer className="h-3 w-3" />Imp.</button>
           {rdv.statut !== "annule" && <button onClick={annuler} className="rounded border px-2 py-0.5 text-xs hover:bg-accent">Annuler</button>}
-          <button onClick={() => setReprog((r) => !r)} className="rounded border px-2 py-0.5 text-xs hover:bg-accent">Reprogrammer</button>
+          <button onClick={() => setReprog((r) => !r)} className="rounded border px-2 py-0.5 text-xs hover:bg-accent">Reprogr.</button>
           <button onClick={supprimer} className="rounded border px-2 py-0.5 text-xs text-destructive hover:bg-destructive/10"><X className="h-3 w-3" /></button>
         </div>
       </div>
     </div>
+  );
+}
+
+function RdvStatutBadge({ rdv }: { rdv: Rdv }) {
+  const today = ymd(new Date());
+  if (rdv.statut === "annule") return <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium">Annulé</span>;
+  if (rdv.statut === "reporte") return <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-medium text-amber-700">Reporté</span>;
+  if (rdv.date_rdv === today) return <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-medium text-primary">Du jour</span>;
+  if (rdv.date_rdv < today) return <span className="rounded-full bg-destructive/15 px-2 py-0.5 text-[10px] font-medium text-destructive">Dépassé</span>;
+  return <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-medium text-emerald-700">Programmé</span>;
+}
+
+function ImpressionGroupeeDialog({ onClose }: { onClose: () => void }) {
+  const [debut, setDebut] = useState(ymd(new Date()));
+  const [fin, setFin] = useState(ymd(new Date()));
+  const [loading, setLoading] = useState(false);
+
+  const fetch = async () => {
+    setLoading(true);
+    const { data, error } = await supabase.from("rendez_vous")
+      .select("id,date_rdv,heure_rdv,motif,type,patient:patients(prenom,nom,numero_dossier)")
+      .gte("date_rdv", debut).lte("date_rdv", fin)
+      .neq("statut", "annule")
+      .order("date_rdv", { ascending: true }).order("heure_rdv", { ascending: true });
+    setLoading(false);
+    if (error) { toast.error(error.message); return null; }
+    return (data ?? []) as unknown as RdvTicket[];
+  };
+
+  const dl = async () => { const l = await fetch(); if (l && l.length) telechargerPlancheTickets(l, `${debut}_${fin}`); else if (l) toast.info("Aucun rendez-vous sur la période"); };
+  const pr = async () => { const l = await fetch(); if (l && l.length) imprimerPlancheTickets(l); else if (l) toast.info("Aucun rendez-vous sur la période"); };
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-md">
+        <DialogHeader><DialogTitle>Impression groupée · tickets 6×5 cm</DialogTitle></DialogHeader>
+        <div className="grid grid-cols-2 gap-3">
+          <label className="block"><span className="mb-1 block text-xs font-medium">Du</span><input type="date" value={debut} onChange={(e) => { setDebut(e.target.value); if (e.target.value > fin) setFin(e.target.value); }} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
+          <label className="block"><span className="mb-1 block text-xs font-medium">Au</span><input type="date" value={fin} onChange={(e) => setFin(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
+        </div>
+        <p className="text-xs text-muted-foreground">Une planche A4 de tickets 6×5 cm à découper et remettre aux patients.</p>
+        <DialogFooter>
+          <button onClick={onClose} className="rounded-md border px-4 py-2 text-sm">Fermer</button>
+          <button onClick={pr} disabled={loading} className="inline-flex items-center gap-2 rounded-md border px-4 py-2 text-sm hover:bg-accent disabled:opacity-60"><Printer className="h-4 w-4" />Imprimer</button>
+          <button onClick={dl} disabled={loading} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground hover:bg-primary/90 disabled:opacity-60"><Download className="h-4 w-4" />PDF</button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 

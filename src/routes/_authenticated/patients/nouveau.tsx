@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { ArrowLeft, Save, AlertTriangle, Stethoscope, BedDouble, Check, CalendarPlus, FolderOpen, ClipboardList } from "lucide-react";
 import { STRUCTURES_REFERENCE, TRANCHES_AGE, typeFromTranche, trancheFromAgeUnit, sexeLabel, calculerAge, trancheLabel } from "@/lib/medical";
 import { BackButton } from "@/components/BackButton";
+import { RendezVousDialog } from "@/components/RendezVousDialog";
 
 const searchSchema = z.object({
   rdv_date: z.string().optional(),
@@ -188,22 +189,7 @@ function NouveauPatient() {
   };
 
   if (createdId) {
-    return (
-      <div className="mx-auto max-w-2xl space-y-5 text-center">
-        <div className="rounded-lg border bg-card p-8 shadow-sm">
-          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-success/15 text-success"><Check className="h-6 w-6" /></div>
-          <h1 className="text-xl font-semibold">Patient enregistré</h1>
-          {rdvCreated && <p className="mt-2 inline-flex items-center gap-1 rounded-full bg-primary/10 px-3 py-1 text-xs text-primary"><CalendarPlus className="h-3 w-3" />Rendez-vous programmé</p>}
-          <p className="mt-2 text-sm text-muted-foreground">Souhaitez-vous poursuivre ?</p>
-          <div className="mt-6 flex flex-wrap justify-center gap-3">
-            <Link to="/patients/$id" params={{ id: createdId }} className="rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent">Voir le dossier</Link>
-            {rdvCreated && <Link to="/dashboard" className="rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent">Retour à l'agenda</Link>}
-            <Link to="/consultations/nouveau" search={{ patient_id: createdId }} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Stethoscope className="h-4 w-4" /> Consultation</Link>
-            <Link to="/hospitalisations/nouveau" search={{ patient_id: createdId }} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><BedDouble className="h-4 w-4" /> Hospitalisation</Link>
-          </div>
-        </div>
-      </div>
-    );
+    return <PatientCreeConfirmation id={createdId} rdvCreated={rdvCreated} onRdvCreated={() => setRdvCreated(true)} />;
   }
 
   return (
@@ -419,5 +405,28 @@ function Select({ label, value, onChange, options }: { label: string; value: str
         {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
       </select>
     </label>
+  );
+}
+
+function PatientCreeConfirmation({ id, rdvCreated, onRdvCreated }: { id: string; rdvCreated: boolean; onRdvCreated: () => void }) {
+  const [openRdv, setOpenRdv] = useState(false);
+  return (
+    <>
+      <div className="mx-auto max-w-2xl space-y-5 text-center">
+        <div className="rounded-lg border bg-card p-8 shadow-sm">
+          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-success/15 text-success"><Check className="h-6 w-6" /></div>
+          <h1 className="text-xl font-semibold">Patient enregistré</h1>
+          {rdvCreated && <p className="mt-2 inline-flex items-center gap-1 rounded-full bg-primary/10 px-3 py-1 text-xs text-primary"><CalendarPlus className="h-3 w-3" />Rendez-vous programmé</p>}
+          <p className="mt-2 text-sm text-muted-foreground">Souhaitez-vous poursuivre ?</p>
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
+            <Link to="/patients/$id" params={{ id }} className="inline-flex items-center gap-2 rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent"><FolderOpen className="h-4 w-4" />Voir le dossier</Link>
+            <button onClick={() => setOpenRdv(true)} className="inline-flex items-center gap-2 rounded-md border border-primary/30 bg-primary/10 px-4 py-2 text-sm font-medium text-primary hover:bg-primary/20"><CalendarPlus className="h-4 w-4" />Ajouter un rendez-vous</button>
+            <Link to="/consultations/nouveau" search={{ patient_id: id }} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Stethoscope className="h-4 w-4" /> Consultation</Link>
+            <Link to="/hospitalisations/nouveau" search={{ patient_id: id }} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><BedDouble className="h-4 w-4" /> Hospitalisation</Link>
+          </div>
+        </div>
+      </div>
+      <RendezVousDialog open={openRdv} onClose={() => setOpenRdv(false)} patientId={id} onSaved={onRdvCreated} />
+    </>
   );
 }

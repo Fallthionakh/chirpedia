@@ -6,6 +6,7 @@ import { Download, Pencil, Plus, Search, Stethoscope } from "lucide-react";
 import { toast } from "sonner";
 import { downloadCsv } from "@/lib/csv-export";
 import { matchesAllTokens, tokenize } from "@/lib/search";
+import { useIsSecretaire } from "@/hooks/use-role";
 
 export const Route = createFileRoute("/_authenticated/consultations/")({
   head: () => ({ meta: [{ title: "Consultations — CHIRPED" }] }),
@@ -27,6 +28,7 @@ type Enriched = Row & { derived: DerivedStatut };
 
 function ConsultationsList() {
   const navigate = useNavigate();
+  const isSecretaire = useIsSecretaire();
   const [items, setItems] = useState<Enriched[]>([]);
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState("");
@@ -136,7 +138,7 @@ function ConsultationsList() {
           >
             <Download className="h-4 w-4" /> Exporter CSV
           </button>
-          <Link to="/consultations/nouveau" className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Plus className="h-4 w-4" />Nouvelle consultation</Link>
+          {!isSecretaire && <Link to="/consultations/nouveau" className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Plus className="h-4 w-4" />Nouvelle consultation</Link>}
         </div>
       </div>
 

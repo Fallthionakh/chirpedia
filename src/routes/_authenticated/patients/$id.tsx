@@ -16,6 +16,9 @@ import { useSoftDeleteCtx } from "@/components/DeleteReasonDialog";
 import { BackButton } from "@/components/BackButton";
 import { zodValidator, fallback } from "@tanstack/zod-adapter";
 import { z } from "zod";
+import { RendezVousDialog } from "@/components/RendezVousDialog";
+import { useIsSecretaire } from "@/hooks/use-role";
+import { CalendarPlus } from "lucide-react";
 
 function diffJours(a?: string | null, b?: string | null) {
   if (!a || !b) return null;
@@ -69,6 +72,8 @@ function PatientDetail() {
   const search = Route.useSearch();
   const navigate = useNavigate();
   const ask = useSoftDeleteCtx();
+  const isSecretaire = useIsSecretaire();
+  const [openRdv, setOpenRdv] = useState(false);
   const [patient, setPatient] = useState<Patient | null>(null);
   const tab: Tab = search.tab;
   const setTab = (t: Tab) => navigate({ to: "/patients/$id", params: { id }, search: (s: typeof search) => ({ ...s, tab: t, intervention_id: t === "interventions" ? s.intervention_id : undefined }) });
@@ -125,7 +130,13 @@ function PatientDetail() {
             </div>
           </div>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <button
+            onClick={() => setOpenRdv(true)}
+            className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+          >
+            <CalendarPlus className="h-4 w-4" /> Nouveau rendez-vous
+          </button>
           <button
             onClick={async () => {
               try {
@@ -140,11 +151,20 @@ function PatientDetail() {
           >
             <Printer className="h-4 w-4" /> Dossier complet
           </button>
-          <button onClick={onDelete} className="inline-flex items-center gap-2 rounded-md border border-destructive/30 px-3 py-2 text-sm text-destructive hover:bg-destructive/10">
-            <Trash2 className="h-4 w-4" /> Supprimer
-          </button>
+          {!isSecretaire && (
+            <button onClick={onDelete} className="inline-flex items-center gap-2 rounded-md border border-destructive/30 px-3 py-2 text-sm text-destructive hover:bg-destructive/10">
+              <Trash2 className="h-4 w-4" /> Supprimer
+            </button>
+          )}
         </div>
       </div>
+
+      <RendezVousDialog
+        open={openRdv}
+        onClose={() => setOpenRdv(false)}
+        patientId={id}
+        patientLabel={`${patient.prenom} ${patient.nom}`}
+      />
 
       <div className="flex gap-1 overflow-x-auto border-b">
         {([
@@ -524,6 +544,7 @@ function EditableInfoCard({ title, patientId, fields, readOnly, onSaved }: { tit
 type Consult = { id: string; date_consultation: string; date_premiere_consultation: string | null; date_survenue: string | null; date_premier_soin: string | null; motif: string | null; plaintes: string | null; examen_clinique: string | null; diagnostic_principal: string | null; conduite_a_tenir: string | null; statut: string; modifie_le: string | null; deleted_at?: string | null; deletion_reason?: string | null };
 
 function ConsultationsTab({ patientId }: { patientId: string; onChange: () => void }) {
+  const isSecretaire = useIsSecretaire();
   const [items, setItems] = useState<Consult[]>([]);
 
   const load = useCallback(async () => {
@@ -541,7 +562,7 @@ function ConsultationsTab({ patientId }: { patientId: string; onChange: () => vo
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2">
         <p className="text-xs text-muted-foreground">Historique complet des consultations. Cliquer sur la date pour ouvrir.</p>
-        <Link to="/consultations/nouveau" search={{ patient_id: patientId }} className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Plus className="h-4 w-4" />Nouvelle consultation</Link>
+        {!isSecretaire && <Link to="/consultations/nouveau" search={{ patient_id: patientId }} className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Plus className="h-4 w-4" />Nouvelle consultation</Link>}
       </div>
       {items.length === 0 ? (
         <div className="rounded-lg border bg-card p-8 text-center text-sm text-muted-foreground"><Stethoscope className="mx-auto mb-2 h-6 w-6" />Aucune consultation.</div>
@@ -736,6 +757,7 @@ function ConsultationEditDialog({ consult, onClose }: { consult: Consult; onClos
 type Hospi = { id: string; date_entree: string; date_sortie: string | null; service: string | null; lit: string | null; motif: string | null; diagnostic_entree: string | null; diagnostic_sortie: string | null; observations: string | null; devenir: string | null; devenir_commentaire: string | null; hospitalization_status: string | null; discharge_date: string | null; discharge_reason: string | null; discharge_summary: string | null; discharge_treatment: string | null; modifie_le: string | null };
 
 function HospitalisationsTab({ patientId, onChange }: { patientId: string; onChange: () => void }) {
+  const isSecretaire = useIsSecretaire();
   const [items, setItems] = useState<Hospi[]>([]);
   const [adding, setAdding] = useState(false);
   const [reporting, setReporting] = useState<Hospi | null>(null);
@@ -750,7 +772,7 @@ function HospitalisationsTab({ patientId, onChange }: { patientId: string; onCha
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2">
         <p className="text-xs text-muted-foreground">Cliquez : en cours → fiche d'hospitalisation, terminée → reporting PDF.</p>
-        <button onClick={() => setAdding(true)} className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Plus className="h-4 w-4" />Nouvelle hospitalisation</button>
+        {!isSecretaire && <button onClick={() => setAdding(true)} className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Plus className="h-4 w-4" />Nouvelle hospitalisation</button>}
       </div>
       {adding && <HospiForm patientId={patientId} onClose={() => { setAdding(false); load(); onChange(); }} />}
       {items.length === 0 && !adding && <div className="rounded-lg border bg-card p-8 text-center text-sm text-muted-foreground"><BedDouble className="mx-auto mb-2 h-6 w-6" />Aucune hospitalisation.</div>}
@@ -1010,6 +1032,7 @@ type Interv = { id: string; date_operatoire: string; type_intervention: string |
 type InterventionFile = { id: string; intervention_id: string; file_name: string; file_type: string | null; file_path: string; uploaded_at: string };
 
 function InterventionsTab({ patientId, onChange, initialInterventionId }: { patientId: string; onChange: () => void; initialInterventionId?: string }) {
+  const isSecretaire = useIsSecretaire();
   const [items, setItems] = useState<Interv[]>([]);
   const [cros, setCros] = useState<Record<string, OperativeReport>>({});
   const [files, setFiles] = useState<Record<string, InterventionFile[]>>({});
@@ -1048,7 +1071,7 @@ function InterventionsTab({ patientId, onChange, initialInterventionId }: { pati
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2">
         <p className="text-xs text-muted-foreground">Historique des interventions. Cliquer sur la date pour voir le détail, le compte rendu opératoire et les documents.</p>
-        <button onClick={() => setAdding(true)} className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Plus className="h-4 w-4" />Nouvelle intervention</button>
+        {!isSecretaire && <button onClick={() => setAdding(true)} className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Plus className="h-4 w-4" />Nouvelle intervention</button>}
       </div>
       {adding && <NouvelleInterv patientId={patientId} onClose={() => { setAdding(false); load(); onChange(); }} />}
       {items.length === 0 && !adding && <div className="rounded-lg border bg-card p-8 text-center text-sm text-muted-foreground"><Scissors className="mx-auto mb-2 h-6 w-6" />Aucune intervention.</div>}
@@ -1290,6 +1313,7 @@ type ExamFile = { id: string; exam_id: string; file_name: string; file_type: str
 type PrescribedExam = { id: string; date_prescription: string; type: string; examens: string[]; notes: string | null; consultation_id: string | null; hospitalisation_id: string | null; numero_vpa: string | null; date_vpa: string | null; decision_vpa: string | null; deleted_at: string | null; deletion_reason: string | null };
 
 function ExamensTab({ patientId, onChange }: { patientId: string; onChange: () => void }) {
+  const isSecretaire = useIsSecretaire();
   const ask = useSoftDeleteCtx();
   const [items, setItems] = useState<Examen[]>([]);
   const [files, setFiles] = useState<Record<string, ExamFile[]>>({});
@@ -1400,7 +1424,7 @@ function ExamensTab({ patientId, onChange }: { patientId: string; onChange: () =
             <span className="ml-2 text-xs text-muted-foreground">{items.filter((x) => !x.deleted_at).length} document(s)</span>
             <span className="text-xs text-muted-foreground">{openDocs ? "▲" : "▼"}</span>
           </button>
-          {openDocs && <button onClick={() => setAdding(true)} className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Plus className="h-4 w-4" />Nouveau document</button>}
+          {openDocs && !isSecretaire && <button onClick={() => setAdding(true)} className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Plus className="h-4 w-4" />Nouveau document</button>}
         </div>
         {openDocs && adding && <ExamenForm patientId={patientId} onClose={() => { setAdding(false); load(); onChange(); }} />}
         {openDocs && items.length === 0 && !adding && <div className="rounded-lg border bg-card p-8 text-center text-sm text-muted-foreground"><FileImage className="mx-auto mb-2 h-6 w-6" />Aucun document.</div>}
@@ -1577,6 +1601,7 @@ function Textarea({ label, value, onChange, className }: { label: string; value:
 const KIND_LABELS: Record<SpecialtyKind, string> = { platre: "Plâtre", kine: "Kinésithérapie", dilatation: "Dilatation" };
 
 function SpecialtyPrescriptionsTab({ patientId, patientLabel }: { patientId: string; patientLabel: string }) {
+  const isSecretaire = useIsSecretaire();
   const ask = useSoftDeleteCtx();
   type SpRow = SpecialtyPrescription & { deleted_at?: string | null; deletion_reason?: string | null };
   const [rows, setRows] = useState<SpRow[]>([]);
@@ -1606,7 +1631,7 @@ function SpecialtyPrescriptionsTab({ patientId, patientLabel }: { patientId: str
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        {(["platre", "kine", "dilatation"] as SpecialtyKind[]).map((k) => (
+        {!isSecretaire && (["platre", "kine", "dilatation"] as SpecialtyKind[]).map((k) => (
           <button key={k} onClick={() => setDialog({ kind: k })} className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground hover:bg-primary/90">
             <Plus className="h-4 w-4" /> {KIND_TITLES[k]}
           </button>
