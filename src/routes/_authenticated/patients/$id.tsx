@@ -1424,7 +1424,7 @@ function ExamensTab({ patientId, onChange }: { patientId: string; onChange: () =
             <span className="ml-2 text-xs text-muted-foreground">{items.filter((x) => !x.deleted_at).length} document(s)</span>
             <span className="text-xs text-muted-foreground">{openDocs ? "▲" : "▼"}</span>
           </button>
-          {openDocs && <button onClick={() => setAdding(true)} className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Plus className="h-4 w-4" />Nouveau document</button>}
+          {openDocs && !isSecretaire && <button onClick={() => setAdding(true)} className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Plus className="h-4 w-4" />Nouveau document</button>}
         </div>
         {openDocs && adding && <ExamenForm patientId={patientId} onClose={() => { setAdding(false); load(); onChange(); }} />}
         {openDocs && items.length === 0 && !adding && <div className="rounded-lg border bg-card p-8 text-center text-sm text-muted-foreground"><FileImage className="mx-auto mb-2 h-6 w-6" />Aucun document.</div>}
