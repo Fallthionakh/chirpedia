@@ -219,9 +219,24 @@ function RdvDialog({ row, onClose, onSaved }: { row: VpaRow; onClose: () => void
       rdv_date: date, rdv_heure: heure || null, rdv_lieu: lieu || null,
       anesthesiste_nom: anes.trim() || null, rdv_statut: "fixe",
     }).eq("id", row.id);
+    if (error) { setSaving(false); toast.error(error.message); return; }
+    try {
+      const { data: u } = await supabase.auth.getUser();
+      const motif = `VPA${row.intervention_prevue ? " — " + row.intervention_prevue : ""}${lieu ? " (" + lieu + ")" : ""}`;
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      await (supabase.from("rendez_vous") as any).insert({
+        patient_id: row.patient?.id,
+        date_rdv: date,
+        heure_rdv: heure || null,
+        type: "autre",
+        motif,
+        statut: "prevu",
+        commentaire: anes.trim() ? `Anesthésiste : ${anes.trim()}` : null,
+        created_by: u.user?.id,
+      });
+    } catch { /* non bloquant */ }
     setSaving(false);
-    if (error) { toast.error(error.message); return; }
-    toast.success("Rendez-vous fixé");
+    toast.success("Rendez-vous fixé et ajouté au calendrier");
     await onSaved();
   };
 
