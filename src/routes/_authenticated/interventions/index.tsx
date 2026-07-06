@@ -405,8 +405,8 @@ function ProgrammeSection({ reload, onReload, onEdit }: { reload: number; onRelo
                       <button onClick={() => pdfIndividuel(r)} title="PDF individuel" className="rounded p-1 hover:bg-accent"><Printer className="h-4 w-4" /></button>
                       {r.statut !== "realise" && r.statut !== "annule" && <button onClick={() => onEdit(r)} title="Modifier" className="rounded p-1 hover:bg-accent"><Pencil className="h-4 w-4" /></button>}
                       {r.statut !== "realise" && r.statut !== "annule" && <button onClick={() => reprogrammer(r)} title="Reprogrammer" className="rounded p-1 hover:bg-accent text-amber-600"><CalendarPlus className="h-4 w-4" /></button>}
-                      {r.statut !== "realise" && r.statut !== "annule" && <button onClick={() => marquerRealise(r)} title="Marquer effectué" className="rounded p-1 hover:bg-accent text-success"><Check className="h-4 w-4" /></button>}
-                      {r.statut !== "annule" && r.statut !== "realise" && <button onClick={() => annuler(r)} title="Annuler" className="rounded p-1 hover:bg-accent text-destructive"><X className="h-4 w-4" /></button>}
+                      {r.statut !== "realise" && r.statut !== "annule" && !isSecretaire && <button onClick={() => marquerRealise(r)} title="Marquer effectué" className="rounded p-1 hover:bg-accent text-success"><Check className="h-4 w-4" /></button>}
+                      {r.statut !== "annule" && r.statut !== "realise" && !isSecretaire && <button onClick={() => annuler(r)} title="Annuler" className="rounded p-1 hover:bg-accent text-destructive"><X className="h-4 w-4" /></button>}
                     </div>
                   </td>
                 </tr>
