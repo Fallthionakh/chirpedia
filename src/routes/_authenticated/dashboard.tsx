@@ -82,6 +82,7 @@ function Dashboard() {
   }, [rdvMois]);
 
   const rdvJour = useMemo(() => rdvMois.filter((r) => r.date_rdv === dateSel), [rdvMois, dateSel]);
+  const [imprGroup, setImprGroup] = useState(false);
 
   return (
     <div className="space-y-6">
