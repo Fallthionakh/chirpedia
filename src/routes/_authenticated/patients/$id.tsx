@@ -1601,6 +1601,7 @@ function Textarea({ label, value, onChange, className }: { label: string; value:
 const KIND_LABELS: Record<SpecialtyKind, string> = { platre: "Plâtre", kine: "Kinésithérapie", dilatation: "Dilatation" };
 
 function SpecialtyPrescriptionsTab({ patientId, patientLabel }: { patientId: string; patientLabel: string }) {
+  const isSecretaire = useIsSecretaire();
   const ask = useSoftDeleteCtx();
   type SpRow = SpecialtyPrescription & { deleted_at?: string | null; deletion_reason?: string | null };
   const [rows, setRows] = useState<SpRow[]>([]);
