@@ -1032,6 +1032,7 @@ type Interv = { id: string; date_operatoire: string; type_intervention: string |
 type InterventionFile = { id: string; intervention_id: string; file_name: string; file_type: string | null; file_path: string; uploaded_at: string };
 
 function InterventionsTab({ patientId, onChange, initialInterventionId }: { patientId: string; onChange: () => void; initialInterventionId?: string }) {
+  const isSecretaire = useIsSecretaire();
   const [items, setItems] = useState<Interv[]>([]);
   const [cros, setCros] = useState<Record<string, OperativeReport>>({});
   const [files, setFiles] = useState<Record<string, InterventionFile[]>>({});
