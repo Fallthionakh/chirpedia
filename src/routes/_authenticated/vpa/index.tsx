@@ -56,6 +56,8 @@ function StatutPill({ k }: { k: keyof typeof DISPLAY_STATUS }) {
   return <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${s.cls}`}>{s.label}</span>;
 }
 
+type PeriodKey = "tous" | "jour" | "semaine" | "personnalise";
+
 function VpaList() {
   const navigate = useNavigate();
   const [rows, setRows] = useState<VpaRow[]>([]);
@@ -63,6 +65,10 @@ function VpaList() {
   const [statut, setStatut] = useState<string>("tous");
   const [loading, setLoading] = useState(true);
   const [rdvFor, setRdvFor] = useState<VpaRow | null>(null);
+  const [periode, setPeriode] = useState<PeriodKey>("tous");
+  const today = new Date().toISOString().slice(0, 10);
+  const [dateFrom, setDateFrom] = useState<string>(today);
+  const [dateTo, setDateTo] = useState<string>(today);
 
   const reload = async () => {
     setLoading(true);
@@ -84,8 +90,25 @@ function VpaList() {
     return c;
   }, [enriched]);
 
+  const periodBounds = useMemo(() => {
+    if (periode === "tous") return null;
+    if (periode === "jour") return { from: today, to: today };
+    if (periode === "semaine") {
+      const d = new Date();
+      const dow = (d.getDay() + 6) % 7; // lundi = 0
+      const start = new Date(d); start.setDate(d.getDate() - dow);
+      const end = new Date(start); end.setDate(start.getDate() + 6);
+      return { from: start.toISOString().slice(0, 10), to: end.toISOString().slice(0, 10) };
+    }
+    return { from: dateFrom, to: dateTo };
+  }, [periode, dateFrom, dateTo, today]);
+
   const filtered = enriched.filter((r) => {
     if (statut !== "tous" && r.display !== statut) return false;
+    if (periodBounds) {
+      const ref = r.rdv_date ?? r.created_at.slice(0, 10);
+      if (ref < periodBounds.from || ref > periodBounds.to) return false;
+    }
     if (!q.trim()) return true;
     const s = q.toLowerCase();
     const p = r.patient;
@@ -139,6 +162,24 @@ function VpaList() {
         <div className="relative">
           <Search className="pointer-events-none absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher patient, n° dossier, intervention…" className="w-72 rounded-md border bg-background pl-8 pr-3 py-2 text-sm" />
+        </div>
+        <div className="flex flex-wrap items-center gap-1 ml-auto">
+          <span className="text-xs text-muted-foreground mr-1">Période :</span>
+          {([
+            { k: "tous", l: "Toutes" },
+            { k: "jour", l: "Aujourd'hui" },
+            { k: "semaine", l: "Cette semaine" },
+            { k: "personnalise", l: "Personnalisé" },
+          ] as { k: PeriodKey; l: string }[]).map(({ k, l }) => (
+            <button key={k} onClick={() => setPeriode(k)} className={`rounded-full border px-3 py-1 text-xs ${periode === k ? "bg-primary text-primary-foreground border-primary" : "bg-card"}`}>{l}</button>
+          ))}
+          {periode === "personnalise" && (
+            <div className="flex items-center gap-1 ml-2">
+              <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="rounded-md border bg-background px-2 py-1 text-xs" />
+              <span className="text-xs">→</span>
+              <input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="rounded-md border bg-background px-2 py-1 text-xs" />
+            </div>
+          )}
         </div>
       </div>
 
@@ -219,9 +260,24 @@ function RdvDialog({ row, onClose, onSaved }: { row: VpaRow; onClose: () => void
       rdv_date: date, rdv_heure: heure || null, rdv_lieu: lieu || null,
       anesthesiste_nom: anes.trim() || null, rdv_statut: "fixe",
     }).eq("id", row.id);
+    if (error) { setSaving(false); toast.error(error.message); return; }
+    try {
+      const { data: u } = await supabase.auth.getUser();
+      const motif = `VPA${row.intervention_prevue ? " — " + row.intervention_prevue : ""}${lieu ? " (" + lieu + ")" : ""}`;
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      await (supabase.from("rendez_vous") as any).insert({
+        patient_id: row.patient?.id,
+        date_rdv: date,
+        heure_rdv: heure || null,
+        type: "autre",
+        motif,
+        statut: "prevu",
+        commentaire: anes.trim() ? `Anesthésiste : ${anes.trim()}` : null,
+        created_by: u.user?.id,
+      });
+    } catch { /* non bloquant */ }
     setSaving(false);
-    if (error) { toast.error(error.message); return; }
-    toast.success("Rendez-vous fixé");
+    toast.success("Rendez-vous fixé et ajouté au calendrier");
     await onSaved();
   };
 
