@@ -54,7 +54,8 @@ type Prog = {
 function List() {
   const search = Route.useSearch();
   const navigate = useNavigate({ from: "/interventions" });
-  const tab = search.tab;
+  const isSecretaire = useIsSecretaire();
+  const tab = isSecretaire ? "programme" : search.tab;
   const q = search.q;
   const debut = search.debut;
   const fin = search.fin;
