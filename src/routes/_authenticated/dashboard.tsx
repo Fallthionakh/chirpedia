@@ -146,6 +146,7 @@ function Dashboard() {
       </div>
 
       {dateSel && <DialogJour dateISO={dateSel} rdvs={rdvJour} onClose={() => setDateSel(null)} onChange={() => setReload((x) => x + 1)} />}
+      {imprGroup && <ImpressionGroupeeDialog onClose={() => setImprGroup(false)} />}
     </div>
   );
 }
