@@ -163,6 +163,24 @@ function VpaList() {
           <Search className="pointer-events-none absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher patient, n° dossier, intervention…" className="w-72 rounded-md border bg-background pl-8 pr-3 py-2 text-sm" />
         </div>
+        <div className="flex flex-wrap items-center gap-1 ml-auto">
+          <span className="text-xs text-muted-foreground mr-1">Période :</span>
+          {([
+            { k: "tous", l: "Toutes" },
+            { k: "jour", l: "Aujourd'hui" },
+            { k: "semaine", l: "Cette semaine" },
+            { k: "personnalise", l: "Personnalisé" },
+          ] as { k: PeriodKey; l: string }[]).map(({ k, l }) => (
+            <button key={k} onClick={() => setPeriode(k)} className={`rounded-full border px-3 py-1 text-xs ${periode === k ? "bg-primary text-primary-foreground border-primary" : "bg-card"}`}>{l}</button>
+          ))}
+          {periode === "personnalise" && (
+            <div className="flex items-center gap-1 ml-2">
+              <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="rounded-md border bg-background px-2 py-1 text-xs" />
+              <span className="text-xs">→</span>
+              <input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="rounded-md border bg-background px-2 py-1 text-xs" />
+            </div>
+          )}
+        </div>
       </div>
 
       <div className="overflow-x-auto rounded-md border bg-card">
