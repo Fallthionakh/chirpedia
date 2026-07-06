@@ -110,12 +110,14 @@ function Dashboard() {
       </div>
 
       <div className="rounded-lg border bg-card shadow-sm">
-        <div className="flex items-center justify-between border-b px-5 py-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b px-5 py-4">
           <div className="flex items-center gap-3">
             <h2 className="font-semibold">Agenda des rendez-vous</h2>
             <span className="text-sm text-muted-foreground">{MOIS_FR[mois]} {annee}</span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <button onClick={() => setDateSel(ymd(new Date()))} className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90"><Plus className="h-3.5 w-3.5" />Nouveau rendez-vous</button>
+            <button onClick={() => setImprGroup(true)} className="inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs hover:bg-accent"><Ticket className="h-3.5 w-3.5" />Impression groupée</button>
             <button onClick={() => { const d = new Date(annee, mois - 1, 1); setAnnee(d.getFullYear()); setMois(d.getMonth()); }} className="rounded-md border p-1.5 hover:bg-accent"><ChevronLeft className="h-4 w-4" /></button>
             <button onClick={() => { const d = new Date(); setAnnee(d.getFullYear()); setMois(d.getMonth()); }} className="rounded-md border px-3 py-1.5 text-xs hover:bg-accent">Aujourd'hui</button>
             <button onClick={() => { const d = new Date(annee, mois + 1, 1); setAnnee(d.getFullYear()); setMois(d.getMonth()); }} className="rounded-md border p-1.5 hover:bg-accent"><ChevronRight className="h-4 w-4" /></button>
