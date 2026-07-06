@@ -226,9 +226,14 @@ function VpaList() {
                     <button onClick={() => recevoirUrgence(r)} title="Recevoir en urgence" className="inline-flex items-center gap-1 rounded-md border border-rose-300 bg-card px-2 py-1 text-xs text-rose-700 hover:bg-rose-50">
                       <Zap className="h-3.5 w-3.5" /> Urgence
                     </button>
-                    {r.display === "programme" && (
-                      <button onClick={() => setRdvFor(r)} className="inline-flex items-center gap-1 rounded-md border bg-card px-2 py-1 text-xs hover:bg-accent">
+                    {!r.rdv_date && r.statut !== "annulee" && r.decision !== "validee" && (
+                      <button onClick={() => setRdvFor(r)} className="inline-flex items-center gap-1 rounded-md border border-primary/40 bg-primary/5 px-2 py-1 text-xs text-primary hover:bg-primary/10">
                         <CalendarClock className="h-3.5 w-3.5" /> Fixer RDV
+                      </button>
+                    )}
+                    {r.rdv_date && r.statut !== "annulee" && r.decision !== "validee" && (
+                      <button onClick={() => setRdvFor(r)} className="inline-flex items-center gap-1 rounded-md border bg-card px-2 py-1 text-xs hover:bg-accent">
+                        <CalendarClock className="h-3.5 w-3.5" /> Modifier RDV
                       </button>
                     )}
                     <button onClick={() => openDemande(r.id)} className="inline-flex items-center gap-1 rounded-md border bg-card px-2 py-1 text-xs hover:bg-accent">
