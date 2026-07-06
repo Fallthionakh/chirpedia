@@ -136,15 +136,23 @@ function VpaList() {
     else openDemande(r.id);
   };
 
+  const sansRdv = enriched.filter((r) => !r.rdv_date && r.statut !== "annulee" && r.decision !== "validee");
+  const [pickerOpen, setPickerOpen] = useState(false);
+
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <div className="flex h-10 w-10 items-center justify-center rounded-md bg-primary/10 text-primary"><HeartPulse className="h-5 w-5" /></div>
-        <div>
+        <div className="flex-1">
           <h1 className="text-xl font-semibold">Visites pré-anesthésiques</h1>
           <p className="text-sm text-muted-foreground">Demandes émises par les chirurgiens. Cliquez une demande « Programmé » pour fixer le rendez-vous.</p>
         </div>
+        <button onClick={() => setPickerOpen(true)} className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90">
+          <CalendarClock className="h-4 w-4" /> Créer un rendez-vous VPA
+          {sansRdv.length > 0 && <span className="rounded-full bg-primary-foreground/20 px-2 py-0.5 text-xs">{sansRdv.length}</span>}
+        </button>
       </div>
+
 
       {/* Compteurs par statut */}
       <div className="flex flex-wrap gap-2">
@@ -218,9 +226,14 @@ function VpaList() {
                     <button onClick={() => recevoirUrgence(r)} title="Recevoir en urgence" className="inline-flex items-center gap-1 rounded-md border border-rose-300 bg-card px-2 py-1 text-xs text-rose-700 hover:bg-rose-50">
                       <Zap className="h-3.5 w-3.5" /> Urgence
                     </button>
-                    {r.display === "programme" && (
-                      <button onClick={() => setRdvFor(r)} className="inline-flex items-center gap-1 rounded-md border bg-card px-2 py-1 text-xs hover:bg-accent">
+                    {!r.rdv_date && r.statut !== "annulee" && r.decision !== "validee" && (
+                      <button onClick={() => setRdvFor(r)} className="inline-flex items-center gap-1 rounded-md border border-primary/40 bg-primary/5 px-2 py-1 text-xs text-primary hover:bg-primary/10">
                         <CalendarClock className="h-3.5 w-3.5" /> Fixer RDV
+                      </button>
+                    )}
+                    {r.rdv_date && r.statut !== "annulee" && r.decision !== "validee" && (
+                      <button onClick={() => setRdvFor(r)} className="inline-flex items-center gap-1 rounded-md border bg-card px-2 py-1 text-xs hover:bg-accent">
+                        <CalendarClock className="h-3.5 w-3.5" /> Modifier RDV
                       </button>
                     )}
                     <button onClick={() => openDemande(r.id)} className="inline-flex items-center gap-1 rounded-md border bg-card px-2 py-1 text-xs hover:bg-accent">
@@ -240,6 +253,30 @@ function VpaList() {
           onClose={() => setRdvFor(null)}
           onSaved={async () => { setRdvFor(null); await reload(); }}
         />
+      )}
+
+      {pickerOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setPickerOpen(false)}>
+          <div className="w-full max-w-2xl rounded-md border bg-card p-4 shadow-lg" onClick={(e) => e.stopPropagation()}>
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="text-base font-semibold">Créer un rendez-vous VPA</h2>
+              <button onClick={() => setPickerOpen(false)} className="rounded-md p-1 hover:bg-muted"><X className="h-4 w-4" /></button>
+            </div>
+            <p className="mb-3 text-xs text-muted-foreground">Sélectionnez la demande VPA pour laquelle programmer un rendez-vous.</p>
+            <div className="max-h-96 overflow-y-auto rounded-md border">
+              {sansRdv.length === 0 && <div className="px-3 py-6 text-center text-sm text-muted-foreground">Toutes les demandes VPA actives ont déjà un rendez-vous.</div>}
+              {sansRdv.map((r) => (
+                <button key={r.id} onClick={() => { setPickerOpen(false); setRdvFor(r); }} className="flex w-full items-center justify-between border-b px-3 py-2 text-left text-sm last:border-0 hover:bg-accent">
+                  <div>
+                    <div className="font-medium">{r.patient ? `${r.patient.prenom} ${r.patient.nom}` : "—"} <span className="ml-2 font-mono text-xs text-muted-foreground">{r.patient?.numero_dossier}</span></div>
+                    <div className="text-xs text-muted-foreground">{r.intervention_prevue ?? "—"} · Demandée le {formatDate(r.created_at)}</div>
+                  </div>
+                  <CalendarClock className="h-4 w-4 text-primary" />
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
