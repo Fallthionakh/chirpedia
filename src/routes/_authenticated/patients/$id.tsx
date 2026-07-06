@@ -1313,6 +1313,7 @@ type ExamFile = { id: string; exam_id: string; file_name: string; file_type: str
 type PrescribedExam = { id: string; date_prescription: string; type: string; examens: string[]; notes: string | null; consultation_id: string | null; hospitalisation_id: string | null; numero_vpa: string | null; date_vpa: string | null; decision_vpa: string | null; deleted_at: string | null; deletion_reason: string | null };
 
 function ExamensTab({ patientId, onChange }: { patientId: string; onChange: () => void }) {
+  const isSecretaire = useIsSecretaire();
   const ask = useSoftDeleteCtx();
   const [items, setItems] = useState<Examen[]>([]);
   const [files, setFiles] = useState<Record<string, ExamFile[]>>({});
