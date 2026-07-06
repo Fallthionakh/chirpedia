@@ -210,6 +210,7 @@ function rangeForMode(mode: PeriodMode, anchor: string): { debut: string; fin: s
 }
 
 function ProgrammeSection({ reload, onReload, onEdit }: { reload: number; onReload: () => void; onEdit: (p: Prog) => void }) {
+  const isSecretaire = useIsSecretaire();
   const today = new Date().toISOString().slice(0, 10);
   const [mode, setMode] = useState<PeriodMode>("semaine");
   const [anchor, setAnchor] = useState(today);
