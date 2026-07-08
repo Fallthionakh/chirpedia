@@ -307,15 +307,24 @@ function InfosTab({ patient, structureLabel, onDevenirSaved }: { patient: Patien
 
   const save = async () => {
     setSaving(true);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { error } = await supabase.from("patients").update({
-      devenir: (devenir || null) as "gueri" | "ameliore" | "stable" | "refere" | "transfere" | "decede" | "perdu_de_vue" | null,
+      devenir: (devenir || null) as any,
       devenir_date: date || null,
       devenir_commentaire: com || null,
-    }).eq("id", patient.id);
+    } as any).eq("id", patient.id);
     setSaving(false);
     if (error) return toast.error(error.message);
     toast.success("Devenir mis à jour");
     onDevenirSaved();
+    if (devenir === "hospitalise") {
+      // Redirection vers la fiche hospitalisation pré-remplie
+      const { data: c } = await supabase.from("consultations").select("motif,diagnostic_principal").eq("patient_id", patient.id).order("date_consultation", { ascending: false }).limit(1).maybeSingle();
+      const params = new URLSearchParams({ patient_id: patient.id });
+      if (c?.diagnostic_principal) params.set("diagnostic", c.diagnostic_principal);
+      if (c?.motif) params.set("motif", c.motif);
+      window.location.href = `/hospitalisations/nouveau?${params.toString()}`;
+    }
   };
 
   return (
