@@ -1942,6 +1942,9 @@ export type Database = {
         | "transfere"
         | "decede"
         | "perdu_de_vue"
+        | "rdv_suivi"
+        | "etat_stable"
+        | "hospitalise"
       diagnostic_type: "principal" | "secondaire"
       evolution_postop: "favorable" | "defavorable"
       examen_type:
@@ -2105,6 +2108,9 @@ export const Constants = {
         "transfere",
         "decede",
         "perdu_de_vue",
+        "rdv_suivi",
+        "etat_stable",
+        "hospitalise",
       ],
       diagnostic_type: ["principal", "secondaire"],
       evolution_postop: ["favorable", "defavorable"],
