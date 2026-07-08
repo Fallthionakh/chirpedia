@@ -1705,3 +1705,183 @@ function SpecialtyPrescriptionsTab({ patientId, patientLabel }: { patientId: str
     </div>
   );
 }
+
+// ----- Onglet VPA -----
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type VpaRow = any;
+
+function VpaTab({ patientId }: { patientId: string }) {
+  const [rows, setRows] = useState<VpaRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const navigate = useNavigate();
+  const load = useCallback(async () => {
+    setLoading(true);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { data } = await (supabase.from("vpa_requests") as any)
+      .select("id,statut,decision,intervention_prevue,anesthesiste_nom,created_at,rdv_date,date_realisation_vpa,diagnostic")
+      .eq("patient_id", patientId)
+      .order("created_at", { ascending: false });
+    setRows((data ?? []) as VpaRow[]);
+    setLoading(false);
+  }, [patientId]);
+  useEffect(() => { load(); }, [load]);
+
+  const shortId = (id: string) => parseInt(String(id).replace(/-/g, "").slice(0, 6), 16).toString();
+  const statutLabel = (r: VpaRow) => r.decision === "validee" ? "Validée" : r.decision === "non_validee" ? "Non validée" : r.decision === "reportee" ? "Reportée" : r.statut === "annulee" ? "Annulée" : r.date_realisation_vpa ? "VPA en cours" : r.rdv_date ? "RDV fixé" : "Brouillon";
+
+  const goNouvelle = async () => {
+    const { data: c } = await supabase.from("consultations").select("id,diagnostic_principal").eq("patient_id", patientId).order("date_consultation", { ascending: false }).limit(1).maybeSingle();
+    const params = new URLSearchParams({ patient_id: patientId });
+    if (c?.id) params.set("consultation_id", c.id);
+    if (c?.diagnostic_principal) params.set("diagnostic", c.diagnostic_principal);
+    window.location.href = `/vpa?${params.toString()}`;
+  };
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between">
+        <h2 className="text-lg font-semibold">Visites pré-anesthésiques</h2>
+        <button onClick={goNouvelle} className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90">
+          <Plus className="h-4 w-4" /> Nouvelle VPA
+        </button>
+      </div>
+      <div className="overflow-hidden rounded-lg border bg-card shadow-sm">
+        <table className="w-full text-sm">
+          <thead className="bg-secondary/60 text-left text-xs uppercase text-muted-foreground">
+            <tr>
+              <th className="px-3 py-2">N° VPA</th>
+              <th className="px-3 py-2">Date</th>
+              <th className="px-3 py-2">Responsable</th>
+              <th className="px-3 py-2">Type d'intervention</th>
+              <th className="px-3 py-2">Statut</th>
+              <th className="px-3 py-2 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y">
+            {loading && <tr><td colSpan={6} className="p-6 text-center text-muted-foreground">Chargement…</td></tr>}
+            {!loading && rows.length === 0 && <tr><td colSpan={6} className="p-6 text-center text-muted-foreground">Aucune VPA.</td></tr>}
+            {rows.map((r) => (
+              <tr key={r.id} className="hover:bg-accent/40">
+                <td className="px-3 py-2 font-mono text-xs">N°{shortId(r.id)}</td>
+                <td className="px-3 py-2">{formatDate(r.date_realisation_vpa ?? r.rdv_date ?? r.created_at)}</td>
+                <td className="px-3 py-2">{r.anesthesiste_nom ?? "—"}</td>
+                <td className="px-3 py-2">{r.intervention_prevue ?? "—"}</td>
+                <td className="px-3 py-2">{statutLabel(r)}</td>
+                <td className="px-3 py-2 text-right">
+                  <button onClick={() => navigate({ to: "/vpa/$id", params: { id: r.id }, search: { tab: "demande" } })} className="inline-flex items-center gap-1 rounded-md border bg-card px-2 py-1 text-xs hover:bg-accent">
+                    <Eye className="h-3.5 w-3.5" /> Ouvrir
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+// ----- Onglet Programme opératoire -----
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type ProgRow = any;
+
+function ProgrammeTab({ patientId, onChange }: { patientId: string; onChange: () => void }) {
+  const [rows, setRows] = useState<ProgRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [vpaSummary, setVpaSummary] = useState<VpaRow | null>(null);
+  const load = useCallback(async () => {
+    setLoading(true);
+    const { data } = await supabase
+      .from("programmation_interventions")
+      .select("id,date_prevue,heure_prevue,type_intervention,chirurgien,salle,statut,numero_vpa,date_vpa,responsable_vpa,diagnostic,commentaire")
+      .eq("patient_id", patientId)
+      .order("date_prevue", { ascending: false });
+    setRows((data ?? []) as ProgRow[]);
+    setLoading(false);
+  }, [patientId]);
+  useEffect(() => { load(); }, [load]);
+
+  const openVpa = async () => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { data } = await (supabase.from("vpa_requests") as any)
+      .select("*")
+      .eq("patient_id", patientId)
+      .eq("decision", "validee")
+      .order("date_realisation_vpa", { ascending: false, nullsFirst: false })
+      .limit(1)
+      .maybeSingle();
+    if (!data) { toast.info("Aucune VPA validée pour ce patient."); return; }
+    setVpaSummary(data as VpaRow);
+  };
+
+  const supprimer = async (id: string) => {
+    if (!confirm("Supprimer cette programmation ?")) return;
+    const { error } = await supabase.from("programmation_interventions").delete().eq("id", id);
+    if (error) return toast.error(error.message);
+    toast.success("Supprimé");
+    await load();
+    onChange();
+  };
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between">
+        <h2 className="text-lg font-semibold">Programme opératoire</h2>
+        <Link to="/interventions" search={{ tab: "programme", q: "", debut: "", fin: "", statut: "tous", type: "", chir: "", evo: "tous", openProgrammer: 1, patientId, vpaId: "", diagnostic: "", indication: "" } as never} className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90">
+          <Plus className="h-4 w-4" /> Programmer une intervention
+        </Link>
+      </div>
+      <div className="overflow-hidden rounded-lg border bg-card shadow-sm">
+        <table className="w-full text-sm">
+          <thead className="bg-secondary/60 text-left text-xs uppercase text-muted-foreground">
+            <tr>
+              <th className="px-3 py-2">Date prévue</th>
+              <th className="px-3 py-2">Intervention</th>
+              <th className="px-3 py-2">Chirurgien</th>
+              <th className="px-3 py-2">Salle</th>
+              <th className="px-3 py-2">N° programme</th>
+              <th className="px-3 py-2">Statut</th>
+              <th className="px-3 py-2 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y">
+            {loading && <tr><td colSpan={7} className="p-6 text-center text-muted-foreground">Chargement…</td></tr>}
+            {!loading && rows.length === 0 && <tr><td colSpan={7} className="p-6 text-center text-muted-foreground">Aucune intervention programmée.</td></tr>}
+            {rows.map((r) => (
+              <tr key={r.id} className="hover:bg-accent/40">
+                <td className="px-3 py-2 whitespace-nowrap">{formatDate(r.date_prevue)}{r.heure_prevue ? ` ${r.heure_prevue.slice(0, 5)}` : ""}</td>
+                <td className="px-3 py-2">{r.type_intervention}</td>
+                <td className="px-3 py-2 text-muted-foreground">{r.chirurgien ?? "—"}</td>
+                <td className="px-3 py-2 text-muted-foreground">{r.salle ?? "—"}</td>
+                <td className="px-3 py-2 font-mono text-xs">{r.numero_vpa != null ? `N°${r.numero_vpa}` : "—"}</td>
+                <td className="px-3 py-2">{r.statut}</td>
+                <td className="px-3 py-2">
+                  <div className="flex justify-end gap-1">
+                    <button onClick={openVpa} title="Résumé VPA" className="rounded p-1 hover:bg-accent"><Eye className="h-4 w-4" /></button>
+                    <button onClick={() => supprimer(r.id)} title="Supprimer" className="rounded p-1 hover:bg-accent text-destructive"><Trash2 className="h-4 w-4" /></button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {vpaSummary && (
+        <Dialog open onOpenChange={(o) => !o && setVpaSummary(null)}>
+          <DialogContent className="max-w-2xl">
+            <DialogHeader><DialogTitle>Résumé de la VPA validée</DialogTitle></DialogHeader>
+            <div className="space-y-2 text-sm">
+              <div><b>Diagnostic :</b> {vpaSummary.diagnostic ?? "—"}</div>
+              <div><b>Intervention prévue :</b> {vpaSummary.intervention_prevue ?? "—"}</div>
+              <div><b>Anesthésiste :</b> {vpaSummary.anesthesiste_nom ?? "—"}</div>
+              <div><b>Date réalisation :</b> {vpaSummary.date_realisation_vpa ? formatDate(vpaSummary.date_realisation_vpa) : "—"}</div>
+              <div><b>ASA :</b> {vpaSummary.asa ?? "—"}</div>
+              <div><b>Risque anesthésique :</b> {vpaSummary.risque_anesthesique ?? "—"}</div>
+              <div><b>Recommandations :</b> {vpaSummary.recommandations ?? "—"}</div>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
+    </div>
+  );
+}
