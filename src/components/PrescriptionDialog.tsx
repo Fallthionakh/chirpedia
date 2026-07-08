@@ -109,8 +109,11 @@ export function PrescriptionDialog({
       const { data: ti } = await supabase.from("types_interventions").select("nom").order("nom");
       setInterventionTypes((ti ?? []).map((d: { nom: string }) => d.nom));
 
-      // Pré-remplissage du diagnostic depuis la dernière consultation si absent
-      if (!diagnosticPrincipal) {
+      // Pré-remplissage du diagnostic : prop si fournie, sinon dernière consultation
+      if (diagnosticPrincipal) {
+        setVpaDiagnostic((v) => v || diagnosticPrincipal);
+        setVpaDiagnosticPrefilled(false);
+      } else {
         const { data: lastC } = await supabase
           .from("consultations")
           .select("diagnostic_principal")
