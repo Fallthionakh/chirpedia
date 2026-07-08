@@ -175,15 +175,14 @@ export function AppLayout({ children }: { children: ReactNode }) {
                 <div className="truncate text-[10px] text-muted-foreground" title={roleLabel}>{roleLabel}</div>
               </div>
             )}
-            {!collapsed && (
-              <button
-                onClick={handleSignOut}
-                aria-label="Déconnexion"
-                className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
-              >
-                <LogOut className="h-4 w-4" />
-              </button>
-            )}
+            <button
+              onClick={() => setSignOutOpen(true)}
+              aria-label="Déconnexion"
+              title="Déconnexion"
+              className={`rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive ${collapsed ? "mx-auto" : ""}`}
+            >
+              <LogOut className="h-4 w-4" />
+            </button>
           </div>
         </div>
       </aside>
