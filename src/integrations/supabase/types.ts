@@ -1155,6 +1155,24 @@ export type Database = {
           },
         ]
       }
+      regions_anatomiques: {
+        Row: {
+          created_at: string
+          id: string
+          nom: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          nom: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          nom?: string
+        }
+        Relationships: []
+      }
       rendez_vous: {
         Row: {
           commentaire: string | null
