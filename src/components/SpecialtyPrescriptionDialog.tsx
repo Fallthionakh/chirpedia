@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { Download, Printer, Save } from "lucide-react";
+import { Download, Printer, Save, X } from "lucide-react";
 import { toast } from "sonner";
 import {
   downloadSpecialtyPrescription,
