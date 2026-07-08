@@ -41,14 +41,21 @@ export function PrescriptionDialog({
   const [saving, setSaving] = useState(false);
 
   // VPA fields (enrichis : demande complète)
-  const [numeroVpa, setNumeroVpa] = useState("");
   const [dateVpa, setDateVpa] = useState(new Date().toISOString().slice(0, 10));
   const [vpaInterventionPrevue, setVpaInterventionPrevue] = useState("");
   const [vpaDiagnostic, setVpaDiagnostic] = useState(diagnosticPrincipal ?? "");
+  const [vpaDiagnosticPrefilled, setVpaDiagnosticPrefilled] = useState(false);
   const [vpaUrgence, setVpaUrgence] = useState<"programmee" | "urgente" | "tres_urgente">("programmee");
   const [vpaDateSouhaitee, setVpaDateSouhaitee] = useState("");
   const [vpaPoids, setVpaPoids] = useState("");
   const [vpaObservations, setVpaObservations] = useState("");
+
+  // Types d'intervention (combobox partagé avec le module Intervention)
+  const [interventionTypes, setInterventionTypes] = useState<string[]>([]);
+  const [interventionTypeOpen, setInterventionTypeOpen] = useState(false);
+  const [interventionTypeQ, setInterventionTypeQ] = useState("");
+  const interventionTypeRef = useRef<HTMLDivElement>(null);
+
 
   // Infos patient / chirurgien préremplies
   const [patientInfo, setPatientInfo] = useState<{
