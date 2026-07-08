@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Download, Printer, Save, Plus } from "lucide-react";
@@ -7,6 +7,7 @@ import { generatePrescriptionPdf } from "@/lib/prescriptions-pdf";
 import { SpecialtyPrescriptionDialog } from "@/components/SpecialtyPrescriptionDialog";
 import { PathologieCombobox } from "@/components/PathologieCombobox";
 import type { SpecialtyKind } from "@/lib/specialty-prescription-pdf";
+
 
 type Examen = { id: string; nom: string; categorie: "laboratoire" | "imagerie" };
 type Tab = "laboratoire" | "imagerie" | "vpa";
@@ -40,14 +41,21 @@ export function PrescriptionDialog({
   const [saving, setSaving] = useState(false);
 
   // VPA fields (enrichis : demande complète)
-  const [numeroVpa, setNumeroVpa] = useState("");
   const [dateVpa, setDateVpa] = useState(new Date().toISOString().slice(0, 10));
   const [vpaInterventionPrevue, setVpaInterventionPrevue] = useState("");
   const [vpaDiagnostic, setVpaDiagnostic] = useState(diagnosticPrincipal ?? "");
+  const [vpaDiagnosticPrefilled, setVpaDiagnosticPrefilled] = useState(false);
   const [vpaUrgence, setVpaUrgence] = useState<"programmee" | "urgente" | "tres_urgente">("programmee");
   const [vpaDateSouhaitee, setVpaDateSouhaitee] = useState("");
   const [vpaPoids, setVpaPoids] = useState("");
   const [vpaObservations, setVpaObservations] = useState("");
+
+  // Types d'intervention (combobox partagé avec le module Intervention)
+  const [interventionTypes, setInterventionTypes] = useState<string[]>([]);
+  const [interventionTypeOpen, setInterventionTypeOpen] = useState(false);
+  const [interventionTypeQ, setInterventionTypeQ] = useState("");
+  const interventionTypeRef = useRef<HTMLDivElement>(null);
+
 
   // Infos patient / chirurgien préremplies
   const [patientInfo, setPatientInfo] = useState<{
@@ -96,9 +104,57 @@ export function PrescriptionDialog({
         .limit(1)
         .maybeSingle();
       setVpaActive(existing ?? null);
+
+      // Types d'intervention (source partagée avec le module Intervention)
+      const { data: ti } = await supabase.from("types_interventions").select("nom").order("nom");
+      setInterventionTypes((ti ?? []).map((d: { nom: string }) => d.nom));
+
+      // Pré-remplissage du diagnostic depuis la dernière consultation si absent
+      if (!diagnosticPrincipal) {
+        const { data: lastC } = await supabase
+          .from("consultations")
+          .select("diagnostic_principal")
+          .eq("patient_id", patientId)
+          .is("deleted_at", null)
+          .not("diagnostic_principal", "is", null)
+          .order("date_consultation", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        if (lastC?.diagnostic_principal) {
+          setVpaDiagnostic((v) => v || lastC.diagnostic_principal || "");
+          setVpaDiagnosticPrefilled(true);
+        }
+      }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, patientId]);
+
+  // Fermer le dropdown types au clic extérieur
+  useEffect(() => {
+    const onDoc = (e: MouseEvent) => {
+      if (interventionTypeRef.current && !interventionTypeRef.current.contains(e.target as Node)) setInterventionTypeOpen(false);
+    };
+    document.addEventListener("mousedown", onDoc);
+    return () => document.removeEventListener("mousedown", onDoc);
+  }, []);
+
+  const filteredInterventionTypes = useMemo(() => {
+    const q = interventionTypeQ.trim().toLowerCase();
+    return q ? interventionTypes.filter((t) => t.toLowerCase().includes(q)) : interventionTypes;
+  }, [interventionTypes, interventionTypeQ]);
+  const canAddInterventionType = interventionTypeQ.trim() && !interventionTypes.some((t) => t.toLowerCase() === interventionTypeQ.trim().toLowerCase());
+
+  const ajouterInterventionType = async () => {
+    const nom = interventionTypeQ.trim();
+    if (!nom) return;
+    const { error } = await supabase.from("types_interventions").insert({ nom });
+    if (error) return toast.error(error.message);
+    setInterventionTypes((t) => [...t, nom].sort());
+    setVpaInterventionPrevue(nom);
+    setInterventionTypeQ("");
+    setInterventionTypeOpen(false);
+  };
+
 
   const ageStr = useMemo(() => {
     if (!patientInfo?.date_naissance) return "";
@@ -146,7 +202,7 @@ export function PrescriptionDialog({
     diagnosticPrincipal,
     notes: notes || null,
     date: type === "vpa" ? dateVpa : date,
-    vpa: type === "vpa" ? { numero: numeroVpa || null, date: dateVpa || null, decision: "encours", anesthesiste: null } : null,
+    vpa: type === "vpa" ? { numero: null, date: dateVpa || null, decision: "encours", anesthesiste: null } : null,
   });
 
   const DEFAULT_EXAM_ITEMS: { code: string; libelle: string }[] = [
@@ -180,7 +236,7 @@ export function PrescriptionDialog({
         diagnostic_principal: diagnosticPrincipal,
         examens: type === "vpa" ? [] : examensFinals,
         notes: type === "vpa" ? (vpaObservations || null) : (notes || null),
-        numero_vpa: type === "vpa" ? (numeroVpa.trim() || null) : null,
+        numero_vpa: null,
         date_vpa: type === "vpa" ? (dateVpa || null) : null,
         decision_vpa: null,
         anesthesiste_vpa: null,
@@ -290,14 +346,10 @@ export function PrescriptionDialog({
 
               <div className="grid gap-3 sm:grid-cols-3">
                 <label className="block">
-                  <span className="mb-1 block text-xs font-medium">N° VPA (optionnel)</span>
-                  <input value={numeroVpa} onChange={(e) => setNumeroVpa(e.target.value)} placeholder="VPA-2026-001" className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
-                </label>
-                <label className="block">
                   <span className="mb-1 block text-xs font-medium">Date de la demande</span>
                   <input type="date" value={dateVpa} onChange={(e) => setDateVpa(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
                 </label>
-                <label className="block">
+                <label className="block sm:col-span-2">
                   <span className="mb-1 block text-xs font-medium">Niveau d'urgence</span>
                   <select value={vpaUrgence} onChange={(e) => setVpaUrgence(e.target.value as typeof vpaUrgence)} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
                     <option value="programmee">Programmée</option>
@@ -305,17 +357,36 @@ export function PrescriptionDialog({
                     <option value="tres_urgente">Très urgente</option>
                   </select>
                 </label>
-                <label className="block sm:col-span-2">
+                <div className="sm:col-span-2" ref={interventionTypeRef}>
                   <span className="mb-1 block text-xs font-medium">Intervention prévue *</span>
-                  <input value={vpaInterventionPrevue} onChange={(e) => setVpaInterventionPrevue(e.target.value)} placeholder="ex : Cure de hernie inguinale droite" className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
-                </label>
+                  <div className="rounded-md border bg-background">
+                    <input
+                      value={vpaInterventionPrevue ? vpaInterventionPrevue : interventionTypeQ}
+                      onChange={(e) => { setVpaInterventionPrevue(""); setInterventionTypeQ(e.target.value); setInterventionTypeOpen(true); }}
+                      onFocus={() => setInterventionTypeOpen(true)}
+                      placeholder="Sélectionner ou saisir…"
+                      className="w-full bg-transparent px-3 py-2 text-sm outline-none"
+                    />
+                    {interventionTypeOpen && (
+                      <div className="max-h-48 overflow-y-auto border-t">
+                        {filteredInterventionTypes.map((t) => (
+                          <button type="button" key={t} onClick={() => { setVpaInterventionPrevue(t); setInterventionTypeQ(""); setInterventionTypeOpen(false); }} className="block w-full px-3 py-1.5 text-left text-sm hover:bg-accent">{t}</button>
+                        ))}
+                        {filteredInterventionTypes.length === 0 && !canAddInterventionType && <div className="px-3 py-2 text-xs text-muted-foreground">Aucun résultat.</div>}
+                        {canAddInterventionType && <button type="button" onClick={ajouterInterventionType} className="block w-full px-3 py-2 text-left text-sm text-primary hover:bg-accent">+ Ajouter « {interventionTypeQ.trim()} »</button>}
+                      </div>
+                    )}
+                  </div>
+                </div>
                 <label className="block">
                   <span className="mb-1 block text-xs font-medium">Date souhaitée</span>
                   <input type="date" value={vpaDateSouhaitee} onChange={(e) => setVpaDateSouhaitee(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
                 </label>
                 <div className="sm:col-span-2">
-                  <PathologieCombobox label="Diagnostic" value={vpaDiagnostic} onChange={setVpaDiagnostic} placeholder="Choisir ou saisir un diagnostic…" />
+                  <PathologieCombobox label="Diagnostic" value={vpaDiagnostic} onChange={(v) => { setVpaDiagnostic(v); setVpaDiagnosticPrefilled(false); }} placeholder="Choisir ou saisir un diagnostic…" />
+                  {vpaDiagnosticPrefilled && <span className="mt-1 block text-xs text-muted-foreground">Pré-rempli depuis la dernière consultation</span>}
                 </div>
+
 
                 <label className="block">
                   <span className="mb-1 block text-xs font-medium">Poids (kg)</span>

@@ -83,6 +83,8 @@ export function SpecialtyPrescriptionDialog({
   const [p, setP] = useState<SpecialtyPrescription>(() => blank(kind, patientId, diagnostic, indication));
   const [saving, setSaving] = useState(false);
 
+  const [diagnosticPrefilled, setDiagnosticPrefilled] = useState(false);
+
   useEffect(() => {
     if (!open) return;
     if (prescriptionId) {
@@ -92,8 +94,28 @@ export function SpecialtyPrescriptionDialog({
       });
     } else {
       setP(blank(kind, patientId, diagnostic, indication));
+      setDiagnosticPrefilled(false);
+      // Fallback : dernier diagnostic principal du patient si non fourni
+      if (!diagnostic) {
+        (async () => {
+          const { data: lastC } = await supabase
+            .from("consultations")
+            .select("diagnostic_principal")
+            .eq("patient_id", patientId)
+            .is("deleted_at", null)
+            .not("diagnostic_principal", "is", null)
+            .order("date_consultation", { ascending: false })
+            .limit(1)
+            .maybeSingle();
+          if (lastC?.diagnostic_principal) {
+            setP((prev) => (prev.diagnostic ? prev : { ...prev, diagnostic: lastC.diagnostic_principal }));
+            setDiagnosticPrefilled(true);
+          }
+        })();
+      }
     }
   }, [open, prescriptionId, kind, patientId, diagnostic, indication]);
+
 
   const [extraPlatreTypes, setExtraPlatreTypes] = useState<string[]>([]);
   const [newPlatreType, setNewPlatreType] = useState("");
@@ -150,7 +172,11 @@ export function SpecialtyPrescriptionDialog({
         </DialogHeader>
 
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Diagnostic"><input value={p.diagnostic ?? ""} onChange={(e) => set("diagnostic", e.target.value)} className={INPUT} /></Field>
+          <Field label="Diagnostic">
+            <input value={p.diagnostic ?? ""} onChange={(e) => { set("diagnostic", e.target.value); setDiagnosticPrefilled(false); }} className={INPUT} />
+            {diagnosticPrefilled && <span className="mt-1 block text-xs text-muted-foreground">Pré-rempli depuis la dernière consultation</span>}
+          </Field>
+
           <Field label="Médecin prescripteur"><input value={p.prescribing_doctor ?? ""} onChange={(e) => set("prescribing_doctor", e.target.value)} className={INPUT} /></Field>
 
           <Field label="Indication" full><textarea rows={2} value={p.indication ?? ""} onChange={(e) => set("indication", e.target.value)} className={INPUT} /></Field>
