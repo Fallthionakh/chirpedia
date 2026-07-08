@@ -236,7 +236,7 @@ export function PrescriptionDialog({
         diagnostic_principal: diagnosticPrincipal,
         examens: type === "vpa" ? [] : examensFinals,
         notes: type === "vpa" ? (vpaObservations || null) : (notes || null),
-        numero_vpa: type === "vpa" ? (numeroVpa.trim() || null) : null,
+        numero_vpa: null,
         date_vpa: type === "vpa" ? (dateVpa || null) : null,
         decision_vpa: null,
         anesthesiste_vpa: null,
