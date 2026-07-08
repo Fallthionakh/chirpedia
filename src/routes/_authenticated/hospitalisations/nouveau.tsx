@@ -13,7 +13,7 @@ import { PrescriptionDialog } from "@/components/PrescriptionDialog";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DEVENIRS } from "@/lib/medical";
 
-const schema = z.object({ patient_id: z.string().optional(), hospitalisation_id: z.string().optional(), motif_modification: z.string().optional() });
+const schema = z.object({ patient_id: z.string().optional(), hospitalisation_id: z.string().optional(), motif_modification: z.string().optional(), diagnostic: z.string().optional(), motif: z.string().optional() });
 
 export const Route = createFileRoute("/_authenticated/hospitalisations/nouveau")({
   head: () => ({ meta: [{ title: "Nouvelle hospitalisation — CHIRPED" }] }),
