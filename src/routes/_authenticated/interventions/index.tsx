@@ -473,7 +473,12 @@ function ProgrammerDialog({ initial, prefill, onClose, onSaved }: { initial: Pro
   const [typeQ, setTypeQ] = useState("");
   const [saving, setSaving] = useState(false);
   const [validatedIds, setValidatedIds] = useState<string[] | null>(null);
+  const [prefilled, setPrefilled] = useState({ numero: false, date: false, responsable: false, diagnostic: false });
   const typeRef = useRef<HTMLDivElement>(null);
+
+  const splitTypes = (s: string) => s.split(/\s*[,;]\s*/).map((x) => x.trim()).filter(Boolean);
+  const selectedTypes = useMemo(() => Array.from(new Set(splitTypes(type))), [type]);
+  const setSelectedTypes = (arr: string[]) => setType(Array.from(new Set(arr)).join(", "));
 
   useEffect(() => {
     (async () => {
@@ -502,33 +507,44 @@ function ProgrammerDialog({ initial, prefill, onClose, onSaved }: { initial: Pro
     (async () => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { data } = await (supabase.from("vpa_requests") as any)
-        .select("id,diagnostic,intervention_prevue,anesthesiste_nom,date_realisation_vpa,rdv_date,created_at")
+        .select("id,numero_vpa,diagnostic,intervention_prevue,anesthesiste_nom,date_realisation_vpa,rdv_date,created_at")
         .eq("patient_id", patient.id)
         .eq("decision", "validee")
         .order("date_realisation_vpa", { ascending: false, nullsFirst: false })
+        .order("created_at", { ascending: false })
         .limit(1)
         .maybeSingle();
+      const marks = { numero: false, date: false, responsable: false, diagnostic: false };
       if (data) {
-        setDiagnostic((v) => v || data.diagnostic || "");
-        setType((v) => v || (data.intervention_prevue ?? "").split(/\s*;\s*/)[0] || "");
-        setResponsableVpa((v) => v || data.anesthesiste_nom || "");
-        setDateVpa((v) => v || data.date_realisation_vpa || data.rdv_date || "");
-        // N° VPA : préfixe court dérivé de l'uuid pour affichage
-        setNumeroVpa((v) => v || parseInt(String(data.id).replace(/-/g, "").slice(0, 6), 16).toString());
+        const diag = data.diagnostic ?? "";
+        if (diag) { setDiagnostic((v) => v || diag); marks.diagnostic = true; }
+        const interv = splitTypes(String(data.intervention_prevue ?? ""));
+        if (interv.length) setType((v) => v || interv.join(", "));
+        const resp = data.anesthesiste_nom ?? "";
+        if (resp) { setResponsableVpa((v) => v || resp); marks.responsable = true; }
+        const dvpa = data.date_realisation_vpa || data.rdv_date || "";
+        if (dvpa) { setDateVpa((v) => v || dvpa); marks.date = true; }
+        const num = data.numero_vpa != null
+          ? String(data.numero_vpa)
+          : parseInt(String(data.id).replace(/-/g, "").slice(0, 6), 16).toString();
+        if (num) { setNumeroVpa((v) => v || num); marks.numero = true; }
       }
       // Fallback : dernière consultation si diagnostic toujours vide
-      const { data: lastC } = await supabase
-        .from("consultations")
-        .select("diagnostic_principal")
-        .eq("patient_id", patient.id)
-        .is("deleted_at", null)
-        .not("diagnostic_principal", "is", null)
-        .order("date_consultation", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      if (lastC?.diagnostic_principal) {
-        setDiagnostic((v) => v || lastC.diagnostic_principal || "");
+      if (!marks.diagnostic) {
+        const { data: lastC } = await supabase
+          .from("consultations")
+          .select("diagnostic_principal")
+          .eq("patient_id", patient.id)
+          .is("deleted_at", null)
+          .not("diagnostic_principal", "is", null)
+          .order("date_consultation", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        if (lastC?.diagnostic_principal) {
+          setDiagnostic((v) => v || lastC.diagnostic_principal || "");
+        }
       }
+      setPrefilled(marks);
     })();
   }, [patient, initial]);
 
@@ -540,24 +556,34 @@ function ProgrammerDialog({ initial, prefill, onClose, onSaved }: { initial: Pro
 
   const filteredTypes = useMemo(() => {
     const q = typeQ.trim().toLowerCase();
-    return q ? types.filter((t) => t.toLowerCase().includes(q)) : types;
-  }, [types, typeQ]);
-  const canAddType = typeQ.trim() && !types.some((t) => t.toLowerCase() === typeQ.trim().toLowerCase());
+    const base = q ? types.filter((t) => t.toLowerCase().includes(q)) : types;
+    return base.filter((t) => !selectedTypes.includes(t));
+  }, [types, typeQ, selectedTypes]);
+  const canAddType = !!typeQ.trim() && !types.some((t) => t.toLowerCase() === typeQ.trim().toLowerCase());
 
+  const toggleType = (nom: string) => {
+    if (selectedTypes.includes(nom)) setSelectedTypes(selectedTypes.filter((t) => t !== nom));
+    else setSelectedTypes([...selectedTypes, nom]);
+  };
+  const removeType = (nom: string) => setSelectedTypes(selectedTypes.filter((t) => t !== nom));
   const ajouterType = async () => {
     const nom = typeQ.trim(); if (!nom) return;
-    const { error } = await supabase.from("types_interventions").insert({ nom });
-    if (error) return toast.error(error.message);
-    setTypes((t) => [...t, nom].sort()); setType(nom); setTypeQ(""); setTypeOpen(false);
+    if (!types.some((t) => t.toLowerCase() === nom.toLowerCase())) {
+      const { error } = await supabase.from("types_interventions").insert({ nom });
+      if (error && !error.message.includes("duplicate")) return toast.error(error.message);
+      setTypes((t) => [...t, nom].sort((a, b) => a.localeCompare(b)));
+    }
+    if (!selectedTypes.includes(nom)) setSelectedTypes([...selectedTypes, nom]);
+    setTypeQ(""); setTypeOpen(false);
   };
 
   const save = async () => {
     if (!patient) return toast.error("Sélectionnez un patient");
-    if (!type.trim()) return toast.error("Indiquez le type d'intervention");
+    if (selectedTypes.length === 0) return toast.error("Indiquez au moins un type d'intervention");
     setSaving(true);
     const payload = {
       patient_id: patient.id, date_prevue: date, heure_prevue: heure || null,
-      type_intervention: type.trim(), chirurgien: chirurgien || null, salle: salle || null,
+      type_intervention: selectedTypes.join(", "), chirurgien: chirurgien || null, salle: salle || null,
       commentaire: commentaire || null,
       diagnostic: diagnostic.trim() || null,
       numero_vpa: numeroVpa.trim() ? Number(numeroVpa) : null,
@@ -596,20 +622,41 @@ function ProgrammerDialog({ initial, prefill, onClose, onSaved }: { initial: Pro
               onCreated={(p) => { setPatient(p); setAddPatientMode(false); }}
             />
           )}
-          <label className="block"><span className="mb-1 block text-xs font-medium">Diagnostic</span><textarea value={diagnostic} onChange={(e) => setDiagnostic(e.target.value)} rows={2} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
+          <label className="block">
+            <span className="mb-1 block text-xs font-medium">Diagnostic</span>
+            <textarea value={diagnostic} onChange={(e) => { setDiagnostic(e.target.value); setPrefilled((p) => ({ ...p, diagnostic: false })); }} rows={2} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+            {prefilled.diagnostic && <span className="mt-1 block text-xs text-muted-foreground">Pré-rempli depuis la VPA validée</span>}
+          </label>
           <div className="grid grid-cols-2 gap-3">
             <label className="block"><span className="mb-1 block text-xs font-medium">Date *</span><input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
             <label className="block"><span className="mb-1 block text-xs font-medium">Heure</span><input type="time" value={heure} onChange={(e) => setHeure(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
           </div>
           <div ref={typeRef}>
             <span className="mb-1 block text-xs font-medium">Type d'intervention *</span>
+            {selectedTypes.length > 0 && (
+              <div className="mb-1.5 flex flex-wrap gap-1">
+                {selectedTypes.map((t) => (
+                  <span key={t} className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary">
+                    {t}
+                    <button type="button" onClick={() => removeType(t)} className="hover:text-destructive"><X className="h-3 w-3" /></button>
+                  </span>
+                ))}
+              </div>
+            )}
             <div className="rounded-md border bg-background">
-              <input value={type ? type : typeQ} onChange={(e) => { setType(""); setTypeQ(e.target.value); setTypeOpen(true); }} onFocus={() => setTypeOpen(true)} placeholder="Sélectionner ou saisir…" className="w-full bg-transparent px-3 py-2 text-sm outline-none" />
+              <input
+                value={typeQ}
+                onChange={(e) => { setTypeQ(e.target.value); setTypeOpen(true); }}
+                onFocus={() => setTypeOpen(true)}
+                onKeyDown={(e) => { if (e.key === "Enter" && canAddType) { e.preventDefault(); void ajouterType(); } }}
+                placeholder="Rechercher ou ajouter un type…"
+                className="w-full bg-transparent px-3 py-2 text-sm outline-none"
+              />
               {typeOpen && (
                 <div className="max-h-48 overflow-y-auto border-t">
-                  {filteredTypes.map((t) => (<button type="button" key={t} onClick={() => { setType(t); setTypeQ(""); setTypeOpen(false); }} className="block w-full px-3 py-1.5 text-left text-sm hover:bg-accent">{t}</button>))}
+                  {filteredTypes.map((t) => (<button type="button" key={t} onClick={() => { toggleType(t); setTypeQ(""); }} className="block w-full px-3 py-1.5 text-left text-sm hover:bg-accent">{t}</button>))}
                   {filteredTypes.length === 0 && !canAddType && <div className="px-3 py-2 text-xs text-muted-foreground">Aucun résultat.</div>}
-                  {canAddType && <button type="button" onClick={ajouterType} className="block w-full px-3 py-2 text-left text-sm text-primary hover:bg-accent">+ Ajouter « {typeQ.trim()} »</button>}
+                  {canAddType && <button type="button" onClick={() => void ajouterType()} className="block w-full px-3 py-2 text-left text-sm text-primary hover:bg-accent">+ Ajouter « {typeQ.trim()} »</button>}
                 </div>
               )}
             </div>
@@ -621,11 +668,24 @@ function ProgrammerDialog({ initial, prefill, onClose, onSaved }: { initial: Pro
           <div className="rounded-md border bg-secondary/30 p-3">
             <div className="mb-2 text-xs font-semibold uppercase text-muted-foreground">Visite pré-anesthésique (VPA)</div>
             <div className="grid grid-cols-3 gap-3">
-              <label className="block"><span className="mb-1 block text-xs font-medium">N° VPA</span><input type="number" min={0} value={numeroVpa} onChange={(e) => setNumeroVpa(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
-              <label className="block"><span className="mb-1 block text-xs font-medium">Date VPA</span><input type="date" value={dateVpa} onChange={(e) => setDateVpa(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
-              <label className="block"><span className="mb-1 block text-xs font-medium">Responsable VPA</span><input value={responsableVpa} onChange={(e) => setResponsableVpa(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
+              <label className="block">
+                <span className="mb-1 block text-xs font-medium">N° VPA</span>
+                <input type="number" min={0} value={numeroVpa} onChange={(e) => { setNumeroVpa(e.target.value); setPrefilled((p) => ({ ...p, numero: false })); }} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+                {prefilled.numero && <span className="mt-1 block text-[10px] text-muted-foreground">Pré-rempli</span>}
+              </label>
+              <label className="block">
+                <span className="mb-1 block text-xs font-medium">Date VPA</span>
+                <input type="date" value={dateVpa} onChange={(e) => { setDateVpa(e.target.value); setPrefilled((p) => ({ ...p, date: false })); }} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+                {prefilled.date && <span className="mt-1 block text-[10px] text-muted-foreground">Pré-rempli</span>}
+              </label>
+              <label className="block">
+                <span className="mb-1 block text-xs font-medium">Responsable VPA</span>
+                <input value={responsableVpa} onChange={(e) => { setResponsableVpa(e.target.value); setPrefilled((p) => ({ ...p, responsable: false })); }} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+                {prefilled.responsable && <span className="mt-1 block text-[10px] text-muted-foreground">Pré-rempli</span>}
+              </label>
             </div>
           </div>
+
           <label className="block"><span className="mb-1 block text-xs font-medium">Commentaire</span><textarea value={commentaire} onChange={(e) => setCommentaire(e.target.value)} rows={2} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
         </div>
         <DialogFooter>
