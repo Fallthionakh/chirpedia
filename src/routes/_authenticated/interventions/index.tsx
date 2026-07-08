@@ -579,11 +579,11 @@ function ProgrammerDialog({ initial, prefill, onClose, onSaved }: { initial: Pro
 
   const save = async () => {
     if (!patient) return toast.error("Sélectionnez un patient");
-    if (!type.trim()) return toast.error("Indiquez le type d'intervention");
+    if (selectedTypes.length === 0) return toast.error("Indiquez au moins un type d'intervention");
     setSaving(true);
     const payload = {
       patient_id: patient.id, date_prevue: date, heure_prevue: heure || null,
-      type_intervention: type.trim(), chirurgien: chirurgien || null, salle: salle || null,
+      type_intervention: selectedTypes.join(", "), chirurgien: chirurgien || null, salle: salle || null,
       commentaire: commentaire || null,
       diagnostic: diagnostic.trim() || null,
       numero_vpa: numeroVpa.trim() ? Number(numeroVpa) : null,
