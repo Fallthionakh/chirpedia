@@ -473,7 +473,12 @@ function ProgrammerDialog({ initial, prefill, onClose, onSaved }: { initial: Pro
   const [typeQ, setTypeQ] = useState("");
   const [saving, setSaving] = useState(false);
   const [validatedIds, setValidatedIds] = useState<string[] | null>(null);
+  const [prefilled, setPrefilled] = useState({ numero: false, date: false, responsable: false, diagnostic: false });
   const typeRef = useRef<HTMLDivElement>(null);
+
+  const splitTypes = (s: string) => s.split(/\s*[,;]\s*/).map((x) => x.trim()).filter(Boolean);
+  const selectedTypes = useMemo(() => Array.from(new Set(splitTypes(type))), [type]);
+  const setSelectedTypes = (arr: string[]) => setType(Array.from(new Set(arr)).join(", "));
 
   useEffect(() => {
     (async () => {
