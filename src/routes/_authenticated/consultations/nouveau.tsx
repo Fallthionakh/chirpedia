@@ -102,12 +102,16 @@ function Page() {
 
   // Pré-remplissage pour anciens patients (édition = non)
   const [oldStats, setOldStats] = useState<{ count: number; lastDiag: string | null; lastVpaStatus: string | null } | null>(null);
+  const [prefilled, setPrefilled] = useState<{ premiere: boolean; survenue: boolean; premierSoin: boolean }>({ premiere: false, survenue: false, premierSoin: false });
   useEffect(() => {
-    if (editing || !patient) { setOldStats(null); return; }
+    if (editing || !patient) { setOldStats(null); setPrefilled({ premiere: false, survenue: false, premierSoin: false }); return; }
     (async () => {
-      const [cRes, lastC, lastVpaRes] = await Promise.all([
+      const [cRes, lastC, firstPremiere, firstSurvenue, firstPremierSoin, lastVpaRes] = await Promise.all([
         supabase.from("consultations").select("id", { count: "exact", head: true }).eq("patient_id", patient.id).is("deleted_at", null),
-        supabase.from("consultations").select("date_consultation,date_premiere_consultation,date_survenue,date_premier_soin,diagnostic_principal").eq("patient_id", patient.id).is("deleted_at", null).order("date_consultation", { ascending: false }).limit(1).maybeSingle(),
+        supabase.from("consultations").select("date_consultation,diagnostic_principal").eq("patient_id", patient.id).is("deleted_at", null).order("date_consultation", { ascending: false }).limit(1).maybeSingle(),
+        supabase.from("consultations").select("date_premiere_consultation").eq("patient_id", patient.id).is("deleted_at", null).not("date_premiere_consultation", "is", null).order("date_consultation", { ascending: true }).limit(1).maybeSingle(),
+        supabase.from("consultations").select("date_survenue").eq("patient_id", patient.id).is("deleted_at", null).not("date_survenue", "is", null).order("date_consultation", { ascending: true }).limit(1).maybeSingle(),
+        supabase.from("consultations").select("date_premier_soin").eq("patient_id", patient.id).is("deleted_at", null).not("date_premier_soin", "is", null).order("date_consultation", { ascending: true }).limit(1).maybeSingle(),
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         (supabase.from("vpa_requests") as any).select("statut,decision,created_at").eq("patient_id", patient.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
       ]);
@@ -120,13 +124,21 @@ function Page() {
         lastDiag: lc?.diagnostic_principal ?? null,
         lastVpaStatus: lv?.decision ?? lv?.statut ?? null,
       });
-      if (cnt > 0 && lc) {
+      if (cnt > 0) {
+        const dPremiere = firstPremiere.data?.date_premiere_consultation ?? lc?.date_consultation ?? "";
+        const dSurvenue = firstSurvenue.data?.date_survenue ?? "";
+        const dPremierSoin = firstPremierSoin.data?.date_premier_soin ?? "";
         setF((prev) => ({
           ...prev,
-          date_premiere_consultation: prev.date_premiere_consultation || lc.date_premiere_consultation || lc.date_consultation || "",
-          date_survenue: prev.date_survenue || lc.date_survenue || "",
-          date_premier_soin: prev.date_premier_soin || lc.date_premier_soin || "",
+          date_premiere_consultation: prev.date_premiere_consultation || dPremiere || "",
+          date_survenue: prev.date_survenue || dSurvenue || "",
+          date_premier_soin: prev.date_premier_soin || dPremierSoin || "",
         }));
+        setPrefilled({
+          premiere: !!dPremiere,
+          survenue: !!dSurvenue,
+          premierSoin: !!dPremierSoin,
+        });
       }
     })();
   }, [patient, editing]);
