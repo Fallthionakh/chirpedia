@@ -172,7 +172,11 @@ export function SpecialtyPrescriptionDialog({
         </DialogHeader>
 
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Diagnostic"><input value={p.diagnostic ?? ""} onChange={(e) => set("diagnostic", e.target.value)} className={INPUT} /></Field>
+          <Field label="Diagnostic">
+            <input value={p.diagnostic ?? ""} onChange={(e) => { set("diagnostic", e.target.value); setDiagnosticPrefilled(false); }} className={INPUT} />
+            {diagnosticPrefilled && <span className="mt-1 block text-xs text-muted-foreground">Pré-rempli depuis la dernière consultation</span>}
+          </Field>
+
           <Field label="Médecin prescripteur"><input value={p.prescribing_doctor ?? ""} onChange={(e) => set("prescribing_doctor", e.target.value)} className={INPUT} /></Field>
 
           <Field label="Indication" full><textarea rows={2} value={p.indication ?? ""} onChange={(e) => set("indication", e.target.value)} className={INPUT} /></Field>
