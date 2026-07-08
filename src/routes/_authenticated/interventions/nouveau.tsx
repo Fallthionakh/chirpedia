@@ -109,7 +109,7 @@ function Page() {
         <h1 className="text-2xl font-semibold tracking-tight">Nouvelle intervention</h1>
       </div>
       <div className="rounded-lg border bg-card p-5 shadow-sm">
-        <p className="mb-2 text-xs text-muted-foreground">Seuls les patients du programme opératoire sont proposés.</p>
+        <p className="mb-2 text-xs text-muted-foreground">Seuls les patients avec une VPA validée sont proposés.</p>
         <PatientPicker value={patient} onChange={setPatient} includeIds={programmeIds ?? []} />
       </div>
       <div className="rounded-lg border bg-card p-5 shadow-sm">
