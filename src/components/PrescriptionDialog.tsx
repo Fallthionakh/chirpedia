@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Download, Printer, Save, Plus } from "lucide-react";
@@ -7,6 +7,7 @@ import { generatePrescriptionPdf } from "@/lib/prescriptions-pdf";
 import { SpecialtyPrescriptionDialog } from "@/components/SpecialtyPrescriptionDialog";
 import { PathologieCombobox } from "@/components/PathologieCombobox";
 import type { SpecialtyKind } from "@/lib/specialty-prescription-pdf";
+
 
 type Examen = { id: string; nom: string; categorie: "laboratoire" | "imagerie" };
 type Tab = "laboratoire" | "imagerie" | "vpa";
