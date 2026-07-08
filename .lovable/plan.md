@@ -1,42 +1,33 @@
 ## Objectif
-Dans le dialog **Programmer une intervention** (`src/routes/_authenticated/interventions/index.tsx`, composant `ProgrammerDialog`) :
 
-1. Transformer *Type d'intervention* en **combobox multi-choix**, avec ajout à la volée si la valeur saisie n'existe pas dans `types_interventions` (l'ajout à la volée existe déjà en mono-choix ; on conserve le comportement en l'étendant au multi-choix).
-2. **Garantir le pré-remplissage** de :
-   - *N° VPA*, *Date VPA*, *Responsable VPA* — depuis la VPA validée la plus récente du patient sélectionné.
-   - *Diagnostic* — depuis le champ `diagnostic` de la VPA validée (déjà présent mais renforcé pour toujours écraser un pré-remplissage vide et signaler la source).
+Faire apparaître dans le **PDF « Programme opératoire »** (export en masse / sélection) les colonnes demandées :
 
-## Détail des modifications
+Date · Âge · Prénom · Nom · N° VPA · Diagnostic · Indication · Observation
 
-Fichier unique modifié : `src/routes/_authenticated/interventions/index.tsx` (composant `ProgrammerDialog` uniquement).
+## Modification
 
-### Type d'intervention — multi-choix
+Fichier unique : `src/routes/_authenticated/interventions/index.tsx`, fonction `pdfMass` (autour des lignes 283-302).
 
-- Remplacer l'état `type: string` par la même string stockée sous forme `"A, B, C"` (compatible avec la colonne text `programmation_interventions.type_intervention` — aucune migration DB).
-- Dériver un tableau `selectedTypes` = split par `", "`.
-- UI : puces retirables au-dessus + champ recherche avec liste filtrée (masquer les déjà sélectionnés). Clic sur un item → toggle add. Bouton **+ Ajouter « … »** inchangé : insertion dans `types_interventions` puis ajout à la sélection.
-- Validation `save` : bloquer si `selectedTypes.length === 0`.
-- Payload `type_intervention: selectedTypes.join(", ")`.
-- Pré-remplissage depuis la VPA validée : `intervention_prevue` peut contenir plusieurs entrées séparées par `;` ou `,` → split et injection en tags initiaux (au lieu de garder seulement la première).
-- Édition d'une programmation existante : `initial.type_intervention` (string mono ou multi) est parsée par le même split → aucune régression sur les enregistrements actuels.
+Nouvelles colonnes du tableau, dans cet ordre :
 
-### Pré-remplissage VPA (N° VPA, Date VPA, Responsable VPA, Diagnostic)
+```text
+Date | Âge | Prénom | Nom | N° VPA | Diagnostic | Indication | Observation
+```
 
-Le `useEffect` existant (déclenché quand `patient` change et hors mode édition) est conservé et corrigé :
+- **Date** : `formatDate(r.date_prevue)` (heure retirée pour rester lisible ; possibilité de la conserver si vous préférez — à confirmer).
+- **Prénom / Nom** : deux colonnes séparées (`r.patient.prenom`, `r.patient.nom`) au lieu de la colonne fusionnée « Patient ».
+- **N° VPA** : `N°{numero_vpa} · {date_vpa}` si présent, sinon vide.
+- **Observation** : mappé sur le champ existant `commentaire` de `programmation_interventions` (aucun autre champ « observation » n'existe dans la table).
 
-- Élargir la requête pour retomber sur la VPA validée la plus récente même si `date_realisation_vpa` est null, via un second `order("created_at", { ascending: false })` en tiebreaker.
-- Champ *N° VPA* : utiliser `numero_vpa` réel de `vpa_requests` s'il existe ; sinon conserver la dérivation actuelle depuis l'uuid.
-- Ajouter, sous chaque champ pré-rempli, un petit indicateur `Pré-rempli depuis la VPA validée` (masqué dès que l'utilisateur modifie la valeur), sur le modèle déjà utilisé dans `PrescriptionDialog` / `SpecialtyPrescriptionDialog`.
-- Ne jamais écraser une saisie manuelle : `setX((v) => v || …)` (déjà en place, conservé).
-- Le fallback existant (dernière consultation) pour le diagnostic est conservé pour les patients sans VPA validée avec diagnostic renseigné.
+Colonnes actuelles retirées du PDF en masse : Heure, N° dossier, Ancien n°, Type, Salle, Chirurgien, Statut (conformes à votre demande qui liste uniquement les 8 champs ci-dessus).
 
-### Vérification de la donnée
+## Hors périmètre
 
-Contrôler via `supabase--read_query` (avant/pendant implémentation) que `vpa_requests` de test contient bien `diagnostic`, `anesthesiste_nom`, `date_realisation_vpa`, `numero_vpa` non nuls pour valider le pré-remplissage — sinon, remonter à l'utilisateur que la VPA source doit être complétée pour que le pré-remplissage ait un effet visible.
+- Le PDF individuel (`pdfIndividuel`) et le tableau à l'écran ne sont pas modifiés.
+- Aucun changement de base de données, ni de logique métier.
 
-## Non-régression
+## Points à confirmer
 
-- Aucune migration DB, aucun changement de type de colonne.
-- Onglets *Interventions*, *Programme*, PDF (dossier complet, impression programme) : affichent `type_intervention` tel quel — la représentation comma-separated reste lisible.
-- Édition d'une programmation créée avant ce changement : parsing tolérant (`, ` puis `;`) — l'ancien mono-choix apparaît en un seul tag.
-- Onglets non concernés (`ancien` prescription/VPA/kine/plâtre) inchangés.
+1. « Observation » = champ **commentaire** existant ? (oui/non)
+2. Conserver l'**heure** à côté de la date, ou date seule ?
+3. Faut-il aussi appliquer ces mêmes colonnes au **PDF individuel** ?
