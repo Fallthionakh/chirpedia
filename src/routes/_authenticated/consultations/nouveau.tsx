@@ -223,6 +223,7 @@ function Page() {
             <span className="inline-flex items-center gap-1.5"><Cake className="h-3.5 w-3.5 text-muted-foreground" /><b>Âge :</b> {ageDisplay(patient)}</span>
             <span className="inline-flex items-center gap-1.5"><UserIcon className="h-3.5 w-3.5 text-muted-foreground" /><b>Sexe :</b> {sexeLabel(patient.sexe)}</span>
           </div>
+        )}
         {patient && oldStats && oldStats.count > 0 && (
           <div className="mt-3 flex flex-wrap items-center gap-3 rounded-md border border-primary/20 bg-primary/5 p-3 text-sm">
             <Link to="/patients/$id" params={{ id: patient.id }} search={{ tab: "consultations" }} className="inline-flex items-center gap-1.5 rounded-md bg-primary px-2 py-1 text-xs font-medium text-primary-foreground hover:bg-primary/90">
