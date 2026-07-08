@@ -32,7 +32,7 @@ function joursLabel(n: number | null) {
 
 
 const patientSearch = z.object({
-  tab: fallback(z.enum(["infos", "consultations", "hospitalisations", "interventions", "examens", "prescriptions"]), "infos").default("infos"),
+  tab: fallback(z.enum(["infos", "consultations", "hospitalisations", "vpa", "programme", "interventions", "examens", "prescriptions"]), "infos").default("infos"),
   intervention_id: fallback(z.string().optional(), undefined).optional(),
   back: fallback(z.string().optional(), undefined).optional(),
 });
@@ -55,7 +55,7 @@ type Patient = {
   devenir: string | null; devenir_date: string | null; devenir_commentaire: string | null;
 };
 
-type Tab = "infos" | "consultations" | "hospitalisations" | "interventions" | "examens" | "prescriptions";
+type Tab = "infos" | "consultations" | "hospitalisations" | "vpa" | "programme" | "interventions" | "examens" | "prescriptions";
 
 const EXAMEN_TYPES = [
   { value: "radiographie", label: "Radiographie" },
@@ -77,19 +77,22 @@ function PatientDetail() {
   const [patient, setPatient] = useState<Patient | null>(null);
   const tab: Tab = search.tab;
   const setTab = (t: Tab) => navigate({ to: "/patients/$id", params: { id }, search: (s: typeof search) => ({ ...s, tab: t, intervention_id: t === "interventions" ? s.intervention_id : undefined }) });
-  const [counts, setCounts] = useState({ c: 0, h: 0, i: 0, e: 0 });
+  const [counts, setCounts] = useState({ c: 0, h: 0, v: 0, p: 0, i: 0, e: 0 });
 
   const reload = useCallback(async () => {
     const { data } = await supabase.from("patients").select("*").eq("id", id).single();
     setPatient(data as Patient | null);
-    const [c, h, i, e, pr] = await Promise.all([
+    const [c, h, v, p, i, e, pr] = await Promise.all([
       supabase.from("consultations").select("id", { count: "exact", head: true }).eq("patient_id", id).is("deleted_at", null),
       supabase.from("hospitalisations").select("id", { count: "exact", head: true }).eq("patient_id", id).is("deleted_at", null),
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (supabase.from("vpa_requests") as any).select("id", { count: "exact", head: true }).eq("patient_id", id),
+      supabase.from("programmation_interventions").select("id", { count: "exact", head: true }).eq("patient_id", id),
       supabase.from("interventions").select("id", { count: "exact", head: true }).eq("patient_id", id),
       supabase.from("examens").select("id", { count: "exact", head: true }).eq("patient_id", id).is("deleted_at", null),
       supabase.from("prescriptions").select("id", { count: "exact", head: true }).eq("patient_id", id).neq("type", "vpa").is("deleted_at", null),
     ]);
-    setCounts({ c: c.count ?? 0, h: h.count ?? 0, i: i.count ?? 0, e: (e.count ?? 0) + (pr.count ?? 0) });
+    setCounts({ c: c.count ?? 0, h: h.count ?? 0, v: v.count ?? 0, p: p.count ?? 0, i: i.count ?? 0, e: (e.count ?? 0) + (pr.count ?? 0) });
   }, [id]);
 
   useEffect(() => { reload(); }, [reload]);
@@ -171,6 +174,8 @@ function PatientDetail() {
           ["infos", "Informations"],
           ["consultations", `Consultations (${counts.c})`],
           ["hospitalisations", `Hospitalisations (${counts.h})`],
+          ["vpa", `VPA (${counts.v})`],
+          ["programme", `Programme opératoire (${counts.p})`],
           ["interventions", `Interventions (${counts.i})`],
           ["examens", `Examens (${counts.e})`],
           ["prescriptions", "Prescriptions spécialisées"],
@@ -182,6 +187,8 @@ function PatientDetail() {
       {tab === "infos" && <InfosTab patient={patient} structureLabel={structure} onDevenirSaved={reload} />}
       {tab === "consultations" && <ConsultationsTab patientId={id} onChange={reload} />}
       {tab === "hospitalisations" && <HospitalisationsTab patientId={id} onChange={reload} />}
+      {tab === "vpa" && <VpaTab patientId={id} />}
+      {tab === "programme" && <ProgrammeTab patientId={id} onChange={reload} />}
       {tab === "interventions" && <InterventionsTab patientId={id} onChange={reload} initialInterventionId={search.intervention_id} />}
       {tab === "examens" && <ExamensTab patientId={id} onChange={reload} />}
       {tab === "prescriptions" && <SpecialtyPrescriptionsTab patientId={id} patientLabel={`${patient.prenom} ${patient.nom}`} />}
@@ -300,15 +307,24 @@ function InfosTab({ patient, structureLabel, onDevenirSaved }: { patient: Patien
 
   const save = async () => {
     setSaving(true);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { error } = await supabase.from("patients").update({
-      devenir: (devenir || null) as "gueri" | "ameliore" | "stable" | "refere" | "transfere" | "decede" | "perdu_de_vue" | null,
+      devenir: (devenir || null) as any,
       devenir_date: date || null,
       devenir_commentaire: com || null,
-    }).eq("id", patient.id);
+    } as any).eq("id", patient.id);
     setSaving(false);
     if (error) return toast.error(error.message);
     toast.success("Devenir mis à jour");
     onDevenirSaved();
+    if (devenir === "hospitalise") {
+      // Redirection vers la fiche hospitalisation pré-remplie
+      const { data: c } = await supabase.from("consultations").select("motif,diagnostic_principal").eq("patient_id", patient.id).order("date_consultation", { ascending: false }).limit(1).maybeSingle();
+      const params = new URLSearchParams({ patient_id: patient.id });
+      if (c?.diagnostic_principal) params.set("diagnostic", c.diagnostic_principal);
+      if (c?.motif) params.set("motif", c.motif);
+      window.location.href = `/hospitalisations/nouveau?${params.toString()}`;
+    }
   };
 
   return (
@@ -1694,6 +1710,186 @@ function SpecialtyPrescriptionsTab({ patientId, patientLabel }: { patientId: str
           kind={dialog.kind}
           prescriptionId={dialog.id}
         />
+      )}
+    </div>
+  );
+}
+
+// ----- Onglet VPA -----
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type VpaRow = any;
+
+function VpaTab({ patientId }: { patientId: string }) {
+  const [rows, setRows] = useState<VpaRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const navigate = useNavigate();
+  const load = useCallback(async () => {
+    setLoading(true);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { data } = await (supabase.from("vpa_requests") as any)
+      .select("id,statut,decision,intervention_prevue,anesthesiste_nom,created_at,rdv_date,date_realisation_vpa,diagnostic")
+      .eq("patient_id", patientId)
+      .order("created_at", { ascending: false });
+    setRows((data ?? []) as VpaRow[]);
+    setLoading(false);
+  }, [patientId]);
+  useEffect(() => { load(); }, [load]);
+
+  const shortId = (id: string) => parseInt(String(id).replace(/-/g, "").slice(0, 6), 16).toString();
+  const statutLabel = (r: VpaRow) => r.decision === "validee" ? "Validée" : r.decision === "non_validee" ? "Non validée" : r.decision === "reportee" ? "Reportée" : r.statut === "annulee" ? "Annulée" : r.date_realisation_vpa ? "VPA en cours" : r.rdv_date ? "RDV fixé" : "Brouillon";
+
+  const goNouvelle = async () => {
+    const { data: c } = await supabase.from("consultations").select("id,diagnostic_principal").eq("patient_id", patientId).order("date_consultation", { ascending: false }).limit(1).maybeSingle();
+    const params = new URLSearchParams({ patient_id: patientId });
+    if (c?.id) params.set("consultation_id", c.id);
+    if (c?.diagnostic_principal) params.set("diagnostic", c.diagnostic_principal);
+    window.location.href = `/vpa?${params.toString()}`;
+  };
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between">
+        <h2 className="text-lg font-semibold">Visites pré-anesthésiques</h2>
+        <button onClick={goNouvelle} className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90">
+          <Plus className="h-4 w-4" /> Nouvelle VPA
+        </button>
+      </div>
+      <div className="overflow-hidden rounded-lg border bg-card shadow-sm">
+        <table className="w-full text-sm">
+          <thead className="bg-secondary/60 text-left text-xs uppercase text-muted-foreground">
+            <tr>
+              <th className="px-3 py-2">N° VPA</th>
+              <th className="px-3 py-2">Date</th>
+              <th className="px-3 py-2">Responsable</th>
+              <th className="px-3 py-2">Type d'intervention</th>
+              <th className="px-3 py-2">Statut</th>
+              <th className="px-3 py-2 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y">
+            {loading && <tr><td colSpan={6} className="p-6 text-center text-muted-foreground">Chargement…</td></tr>}
+            {!loading && rows.length === 0 && <tr><td colSpan={6} className="p-6 text-center text-muted-foreground">Aucune VPA.</td></tr>}
+            {rows.map((r) => (
+              <tr key={r.id} className="hover:bg-accent/40">
+                <td className="px-3 py-2 font-mono text-xs">N°{shortId(r.id)}</td>
+                <td className="px-3 py-2">{formatDate(r.date_realisation_vpa ?? r.rdv_date ?? r.created_at)}</td>
+                <td className="px-3 py-2">{r.anesthesiste_nom ?? "—"}</td>
+                <td className="px-3 py-2">{r.intervention_prevue ?? "—"}</td>
+                <td className="px-3 py-2">{statutLabel(r)}</td>
+                <td className="px-3 py-2 text-right">
+                  <button onClick={() => navigate({ to: "/vpa/$id", params: { id: r.id }, search: { tab: "demande" } })} className="inline-flex items-center gap-1 rounded-md border bg-card px-2 py-1 text-xs hover:bg-accent">
+                    <Eye className="h-3.5 w-3.5" /> Ouvrir
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+// ----- Onglet Programme opératoire -----
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type ProgRow = any;
+
+function ProgrammeTab({ patientId, onChange }: { patientId: string; onChange: () => void }) {
+  const [rows, setRows] = useState<ProgRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [vpaSummary, setVpaSummary] = useState<VpaRow | null>(null);
+  const load = useCallback(async () => {
+    setLoading(true);
+    const { data } = await supabase
+      .from("programmation_interventions")
+      .select("id,date_prevue,heure_prevue,type_intervention,chirurgien,salle,statut,numero_vpa,date_vpa,responsable_vpa,diagnostic,commentaire")
+      .eq("patient_id", patientId)
+      .order("date_prevue", { ascending: false });
+    setRows((data ?? []) as ProgRow[]);
+    setLoading(false);
+  }, [patientId]);
+  useEffect(() => { load(); }, [load]);
+
+  const openVpa = async () => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { data } = await (supabase.from("vpa_requests") as any)
+      .select("*")
+      .eq("patient_id", patientId)
+      .eq("decision", "validee")
+      .order("date_realisation_vpa", { ascending: false, nullsFirst: false })
+      .limit(1)
+      .maybeSingle();
+    if (!data) { toast.info("Aucune VPA validée pour ce patient."); return; }
+    setVpaSummary(data as VpaRow);
+  };
+
+  const supprimer = async (id: string) => {
+    if (!confirm("Supprimer cette programmation ?")) return;
+    const { error } = await supabase.from("programmation_interventions").delete().eq("id", id);
+    if (error) return toast.error(error.message);
+    toast.success("Supprimé");
+    await load();
+    onChange();
+  };
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between">
+        <h2 className="text-lg font-semibold">Programme opératoire</h2>
+        <Link to="/interventions" search={{ tab: "programme", q: "", debut: "", fin: "", statut: "tous", type: "", chir: "", evo: "tous", openProgrammer: 1, patientId, vpaId: "", diagnostic: "", indication: "" } as never} className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90">
+          <Plus className="h-4 w-4" /> Programmer une intervention
+        </Link>
+      </div>
+      <div className="overflow-hidden rounded-lg border bg-card shadow-sm">
+        <table className="w-full text-sm">
+          <thead className="bg-secondary/60 text-left text-xs uppercase text-muted-foreground">
+            <tr>
+              <th className="px-3 py-2">Date prévue</th>
+              <th className="px-3 py-2">Intervention</th>
+              <th className="px-3 py-2">Chirurgien</th>
+              <th className="px-3 py-2">Salle</th>
+              <th className="px-3 py-2">N° programme</th>
+              <th className="px-3 py-2">Statut</th>
+              <th className="px-3 py-2 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y">
+            {loading && <tr><td colSpan={7} className="p-6 text-center text-muted-foreground">Chargement…</td></tr>}
+            {!loading && rows.length === 0 && <tr><td colSpan={7} className="p-6 text-center text-muted-foreground">Aucune intervention programmée.</td></tr>}
+            {rows.map((r) => (
+              <tr key={r.id} className="hover:bg-accent/40">
+                <td className="px-3 py-2 whitespace-nowrap">{formatDate(r.date_prevue)}{r.heure_prevue ? ` ${r.heure_prevue.slice(0, 5)}` : ""}</td>
+                <td className="px-3 py-2">{r.type_intervention}</td>
+                <td className="px-3 py-2 text-muted-foreground">{r.chirurgien ?? "—"}</td>
+                <td className="px-3 py-2 text-muted-foreground">{r.salle ?? "—"}</td>
+                <td className="px-3 py-2 font-mono text-xs">{r.numero_vpa != null ? `N°${r.numero_vpa}` : "—"}</td>
+                <td className="px-3 py-2">{r.statut}</td>
+                <td className="px-3 py-2">
+                  <div className="flex justify-end gap-1">
+                    <button onClick={openVpa} title="Résumé VPA" className="rounded p-1 hover:bg-accent"><Eye className="h-4 w-4" /></button>
+                    <button onClick={() => supprimer(r.id)} title="Supprimer" className="rounded p-1 hover:bg-accent text-destructive"><Trash2 className="h-4 w-4" /></button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {vpaSummary && (
+        <Dialog open onOpenChange={(o) => !o && setVpaSummary(null)}>
+          <DialogContent className="max-w-2xl">
+            <DialogHeader><DialogTitle>Résumé de la VPA validée</DialogTitle></DialogHeader>
+            <div className="space-y-2 text-sm">
+              <div><b>Diagnostic :</b> {vpaSummary.diagnostic ?? "—"}</div>
+              <div><b>Intervention prévue :</b> {vpaSummary.intervention_prevue ?? "—"}</div>
+              <div><b>Anesthésiste :</b> {vpaSummary.anesthesiste_nom ?? "—"}</div>
+              <div><b>Date réalisation :</b> {vpaSummary.date_realisation_vpa ? formatDate(vpaSummary.date_realisation_vpa) : "—"}</div>
+              <div><b>ASA :</b> {vpaSummary.asa ?? "—"}</div>
+              <div><b>Risque anesthésique :</b> {vpaSummary.risque_anesthesique ?? "—"}</div>
+              <div><b>Recommandations :</b> {vpaSummary.recommandations ?? "—"}</div>
+            </div>
+          </DialogContent>
+        </Dialog>
       )}
     </div>
   );

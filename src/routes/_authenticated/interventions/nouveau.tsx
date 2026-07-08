@@ -27,11 +27,9 @@ function Page() {
 
   useEffect(() => {
     (async () => {
-      const { data } = await supabase
-        .from("programmation_interventions")
-        .select("patient_id")
-        .in("statut", ["programme", "reporte"]);
-      const ids = Array.from(new Set((data ?? []).map((r) => r.patient_id)));
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { data } = await (supabase.from("vpa_requests") as any).select("patient_id").eq("decision", "validee");
+      const ids = Array.from(new Set(((data ?? []) as { patient_id: string }[]).map((r) => r.patient_id)));
       setProgrammeIds(ids);
     })();
   }, []);
@@ -47,7 +45,15 @@ function Page() {
   useEffect(() => {
     if (!patient) return;
     (async () => {
-      // Pré-remplissage depuis la programmation opératoire la plus récente
+      // Pré-remplissage depuis la VPA validée la plus récente
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { data: vpa } = await (supabase.from("vpa_requests") as any)
+        .select("diagnostic,intervention_prevue,anesthesiste_nom,date_realisation_vpa,rdv_date")
+        .eq("patient_id", patient.id)
+        .eq("decision", "validee")
+        .order("date_realisation_vpa", { ascending: false, nullsFirst: false })
+        .limit(1)
+        .maybeSingle();
       const { data: prog } = await supabase
         .from("programmation_interventions")
         .select("type_intervention,chirurgien,date_prevue")
@@ -59,10 +65,11 @@ function Page() {
       const { data } = await supabase.from("consultations").select("diagnostic_principal,examen_clinique").eq("patient_id", patient.id).order("date_consultation", { ascending: false }).limit(1).maybeSingle();
       setF((prev) => ({
         ...prev,
-        type_intervention: prev.type_intervention || prog?.type_intervention || "",
+        type_intervention: prev.type_intervention || prog?.type_intervention || (vpa?.intervention_prevue ?? "").split(/\s*;\s*/)[0] || "",
         chirurgien: prev.chirurgien || prog?.chirurgien || "",
         date_operatoire: prog?.date_prevue || prev.date_operatoire,
-        diagnostic_preop: prev.diagnostic_preop || data?.diagnostic_principal || "",
+        diagnostic_preop: prev.diagnostic_preop || vpa?.diagnostic || data?.diagnostic_principal || "",
+        anesthesiste: prev.anesthesiste || vpa?.anesthesiste_nom || "",
         compte_rendu: prev.compte_rendu || (data?.examen_clinique ? `Examen clinique préopératoire :\n${data.examen_clinique}` : ""),
       }));
     })();
@@ -102,7 +109,7 @@ function Page() {
         <h1 className="text-2xl font-semibold tracking-tight">Nouvelle intervention</h1>
       </div>
       <div className="rounded-lg border bg-card p-5 shadow-sm">
-        <p className="mb-2 text-xs text-muted-foreground">Seuls les patients du programme opératoire sont proposés.</p>
+        <p className="mb-2 text-xs text-muted-foreground">Seuls les patients avec une VPA validée sont proposés.</p>
         <PatientPicker value={patient} onChange={setPatient} includeIds={programmeIds ?? []} />
       </div>
       <div className="rounded-lg border bg-card p-5 shadow-sm">

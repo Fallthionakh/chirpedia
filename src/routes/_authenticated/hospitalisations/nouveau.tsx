@@ -13,7 +13,7 @@ import { PrescriptionDialog } from "@/components/PrescriptionDialog";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DEVENIRS } from "@/lib/medical";
 
-const schema = z.object({ patient_id: z.string().optional(), hospitalisation_id: z.string().optional(), motif_modification: z.string().optional() });
+const schema = z.object({ patient_id: z.string().optional(), hospitalisation_id: z.string().optional(), motif_modification: z.string().optional(), diagnostic: z.string().optional(), motif: z.string().optional() });
 
 export const Route = createFileRoute("/_authenticated/hospitalisations/nouveau")({
   head: () => ({ meta: [{ title: "Nouvelle hospitalisation — CHIRPED" }] }),
@@ -81,15 +81,14 @@ function Page() {
     if (editing || !patient) return;
     (async () => {
       const { data } = await supabase.from("consultations").select("motif,diagnostic_principal,plaintes,examen_clinique").eq("patient_id", patient.id).order("date_consultation", { ascending: false }).limit(1).maybeSingle();
-      if (!data) return;
       setF((prev) => ({
         ...prev,
-        motif: prev.motif || data.motif || "",
-        diagnostic_entree: prev.diagnostic_entree || data.diagnostic_principal || "",
-        observations: prev.observations || [data.plaintes, data.examen_clinique].filter(Boolean).join("\n\n"),
+        motif: prev.motif || search.motif || data?.motif || "",
+        diagnostic_entree: prev.diagnostic_entree || search.diagnostic || data?.diagnostic_principal || "",
+        observations: prev.observations || [data?.plaintes, data?.examen_clinique].filter(Boolean).join("\n\n"),
       }));
     })();
-  }, [patient, editing]);
+  }, [patient, editing, search.motif, search.diagnostic]);
 
   const doSave = async (motifModif?: string) => {
     if (!patient) return toast.error("Sélectionnez un patient");

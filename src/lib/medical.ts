@@ -123,6 +123,9 @@ export const STRUCTURES_REFERENCE = [
 ] as const;
 
 export const DEVENIRS = [
+  { value: "rdv_suivi", label: "Rendez-vous de suivi" },
+  { value: "etat_stable", label: "État stable" },
+  { value: "hospitalise", label: "Hospitalisé" },
   { value: "gueri", label: "Guéri" },
   { value: "ameliore", label: "Amélioré" },
   { value: "stable", label: "Stable" },

@@ -100,6 +100,37 @@ function Page() {
     })();
   }, [search.patient_id, editing]);
 
+  // Pré-remplissage pour anciens patients (édition = non)
+  const [oldStats, setOldStats] = useState<{ count: number; lastDiag: string | null; lastVpaStatus: string | null } | null>(null);
+  useEffect(() => {
+    if (editing || !patient) { setOldStats(null); return; }
+    (async () => {
+      const [cRes, lastC, lastVpaRes] = await Promise.all([
+        supabase.from("consultations").select("id", { count: "exact", head: true }).eq("patient_id", patient.id).is("deleted_at", null),
+        supabase.from("consultations").select("date_consultation,date_premiere_consultation,date_survenue,date_premier_soin,diagnostic_principal").eq("patient_id", patient.id).is("deleted_at", null).order("date_consultation", { ascending: false }).limit(1).maybeSingle(),
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        (supabase.from("vpa_requests") as any).select("statut,decision,created_at").eq("patient_id", patient.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+      ]);
+      const cnt = cRes.count ?? 0;
+      const lc = lastC.data;
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const lv = (lastVpaRes as any).data;
+      setOldStats({
+        count: cnt,
+        lastDiag: lc?.diagnostic_principal ?? null,
+        lastVpaStatus: lv?.decision ?? lv?.statut ?? null,
+      });
+      if (cnt > 0 && lc) {
+        setF((prev) => ({
+          ...prev,
+          date_premiere_consultation: prev.date_premiere_consultation || lc.date_premiere_consultation || lc.date_consultation || "",
+          date_survenue: prev.date_survenue || lc.date_survenue || "",
+          date_premier_soin: prev.date_premier_soin || lc.date_premier_soin || "",
+        }));
+      }
+    })();
+  }, [patient, editing]);
+
   // Délais calculés
   const delaiConsult = useMemo(() => diffJours(f.date_survenue, f.date_premiere_consultation), [f.date_survenue, f.date_premiere_consultation]);
   const delaiPriseEnCharge = useMemo(() => diffJours(f.date_premiere_consultation, f.date_premier_soin), [f.date_premiere_consultation, f.date_premier_soin]);
@@ -191,6 +222,15 @@ function Page() {
             <span className="inline-flex items-center gap-1.5"><Phone className="h-3.5 w-3.5 text-muted-foreground" /><b>Téléphone :</b> {patient.telephone_parent || "—"}</span>
             <span className="inline-flex items-center gap-1.5"><Cake className="h-3.5 w-3.5 text-muted-foreground" /><b>Âge :</b> {ageDisplay(patient)}</span>
             <span className="inline-flex items-center gap-1.5"><UserIcon className="h-3.5 w-3.5 text-muted-foreground" /><b>Sexe :</b> {sexeLabel(patient.sexe)}</span>
+          </div>
+        )}
+        {patient && oldStats && oldStats.count > 0 && (
+          <div className="mt-3 flex flex-wrap items-center gap-3 rounded-md border border-primary/20 bg-primary/5 p-3 text-sm">
+            <Link to="/patients/$id" params={{ id: patient.id }} search={{ tab: "consultations" }} className="inline-flex items-center gap-1.5 rounded-md bg-primary px-2 py-1 text-xs font-medium text-primary-foreground hover:bg-primary/90">
+              {oldStats.count} consultation{oldStats.count > 1 ? "s" : ""} — voir l'historique
+            </Link>
+            {oldStats.lastDiag && <span><b>Dernier diagnostic :</b> {oldStats.lastDiag}</span>}
+            {oldStats.lastVpaStatus && <span><b>Dernière VPA :</b> {oldStats.lastVpaStatus}</span>}
           </div>
         )}
       </div>

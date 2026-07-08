@@ -462,24 +462,30 @@ function ProgrammerDialog({ initial, prefill, onClose, onSaved }: { initial: Pro
   const [heure, setHeure] = useState(initial?.heure_prevue?.slice(0, 5) ?? "");
   const [type, setType] = useState(initial?.type_intervention ?? "");
   const [diagnostic, setDiagnostic] = useState(initial?.diagnostic ?? prefill?.diagnostic ?? "");
-  const [indication, setIndication] = useState(initial?.indication ?? prefill?.indication ?? "");
   const [chirurgien, setChirurgien] = useState(initial?.chirurgien ?? "");
   const [salle, setSalle] = useState(initial?.salle ?? "");
   const [commentaire, setCommentaire] = useState(initial?.commentaire ?? "");
   const [numeroVpa, setNumeroVpa] = useState<string>(initial?.numero_vpa != null ? String(initial.numero_vpa) : "");
   const [dateVpa, setDateVpa] = useState(initial?.date_vpa ?? "");
   const [responsableVpa, setResponsableVpa] = useState(initial?.responsable_vpa ?? "");
-  const [note, setNote] = useState(initial?.note ?? "");
   const [types, setTypes] = useState<string[]>([]);
   const [typeOpen, setTypeOpen] = useState(false);
   const [typeQ, setTypeQ] = useState("");
   const [saving, setSaving] = useState(false);
+  const [validatedIds, setValidatedIds] = useState<string[] | null>(null);
   const typeRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     (async () => {
       const { data } = await supabase.from("types_interventions").select("nom").order("nom");
       setTypes((data ?? []).map((d) => d.nom));
+    })();
+    // Patients avec VPA validée
+    (async () => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { data } = await (supabase.from("vpa_requests") as any).select("patient_id").eq("decision", "validee");
+      const ids = Array.from(new Set(((data ?? []) as { patient_id: string }[]).map((r) => r.patient_id)));
+      setValidatedIds(ids);
     })();
     const loadPatientId = initial?.patient_id ?? prefill?.patientId;
     if (loadPatientId) {
@@ -489,6 +495,28 @@ function ProgrammerDialog({ initial, prefill, onClose, onSaved }: { initial: Pro
       })();
     }
   }, [initial, prefill]);
+
+  // Auto-remplissage depuis la VPA validée la plus récente lorsqu'un patient est choisi
+  useEffect(() => {
+    if (!patient || initial) return;
+    (async () => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { data } = await (supabase.from("vpa_requests") as any)
+        .select("id,diagnostic,intervention_prevue,anesthesiste_nom,date_realisation_vpa,rdv_date,created_at")
+        .eq("patient_id", patient.id)
+        .eq("decision", "validee")
+        .order("date_realisation_vpa", { ascending: false, nullsFirst: false })
+        .limit(1)
+        .maybeSingle();
+      if (!data) return;
+      setDiagnostic((v) => v || data.diagnostic || "");
+      setType((v) => v || (data.intervention_prevue ?? "").split(/\s*;\s*/)[0] || "");
+      setResponsableVpa((v) => v || data.anesthesiste_nom || "");
+      setDateVpa((v) => v || data.date_realisation_vpa || data.rdv_date || "");
+      // N° VPA : préfixe court dérivé de l'uuid pour affichage
+      setNumeroVpa((v) => v || parseInt(String(data.id).replace(/-/g, "").slice(0, 6), 16).toString());
+    })();
+  }, [patient, initial]);
 
   useEffect(() => {
     const onDoc = (e: MouseEvent) => { if (typeRef.current && !typeRef.current.contains(e.target as Node)) setTypeOpen(false); };
@@ -517,11 +545,9 @@ function ProgrammerDialog({ initial, prefill, onClose, onSaved }: { initial: Pro
       type_intervention: type.trim(), chirurgien: chirurgien || null, salle: salle || null,
       commentaire: commentaire || null,
       diagnostic: diagnostic.trim() || null,
-      indication: indication.trim() || null,
       numero_vpa: numeroVpa.trim() ? Number(numeroVpa) : null,
       date_vpa: dateVpa || null,
       responsable_vpa: responsableVpa.trim() || null,
-      note: note.trim() || null,
     };
     let error;
     if (initial) ({ error } = await supabase.from("programmation_interventions").update(payload).eq("id", initial.id));
@@ -541,7 +567,8 @@ function ProgrammerDialog({ initial, prefill, onClose, onSaved }: { initial: Pro
         <div className="space-y-3">
           {!addPatientMode ? (
             <>
-              <PatientPicker value={patient} onChange={setPatient} />
+              <PatientPicker value={patient} onChange={setPatient} includeIds={validatedIds ?? undefined} />
+              {!initial && <p className="text-xs text-muted-foreground">Seuls les patients avec une VPA validée sont proposés.</p>}
               {!patient && !initial && (
                 <button type="button" onClick={() => setAddPatientMode(true)} className="inline-flex items-center gap-2 text-xs text-primary hover:underline">
                   <UserPlus className="h-3.5 w-3.5" />Patient introuvable ? Ajouter un nouveau patient
@@ -554,6 +581,7 @@ function ProgrammerDialog({ initial, prefill, onClose, onSaved }: { initial: Pro
               onCreated={(p) => { setPatient(p); setAddPatientMode(false); }}
             />
           )}
+          <label className="block"><span className="mb-1 block text-xs font-medium">Diagnostic</span><textarea value={diagnostic} onChange={(e) => setDiagnostic(e.target.value)} rows={2} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
           <div className="grid grid-cols-2 gap-3">
             <label className="block"><span className="mb-1 block text-xs font-medium">Date *</span><input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
             <label className="block"><span className="mb-1 block text-xs font-medium">Heure</span><input type="time" value={heure} onChange={(e) => setHeure(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
@@ -571,8 +599,6 @@ function ProgrammerDialog({ initial, prefill, onClose, onSaved }: { initial: Pro
               )}
             </div>
           </div>
-          <label className="block"><span className="mb-1 block text-xs font-medium">Diagnostic</span><textarea value={diagnostic} onChange={(e) => setDiagnostic(e.target.value)} rows={2} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
-          <label className="block"><span className="mb-1 block text-xs font-medium">Indication</span><textarea value={indication} onChange={(e) => setIndication(e.target.value)} rows={2} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
           <div className="grid grid-cols-2 gap-3">
             <label className="block"><span className="mb-1 block text-xs font-medium">Chirurgien</span><input value={chirurgien} onChange={(e) => setChirurgien(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
             <label className="block"><span className="mb-1 block text-xs font-medium">Salle</span><input value={salle} onChange={(e) => setSalle(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
@@ -586,7 +612,6 @@ function ProgrammerDialog({ initial, prefill, onClose, onSaved }: { initial: Pro
             </div>
           </div>
           <label className="block"><span className="mb-1 block text-xs font-medium">Commentaire</span><textarea value={commentaire} onChange={(e) => setCommentaire(e.target.value)} rows={2} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
-          <label className="block"><span className="mb-1 block text-xs font-medium">Note</span><textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
         </div>
         <DialogFooter>
           <button onClick={onClose} className="rounded-md border px-4 py-2 text-sm">Annuler</button>
