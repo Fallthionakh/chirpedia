@@ -282,23 +282,18 @@ function ProgrammeSection({ reload, onReload, onEdit }: { reload: number; onRelo
     doc.setFontSize(10); doc.text(`Période : ${formatDate(debut)} → ${formatDate(fin)}${titreExtra ? ` — ${titreExtra}` : ""}`, 14, 22);
     autoTable(doc, {
       startY: 28,
-      head: [["Date", "Heure", "Patient", "Âge", "N° dossier", "Ancien", "Diagnostic", "Indication", "Type", "Salle", "VPA", "Chirurgien", "Statut"]],
+      head: [["Date", "Âge", "Prénom", "Nom", "N° VPA", "Diagnostic", "Indication", "Observation"]],
       body: which.map((r) => [
         formatDate(r.date_prevue),
-        r.heure_prevue?.slice(0, 5) ?? "",
-        r.patient ? `${r.patient.prenom} ${r.patient.nom}` : "—",
         ageDisplay(r.patient),
-        r.patient?.numero_dossier ?? "",
-        r.patient?.ancien_numero_dossier ?? "",
+        r.patient?.prenom ?? "",
+        r.patient?.nom ?? "",
+        r.numero_vpa != null ? `N°${r.numero_vpa}${r.date_vpa ? ` ${formatDate(r.date_vpa)}` : ""}` : "",
         r.diagnostic ?? "",
         r.indication ?? "",
-        r.type_intervention,
-        r.salle ?? "",
-        r.numero_vpa != null ? `N°${r.numero_vpa}${r.date_vpa ? ` ${formatDate(r.date_vpa)}` : ""}` : "",
-        r.chirurgien ?? "",
-        computeStatut(r),
+        r.commentaire ?? "",
       ]),
-      styles: { fontSize: 8 }, headStyles: { fillColor: [30, 64, 175] },
+      styles: { fontSize: 9 }, headStyles: { fillColor: [30, 64, 175] },
     });
     doc.save(`programme_operatoire_${debut}_${fin}.pdf`);
   };
