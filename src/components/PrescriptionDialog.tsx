@@ -202,7 +202,7 @@ export function PrescriptionDialog({
     diagnosticPrincipal,
     notes: notes || null,
     date: type === "vpa" ? dateVpa : date,
-    vpa: type === "vpa" ? { numero: numeroVpa || null, date: dateVpa || null, decision: "encours", anesthesiste: null } : null,
+    vpa: type === "vpa" ? { numero: null, date: dateVpa || null, decision: "encours", anesthesiste: null } : null,
   });
 
   const DEFAULT_EXAM_ITEMS: { code: string; libelle: string }[] = [
