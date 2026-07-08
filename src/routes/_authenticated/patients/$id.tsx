@@ -174,6 +174,8 @@ function PatientDetail() {
           ["infos", "Informations"],
           ["consultations", `Consultations (${counts.c})`],
           ["hospitalisations", `Hospitalisations (${counts.h})`],
+          ["vpa", `VPA (${counts.v})`],
+          ["programme", `Programme opératoire (${counts.p})`],
           ["interventions", `Interventions (${counts.i})`],
           ["examens", `Examens (${counts.e})`],
           ["prescriptions", "Prescriptions spécialisées"],
@@ -185,6 +187,8 @@ function PatientDetail() {
       {tab === "infos" && <InfosTab patient={patient} structureLabel={structure} onDevenirSaved={reload} />}
       {tab === "consultations" && <ConsultationsTab patientId={id} onChange={reload} />}
       {tab === "hospitalisations" && <HospitalisationsTab patientId={id} onChange={reload} />}
+      {tab === "vpa" && <VpaTab patientId={id} />}
+      {tab === "programme" && <ProgrammeTab patientId={id} onChange={reload} />}
       {tab === "interventions" && <InterventionsTab patientId={id} onChange={reload} initialInterventionId={search.intervention_id} />}
       {tab === "examens" && <ExamensTab patientId={id} onChange={reload} />}
       {tab === "prescriptions" && <SpecialtyPrescriptionsTab patientId={id} patientLabel={`${patient.prenom} ${patient.nom}`} />}
