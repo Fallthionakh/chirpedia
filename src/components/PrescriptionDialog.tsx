@@ -129,8 +129,8 @@ export function PrescriptionDialog({
         }
       }
     })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, patientId]);
+  }, [open, patientId, diagnosticPrincipal]);
+
 
   // Fermer le dropdown types au clic extérieur
   useEffect(() => {
