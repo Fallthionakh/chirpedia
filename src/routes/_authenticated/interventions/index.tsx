@@ -508,15 +508,30 @@ function ProgrammerDialog({ initial, prefill, onClose, onSaved }: { initial: Pro
         .order("date_realisation_vpa", { ascending: false, nullsFirst: false })
         .limit(1)
         .maybeSingle();
-      if (!data) return;
-      setDiagnostic((v) => v || data.diagnostic || "");
-      setType((v) => v || (data.intervention_prevue ?? "").split(/\s*;\s*/)[0] || "");
-      setResponsableVpa((v) => v || data.anesthesiste_nom || "");
-      setDateVpa((v) => v || data.date_realisation_vpa || data.rdv_date || "");
-      // N° VPA : préfixe court dérivé de l'uuid pour affichage
-      setNumeroVpa((v) => v || parseInt(String(data.id).replace(/-/g, "").slice(0, 6), 16).toString());
+      if (data) {
+        setDiagnostic((v) => v || data.diagnostic || "");
+        setType((v) => v || (data.intervention_prevue ?? "").split(/\s*;\s*/)[0] || "");
+        setResponsableVpa((v) => v || data.anesthesiste_nom || "");
+        setDateVpa((v) => v || data.date_realisation_vpa || data.rdv_date || "");
+        // N° VPA : préfixe court dérivé de l'uuid pour affichage
+        setNumeroVpa((v) => v || parseInt(String(data.id).replace(/-/g, "").slice(0, 6), 16).toString());
+      }
+      // Fallback : dernière consultation si diagnostic toujours vide
+      const { data: lastC } = await supabase
+        .from("consultations")
+        .select("diagnostic_principal")
+        .eq("patient_id", patient.id)
+        .is("deleted_at", null)
+        .not("diagnostic_principal", "is", null)
+        .order("date_consultation", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (lastC?.diagnostic_principal) {
+        setDiagnostic((v) => v || lastC.diagnostic_principal || "");
+      }
     })();
   }, [patient, initial]);
+
 
   useEffect(() => {
     const onDoc = (e: MouseEvent) => { if (typeRef.current && !typeRef.current.contains(e.target as Node)) setTypeOpen(false); };
