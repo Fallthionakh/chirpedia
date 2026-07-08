@@ -567,7 +567,8 @@ function ProgrammerDialog({ initial, prefill, onClose, onSaved }: { initial: Pro
         <div className="space-y-3">
           {!addPatientMode ? (
             <>
-              <PatientPicker value={patient} onChange={setPatient} />
+              <PatientPicker value={patient} onChange={setPatient} includeIds={validatedIds ?? undefined} />
+              {!initial && <p className="text-xs text-muted-foreground">Seuls les patients avec une VPA validée sont proposés.</p>}
               {!patient && !initial && (
                 <button type="button" onClick={() => setAddPatientMode(true)} className="inline-flex items-center gap-2 text-xs text-primary hover:underline">
                   <UserPlus className="h-3.5 w-3.5" />Patient introuvable ? Ajouter un nouveau patient
@@ -580,6 +581,7 @@ function ProgrammerDialog({ initial, prefill, onClose, onSaved }: { initial: Pro
               onCreated={(p) => { setPatient(p); setAddPatientMode(false); }}
             />
           )}
+          <label className="block"><span className="mb-1 block text-xs font-medium">Diagnostic</span><textarea value={diagnostic} onChange={(e) => setDiagnostic(e.target.value)} rows={2} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
           <div className="grid grid-cols-2 gap-3">
             <label className="block"><span className="mb-1 block text-xs font-medium">Date *</span><input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
             <label className="block"><span className="mb-1 block text-xs font-medium">Heure</span><input type="time" value={heure} onChange={(e) => setHeure(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
@@ -597,8 +599,6 @@ function ProgrammerDialog({ initial, prefill, onClose, onSaved }: { initial: Pro
               )}
             </div>
           </div>
-          <label className="block"><span className="mb-1 block text-xs font-medium">Diagnostic</span><textarea value={diagnostic} onChange={(e) => setDiagnostic(e.target.value)} rows={2} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
-          <label className="block"><span className="mb-1 block text-xs font-medium">Indication</span><textarea value={indication} onChange={(e) => setIndication(e.target.value)} rows={2} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
           <div className="grid grid-cols-2 gap-3">
             <label className="block"><span className="mb-1 block text-xs font-medium">Chirurgien</span><input value={chirurgien} onChange={(e) => setChirurgien(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
             <label className="block"><span className="mb-1 block text-xs font-medium">Salle</span><input value={salle} onChange={(e) => setSalle(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
@@ -612,7 +612,6 @@ function ProgrammerDialog({ initial, prefill, onClose, onSaved }: { initial: Pro
             </div>
           </div>
           <label className="block"><span className="mb-1 block text-xs font-medium">Commentaire</span><textarea value={commentaire} onChange={(e) => setCommentaire(e.target.value)} rows={2} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
-          <label className="block"><span className="mb-1 block text-xs font-medium">Note</span><textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
         </div>
         <DialogFooter>
           <button onClick={onClose} className="rounded-md border px-4 py-2 text-sm">Annuler</button>
