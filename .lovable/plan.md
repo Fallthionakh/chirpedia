@@ -1,57 +1,61 @@
 ## Objectif
+Simplifier le formulaire **Prescription de kinésithérapie** et transformer *Segment / Zone* en liste déroulante multi-choix, alimentée par une table de régions anatomiques enrichissable.
 
-Uniformiser le **pré-remplissage du diagnostic** partout où il est demandé (à partir du diagnostic principal de la **dernière consultation** du patient), simplifier la demande de **VPA**, et transformer le champ **Intervention prévue** en liste déroulante ajoutable.
+Portée : uniquement l'onglet `kind === "kine"` du composant `SpecialtyPrescriptionDialog`. Les onglets Plâtre et Dilatation restent inchangés.
 
-## 1. Pré-remplissage automatique du diagnostic
+## Modifications UI (kine uniquement)
 
-Règle générique : dès qu'un patient est sélectionné dans un formulaire/dialog qui demande un diagnostic, si le champ est vide, chercher `consultations.diagnostic_principal` de la dernière consultation (`order date_consultation desc, limit 1`) du patient et l'utiliser comme valeur par défaut. Ne jamais écraser une saisie utilisateur ni une valeur déjà fournie par une source plus spécifique (ex : VPA validée).
+1. **Retirer** de la vue kine :
+   - Champ *Indication* (textarea)
+   - Champ *Date de réalisation*
+   - Champ *Observations* (textarea)
+2. **Déplacer** *Date de prescription* tout en haut du formulaire, avant *Diagnostic*.
+3. Les champs *Indication*, *Date de réalisation* et *Observations* restent affichés pour **Plâtre** et **Dilatation** (comportement actuel préservé).
+4. Ordre final des champs pour kine :
+   1. Date de prescription
+   2. Diagnostic (avec pré-remplissage existant)
+   3. Médecin prescripteur
+   4. Type de kinésithérapie
+   5. Région anatomique (nouveau combobox multi-choix)
+   6. Nombre de séances
+   7. Fréquence
+   8. Consignes
 
-Fichiers concernés :
+## Nouveau champ *Région anatomique* (remplace *Segment / Zone*)
 
-- **`src/components/PrescriptionDialog.tsx`** (branche VPA) : à l'ouverture, si `diagnosticPrincipal` prop est vide, fetch la dernière consultation du patient et alimenter `vpaDiagnostic`.
-- **`src/components/SpecialtyPrescriptionDialog.tsx`** : si la prop `diagnostic` est vide/absente (cas de l'appel depuis `patients/$id.tsx`), même fallback sur la dernière consultation lors du `open`.
-- **`src/routes/_authenticated/interventions/index.tsx`** (ProgrammerDialog) : le fallback existe déjà via VPA validée ; ajouter un second fallback vers la dernière consultation si aucune VPA n'apporte de diagnostic.
-- **`src/routes/_authenticated/interventions/nouveau.tsx`** : déjà fait (VPA → dernière consultation). Vérifier / conserver.
-- **`src/routes/_authenticated/hospitalisations/nouveau.tsx`** : ajouter le pré-remplissage de `diagnostic_entree` depuis la dernière consultation du patient sélectionné (sans écraser une valeur pré-existante venant de l'URL ou de la saisie).
+- Combobox recherchable, multi-sélection, avec bouton **+ Ajouter « … »** si la saisie ne correspond à aucune entrée.
+- Les valeurs sélectionnées s'affichent sous forme de puces retirables au-dessus du champ.
+- Chargées depuis une nouvelle table `regions_anatomiques` (source partagée, enrichissable par tout utilisateur autorisé).
+- Stockage dans la colonne existante `specialty_prescriptions.segment` sous forme de chaîne (`"Épaule droite, Coude gauche"`) — pas de changement de schéma sur `specialty_prescriptions`. Les prescriptions kine existantes restent lisibles (une seule valeur texte).
+- Le PDF (`specialty-prescription-pdf.ts`) affichera la chaîne telle quelle, aucune modif nécessaire.
 
-Indicateur discret « Pré-rempli depuis la dernière consultation » sous le champ, comme déjà fait pour les dates de consultation.
+## Base de données
 
-## 2. VPA — Nettoyage du formulaire dans « Prescrire un examen »
+Nouvelle migration créant :
 
-Fichier : **`src/components/PrescriptionDialog.tsx`** (branche `type === "vpa"`).
+```sql
+CREATE TABLE public.regions_anatomiques (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  nom text NOT NULL UNIQUE,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+GRANT SELECT, INSERT ON public.regions_anatomiques TO authenticated;
+GRANT ALL ON public.regions_anatomiques TO service_role;
+ALTER TABLE public.regions_anatomiques ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Lecture pour utilisateurs authentifiés" ON public.regions_anatomiques FOR SELECT TO authenticated USING (true);
+CREATE POLICY "Ajout pour utilisateurs authentifiés" ON public.regions_anatomiques FOR INSERT TO authenticated WITH CHECK (true);
+```
 
-- **Supprimer** le champ *N° VPA (optionnel)* (input + state `numeroVpa`). Retirer aussi l'envoi de `numero_vpa` dans le payload d'insertion `vpa_requests` (rester à `null` par défaut ; la valeur restera pilotée par le module Intervention).
-- **Pré-remplir automatiquement** le champ *Diagnostic* : (a) prop `diagnosticPrincipal` si fournie, (b) sinon dernière consultation du patient (cf. §1).
-- Réorganiser la grille (2 colonnes au lieu de 3 sur la première ligne : Date de la demande + Niveau d'urgence) après retrait du N° VPA.
+Seed avec une liste initiale : Épaule, Bras, Coude, Avant-bras, Poignet, Main, Doigts, Hanche, Cuisse, Genou, Jambe, Cheville, Pied, Orteils, Rachis cervical, Rachis dorsal, Rachis lombaire, Bassin, Thorax, Abdomen (droite/gauche non préfixés — l'utilisateur peut ajouter les variantes latéralisées).
 
-Aucune migration DB : `vpa_requests.numero_vpa` reste dans le schéma (utilisé par d'autres modules), simplement plus rempli depuis ce formulaire.
+## Fichiers touchés
 
-## 3. Intervention prévue — Liste déroulante ajoutable
+- `supabase/migrations/<nouveau>.sql` — création + seed table `regions_anatomiques`.
+- `src/components/SpecialtyPrescriptionDialog.tsx` — refonte de la branche `kind === "kine"` : ordre des champs, suppression des 3 champs, ajout du combobox multi-select alimenté par `regions_anatomiques`, avec ajout à la volée (`INSERT` puis mise à jour de la liste locale).
 
-Fichier : **`src/components/PrescriptionDialog.tsx`** (branche VPA, champ `vpaInterventionPrevue`).
+## Non-régression
 
-Aujourd'hui : `<input>` texte libre. Cible : combobox du même style que le sélecteur *Type d'intervention* de `interventions/index.tsx` (recherche + liste déroulante + bouton « + Ajouter … » qui persiste la valeur).
-
-Approche : réutiliser la table existante **`types_interventions`** (déjà source de vérité pour le module Intervention, cohérence naturelle avec le workflow VPA → Programme opératoire).
-
-- Charger `select nom from types_interventions order by nom` à l'ouverture de la branche VPA.
-- Remplacer l'`<input>` par un composant combobox local (calqué sur celui d'`interventions/index.tsx`) : champ recherchable, liste filtrée, bouton `+ Ajouter « … »` qui insère dans `types_interventions` puis sélectionne la valeur.
-- Conserver la validation « Intervention prévue * requise » à l'enregistrement.
-
-Optionnel refactor : extraire le combobox dans `src/components/TypeInterventionCombobox.tsx` réutilisable, et l'utiliser aussi dans `interventions/index.tsx`. À faire seulement si l'édition reste simple ; sinon dupliquer le pattern localement.
-
-## Régression / droits
-
-- Aucun changement de droits ni de policies RLS.
-- Aucun autre module modifié.
-- Anciennes valeurs `numero_vpa` déjà saisies via ce dialog restent en base.
-- Le workflow N° VPA côté module Intervention (`ProgrammerDialog`) reste inchangé.
-
-## Tests manuels
-
-- Ouvrir « Prescrire des examens » depuis une consultation d'un patient ayant un historique → onglet VPA : champ *Diagnostic* pré-rempli ; champ *N° VPA* absent ; *Intervention prévue* propose la liste avec bouton d'ajout.
-- Depuis `patients/$id.tsx` : ouverture d'une prescription de spécialité → diagnostic pré-rempli depuis la dernière consultation.
-- Hospitalisation nouvelle : sélection d'un patient avec historique → `Diagnostic d'entrée` pré-rempli, non écrasé si l'URL fournit déjà un diagnostic.
-- Programmation d'intervention sans VPA renseignant le diagnostic → fallback dernière consultation.
-- Nouveau patient (pas d'historique) → aucun pré-remplissage, comportement identique à aujourd'hui.
-- Ajout d'un nouveau type via le combobox VPA → réapparaît immédiatement dans le module Intervention (même source).
+- Plâtre / Dilatation : aucun changement.
+- Prescriptions kine existantes (segment mono-valeur) : affichage et édition inchangés — la chaîne est parsée en tokens séparés par `, ` pour la sélection initiale.
+- Pré-remplissage du diagnostic depuis la dernière consultation : préservé.
+- Enregistrement, impression, téléchargement PDF : inchangés (segment reste text).

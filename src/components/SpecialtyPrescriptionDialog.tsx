@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { Download, Printer, Save } from "lucide-react";
+import { Download, Printer, Save, X } from "lucide-react";
 import { toast } from "sonner";
 import {
   downloadSpecialtyPrescription,
@@ -120,6 +120,59 @@ export function SpecialtyPrescriptionDialog({
   const [extraPlatreTypes, setExtraPlatreTypes] = useState<string[]>([]);
   const [newPlatreType, setNewPlatreType] = useState("");
 
+  // Régions anatomiques (kine)
+  const [regions, setRegions] = useState<string[]>([]);
+  const [regionQ, setRegionQ] = useState("");
+  const [regionOpen, setRegionOpen] = useState(false);
+  const regionRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open || kind !== "kine") return;
+    (async () => {
+      const { data } = await supabase.from("regions_anatomiques").select("nom").order("nom");
+      setRegions((data ?? []).map((d: { nom: string }) => d.nom));
+    })();
+  }, [open, kind]);
+
+  useEffect(() => {
+    const onDoc = (e: MouseEvent) => {
+      if (regionRef.current && !regionRef.current.contains(e.target as Node)) setRegionOpen(false);
+    };
+    document.addEventListener("mousedown", onDoc);
+    return () => document.removeEventListener("mousedown", onDoc);
+  }, []);
+
+  const selectedRegions = useMemo(
+    () => (p.segment ?? "").split(",").map((s) => s.trim()).filter(Boolean),
+    [p.segment],
+  );
+  const filteredRegions = useMemo(() => {
+    const q = regionQ.trim().toLowerCase();
+    const base = q ? regions.filter((r) => r.toLowerCase().includes(q)) : regions;
+    return base.filter((r) => !selectedRegions.includes(r));
+  }, [regions, regionQ, selectedRegions]);
+  const canAddRegion = !!regionQ.trim() && !regions.some((r) => r.toLowerCase() === regionQ.trim().toLowerCase());
+
+  const toggleRegion = (nom: string) => {
+    const next = selectedRegions.includes(nom)
+      ? selectedRegions.filter((r) => r !== nom)
+      : [...selectedRegions, nom];
+    set("segment", next.join(", ") || null);
+  };
+  const removeRegion = (nom: string) => set("segment", selectedRegions.filter((r) => r !== nom).join(", ") || null);
+  const addRegion = async () => {
+    const nom = regionQ.trim();
+    if (!nom) return;
+    if (!regions.some((r) => r.toLowerCase() === nom.toLowerCase())) {
+      const { error } = await supabase.from("regions_anatomiques").insert({ nom });
+      if (error && !error.message.includes("duplicate")) return toast.error(error.message);
+      setRegions((rs) => [...rs, nom].sort((a, b) => a.localeCompare(b)));
+    }
+    if (!selectedRegions.includes(nom)) set("segment", [...selectedRegions, nom].join(", "));
+    setRegionQ("");
+    setRegionOpen(false);
+  };
+
   const set = <K extends keyof SpecialtyPrescription>(k: K, v: SpecialtyPrescription[K]) => setP((x) => ({ ...x, [k]: v }));
 
   const save = async () => {
@@ -172,6 +225,12 @@ export function SpecialtyPrescriptionDialog({
         </DialogHeader>
 
         <div className="grid gap-3 sm:grid-cols-2">
+          {kind === "kine" && (
+            <Field label="Date de prescription" full>
+              <input type="date" value={p.prescription_date} onChange={(e) => set("prescription_date", e.target.value)} className={INPUT} />
+            </Field>
+          )}
+
           <Field label="Diagnostic">
             <input value={p.diagnostic ?? ""} onChange={(e) => { set("diagnostic", e.target.value); setDiagnosticPrefilled(false); }} className={INPUT} />
             {diagnosticPrefilled && <span className="mt-1 block text-xs text-muted-foreground">Pré-rempli depuis la dernière consultation</span>}
@@ -179,7 +238,9 @@ export function SpecialtyPrescriptionDialog({
 
           <Field label="Médecin prescripteur"><input value={p.prescribing_doctor ?? ""} onChange={(e) => set("prescribing_doctor", e.target.value)} className={INPUT} /></Field>
 
-          <Field label="Indication" full><textarea rows={2} value={p.indication ?? ""} onChange={(e) => set("indication", e.target.value)} className={INPUT} /></Field>
+          {kind !== "kine" && (
+            <Field label="Indication" full><textarea rows={2} value={p.indication ?? ""} onChange={(e) => set("indication", e.target.value)} className={INPUT} /></Field>
+          )}
 
           {kind === "platre" && (
             <>
@@ -220,7 +281,39 @@ export function SpecialtyPrescriptionDialog({
                   <option value="">—</option>{typeOptions.map((s) => <option key={s} value={s}>{s}</option>)}
                 </select>
               </Field>
-              <Field label="Segment / Zone"><input value={p.segment ?? ""} onChange={(e) => set("segment", e.target.value)} className={INPUT} /></Field>
+              <Field label="Région anatomique" full>
+                <div ref={regionRef}>
+                  {selectedRegions.length > 0 && (
+                    <div className="mb-1.5 flex flex-wrap gap-1">
+                      {selectedRegions.map((r) => (
+                        <span key={r} className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary">
+                          {r}
+                          <button type="button" onClick={() => removeRegion(r)} className="hover:text-destructive"><X className="h-3 w-3" /></button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  <div className="rounded-md border bg-background">
+                    <input
+                      value={regionQ}
+                      onChange={(e) => { setRegionQ(e.target.value); setRegionOpen(true); }}
+                      onFocus={() => setRegionOpen(true)}
+                      onKeyDown={(e) => { if (e.key === "Enter" && canAddRegion) { e.preventDefault(); void addRegion(); } }}
+                      placeholder="Rechercher ou ajouter une région…"
+                      className="w-full bg-transparent px-3 py-2 text-sm outline-none"
+                    />
+                    {regionOpen && (
+                      <div className="max-h-48 overflow-y-auto border-t">
+                        {filteredRegions.map((r) => (
+                          <button type="button" key={r} onClick={() => { toggleRegion(r); setRegionQ(""); }} className="block w-full px-3 py-1.5 text-left text-sm hover:bg-accent">{r}</button>
+                        ))}
+                        {filteredRegions.length === 0 && !canAddRegion && <div className="px-3 py-2 text-xs text-muted-foreground">Aucun résultat.</div>}
+                        {canAddRegion && <button type="button" onClick={() => void addRegion()} className="block w-full px-3 py-2 text-left text-sm text-primary hover:bg-accent">+ Ajouter « {regionQ.trim()} »</button>}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </Field>
               <Field label="Nombre de séances"><input type="number" min={0} value={p.sessions_count ?? ""} onChange={(e) => set("sessions_count", e.target.value ? Number(e.target.value) : null)} className={INPUT} /></Field>
               <Field label="Fréquence"><input value={p.frequency ?? ""} onChange={(e) => set("frequency", e.target.value)} placeholder="ex : 3 séances / semaine" className={INPUT} /></Field>
             </>
@@ -239,12 +332,19 @@ export function SpecialtyPrescriptionDialog({
             </>
           )}
 
-          <Field label="Date de prescription"><input type="date" value={p.prescription_date} onChange={(e) => set("prescription_date", e.target.value)} className={INPUT} /></Field>
-          <Field label="Date de réalisation"><input type="date" value={p.realization_date ?? ""} onChange={(e) => set("realization_date", e.target.value || null)} className={INPUT} /></Field>
+          {kind !== "kine" && (
+            <>
+              <Field label="Date de prescription"><input type="date" value={p.prescription_date} onChange={(e) => set("prescription_date", e.target.value)} className={INPUT} /></Field>
+              <Field label="Date de réalisation"><input type="date" value={p.realization_date ?? ""} onChange={(e) => set("realization_date", e.target.value || null)} className={INPUT} /></Field>
+            </>
+          )}
 
           <Field label="Consignes" full><textarea rows={3} value={p.instructions ?? ""} onChange={(e) => set("instructions", e.target.value)} className={INPUT} /></Field>
-          <Field label="Observations" full><textarea rows={2} value={p.observations ?? ""} onChange={(e) => set("observations", e.target.value)} className={INPUT} /></Field>
+          {kind !== "kine" && (
+            <Field label="Observations" full><textarea rows={2} value={p.observations ?? ""} onChange={(e) => set("observations", e.target.value)} className={INPUT} /></Field>
+          )}
         </div>
+
 
         <DialogFooter className="flex-wrap gap-2">
           <button onClick={onClose} className="rounded-md border px-4 py-2 text-sm">Fermer</button>
