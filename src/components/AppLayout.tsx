@@ -232,6 +232,27 @@ export function AppLayout({ children }: { children: ReactNode }) {
           <div key={pathname} className="animate-fade-in">{children}</div>
         </main>
       </div>
+
+      <AlertDialog open={signOutOpen} onOpenChange={(o) => !signingOut && setSignOutOpen(o)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Confirmer la déconnexion</AlertDialogTitle>
+            <AlertDialogDescription>
+              Vous êtes sur le point de vous déconnecter{user?.email ? ` (${user.email})` : ""}. Vous devrez saisir à nouveau vos identifiants pour vous reconnecter.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={signingOut}>Annuler</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={signingOut}
+              onClick={(e) => { e.preventDefault(); void performSignOut(); }}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {signingOut ? "Déconnexion…" : "Se déconnecter"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
