@@ -131,35 +131,44 @@ export function AppLayout({ children }: { children: ReactNode }) {
           </button>
         </div>
 
-        <nav className="flex flex-col gap-4 overflow-y-auto px-3 py-4" style={{ maxHeight: "calc(100dvh - 4rem - 5.5rem)" }}>
+        <nav className="flex flex-col gap-5 overflow-y-auto px-3 py-4" style={{ maxHeight: "calc(100dvh - 4rem - 5.5rem)" }}>
           {Object.entries(grouped).map(([group, items]) => (
-            <div key={group} className="flex flex-col gap-1">
+            <div key={group} className="flex flex-col gap-2">
               {!collapsed && (
-                <div className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                <div className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/80">
                   {group}
                 </div>
               )}
-              {items.map((item) => {
-                const active = pathname === item.to || pathname.startsWith(item.to + "/");
-                return (
-                  <Link
-                    key={item.to}
-                    to={item.to}
-                    title={collapsed ? item.label : undefined}
-                    className={`group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-200 ${
-                      active
-                        ? "bg-primary/10 text-primary shadow-soft"
-                        : "text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-                    } ${collapsed ? "justify-center" : ""}`}
-                  >
-                    {active && (
-                      <span className="absolute left-0 top-1/2 h-6 w-1 -translate-y-1/2 rounded-r-full bg-primary" />
-                    )}
-                    <item.icon className={`h-[18px] w-[18px] shrink-0 transition-transform ${active ? "scale-110" : "group-hover:scale-105"}`} />
-                    {!collapsed && <span className="truncate">{item.label}</span>}
-                  </Link>
-                );
-              })}
+              <div className={collapsed ? "flex flex-col gap-1.5" : "grid grid-cols-2 gap-1.5"}>
+                {items.map((item) => {
+                  const active = pathname === item.to || pathname.startsWith(item.to + "/");
+                  return (
+                    <Link
+                      key={item.to}
+                      to={item.to}
+                      title={item.label}
+                      className={`group relative flex flex-col items-center justify-start gap-1.5 rounded-xl px-2 py-3 text-center transition-all duration-200 ${
+                        active
+                          ? "bg-primary/10 text-primary shadow-soft ring-1 ring-primary/15"
+                          : "text-sidebar-foreground/85 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                      }`}
+                    >
+                      <span
+                        className={`flex h-10 w-10 items-center justify-center rounded-xl transition-all duration-200 ${
+                          active
+                            ? "bg-gradient-brand text-primary-foreground shadow-glow"
+                            : "bg-sidebar-accent/50 text-sidebar-foreground/85 group-hover:bg-sidebar-accent group-hover:scale-105"
+                        }`}
+                      >
+                        <item.icon className="h-[18px] w-[18px]" strokeWidth={2.1} />
+                      </span>
+                      <span className="text-[11px] font-semibold leading-tight tracking-tight line-clamp-2">
+                        {item.label}
+                      </span>
+                    </Link>
+                  );
+                })}
+              </div>
             </div>
           ))}
         </nav>
