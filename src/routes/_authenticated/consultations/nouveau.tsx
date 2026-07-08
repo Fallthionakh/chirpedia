@@ -249,10 +249,19 @@ function Page() {
 
       <div className="rounded-lg border bg-card p-5 shadow-sm">
         <div className="grid gap-4 md:grid-cols-2">
-          <Input label="Date de la première consultation" type="date" value={f.date_premiere_consultation} onChange={(v) => setF({ ...f, date_premiere_consultation: v })} />
+          <div>
+            <Input label="Date de la première consultation" type="date" value={f.date_premiere_consultation} onChange={(v) => setF({ ...f, date_premiere_consultation: v })} />
+            {prefilled.premiere && <span className="mt-1 block text-xs text-muted-foreground">Pré-rempli depuis l'historique</span>}
+          </div>
           <Input label="Date de la consultation du jour *" type="date" value={f.date_consultation} onChange={(v) => setF({ ...f, date_consultation: v })} />
-          <Input label="Date de survenue de la pathologie" type="date" value={f.date_survenue} onChange={(v) => setF({ ...f, date_survenue: v })} />
-          <Input label="Date du premier soin" type="date" value={f.date_premier_soin} onChange={(v) => setF({ ...f, date_premier_soin: v })} />
+          <div>
+            <Input label="Date de survenue de la pathologie" type="date" value={f.date_survenue} onChange={(v) => setF({ ...f, date_survenue: v })} />
+            {prefilled.survenue && <span className="mt-1 block text-xs text-muted-foreground">Pré-rempli depuis l'historique</span>}
+          </div>
+          <div>
+            <Input label="Date du premier soin" type="date" value={f.date_premier_soin} onChange={(v) => setF({ ...f, date_premier_soin: v })} />
+            {prefilled.premierSoin && <span className="mt-1 block text-xs text-muted-foreground">Pré-rempli depuis l'historique</span>}
+          </div>
           <Input label="Motif" value={f.motif} onChange={(v) => setF({ ...f, motif: v })} className="md:col-span-2" />
           <div className="md:col-span-2 grid gap-2 rounded-md bg-secondary/40 p-3 text-sm sm:grid-cols-2">
             <div><b>Délai de consultation :</b> {delaiConsult == null ? "—" : `${delaiConsult} jour${Math.abs(delaiConsult) > 1 ? "s" : ""}`} <span className="text-xs text-muted-foreground">(survenue → 1ère consultation)</span></div>
