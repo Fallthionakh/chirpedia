@@ -507,33 +507,44 @@ function ProgrammerDialog({ initial, prefill, onClose, onSaved }: { initial: Pro
     (async () => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { data } = await (supabase.from("vpa_requests") as any)
-        .select("id,diagnostic,intervention_prevue,anesthesiste_nom,date_realisation_vpa,rdv_date,created_at")
+        .select("id,numero_vpa,diagnostic,intervention_prevue,anesthesiste_nom,date_realisation_vpa,rdv_date,created_at")
         .eq("patient_id", patient.id)
         .eq("decision", "validee")
         .order("date_realisation_vpa", { ascending: false, nullsFirst: false })
+        .order("created_at", { ascending: false })
         .limit(1)
         .maybeSingle();
+      const marks = { numero: false, date: false, responsable: false, diagnostic: false };
       if (data) {
-        setDiagnostic((v) => v || data.diagnostic || "");
-        setType((v) => v || (data.intervention_prevue ?? "").split(/\s*;\s*/)[0] || "");
-        setResponsableVpa((v) => v || data.anesthesiste_nom || "");
-        setDateVpa((v) => v || data.date_realisation_vpa || data.rdv_date || "");
-        // N° VPA : préfixe court dérivé de l'uuid pour affichage
-        setNumeroVpa((v) => v || parseInt(String(data.id).replace(/-/g, "").slice(0, 6), 16).toString());
+        const diag = data.diagnostic ?? "";
+        if (diag) { setDiagnostic((v) => v || diag); marks.diagnostic = true; }
+        const interv = splitTypes(String(data.intervention_prevue ?? ""));
+        if (interv.length) setType((v) => v || interv.join(", "));
+        const resp = data.anesthesiste_nom ?? "";
+        if (resp) { setResponsableVpa((v) => v || resp); marks.responsable = true; }
+        const dvpa = data.date_realisation_vpa || data.rdv_date || "";
+        if (dvpa) { setDateVpa((v) => v || dvpa); marks.date = true; }
+        const num = data.numero_vpa != null
+          ? String(data.numero_vpa)
+          : parseInt(String(data.id).replace(/-/g, "").slice(0, 6), 16).toString();
+        if (num) { setNumeroVpa((v) => v || num); marks.numero = true; }
       }
       // Fallback : dernière consultation si diagnostic toujours vide
-      const { data: lastC } = await supabase
-        .from("consultations")
-        .select("diagnostic_principal")
-        .eq("patient_id", patient.id)
-        .is("deleted_at", null)
-        .not("diagnostic_principal", "is", null)
-        .order("date_consultation", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      if (lastC?.diagnostic_principal) {
-        setDiagnostic((v) => v || lastC.diagnostic_principal || "");
+      if (!marks.diagnostic) {
+        const { data: lastC } = await supabase
+          .from("consultations")
+          .select("diagnostic_principal")
+          .eq("patient_id", patient.id)
+          .is("deleted_at", null)
+          .not("diagnostic_principal", "is", null)
+          .order("date_consultation", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        if (lastC?.diagnostic_principal) {
+          setDiagnostic((v) => v || lastC.diagnostic_principal || "");
+        }
       }
+      setPrefilled(marks);
     })();
   }, [patient, initial]);
 
