@@ -52,9 +52,12 @@ function buildCrumbs(pathname: string): { label: string; to?: string }[] {
 
 export function AppLayout({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { user } = useAuth();
   const { roles, can } = useRoles(user?.id);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [signOutOpen, setSignOutOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
   const [collapsed, setCollapsed] = useState<boolean>(() => {
     if (typeof window === "undefined") return false;
     return window.localStorage.getItem("chirpedia-sidebar") === "collapsed";
@@ -67,9 +70,29 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
   useEffect(() => { setMobileOpen(false); }, [pathname]);
 
-  const handleSignOut = async () => {
-    await supabase.auth.signOut();
-    navigate({ to: "/auth", replace: true });
+  const performSignOut = async () => {
+    setSigningOut(true);
+    try {
+      await queryClient.cancelQueries();
+      queryClient.clear();
+      const { error } = await supabase.auth.signOut();
+      if (error && !/session/i.test(error.message)) throw error;
+      try {
+        if (typeof window !== "undefined") {
+          Object.keys(window.localStorage)
+            .filter((k) => k.startsWith("sb-") && k.endsWith("-auth-token"))
+            .forEach((k) => window.localStorage.removeItem(k));
+        }
+      } catch { /* ignore */ }
+      toast.success("Vous êtes déconnecté");
+      setSignOutOpen(false);
+      navigate({ to: "/auth", replace: true });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Erreur lors de la déconnexion";
+      toast.error(message);
+    } finally {
+      setSigningOut(false);
+    }
   };
 
   const visible = navItems.filter((i) => can(i.perm));
