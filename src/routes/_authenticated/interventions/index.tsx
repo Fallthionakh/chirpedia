@@ -556,15 +556,25 @@ function ProgrammerDialog({ initial, prefill, onClose, onSaved }: { initial: Pro
 
   const filteredTypes = useMemo(() => {
     const q = typeQ.trim().toLowerCase();
-    return q ? types.filter((t) => t.toLowerCase().includes(q)) : types;
-  }, [types, typeQ]);
-  const canAddType = typeQ.trim() && !types.some((t) => t.toLowerCase() === typeQ.trim().toLowerCase());
+    const base = q ? types.filter((t) => t.toLowerCase().includes(q)) : types;
+    return base.filter((t) => !selectedTypes.includes(t));
+  }, [types, typeQ, selectedTypes]);
+  const canAddType = !!typeQ.trim() && !types.some((t) => t.toLowerCase() === typeQ.trim().toLowerCase());
 
+  const toggleType = (nom: string) => {
+    if (selectedTypes.includes(nom)) setSelectedTypes(selectedTypes.filter((t) => t !== nom));
+    else setSelectedTypes([...selectedTypes, nom]);
+  };
+  const removeType = (nom: string) => setSelectedTypes(selectedTypes.filter((t) => t !== nom));
   const ajouterType = async () => {
     const nom = typeQ.trim(); if (!nom) return;
-    const { error } = await supabase.from("types_interventions").insert({ nom });
-    if (error) return toast.error(error.message);
-    setTypes((t) => [...t, nom].sort()); setType(nom); setTypeQ(""); setTypeOpen(false);
+    if (!types.some((t) => t.toLowerCase() === nom.toLowerCase())) {
+      const { error } = await supabase.from("types_interventions").insert({ nom });
+      if (error && !error.message.includes("duplicate")) return toast.error(error.message);
+      setTypes((t) => [...t, nom].sort((a, b) => a.localeCompare(b)));
+    }
+    if (!selectedTypes.includes(nom)) setSelectedTypes([...selectedTypes, nom]);
+    setTypeQ(""); setTypeOpen(false);
   };
 
   const save = async () => {
