@@ -346,14 +346,10 @@ export function PrescriptionDialog({
 
               <div className="grid gap-3 sm:grid-cols-3">
                 <label className="block">
-                  <span className="mb-1 block text-xs font-medium">N° VPA (optionnel)</span>
-                  <input value={numeroVpa} onChange={(e) => setNumeroVpa(e.target.value)} placeholder="VPA-2026-001" className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
-                </label>
-                <label className="block">
                   <span className="mb-1 block text-xs font-medium">Date de la demande</span>
                   <input type="date" value={dateVpa} onChange={(e) => setDateVpa(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
                 </label>
-                <label className="block">
+                <label className="block sm:col-span-2">
                   <span className="mb-1 block text-xs font-medium">Niveau d'urgence</span>
                   <select value={vpaUrgence} onChange={(e) => setVpaUrgence(e.target.value as typeof vpaUrgence)} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
                     <option value="programmee">Programmée</option>
@@ -361,17 +357,36 @@ export function PrescriptionDialog({
                     <option value="tres_urgente">Très urgente</option>
                   </select>
                 </label>
-                <label className="block sm:col-span-2">
+                <div className="sm:col-span-2" ref={interventionTypeRef}>
                   <span className="mb-1 block text-xs font-medium">Intervention prévue *</span>
-                  <input value={vpaInterventionPrevue} onChange={(e) => setVpaInterventionPrevue(e.target.value)} placeholder="ex : Cure de hernie inguinale droite" className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
-                </label>
+                  <div className="rounded-md border bg-background">
+                    <input
+                      value={vpaInterventionPrevue ? vpaInterventionPrevue : interventionTypeQ}
+                      onChange={(e) => { setVpaInterventionPrevue(""); setInterventionTypeQ(e.target.value); setInterventionTypeOpen(true); }}
+                      onFocus={() => setInterventionTypeOpen(true)}
+                      placeholder="Sélectionner ou saisir…"
+                      className="w-full bg-transparent px-3 py-2 text-sm outline-none"
+                    />
+                    {interventionTypeOpen && (
+                      <div className="max-h-48 overflow-y-auto border-t">
+                        {filteredInterventionTypes.map((t) => (
+                          <button type="button" key={t} onClick={() => { setVpaInterventionPrevue(t); setInterventionTypeQ(""); setInterventionTypeOpen(false); }} className="block w-full px-3 py-1.5 text-left text-sm hover:bg-accent">{t}</button>
+                        ))}
+                        {filteredInterventionTypes.length === 0 && !canAddInterventionType && <div className="px-3 py-2 text-xs text-muted-foreground">Aucun résultat.</div>}
+                        {canAddInterventionType && <button type="button" onClick={ajouterInterventionType} className="block w-full px-3 py-2 text-left text-sm text-primary hover:bg-accent">+ Ajouter « {interventionTypeQ.trim()} »</button>}
+                      </div>
+                    )}
+                  </div>
+                </div>
                 <label className="block">
                   <span className="mb-1 block text-xs font-medium">Date souhaitée</span>
                   <input type="date" value={vpaDateSouhaitee} onChange={(e) => setVpaDateSouhaitee(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
                 </label>
                 <div className="sm:col-span-2">
-                  <PathologieCombobox label="Diagnostic" value={vpaDiagnostic} onChange={setVpaDiagnostic} placeholder="Choisir ou saisir un diagnostic…" />
+                  <PathologieCombobox label="Diagnostic" value={vpaDiagnostic} onChange={(v) => { setVpaDiagnostic(v); setVpaDiagnosticPrefilled(false); }} placeholder="Choisir ou saisir un diagnostic…" />
+                  {vpaDiagnosticPrefilled && <span className="mt-1 block text-xs text-muted-foreground">Pré-rempli depuis la dernière consultation</span>}
                 </div>
+
 
                 <label className="block">
                   <span className="mb-1 block text-xs font-medium">Poids (kg)</span>
