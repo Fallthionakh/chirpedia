@@ -77,19 +77,22 @@ function PatientDetail() {
   const [patient, setPatient] = useState<Patient | null>(null);
   const tab: Tab = search.tab;
   const setTab = (t: Tab) => navigate({ to: "/patients/$id", params: { id }, search: (s: typeof search) => ({ ...s, tab: t, intervention_id: t === "interventions" ? s.intervention_id : undefined }) });
-  const [counts, setCounts] = useState({ c: 0, h: 0, i: 0, e: 0 });
+  const [counts, setCounts] = useState({ c: 0, h: 0, v: 0, p: 0, i: 0, e: 0 });
 
   const reload = useCallback(async () => {
     const { data } = await supabase.from("patients").select("*").eq("id", id).single();
     setPatient(data as Patient | null);
-    const [c, h, i, e, pr] = await Promise.all([
+    const [c, h, v, p, i, e, pr] = await Promise.all([
       supabase.from("consultations").select("id", { count: "exact", head: true }).eq("patient_id", id).is("deleted_at", null),
       supabase.from("hospitalisations").select("id", { count: "exact", head: true }).eq("patient_id", id).is("deleted_at", null),
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (supabase.from("vpa_requests") as any).select("id", { count: "exact", head: true }).eq("patient_id", id),
+      supabase.from("programmation_interventions").select("id", { count: "exact", head: true }).eq("patient_id", id),
       supabase.from("interventions").select("id", { count: "exact", head: true }).eq("patient_id", id),
       supabase.from("examens").select("id", { count: "exact", head: true }).eq("patient_id", id).is("deleted_at", null),
       supabase.from("prescriptions").select("id", { count: "exact", head: true }).eq("patient_id", id).neq("type", "vpa").is("deleted_at", null),
     ]);
-    setCounts({ c: c.count ?? 0, h: h.count ?? 0, i: i.count ?? 0, e: (e.count ?? 0) + (pr.count ?? 0) });
+    setCounts({ c: c.count ?? 0, h: h.count ?? 0, v: v.count ?? 0, p: p.count ?? 0, i: i.count ?? 0, e: (e.count ?? 0) + (pr.count ?? 0) });
   }, [id]);
 
   useEffect(() => { reload(); }, [reload]);
