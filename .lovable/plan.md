@@ -1,61 +1,42 @@
 ## Objectif
-Simplifier le formulaire **Prescription de kinésithérapie** et transformer *Segment / Zone* en liste déroulante multi-choix, alimentée par une table de régions anatomiques enrichissable.
+Dans le dialog **Programmer une intervention** (`src/routes/_authenticated/interventions/index.tsx`, composant `ProgrammerDialog`) :
 
-Portée : uniquement l'onglet `kind === "kine"` du composant `SpecialtyPrescriptionDialog`. Les onglets Plâtre et Dilatation restent inchangés.
+1. Transformer *Type d'intervention* en **combobox multi-choix**, avec ajout à la volée si la valeur saisie n'existe pas dans `types_interventions` (l'ajout à la volée existe déjà en mono-choix ; on conserve le comportement en l'étendant au multi-choix).
+2. **Garantir le pré-remplissage** de :
+   - *N° VPA*, *Date VPA*, *Responsable VPA* — depuis la VPA validée la plus récente du patient sélectionné.
+   - *Diagnostic* — depuis le champ `diagnostic` de la VPA validée (déjà présent mais renforcé pour toujours écraser un pré-remplissage vide et signaler la source).
 
-## Modifications UI (kine uniquement)
+## Détail des modifications
 
-1. **Retirer** de la vue kine :
-   - Champ *Indication* (textarea)
-   - Champ *Date de réalisation*
-   - Champ *Observations* (textarea)
-2. **Déplacer** *Date de prescription* tout en haut du formulaire, avant *Diagnostic*.
-3. Les champs *Indication*, *Date de réalisation* et *Observations* restent affichés pour **Plâtre** et **Dilatation** (comportement actuel préservé).
-4. Ordre final des champs pour kine :
-   1. Date de prescription
-   2. Diagnostic (avec pré-remplissage existant)
-   3. Médecin prescripteur
-   4. Type de kinésithérapie
-   5. Région anatomique (nouveau combobox multi-choix)
-   6. Nombre de séances
-   7. Fréquence
-   8. Consignes
+Fichier unique modifié : `src/routes/_authenticated/interventions/index.tsx` (composant `ProgrammerDialog` uniquement).
 
-## Nouveau champ *Région anatomique* (remplace *Segment / Zone*)
+### Type d'intervention — multi-choix
 
-- Combobox recherchable, multi-sélection, avec bouton **+ Ajouter « … »** si la saisie ne correspond à aucune entrée.
-- Les valeurs sélectionnées s'affichent sous forme de puces retirables au-dessus du champ.
-- Chargées depuis une nouvelle table `regions_anatomiques` (source partagée, enrichissable par tout utilisateur autorisé).
-- Stockage dans la colonne existante `specialty_prescriptions.segment` sous forme de chaîne (`"Épaule droite, Coude gauche"`) — pas de changement de schéma sur `specialty_prescriptions`. Les prescriptions kine existantes restent lisibles (une seule valeur texte).
-- Le PDF (`specialty-prescription-pdf.ts`) affichera la chaîne telle quelle, aucune modif nécessaire.
+- Remplacer l'état `type: string` par la même string stockée sous forme `"A, B, C"` (compatible avec la colonne text `programmation_interventions.type_intervention` — aucune migration DB).
+- Dériver un tableau `selectedTypes` = split par `", "`.
+- UI : puces retirables au-dessus + champ recherche avec liste filtrée (masquer les déjà sélectionnés). Clic sur un item → toggle add. Bouton **+ Ajouter « … »** inchangé : insertion dans `types_interventions` puis ajout à la sélection.
+- Validation `save` : bloquer si `selectedTypes.length === 0`.
+- Payload `type_intervention: selectedTypes.join(", ")`.
+- Pré-remplissage depuis la VPA validée : `intervention_prevue` peut contenir plusieurs entrées séparées par `;` ou `,` → split et injection en tags initiaux (au lieu de garder seulement la première).
+- Édition d'une programmation existante : `initial.type_intervention` (string mono ou multi) est parsée par le même split → aucune régression sur les enregistrements actuels.
 
-## Base de données
+### Pré-remplissage VPA (N° VPA, Date VPA, Responsable VPA, Diagnostic)
 
-Nouvelle migration créant :
+Le `useEffect` existant (déclenché quand `patient` change et hors mode édition) est conservé et corrigé :
 
-```sql
-CREATE TABLE public.regions_anatomiques (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  nom text NOT NULL UNIQUE,
-  created_at timestamptz NOT NULL DEFAULT now()
-);
-GRANT SELECT, INSERT ON public.regions_anatomiques TO authenticated;
-GRANT ALL ON public.regions_anatomiques TO service_role;
-ALTER TABLE public.regions_anatomiques ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Lecture pour utilisateurs authentifiés" ON public.regions_anatomiques FOR SELECT TO authenticated USING (true);
-CREATE POLICY "Ajout pour utilisateurs authentifiés" ON public.regions_anatomiques FOR INSERT TO authenticated WITH CHECK (true);
-```
+- Élargir la requête pour retomber sur la VPA validée la plus récente même si `date_realisation_vpa` est null, via un second `order("created_at", { ascending: false })` en tiebreaker.
+- Champ *N° VPA* : utiliser `numero_vpa` réel de `vpa_requests` s'il existe ; sinon conserver la dérivation actuelle depuis l'uuid.
+- Ajouter, sous chaque champ pré-rempli, un petit indicateur `Pré-rempli depuis la VPA validée` (masqué dès que l'utilisateur modifie la valeur), sur le modèle déjà utilisé dans `PrescriptionDialog` / `SpecialtyPrescriptionDialog`.
+- Ne jamais écraser une saisie manuelle : `setX((v) => v || …)` (déjà en place, conservé).
+- Le fallback existant (dernière consultation) pour le diagnostic est conservé pour les patients sans VPA validée avec diagnostic renseigné.
 
-Seed avec une liste initiale : Épaule, Bras, Coude, Avant-bras, Poignet, Main, Doigts, Hanche, Cuisse, Genou, Jambe, Cheville, Pied, Orteils, Rachis cervical, Rachis dorsal, Rachis lombaire, Bassin, Thorax, Abdomen (droite/gauche non préfixés — l'utilisateur peut ajouter les variantes latéralisées).
+### Vérification de la donnée
 
-## Fichiers touchés
-
-- `supabase/migrations/<nouveau>.sql` — création + seed table `regions_anatomiques`.
-- `src/components/SpecialtyPrescriptionDialog.tsx` — refonte de la branche `kind === "kine"` : ordre des champs, suppression des 3 champs, ajout du combobox multi-select alimenté par `regions_anatomiques`, avec ajout à la volée (`INSERT` puis mise à jour de la liste locale).
+Contrôler via `supabase--read_query` (avant/pendant implémentation) que `vpa_requests` de test contient bien `diagnostic`, `anesthesiste_nom`, `date_realisation_vpa`, `numero_vpa` non nuls pour valider le pré-remplissage — sinon, remonter à l'utilisateur que la VPA source doit être complétée pour que le pré-remplissage ait un effet visible.
 
 ## Non-régression
 
-- Plâtre / Dilatation : aucun changement.
-- Prescriptions kine existantes (segment mono-valeur) : affichage et édition inchangés — la chaîne est parsée en tokens séparés par `, ` pour la sélection initiale.
-- Pré-remplissage du diagnostic depuis la dernière consultation : préservé.
-- Enregistrement, impression, téléchargement PDF : inchangés (segment reste text).
+- Aucune migration DB, aucun changement de type de colonne.
+- Onglets *Interventions*, *Programme*, PDF (dossier complet, impression programme) : affichent `type_intervention` tel quel — la représentation comma-separated reste lisible.
+- Édition d'une programmation créée avant ce changement : parsing tolérant (`, ` puis `;`) — l'ancien mono-choix apparaît en un seul tag.
+- Onglets non concernés (`ancien` prescription/VPA/kine/plâtre) inchangés.
