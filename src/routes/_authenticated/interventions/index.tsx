@@ -622,20 +622,41 @@ function ProgrammerDialog({ initial, prefill, onClose, onSaved }: { initial: Pro
               onCreated={(p) => { setPatient(p); setAddPatientMode(false); }}
             />
           )}
-          <label className="block"><span className="mb-1 block text-xs font-medium">Diagnostic</span><textarea value={diagnostic} onChange={(e) => setDiagnostic(e.target.value)} rows={2} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
+          <label className="block">
+            <span className="mb-1 block text-xs font-medium">Diagnostic</span>
+            <textarea value={diagnostic} onChange={(e) => { setDiagnostic(e.target.value); setPrefilled((p) => ({ ...p, diagnostic: false })); }} rows={2} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+            {prefilled.diagnostic && <span className="mt-1 block text-xs text-muted-foreground">Pré-rempli depuis la VPA validée</span>}
+          </label>
           <div className="grid grid-cols-2 gap-3">
             <label className="block"><span className="mb-1 block text-xs font-medium">Date *</span><input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
             <label className="block"><span className="mb-1 block text-xs font-medium">Heure</span><input type="time" value={heure} onChange={(e) => setHeure(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
           </div>
           <div ref={typeRef}>
             <span className="mb-1 block text-xs font-medium">Type d'intervention *</span>
+            {selectedTypes.length > 0 && (
+              <div className="mb-1.5 flex flex-wrap gap-1">
+                {selectedTypes.map((t) => (
+                  <span key={t} className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary">
+                    {t}
+                    <button type="button" onClick={() => removeType(t)} className="hover:text-destructive"><X className="h-3 w-3" /></button>
+                  </span>
+                ))}
+              </div>
+            )}
             <div className="rounded-md border bg-background">
-              <input value={type ? type : typeQ} onChange={(e) => { setType(""); setTypeQ(e.target.value); setTypeOpen(true); }} onFocus={() => setTypeOpen(true)} placeholder="Sélectionner ou saisir…" className="w-full bg-transparent px-3 py-2 text-sm outline-none" />
+              <input
+                value={typeQ}
+                onChange={(e) => { setTypeQ(e.target.value); setTypeOpen(true); }}
+                onFocus={() => setTypeOpen(true)}
+                onKeyDown={(e) => { if (e.key === "Enter" && canAddType) { e.preventDefault(); void ajouterType(); } }}
+                placeholder="Rechercher ou ajouter un type…"
+                className="w-full bg-transparent px-3 py-2 text-sm outline-none"
+              />
               {typeOpen && (
                 <div className="max-h-48 overflow-y-auto border-t">
-                  {filteredTypes.map((t) => (<button type="button" key={t} onClick={() => { setType(t); setTypeQ(""); setTypeOpen(false); }} className="block w-full px-3 py-1.5 text-left text-sm hover:bg-accent">{t}</button>))}
+                  {filteredTypes.map((t) => (<button type="button" key={t} onClick={() => { toggleType(t); setTypeQ(""); }} className="block w-full px-3 py-1.5 text-left text-sm hover:bg-accent">{t}</button>))}
                   {filteredTypes.length === 0 && !canAddType && <div className="px-3 py-2 text-xs text-muted-foreground">Aucun résultat.</div>}
-                  {canAddType && <button type="button" onClick={ajouterType} className="block w-full px-3 py-2 text-left text-sm text-primary hover:bg-accent">+ Ajouter « {typeQ.trim()} »</button>}
+                  {canAddType && <button type="button" onClick={() => void ajouterType()} className="block w-full px-3 py-2 text-left text-sm text-primary hover:bg-accent">+ Ajouter « {typeQ.trim()} »</button>}
                 </div>
               )}
             </div>
@@ -647,11 +668,24 @@ function ProgrammerDialog({ initial, prefill, onClose, onSaved }: { initial: Pro
           <div className="rounded-md border bg-secondary/30 p-3">
             <div className="mb-2 text-xs font-semibold uppercase text-muted-foreground">Visite pré-anesthésique (VPA)</div>
             <div className="grid grid-cols-3 gap-3">
-              <label className="block"><span className="mb-1 block text-xs font-medium">N° VPA</span><input type="number" min={0} value={numeroVpa} onChange={(e) => setNumeroVpa(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
-              <label className="block"><span className="mb-1 block text-xs font-medium">Date VPA</span><input type="date" value={dateVpa} onChange={(e) => setDateVpa(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
-              <label className="block"><span className="mb-1 block text-xs font-medium">Responsable VPA</span><input value={responsableVpa} onChange={(e) => setResponsableVpa(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
+              <label className="block">
+                <span className="mb-1 block text-xs font-medium">N° VPA</span>
+                <input type="number" min={0} value={numeroVpa} onChange={(e) => { setNumeroVpa(e.target.value); setPrefilled((p) => ({ ...p, numero: false })); }} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+                {prefilled.numero && <span className="mt-1 block text-[10px] text-muted-foreground">Pré-rempli</span>}
+              </label>
+              <label className="block">
+                <span className="mb-1 block text-xs font-medium">Date VPA</span>
+                <input type="date" value={dateVpa} onChange={(e) => { setDateVpa(e.target.value); setPrefilled((p) => ({ ...p, date: false })); }} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+                {prefilled.date && <span className="mt-1 block text-[10px] text-muted-foreground">Pré-rempli</span>}
+              </label>
+              <label className="block">
+                <span className="mb-1 block text-xs font-medium">Responsable VPA</span>
+                <input value={responsableVpa} onChange={(e) => { setResponsableVpa(e.target.value); setPrefilled((p) => ({ ...p, responsable: false })); }} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+                {prefilled.responsable && <span className="mt-1 block text-[10px] text-muted-foreground">Pré-rempli</span>}
+              </label>
             </div>
           </div>
+
           <label className="block"><span className="mb-1 block text-xs font-medium">Commentaire</span><textarea value={commentaire} onChange={(e) => setCommentaire(e.target.value)} rows={2} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
         </div>
         <DialogFooter>
