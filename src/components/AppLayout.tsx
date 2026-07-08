@@ -5,10 +5,16 @@ import {
   HeartPulse, ChevronRight, ChevronLeft,
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth, useRoles } from "@/hooks/use-auth";
 import { ROLE_LABELS, type AppRole, type Permission } from "@/lib/permissions";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 type NavItem = { to: string; label: string; icon: typeof Users; perm: Permission; group?: string };
 const navItems: NavItem[] = [
@@ -46,9 +52,12 @@ function buildCrumbs(pathname: string): { label: string; to?: string }[] {
 
 export function AppLayout({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { user } = useAuth();
   const { roles, can } = useRoles(user?.id);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [signOutOpen, setSignOutOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
   const [collapsed, setCollapsed] = useState<boolean>(() => {
     if (typeof window === "undefined") return false;
     return window.localStorage.getItem("chirpedia-sidebar") === "collapsed";
@@ -61,9 +70,29 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
   useEffect(() => { setMobileOpen(false); }, [pathname]);
 
-  const handleSignOut = async () => {
-    await supabase.auth.signOut();
-    navigate({ to: "/auth", replace: true });
+  const performSignOut = async () => {
+    setSigningOut(true);
+    try {
+      await queryClient.cancelQueries();
+      queryClient.clear();
+      const { error } = await supabase.auth.signOut();
+      if (error && !/session/i.test(error.message)) throw error;
+      try {
+        if (typeof window !== "undefined") {
+          Object.keys(window.localStorage)
+            .filter((k) => k.startsWith("sb-") && k.endsWith("-auth-token"))
+            .forEach((k) => window.localStorage.removeItem(k));
+        }
+      } catch { /* ignore */ }
+      toast.success("Vous êtes déconnecté");
+      setSignOutOpen(false);
+      navigate({ to: "/auth", replace: true });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Erreur lors de la déconnexion";
+      toast.error(message);
+    } finally {
+      setSigningOut(false);
+    }
   };
 
   const visible = navItems.filter((i) => can(i.perm));
@@ -146,15 +175,14 @@ export function AppLayout({ children }: { children: ReactNode }) {
                 <div className="truncate text-[10px] text-muted-foreground" title={roleLabel}>{roleLabel}</div>
               </div>
             )}
-            {!collapsed && (
-              <button
-                onClick={handleSignOut}
-                aria-label="Déconnexion"
-                className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
-              >
-                <LogOut className="h-4 w-4" />
-              </button>
-            )}
+            <button
+              onClick={() => setSignOutOpen(true)}
+              aria-label="Déconnexion"
+              title="Déconnexion"
+              className={`rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive ${collapsed ? "mx-auto" : ""}`}
+            >
+              <LogOut className="h-4 w-4" />
+            </button>
           </div>
         </div>
       </aside>
@@ -204,6 +232,27 @@ export function AppLayout({ children }: { children: ReactNode }) {
           <div key={pathname} className="animate-fade-in">{children}</div>
         </main>
       </div>
+
+      <AlertDialog open={signOutOpen} onOpenChange={(o) => !signingOut && setSignOutOpen(o)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Confirmer la déconnexion</AlertDialogTitle>
+            <AlertDialogDescription>
+              Vous êtes sur le point de vous déconnecter{user?.email ? ` (${user.email})` : ""}. Vous devrez saisir à nouveau vos identifiants pour vous reconnecter.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={signingOut}>Annuler</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={signingOut}
+              onClick={(e) => { e.preventDefault(); void performSignOut(); }}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {signingOut ? "Déconnexion…" : "Se déconnecter"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
