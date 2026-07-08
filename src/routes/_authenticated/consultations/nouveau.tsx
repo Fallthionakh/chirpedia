@@ -51,7 +51,7 @@ function Page() {
     plaintes: "",
     examen_clinique: "",
     conduite_a_tenir: "",
-    statut: "en_cours" as "en_cours" | "termine" | "arrive_decede",
+    statut: "en_cours" as "en_cours" | "termine" | "arrive_decede" | "hospitalise",
   });
   const [saving, setSaving] = useState(false);
   const [savedId, setSavedId] = useState<string | null>(search.consultation_id ?? null);
@@ -102,12 +102,16 @@ function Page() {
 
   // Pré-remplissage pour anciens patients (édition = non)
   const [oldStats, setOldStats] = useState<{ count: number; lastDiag: string | null; lastVpaStatus: string | null } | null>(null);
+  const [prefilled, setPrefilled] = useState<{ premiere: boolean; survenue: boolean; premierSoin: boolean }>({ premiere: false, survenue: false, premierSoin: false });
   useEffect(() => {
-    if (editing || !patient) { setOldStats(null); return; }
+    if (editing || !patient) { setOldStats(null); setPrefilled({ premiere: false, survenue: false, premierSoin: false }); return; }
     (async () => {
-      const [cRes, lastC, lastVpaRes] = await Promise.all([
+      const [cRes, lastC, firstPremiere, firstSurvenue, firstPremierSoin, lastVpaRes] = await Promise.all([
         supabase.from("consultations").select("id", { count: "exact", head: true }).eq("patient_id", patient.id).is("deleted_at", null),
-        supabase.from("consultations").select("date_consultation,date_premiere_consultation,date_survenue,date_premier_soin,diagnostic_principal").eq("patient_id", patient.id).is("deleted_at", null).order("date_consultation", { ascending: false }).limit(1).maybeSingle(),
+        supabase.from("consultations").select("date_consultation,diagnostic_principal").eq("patient_id", patient.id).is("deleted_at", null).order("date_consultation", { ascending: false }).limit(1).maybeSingle(),
+        supabase.from("consultations").select("date_premiere_consultation").eq("patient_id", patient.id).is("deleted_at", null).not("date_premiere_consultation", "is", null).order("date_consultation", { ascending: true }).limit(1).maybeSingle(),
+        supabase.from("consultations").select("date_survenue").eq("patient_id", patient.id).is("deleted_at", null).not("date_survenue", "is", null).order("date_consultation", { ascending: true }).limit(1).maybeSingle(),
+        supabase.from("consultations").select("date_premier_soin").eq("patient_id", patient.id).is("deleted_at", null).not("date_premier_soin", "is", null).order("date_consultation", { ascending: true }).limit(1).maybeSingle(),
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         (supabase.from("vpa_requests") as any).select("statut,decision,created_at").eq("patient_id", patient.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
       ]);
@@ -120,13 +124,21 @@ function Page() {
         lastDiag: lc?.diagnostic_principal ?? null,
         lastVpaStatus: lv?.decision ?? lv?.statut ?? null,
       });
-      if (cnt > 0 && lc) {
+      if (cnt > 0) {
+        const dPremiere = firstPremiere.data?.date_premiere_consultation ?? lc?.date_consultation ?? "";
+        const dSurvenue = firstSurvenue.data?.date_survenue ?? "";
+        const dPremierSoin = firstPremierSoin.data?.date_premier_soin ?? "";
         setF((prev) => ({
           ...prev,
-          date_premiere_consultation: prev.date_premiere_consultation || lc.date_premiere_consultation || lc.date_consultation || "",
-          date_survenue: prev.date_survenue || lc.date_survenue || "",
-          date_premier_soin: prev.date_premier_soin || lc.date_premier_soin || "",
+          date_premiere_consultation: prev.date_premiere_consultation || dPremiere || "",
+          date_survenue: prev.date_survenue || dSurvenue || "",
+          date_premier_soin: prev.date_premier_soin || dPremierSoin || "",
         }));
+        setPrefilled({
+          premiere: !!dPremiere,
+          survenue: !!dSurvenue,
+          premierSoin: !!dPremierSoin,
+        });
       }
     })();
   }, [patient, editing]);
@@ -237,10 +249,19 @@ function Page() {
 
       <div className="rounded-lg border bg-card p-5 shadow-sm">
         <div className="grid gap-4 md:grid-cols-2">
-          <Input label="Date de la première consultation" type="date" value={f.date_premiere_consultation} onChange={(v) => setF({ ...f, date_premiere_consultation: v })} />
+          <div>
+            <Input label="Date de la première consultation" type="date" value={f.date_premiere_consultation} onChange={(v) => setF({ ...f, date_premiere_consultation: v })} />
+            {prefilled.premiere && <span className="mt-1 block text-xs text-muted-foreground">Pré-rempli depuis l'historique</span>}
+          </div>
           <Input label="Date de la consultation du jour *" type="date" value={f.date_consultation} onChange={(v) => setF({ ...f, date_consultation: v })} />
-          <Input label="Date de survenue de la pathologie" type="date" value={f.date_survenue} onChange={(v) => setF({ ...f, date_survenue: v })} />
-          <Input label="Date du premier soin" type="date" value={f.date_premier_soin} onChange={(v) => setF({ ...f, date_premier_soin: v })} />
+          <div>
+            <Input label="Date de survenue de la pathologie" type="date" value={f.date_survenue} onChange={(v) => setF({ ...f, date_survenue: v })} />
+            {prefilled.survenue && <span className="mt-1 block text-xs text-muted-foreground">Pré-rempli depuis l'historique</span>}
+          </div>
+          <div>
+            <Input label="Date du premier soin" type="date" value={f.date_premier_soin} onChange={(v) => setF({ ...f, date_premier_soin: v })} />
+            {prefilled.premierSoin && <span className="mt-1 block text-xs text-muted-foreground">Pré-rempli depuis l'historique</span>}
+          </div>
           <Input label="Motif" value={f.motif} onChange={(v) => setF({ ...f, motif: v })} className="md:col-span-2" />
           <div className="md:col-span-2 grid gap-2 rounded-md bg-secondary/40 p-3 text-sm sm:grid-cols-2">
             <div><b>Délai de consultation :</b> {delaiConsult == null ? "—" : `${delaiConsult} jour${Math.abs(delaiConsult) > 1 ? "s" : ""}`} <span className="text-xs text-muted-foreground">(survenue → 1ère consultation)</span></div>
@@ -253,9 +274,10 @@ function Page() {
           <Textarea label="Conduite à tenir" value={f.conduite_a_tenir} onChange={(v) => setF({ ...f, conduite_a_tenir: v })} className="md:col-span-2" />
           <label className="block md:col-span-2">
             <span className="mb-1.5 block text-sm font-medium">Statut de la consultation</span>
-            <select value={f.statut} onChange={(e) => setF({ ...f, statut: e.target.value as "en_cours" | "termine" | "arrive_decede" })} className="w-full max-w-xs rounded-md border bg-background px-3 py-2 text-sm">
+            <select value={f.statut} onChange={(e) => setF({ ...f, statut: e.target.value as "en_cours" | "termine" | "arrive_decede" | "hospitalise" })} className="w-full max-w-xs rounded-md border bg-background px-3 py-2 text-sm">
               <option value="en_cours">En cours</option>
               <option value="termine">Terminée</option>
+              <option value="hospitalise">Hospitalisé</option>
               <option value="arrive_decede">Arrivé décédé</option>
             </select>
           </label>
