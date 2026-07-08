@@ -120,6 +120,59 @@ export function SpecialtyPrescriptionDialog({
   const [extraPlatreTypes, setExtraPlatreTypes] = useState<string[]>([]);
   const [newPlatreType, setNewPlatreType] = useState("");
 
+  // Régions anatomiques (kine)
+  const [regions, setRegions] = useState<string[]>([]);
+  const [regionQ, setRegionQ] = useState("");
+  const [regionOpen, setRegionOpen] = useState(false);
+  const regionRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open || kind !== "kine") return;
+    (async () => {
+      const { data } = await supabase.from("regions_anatomiques").select("nom").order("nom");
+      setRegions((data ?? []).map((d: { nom: string }) => d.nom));
+    })();
+  }, [open, kind]);
+
+  useEffect(() => {
+    const onDoc = (e: MouseEvent) => {
+      if (regionRef.current && !regionRef.current.contains(e.target as Node)) setRegionOpen(false);
+    };
+    document.addEventListener("mousedown", onDoc);
+    return () => document.removeEventListener("mousedown", onDoc);
+  }, []);
+
+  const selectedRegions = useMemo(
+    () => (p.segment ?? "").split(",").map((s) => s.trim()).filter(Boolean),
+    [p.segment],
+  );
+  const filteredRegions = useMemo(() => {
+    const q = regionQ.trim().toLowerCase();
+    const base = q ? regions.filter((r) => r.toLowerCase().includes(q)) : regions;
+    return base.filter((r) => !selectedRegions.includes(r));
+  }, [regions, regionQ, selectedRegions]);
+  const canAddRegion = !!regionQ.trim() && !regions.some((r) => r.toLowerCase() === regionQ.trim().toLowerCase());
+
+  const toggleRegion = (nom: string) => {
+    const next = selectedRegions.includes(nom)
+      ? selectedRegions.filter((r) => r !== nom)
+      : [...selectedRegions, nom];
+    set("segment", next.join(", ") || null);
+  };
+  const removeRegion = (nom: string) => set("segment", selectedRegions.filter((r) => r !== nom).join(", ") || null);
+  const addRegion = async () => {
+    const nom = regionQ.trim();
+    if (!nom) return;
+    if (!regions.some((r) => r.toLowerCase() === nom.toLowerCase())) {
+      const { error } = await supabase.from("regions_anatomiques").insert({ nom });
+      if (error && !error.message.includes("duplicate")) return toast.error(error.message);
+      setRegions((rs) => [...rs, nom].sort((a, b) => a.localeCompare(b)));
+    }
+    if (!selectedRegions.includes(nom)) set("segment", [...selectedRegions, nom].join(", "));
+    setRegionQ("");
+    setRegionOpen(false);
+  };
+
   const set = <K extends keyof SpecialtyPrescription>(k: K, v: SpecialtyPrescription[K]) => setP((x) => ({ ...x, [k]: v }));
 
   const save = async () => {
