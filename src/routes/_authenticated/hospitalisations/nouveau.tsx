@@ -156,7 +156,19 @@ function Page() {
         <h1 className="text-2xl font-semibold tracking-tight">{editing ? "Modifier l'hospitalisation" : "Nouvelle hospitalisation"}</h1>
         {editing && modifieLe && <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2.5 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-400">Modifiée le {new Date(modifieLe).toLocaleDateString("fr-FR")}</span>}
       </div>
-      <div className="rounded-lg border bg-card p-5 shadow-sm"><PatientPicker value={patient} onChange={setPatient} excludeIds={editing ? hospitalizedIds.filter((x) => x !== patient?.id) : hospitalizedIds} /></div>
+      <div className="rounded-lg border bg-card p-5 shadow-sm">
+        <PatientPicker value={patient} onChange={setPatient} excludeIds={editing ? hospitalizedIds.filter((x) => x !== patient?.id) : hospitalizedIds} />
+        {patient && !editing && activeHosp && (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm">
+            <div>
+              <b className="text-destructive">Hospitalisation déjà en cours</b> pour ce patient — entrée le {formatDate(activeHosp.date_entree)}{activeHosp.service ? ` (${activeHosp.service})` : ""}. Vous ne pouvez pas créer une nouvelle hospitalisation tant qu'elle n'est pas clôturée.
+            </div>
+            <Link to="/hospitalisations/$id" params={{ id: activeHosp.id }} className="inline-flex items-center gap-1.5 rounded-md bg-destructive px-3 py-1.5 text-xs font-medium text-destructive-foreground hover:opacity-90">
+              Ouvrir l'hospitalisation existante
+            </Link>
+          </div>
+        )}
+      </div>
       <div className="rounded-lg border bg-card p-5 shadow-sm">
         {patient && <p className="mb-3 text-xs text-muted-foreground">Champs pré-remplis depuis la dernière consultation (modifiables).</p>}
         <div className="grid gap-4 md:grid-cols-2">
