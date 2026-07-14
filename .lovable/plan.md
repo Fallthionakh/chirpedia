@@ -1,37 +1,19 @@
 ## Objectif
+Afficher immédiatement la fenêtre « Nouveau rendez-vous » dès que l'utilisateur choisit « Rendez-vous de suivi » dans « Issue de la consultation », sans attendre le clic sur Enregistrer/Mettre à jour.
 
-Renforcer le champ « Statut / Issue de la consultation » dans `consultations/nouveau.tsx` pour qu'il déclenche les actions correspondantes à l'enregistrement, et gérer une limite de 30 rendez-vous de consultation par jour.
+## Changement
+Fichier : `src/routes/_authenticated/consultations/nouveau.tsx`
 
-## Modifications
+1. Dans le `<select>` de l'issue, ajouter un `onChange` qui, quand la valeur passe à `rdv_suivi`, ouvre immédiatement `RendezVousDialog` (`setRdvOpen(true)`), en plus de mettre à jour `f.statut`.
+2. Retirer le déclenchement de `setRdvOpen(true)` dans `doSave` (après la sauvegarde) pour l'issue `rdv_suivi` — le RDV est désormais créé avant l'enregistrement de la consultation.
+3. Ajuster le `onClose` du `RendezVousDialog` : ne plus rediriger automatiquement vers le dossier patient (l'utilisateur doit revenir sur le formulaire pour cliquer Enregistrer/Mettre à jour). Simplement fermer le dialogue.
+4. Conserver le mapping DB `rdv_suivi → termine` dans le payload de sauvegarde (contrainte SQL inchangée).
 
-### 1. Ajouter l'option « Rendez-vous de suivi » dans l'issue de la consultation
-Dans `src/routes/_authenticated/consultations/nouveau.tsx` :
-- Ajouter `"rdv_suivi"` à l'union de types du champ `statut` local (UI uniquement — en base la consultation sera enregistrée avec `statut = "termine"` pour rester compatible avec la contrainte SQL existante, et l'action déclenchera l'ouverture du dialog RDV).
-- Nouvelle option dans le `<select>` : « Rendez-vous de suivi ».
+## Comportement final
+- Choix « Rendez-vous de suivi » → dialogue RDV s'ouvre tout de suite.
+- L'utilisateur saisit et enregistre le RDV → dialogue se ferme, formulaire consultation reste ouvert.
+- L'utilisateur clique Enregistrer/Mettre à jour pour finaliser la consultation.
+- Si l'utilisateur ferme le dialogue sans créer le RDV, il peut le rouvrir en re-sélectionnant l'issue (ou on garde la sélection telle quelle).
 
-### 2. Actions automatiques au clic sur Enregistrer / Mettre à jour
-Dans la fonction `doSave` :
-- Après enregistrement réussi de la consultation :
-  - Si l'issue = **Hospitalisé** → rediriger vers `/hospitalisations/nouveau?patient_id=…&consultation_id=…` (pré-remplissage déjà en place) pour créer l'hospitalisation.
-  - Si l'issue = **Rendez-vous de suivi** → vérifier la limite (voir §3), puis ouvrir `RendezVousDialog` (état `rdvOpen`) avec le patient courant et `defaultMotif` = diagnostic principal. Après création, rediriger vers le dossier patient.
-  - Autres statuts : comportement actuel inchangé.
-
-### 3. Limite de 30 rendez-vous par jour
-Avant d'ouvrir le `RendezVousDialog` (déclenchement depuis l'issue « Rendez-vous de suivi ») :
-- Compter dans `rendez_vous` les RDV du jour cible avec `type = 'consultation'` et `statut != 'annule'`.
-- Le comptage se fait dans le dialog lui-même à chaque changement de date : afficher un compteur `X / 30 RDV ce jour`.
-- Si `count >= 30` :
-  - Désactiver le bouton « Enregistrer » et afficher une bannière d'avertissement.
-  - Afficher un bouton secondaire « Forcer l'ajout » qui débloque l'enregistrement (le RDV est alors créé malgré la saturation, avec `commentaire` préfixé « [Forçage : jour saturé] »).
-
-Extension du composant `RendezVousDialog` :
-- Nouvelle prop optionnelle `enforceConsultationCap?: boolean` (activée depuis la consultation).
-- Requête légère `count` sur `rendez_vous` filtrée par `date_rdv` et `type='consultation'` (avec `head: true, count: 'exact'`).
-- État local `forceAdd` pour la surcharge manuelle.
-
-## Détails techniques
-
-- Ordre de sauvegarde : consultation d'abord (pour lier via `consultation_id` si nécessaire), puis action complémentaire (hospitalisation ou RDV).
-- Le statut UI `rdv_suivi` est mappé à `termine` avant l'INSERT/UPDATE Supabase pour ne pas violer la contrainte `consultations_statut_check`.
-- Aucune migration nécessaire : la table `rendez_vous` possède déjà `type`, `date_rdv`, `statut`.
-- Aucune modification des autres modules (VPA, hospitalisations, programme opératoire).
+## Vérification
+Test navigateur : ouvrir `/consultations/nouveau`, sélectionner un patient, changer l'issue en « Rendez-vous de suivi » → confirmer que le dialogue s'ouvre immédiatement.

@@ -195,10 +195,6 @@ function Page() {
         navigate({ to: "/hospitalisations/nouveau", search: { patient_id: patient.id, consultation_id: consultId } });
         return;
       }
-      if (f.statut === "rdv_suivi") {
-        setRdvOpen(true);
-        return;
-      }
       if (!editing) {
         navigate({ to: "/consultations/$id", params: { id: consultId } });
       }
