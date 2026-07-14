@@ -17,6 +17,7 @@ import { BackButton } from "@/components/BackButton";
 import { zodValidator, fallback } from "@tanstack/zod-adapter";
 import { z } from "zod";
 import { RendezVousDialog } from "@/components/RendezVousDialog";
+import { PrescriptionDialog } from "@/components/PrescriptionDialog";
 import { useIsSecretaire } from "@/hooks/use-role";
 import { CalendarPlus } from "lucide-react";
 
