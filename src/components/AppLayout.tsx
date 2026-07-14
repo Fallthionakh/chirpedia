@@ -214,8 +214,26 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
           <div className="ml-auto flex items-center gap-2">
             <ThemeToggle />
+            <div className="flex items-center gap-2.5 rounded-xl bg-accent/40 px-2 py-1.5">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-brand text-[11px] font-bold text-primary-foreground shadow-soft">
+                {initials}
+              </div>
+              <div className="hidden min-w-0 sm:block">
+                <div className="truncate text-xs font-semibold leading-tight">{user?.email}</div>
+                <div className="truncate text-[10px] text-muted-foreground" title={roleLabel}>{roleLabel}</div>
+              </div>
+              <button
+                onClick={() => setSignOutOpen(true)}
+                aria-label="Déconnexion"
+                title="Déconnexion"
+                className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+              >
+                <LogOut className="h-4 w-4" />
+              </button>
+            </div>
           </div>
         </header>
+
 
         <main className="flex-1 px-4 py-6 lg:px-8 lg:py-8">
           <div key={pathname} className="animate-fade-in">{children}</div>
