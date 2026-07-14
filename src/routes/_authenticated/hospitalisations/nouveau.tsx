@@ -104,11 +104,9 @@ function Page() {
       const { data: u } = await supabase.auth.getUser();
       const payload = {
         ...f,
-        date_sortie: f.date_sortie || null,
-        devenir: (f.devenir || null) as "gueri" | "ameliore" | "stable" | "refere" | "transfere" | "decede" | "perdu_de_vue" | null,
-        devenir_commentaire: f.devenir_commentaire || null,
         patient_id: patient.id,
       };
+
       if (editing && search.hospitalisation_id) {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const { error } = await supabase.from("hospitalisations").update({ ...payload, motif_modification: (motifModif ?? motifModification).trim() || null } as any).eq("id", search.hospitalisation_id);
