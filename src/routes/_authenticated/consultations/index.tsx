@@ -119,6 +119,15 @@ function ConsultationsList() {
     navigate({ to: "/consultations/nouveau", search: { consultation_id: id, motif_modification: motif.trim() } });
   };
 
+  const handleCloturer = async (id: string) => {
+    if (!window.confirm("Clôturer cette consultation (statut « Terminée ») ?")) return;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { error } = await (supabase.from("consultations") as any).update({ statut: "termine" }).eq("id", id);
+    if (error) { toast.error(error.message); return; }
+    toast.success("Consultation clôturée");
+    setItems((prev) => prev.map((c) => c.id === id ? { ...c, statut: "termine", derived: "termine" as DerivedStatut, isDoublon: false } : c));
+  };
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
