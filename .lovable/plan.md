@@ -1,33 +1,47 @@
 ## Objectif
 
-Faire apparaître dans le **PDF « Programme opératoire »** (export en masse / sélection) les colonnes demandées :
+Empêcher les doublons "en cours" pour un même patient dans Consultations et Hospitalisations, et signaler visuellement les doublons déjà présents avec action manuelle.
 
-Date · Âge · Prénom · Nom · N° VPA · Diagnostic · Indication · Observation
+## Règles retenues
 
-## Modification
+- **Consultation en cours** : `deleted_at IS NULL` ET `statut IN ('en_cours','hospitalise')` (tout sauf `termine` / `arrive_decede`).
+- **Hospitalisation en cours** : `deleted_at IS NULL` ET `date_sortie IS NULL` ET `hospitalization_status <> 'cloturee'`.
 
-Fichier unique : `src/routes/_authenticated/interventions/index.tsx`, fonction `pdfMass` (autour des lignes 283-302).
+## 1. Blocage à la création
 
-Nouvelles colonnes du tableau, dans cet ordre :
+### `src/routes/_authenticated/consultations/nouveau.tsx`
+- Après sélection du patient (nouvelle consultation seulement, pas édition), interroger `consultations` sur les critères "en cours" pour ce patient.
+- Si une consultation en cours existe :
+  - Afficher une **bannière rouge** en haut du formulaire : « Une consultation est déjà en cours pour ce patient (le JJ/MM/AAAA — motif). »
+  - Bouton **« Ouvrir la consultation existante »** → `/consultations/$id`.
+  - Désactiver le bouton **Enregistrer** + garde-fou dans `save()` avec `toast.error`.
 
-```text
-Date | Âge | Prénom | Nom | N° VPA | Diagnostic | Indication | Observation
-```
+### `src/routes/_authenticated/hospitalisations/nouveau.tsx`
+- Le picker exclut déjà les patients hospitalisés (`hospitalizedIds`). Renforcer :
+  - Lorsqu'un patient est pré-rempli via `?patient_id=...` et se trouve dans `hospitalizedIds` (hors édition), afficher une bannière rouge similaire avec lien vers l'hospitalisation en cours et bouton Enregistrer désactivé.
+  - Garde-fou serveur côté `doSave` : re-check avant insert.
 
-- **Date** : `formatDate(r.date_prevue)` (heure retirée pour rester lisible ; possibilité de la conserver si vous préférez — à confirmer).
-- **Prénom / Nom** : deux colonnes séparées (`r.patient.prenom`, `r.patient.nom`) au lieu de la colonne fusionnée « Patient ».
-- **N° VPA** : `N°{numero_vpa} · {date_vpa}` si présent, sinon vide.
-- **Observation** : mappé sur le champ existant `commentaire` de `programmation_interventions` (aucun autre champ « observation » n'existe dans la table).
+## 2. Signalement visuel des doublons existants
 
-Colonnes actuelles retirées du PDF en masse : Heure, N° dossier, Ancien n°, Type, Salle, Chirurgien, Statut (conformes à votre demande qui liste uniquement les 8 champs ci-dessus).
+### Liste des consultations (`consultations/index.tsx`)
+- Calculer côté client, à partir de la page chargée, un `Set<patient_id>` des patients ayant ≥ 2 consultations "en cours".
+- Sur chaque ligne concernée : badge orange **« Doublon »** à côté du statut.
+- Bouton discret **« Clôturer »** sur la ligne (visible aux profils autorisés) qui ouvre un mini-dialog demandant de choisir un statut final (`termine` / `arrive_decede`) et un motif court, puis met à jour la ligne.
 
-## Hors périmètre
+### Liste des hospitalisations (`hospitalisations/index.tsx`)
+- Même approche : détecter les patients avec ≥ 2 hospitalisations ouvertes.
+- Badge **« Doublon »** + bouton **« Clôturer »** qui pré-remplit la date de sortie du jour, `hospitalization_status = 'cloturee'`, et demande un motif.
 
-- Le PDF individuel (`pdfIndividuel`) et le tableau à l'écran ne sont pas modifiés.
-- Aucun changement de base de données, ni de logique métier.
+## 3. Notes techniques
 
-## Points à confirmer
+- Toutes les requêtes existantes de listes gardent leurs filtres actuels ; on ajoute uniquement une passe de dérivation côté client.
+- Aucune migration SQL nécessaire (les colonnes `statut`, `hospitalization_status`, `date_sortie`, `deleted_at` existent déjà).
+- Aucun changement de RLS ni de rôle : le bouton « Clôturer » respecte les permissions déjà en place (masqué pour la secrétaire, comme les autres actions d'édition consultation/hospitalisation).
+- Pas de régression sur l'édition existante (les gardes s'appliquent uniquement en création).
 
-1. « Observation » = champ **commentaire** existant ? (oui/non)
-2. Conserver l'**heure** à côté de la date, ou date seule ?
-3. Faut-il aussi appliquer ces mêmes colonnes au **PDF individuel** ?
+## Fichiers modifiés
+
+- `src/routes/_authenticated/consultations/nouveau.tsx`
+- `src/routes/_authenticated/consultations/index.tsx`
+- `src/routes/_authenticated/hospitalisations/nouveau.tsx`
+- `src/routes/_authenticated/hospitalisations/index.tsx`
