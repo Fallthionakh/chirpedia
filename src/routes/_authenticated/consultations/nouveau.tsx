@@ -8,6 +8,7 @@ import { ArrowLeft, FileText, Save, Phone, User as UserIcon, Cake } from "lucide
 import { PatientPicker, type PickedPatient } from "@/components/PatientPicker";
 import { DiagnosticsPicker, type Pathologie, saveConsultDiagnostics, loadConsultDiagnostics } from "@/components/DiagnosticsPicker";
 import { PrescriptionDialog } from "@/components/PrescriptionDialog";
+import { RendezVousDialog } from "@/components/RendezVousDialog";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { sexeLabel, ageDisplay, formatDate } from "@/lib/medical";
 import { BackButton } from "@/components/BackButton";
