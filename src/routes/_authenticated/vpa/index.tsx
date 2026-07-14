@@ -191,6 +191,22 @@ function VpaList() {
         </div>
       </div>
 
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="text-xs text-muted-foreground">
+          {filtered.length} résultat{filtered.length > 1 ? "s" : ""} — Statut : <b>{statut === "tous" ? "Tous" : DISPLAY_STATUS[statut]?.label ?? statut}</b>
+          {periodBounds && <> · Période : <b>{formatDate(periodBounds.from)} → {formatDate(periodBounds.to)}</b></>}
+        </div>
+        <div className="flex gap-2">
+          <button onClick={() => exportExcel(filtered, statut, periodBounds)} disabled={filtered.length === 0} className="inline-flex items-center gap-1 rounded-md border bg-card px-3 py-1.5 text-xs hover:bg-accent disabled:opacity-50">
+            <FileSpreadsheet className="h-3.5 w-3.5" /> Exporter Excel
+          </button>
+          <button onClick={() => exportPdf(filtered, statut, periodBounds)} disabled={filtered.length === 0} className="inline-flex items-center gap-1 rounded-md border bg-card px-3 py-1.5 text-xs hover:bg-accent disabled:opacity-50">
+            <FileText className="h-3.5 w-3.5" /> Exporter PDF
+          </button>
+        </div>
+      </div>
+
+
       <div className="overflow-x-auto rounded-md border bg-card">
         <table className="w-full text-sm">
           <thead className="bg-muted/40 text-xs uppercase text-muted-foreground">
