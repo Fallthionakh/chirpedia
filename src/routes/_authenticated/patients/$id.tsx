@@ -775,7 +775,6 @@ type Hospi = { id: string; date_entree: string; date_sortie: string | null; serv
 function HospitalisationsTab({ patientId, onChange }: { patientId: string; onChange: () => void }) {
   const isSecretaire = useIsSecretaire();
   const [items, setItems] = useState<Hospi[]>([]);
-  const [adding, setAdding] = useState(false);
   const [reporting, setReporting] = useState<Hospi | null>(null);
 
   const load = useCallback(async () => {
@@ -788,10 +787,10 @@ function HospitalisationsTab({ patientId, onChange }: { patientId: string; onCha
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2">
         <p className="text-xs text-muted-foreground">Cliquez : en cours → fiche d'hospitalisation, terminée → reporting PDF.</p>
-        {!isSecretaire && <button onClick={() => setAdding(true)} className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Plus className="h-4 w-4" />Nouvelle hospitalisation</button>}
+        {!isSecretaire && <Link to="/hospitalisations/nouveau" search={{ patient_id: patientId }} className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Plus className="h-4 w-4" />Nouvelle hospitalisation</Link>}
       </div>
-      {adding && <HospiForm patientId={patientId} onClose={() => { setAdding(false); load(); onChange(); }} />}
-      {items.length === 0 && !adding && <div className="rounded-lg border bg-card p-8 text-center text-sm text-muted-foreground"><BedDouble className="mx-auto mb-2 h-6 w-6" />Aucune hospitalisation.</div>}
+      {items.length === 0 && <div className="rounded-lg border bg-card p-8 text-center text-sm text-muted-foreground"><BedDouble className="mx-auto mb-2 h-6 w-6" />Aucune hospitalisation.</div>}
+
       <div className="space-y-2">
         {items.map((h) => {
           const cloturee = h.hospitalization_status === "cloturee";
