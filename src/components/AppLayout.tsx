@@ -173,28 +173,8 @@ export function AppLayout({ children }: { children: ReactNode }) {
           ))}
         </nav>
 
-        <div className="absolute inset-x-0 bottom-0 border-t border-sidebar-border bg-sidebar p-3">
-          <div className={`flex items-center gap-3 rounded-xl bg-sidebar-accent/40 p-2 ${collapsed ? "justify-center" : ""}`}>
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-brand text-xs font-bold text-primary-foreground shadow-soft">
-              {initials}
-            </div>
-            {!collapsed && (
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-xs font-semibold">{user?.email}</div>
-                <div className="truncate text-[10px] text-muted-foreground" title={roleLabel}>{roleLabel}</div>
-              </div>
-            )}
-            <button
-              onClick={() => setSignOutOpen(true)}
-              aria-label="Déconnexion"
-              title="Déconnexion"
-              className={`rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive ${collapsed ? "mx-auto" : ""}`}
-            >
-              <LogOut className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
       </aside>
+
 
       {mobileOpen && (
         <div className="fixed inset-0 z-30 bg-foreground/40 backdrop-blur-sm lg:hidden animate-fade-in" onClick={() => setMobileOpen(false)} />
