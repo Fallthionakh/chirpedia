@@ -1,20 +1,46 @@
 ## Objectif
-Aligner « Nouvelle hospitalisation » depuis l'onglet Hospitalisations du dossier patient (capture 1) sur le formulaire complet de `/hospitalisations/nouveau` (capture 2), avec le patient pré-rempli.
 
-## Constat
-Le dossier patient utilise un mini-formulaire interne (`HospiForm` dans `src/routes/_authenticated/patients/$id.tsx`) contenant encore les anciens champs (Date de sortie, Diagnostic de sortie, Devenir, Commentaire devenir) et sans BedPicker, PatientPicker, PathologieCombobox, ni bouton « Prescrire des examens ». Le formulaire standalone `src/routes/_authenticated/hospitalisations/nouveau.tsx` gère déjà tout cela et accepte `?patient_id=...` pour pré-remplir le patient.
+Simplifier les statuts d'affichage de la liste Visites pré-anesthésiques et permettre la création d'un RDV VPA soit pour une demande existante, soit directement pour un patient (créant alors la demande + le RDV en une étape).
 
-## Approche retenue
-Rediriger le bouton « + Nouvelle hospitalisation » du dossier vers la route standalone, avec `patient_id` en search param — ainsi on hérite automatiquement de tous les comportements déjà implémentés (BedPicker auto-remplit le Service, pré-remplissage depuis dernière consultation, blocage doublon actif, PrescriptionDialog, motif, etc.) et il n'y a qu'un seul formulaire à maintenir.
+## Changements — `src/routes/_authenticated/vpa/index.tsx`
 
-## Changements
+### 1. Nouveau mapping des statuts affichés
 
-### `src/routes/_authenticated/patients/$id.tsx`
-- Remplacer le bouton qui déclenche `setAdding(true)` par un `<Link to="/hospitalisations/nouveau" search={{ patient_id }} />` (même style visuel, même icône).
-- Supprimer le rendu conditionnel `{adding && <HospiForm ... />}` et le composant local `HospiForm` (devient mort). Nettoyer l'état `adding` associé.
-- Après retour sur le dossier (la route standalone redirige déjà vers `/patients/$id?tab=...`), la liste est rafraîchie normalement.
+Remplacer `DISPLAY_STATUS` et `computeDisplayStatus` par :
 
-Aucune modification du formulaire standalone n'est nécessaire : il accepte déjà `patient_id` et charge le patient via l'effet existant.
+- **En attente** — demande VPA créée, sans RDV fixé (ex-`programme`)
+- **Programmé** — RDV VPA fixé, décision non prise (ex-`en_attente` + ex-`echeance` fusionnés)
+- **VPA en cours** — conservé (réalisation en cours)
+- **VPA validée** / **VPA non validée** / **VPA reportée** / **Annulée** — conservés
+- Suppression du statut « Échéance arrivée »
 
-## Résultat attendu
-Cliquer sur « + Nouvelle hospitalisation » depuis l'onglet Hospitalisations du dossier ouvre exactement la même interface que « Hospitalisations → Nouvelle hospitalisation », avec le champ Patient déjà pré-rempli au patient courant et non modifiable via recherche (le PatientPicker affiche le patient sélectionné avec la croix pour désélection — comportement standard).
+Ordre des chips filtres : Tous, En attente, Programmé, VPA en cours, VPA validée, VPA non validée, VPA reportée, Annulée.
+
+### 2. Conservation intégrale
+
+- Filtres de période (Toutes / Aujourd'hui / Cette semaine / Personnalisé)
+- Onglet « Tous » avec compteur
+- Recherche multicritères
+- Bouton Urgence, bouton Ouvrir, ligne cliquable
+- Clic sur ligne « En attente » → dialogue de fixation du RDV
+- Clic sur autres statuts → ouvre la demande
+
+### 3. Bouton « Créer un rendez-vous VPA » (en haut) — étendu
+
+Le dialogue picker actuel liste les demandes sans RDV. On le transforme en dialogue à deux modes :
+
+- **Onglet « Demande existante »** — comportement actuel : liste `sansRdv`, clic → ouvre `RdvDialog`.
+- **Onglet « Nouveau patient (sans demande) »** — champ de recherche patient (réutiliser `PatientPicker`) + champ intervention prévue (optionnel) + niveau d'urgence. Bouton « Continuer » → crée d'abord une ligne `vpa_requests` minimale (patient_id, intervention_prevue, statut par défaut, chirurgien = utilisateur courant si applicable, sinon null) puis ouvre immédiatement `RdvDialog` sur la ligne créée. À l'enregistrement du RDV, la demande passe en « Programmé ».
+
+Blocage doublon : si le patient sélectionné a déjà une demande active (statut ∉ {validee, non_validee, annulee}), afficher un message et proposer d'ouvrir la demande existante à la place — cohérent avec la règle existante « pas de VPA double par patient ».
+
+### 4. Nettoyage
+
+- Retirer la clé `echeance` du mapping et sa gestion.
+- Mettre à jour les libellés des filtres et badges.
+
+## Fichiers modifiés
+
+- `src/routes/_authenticated/vpa/index.tsx` — refonte statuts + dialogue picker à deux onglets.
+
+Aucune migration SQL, aucun changement de schéma. La logique statut vit côté client (dérivée depuis `vpa_requests`).

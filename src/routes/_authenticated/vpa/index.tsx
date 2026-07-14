@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { ageDisplay, formatDate } from "@/lib/medical";
 import { HeartPulse, Search, Eye, Zap, CalendarClock, Save, X } from "lucide-react";
 import { toast } from "sonner";
+import { PatientPicker, type PickedPatient } from "@/components/PatientPicker";
 
 export const Route = createFileRoute("/_authenticated/vpa/")({
   head: () => ({ meta: [{ title: "VPA — CHIRPED" }] }),
@@ -28,9 +29,8 @@ type VpaRow = {
 
 // Mapping d'affichage des statuts pour la liste VPA
 const DISPLAY_STATUS: Record<string, { label: string; cls: string }> = {
-  programme: { label: "Programmé", cls: "bg-amber-100 text-amber-700" },
-  en_attente: { label: "En attente", cls: "bg-blue-100 text-blue-700" },
-  echeance: { label: "Échéance arrivée", cls: "bg-orange-100 text-orange-700" },
+  en_attente: { label: "En attente", cls: "bg-amber-100 text-amber-700" },
+  programme: { label: "Programmé", cls: "bg-blue-100 text-blue-700" },
   vpa_en_cours: { label: "VPA en cours", cls: "bg-purple-100 text-purple-700" },
   validee: { label: "VPA validée", cls: "bg-emerald-100 text-emerald-700" },
   non_validee: { label: "VPA non validée", cls: "bg-rose-100 text-rose-700" },
@@ -44,11 +44,8 @@ function computeDisplayStatus(r: VpaRow): keyof typeof DISPLAY_STATUS {
   if (r.decision === "non_validee") return "non_validee";
   if (r.decision === "reportee") return "reportee";
   if (r.statut === "vpa_en_cours" || r.date_realisation_vpa) return "vpa_en_cours";
-  if (r.rdv_date) {
-    const today = new Date().toISOString().slice(0, 10);
-    return r.rdv_date >= today ? "en_attente" : "echeance";
-  }
-  return "programme";
+  if (r.rdv_date) return "programme";
+  return "en_attente";
 }
 
 function StatutPill({ k }: { k: keyof typeof DISPLAY_STATUS }) {
@@ -132,7 +129,7 @@ function VpaList() {
   };
 
   const onRowClick = (r: VpaRow & { display: string }) => {
-    if (r.display === "programme") setRdvFor(r);
+    if (r.display === "en_attente") setRdvFor(r);
     else openDemande(r.id);
   };
 
@@ -145,7 +142,7 @@ function VpaList() {
         <div className="flex h-10 w-10 items-center justify-center rounded-md bg-primary/10 text-primary"><HeartPulse className="h-5 w-5" /></div>
         <div className="flex-1">
           <h1 className="text-xl font-semibold">Visites pré-anesthésiques</h1>
-          <p className="text-sm text-muted-foreground">Demandes émises par les chirurgiens. Cliquez une demande « Programmé » pour fixer le rendez-vous.</p>
+          <p className="text-sm text-muted-foreground">Demandes émises par les chirurgiens. Cliquez une demande « En attente » pour fixer le rendez-vous.</p>
         </div>
         <button onClick={() => setPickerOpen(true)} className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90">
           <CalendarClock className="h-4 w-4" /> Créer un rendez-vous VPA
@@ -256,17 +253,71 @@ function VpaList() {
       )}
 
       {pickerOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setPickerOpen(false)}>
-          <div className="w-full max-w-2xl rounded-md border bg-card p-4 shadow-lg" onClick={(e) => e.stopPropagation()}>
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-base font-semibold">Créer un rendez-vous VPA</h2>
-              <button onClick={() => setPickerOpen(false)} className="rounded-md p-1 hover:bg-muted"><X className="h-4 w-4" /></button>
-            </div>
+        <PickerDialog
+          sansRdv={sansRdv}
+          onClose={() => setPickerOpen(false)}
+          onPickExisting={(r) => { setPickerOpen(false); setRdvFor(r); }}
+          onCreated={async (r) => { setPickerOpen(false); await reload(); setRdvFor(r); }}
+          existingActive={enriched.filter((r) => r.statut !== "annulee" && r.decision !== "validee" && r.decision !== "non_validee")}
+        />
+      )}
+    </div>
+  );
+}
+
+function PickerDialog({ sansRdv, existingActive, onClose, onPickExisting, onCreated }: {
+  sansRdv: (VpaRow & { display: string })[];
+  existingActive: (VpaRow & { display: string })[];
+  onClose: () => void;
+  onPickExisting: (r: VpaRow) => void;
+  onCreated: (r: VpaRow) => void | Promise<void>;
+}) {
+  const [tab, setTab] = useState<"existing" | "new">("existing");
+  const [patient, setPatient] = useState<PickedPatient | null>(null);
+  const [intervention, setIntervention] = useState("");
+  const [urgence, setUrgence] = useState<"programme" | "urgent" | "urgence">("programme");
+  const [creating, setCreating] = useState(false);
+
+  const existingForPatient = patient ? existingActive.find((r) => r.patient?.id === patient.id) : null;
+
+  const createDemande = async () => {
+    if (!patient) { toast.error("Sélectionnez un patient"); return; }
+    if (existingForPatient) { toast.error("Une demande VPA active existe déjà pour ce patient"); return; }
+    setCreating(true);
+    const { data: u } = await supabase.auth.getUser();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { data, error } = await (supabase.from("vpa_requests") as any).insert({
+      patient_id: patient.id,
+      intervention_prevue: intervention.trim() || null,
+      niveau_urgence: urgence,
+      chirurgien_id: u.user?.id ?? null,
+      statut: "rdv_non_fixe",
+    }).select("id,statut,rdv_date,rdv_heure,rdv_lieu,rdv_statut,intervention_prevue,niveau_urgence,decision,anesthesiste_nom,created_at,date_realisation_vpa,patient:patients(id,prenom,nom,numero_dossier,sexe,date_naissance)").single();
+    setCreating(false);
+    if (error) { toast.error(error.message); return; }
+    toast.success("Demande VPA créée");
+    await onCreated(data as VpaRow);
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
+      <div className="w-full max-w-2xl rounded-md border bg-card p-4 shadow-lg" onClick={(e) => e.stopPropagation()}>
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-base font-semibold">Créer un rendez-vous VPA</h2>
+          <button onClick={onClose} className="rounded-md p-1 hover:bg-muted"><X className="h-4 w-4" /></button>
+        </div>
+        <div className="mb-3 flex gap-1 rounded-md border bg-muted/40 p-1 text-sm">
+          <button onClick={() => setTab("existing")} className={`flex-1 rounded px-3 py-1.5 ${tab === "existing" ? "bg-card shadow-sm font-medium" : ""}`}>Demande existante ({sansRdv.length})</button>
+          <button onClick={() => setTab("new")} className={`flex-1 rounded px-3 py-1.5 ${tab === "new" ? "bg-card shadow-sm font-medium" : ""}`}>Nouveau patient (sans demande)</button>
+        </div>
+
+        {tab === "existing" && (
+          <>
             <p className="mb-3 text-xs text-muted-foreground">Sélectionnez la demande VPA pour laquelle programmer un rendez-vous.</p>
             <div className="max-h-96 overflow-y-auto rounded-md border">
               {sansRdv.length === 0 && <div className="px-3 py-6 text-center text-sm text-muted-foreground">Toutes les demandes VPA actives ont déjà un rendez-vous.</div>}
               {sansRdv.map((r) => (
-                <button key={r.id} onClick={() => { setPickerOpen(false); setRdvFor(r); }} className="flex w-full items-center justify-between border-b px-3 py-2 text-left text-sm last:border-0 hover:bg-accent">
+                <button key={r.id} onClick={() => onPickExisting(r)} className="flex w-full items-center justify-between border-b px-3 py-2 text-left text-sm last:border-0 hover:bg-accent">
                   <div>
                     <div className="font-medium">{r.patient ? `${r.patient.prenom} ${r.patient.nom}` : "—"} <span className="ml-2 font-mono text-xs text-muted-foreground">{r.patient?.numero_dossier}</span></div>
                     <div className="text-xs text-muted-foreground">{r.intervention_prevue ?? "—"} · Demandée le {formatDate(r.created_at)}</div>
@@ -275,9 +326,40 @@ function VpaList() {
                 </button>
               ))}
             </div>
+          </>
+        )}
+
+        {tab === "new" && (
+          <div className="space-y-3">
+            <p className="text-xs text-muted-foreground">Créer une demande VPA + programmer immédiatement le rendez-vous.</p>
+            <PatientPicker value={patient} onChange={setPatient} />
+            {existingForPatient && (
+              <div className="rounded-md border border-amber-300 bg-amber-50 p-2 text-xs text-amber-800">
+                Une demande VPA active existe déjà pour ce patient.
+                <button onClick={() => onPickExisting(existingForPatient)} className="ml-2 underline">Ouvrir la demande existante</button>
+              </div>
+            )}
+            <label className="block">
+              <span className="mb-1 block text-xs font-medium text-muted-foreground">Intervention prévue</span>
+              <input value={intervention} onChange={(e) => setIntervention(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-xs font-medium text-muted-foreground">Niveau d'urgence</span>
+              <select value={urgence} onChange={(e) => setUrgence(e.target.value as typeof urgence)} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
+                <option value="programme">Programmé</option>
+                <option value="urgent">Urgent</option>
+                <option value="urgence">Urgence</option>
+              </select>
+            </label>
+            <div className="flex justify-end gap-2 pt-2">
+              <button onClick={onClose} className="rounded-md border bg-card px-3 py-2 text-sm hover:bg-accent">Annuler</button>
+              <button onClick={createDemande} disabled={creating || !patient || !!existingForPatient} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground hover:bg-primary/90 disabled:opacity-60">
+                <Save className="h-4 w-4" /> Créer & fixer le RDV
+              </button>
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }
