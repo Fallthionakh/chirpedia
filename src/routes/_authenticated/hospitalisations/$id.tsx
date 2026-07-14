@@ -35,7 +35,20 @@ type Surveillance = {
   observations: string | null;
 };
 
-const DISCHARGE_REASONS = ["Guérison", "Amélioration", "Référence", "Transfert", "Sortie contre avis médical", "Décès", "Autre"];
+const DISCHARGE_REASONS = ["Guérison", "Amélioration", "État stable", "Référence", "Transfert", "Sortie contre avis médical", "Décès", "Rendez-vous", "Autres"] as const;
+type DischargeReason = typeof DISCHARGE_REASONS[number];
+
+function detailConfig(r: DischargeReason): { label: string; required: boolean } | null {
+  switch (r) {
+    case "Référence": return { label: "Structure / service de référence", required: true };
+    case "Transfert": return { label: "Destination du transfert", required: true };
+    case "Sortie contre avis médical": return { label: "Précisions", required: true };
+    case "Décès": return { label: "Motif du décès", required: true };
+    case "Autres": return { label: "Précisions", required: true };
+    default: return null;
+  }
+}
+
 
 function statusBadge(h: Hospi) {
   const s = h.hospitalization_status;
