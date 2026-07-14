@@ -57,16 +57,13 @@ function Page() {
       setModifieLe(h.modifie_le ?? null);
       setF({
         date_entree: h.date_entree ?? new Date().toISOString().slice(0, 10),
-        date_sortie: h.date_sortie ?? "",
         service: h.service ?? "",
         lit: h.lit ?? "",
         motif: h.motif ?? "",
         diagnostic_entree: h.diagnostic_entree ?? "",
-        diagnostic_sortie: h.diagnostic_sortie ?? "",
         observations: h.observations ?? "",
-        devenir: h.devenir ?? "",
-        devenir_commentaire: h.devenir_commentaire ?? "",
       });
+
     })();
   }, [search.hospitalisation_id]);
 
