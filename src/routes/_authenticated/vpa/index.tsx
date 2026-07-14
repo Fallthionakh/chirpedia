@@ -129,7 +129,7 @@ function VpaList() {
   };
 
   const onRowClick = (r: VpaRow & { display: string }) => {
-    if (r.display === "programme") setRdvFor(r);
+    if (r.display === "en_attente") setRdvFor(r);
     else openDemande(r.id);
   };
 
