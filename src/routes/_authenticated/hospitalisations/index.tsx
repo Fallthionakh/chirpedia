@@ -53,6 +53,13 @@ function List() {
       let list = (data ?? []) as unknown as Row[];
       const term = q.trim().toLowerCase();
       if (term) list = list.filter((h) => [h.patient?.prenom, h.patient?.nom, h.patient?.numero_dossier, h.patient?.ancien_numero_dossier, h.patient?.telephone_parent, h.service, h.lit, h.diagnostic_entree, h.hospitalization_status, h.discharge_reason].filter(Boolean).some((v) => String(v).toLowerCase().includes(term)));
+      const openByPatient = new Map<string, number>();
+      list.forEach((h) => {
+        if (!h.date_sortie && h.hospitalization_status !== "cloturee" && h.patient) {
+          openByPatient.set(h.patient.id, (openByPatient.get(h.patient.id) ?? 0) + 1);
+        }
+      });
+      list = list.map((h) => ({ ...h, isDoublon: !!h.patient && !h.date_sortie && h.hospitalization_status !== "cloturee" && (openByPatient.get(h.patient.id) ?? 0) > 1 }));
       setItems(list);
       setLoading(false);
     }, 200);
