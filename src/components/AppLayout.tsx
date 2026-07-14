@@ -131,7 +131,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
           </button>
         </div>
 
-        <nav className="flex flex-col gap-5 overflow-y-auto px-3 py-4" style={{ maxHeight: "calc(100dvh - 4rem - 5.5rem)" }}>
+        <nav className="flex flex-col gap-5 overflow-y-auto px-3 py-4" style={{ maxHeight: "calc(100dvh - 4rem)" }}>
           {Object.entries(grouped).map(([group, items]) => (
             <div key={group} className="flex flex-col gap-2">
               {!collapsed && (
