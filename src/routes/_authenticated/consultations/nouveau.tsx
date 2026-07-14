@@ -342,10 +342,7 @@ function Page() {
       {patient && (
         <RendezVousDialog
           open={rdvOpen}
-          onClose={() => {
-            setRdvOpen(false);
-            if (!editing) navigate({ to: "/patients/$id", params: { id: patient.id }, search: { tab: "consultations" } });
-          }}
+          onClose={() => setRdvOpen(false)}
           patientId={patient.id}
           patientLabel={[patient.prenom, patient.nom].filter(Boolean).join(" ")}
           defaultMotif={diagnosticPrincipalTxt}
