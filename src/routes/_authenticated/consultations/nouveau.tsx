@@ -249,6 +249,16 @@ function Page() {
             {oldStats.lastVpaStatus && <span><b>Dernière VPA :</b> {oldStats.lastVpaStatus}</span>}
           </div>
         )}
+        {patient && !editing && activeConsult && (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm">
+            <div>
+              <b className="text-destructive">Consultation déjà en cours</b> pour ce patient — {formatDate(activeConsult.date_consultation)}{activeConsult.motif ? ` — ${activeConsult.motif}` : ""}. Vous ne pouvez pas créer de nouvelle consultation tant qu'elle n'est pas clôturée.
+            </div>
+            <Link to="/consultations/$id" params={{ id: activeConsult.id }} className="inline-flex items-center gap-1.5 rounded-md bg-destructive px-3 py-1.5 text-xs font-medium text-destructive-foreground hover:opacity-90">
+              Ouvrir la consultation existante
+            </Link>
+          </div>
+        )}
       </div>
 
       <div className="rounded-lg border bg-card p-5 shadow-sm">
