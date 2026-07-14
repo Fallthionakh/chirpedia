@@ -11,7 +11,7 @@ import { BedPicker } from "@/components/BedPicker";
 import { BackButton } from "@/components/BackButton";
 import { PrescriptionDialog } from "@/components/PrescriptionDialog";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { DEVENIRS } from "@/lib/medical";
+import { DEVENIRS, formatDate } from "@/lib/medical";
 
 const schema = z.object({ patient_id: z.string().optional(), hospitalisation_id: z.string().optional(), motif_modification: z.string().optional(), diagnostic: z.string().optional(), motif: z.string().optional() });
 
