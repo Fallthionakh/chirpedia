@@ -195,10 +195,6 @@ function Page() {
         navigate({ to: "/hospitalisations/nouveau", search: { patient_id: patient.id, consultation_id: consultId } });
         return;
       }
-      if (f.statut === "rdv_suivi") {
-        setRdvOpen(true);
-        return;
-      }
       if (!editing) {
         navigate({ to: "/consultations/$id", params: { id: consultId } });
       }
@@ -299,7 +295,11 @@ function Page() {
           <Textarea label="Conduite à tenir" value={f.conduite_a_tenir} onChange={(v) => setF({ ...f, conduite_a_tenir: v })} className="md:col-span-2" />
           <label className="block md:col-span-2">
             <span className="mb-1.5 block text-sm font-medium">Issue de la consultation</span>
-            <select value={f.statut} onChange={(e) => setF({ ...f, statut: e.target.value as typeof f.statut })} className="w-full max-w-xs rounded-md border bg-background px-3 py-2 text-sm">
+            <select value={f.statut} onChange={(e) => {
+              const v = e.target.value as typeof f.statut;
+              setF({ ...f, statut: v });
+              if (v === "rdv_suivi" && patient) setRdvOpen(true);
+            }} className="w-full max-w-xs rounded-md border bg-background px-3 py-2 text-sm">
               <option value="en_cours">En cours</option>
               <option value="termine">Terminée</option>
               <option value="rdv_suivi">Rendez-vous de suivi</option>
@@ -342,10 +342,7 @@ function Page() {
       {patient && (
         <RendezVousDialog
           open={rdvOpen}
-          onClose={() => {
-            setRdvOpen(false);
-            if (!editing) navigate({ to: "/patients/$id", params: { id: patient.id }, search: { tab: "consultations" } });
-          }}
+          onClose={() => setRdvOpen(false)}
           patientId={patient.id}
           patientLabel={[patient.prenom, patient.nom].filter(Boolean).join(" ")}
           defaultMotif={diagnosticPrincipalTxt}
