@@ -8,6 +8,7 @@ import { ArrowLeft, FileText, Save, Phone, User as UserIcon, Cake } from "lucide
 import { PatientPicker, type PickedPatient } from "@/components/PatientPicker";
 import { DiagnosticsPicker, type Pathologie, saveConsultDiagnostics, loadConsultDiagnostics } from "@/components/DiagnosticsPicker";
 import { PrescriptionDialog } from "@/components/PrescriptionDialog";
+import { RendezVousDialog } from "@/components/RendezVousDialog";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { sexeLabel, ageDisplay, formatDate } from "@/lib/medical";
 import { BackButton } from "@/components/BackButton";
@@ -51,7 +52,7 @@ function Page() {
     plaintes: "",
     examen_clinique: "",
     conduite_a_tenir: "",
-    statut: "en_cours" as "en_cours" | "termine" | "arrive_decede" | "hospitalise",
+    statut: "en_cours" as "en_cours" | "termine" | "arrive_decede" | "hospitalise" | "rdv_suivi",
   });
   const [saving, setSaving] = useState(false);
   const [savedId, setSavedId] = useState<string | null>(search.consultation_id ?? null);
@@ -59,6 +60,7 @@ function Page() {
   const [motifModification, setMotifModification] = useState(search.motif_modification ?? "");
   const [motifOpen, setMotifOpen] = useState(false);
   const [prescOpen, setPrescOpen] = useState(false);
+  const [rdvOpen, setRdvOpen] = useState(false);
 
   // Charger consultation existante (mode édition)
   useEffect(() => {
@@ -166,7 +168,7 @@ function Page() {
         plaintes: f.plaintes,
         examen_clinique: f.examen_clinique,
         conduite_a_tenir: f.conduite_a_tenir,
-        statut: f.statut,
+        statut: f.statut === "rdv_suivi" ? "termine" : f.statut,
         patient_id: patient.id,
         diagnostic_principal: diagnosticPrincipalTxt,
         diagnostic_principal_pathologie_id: principal[0]?.id ?? null,
@@ -188,6 +190,15 @@ function Page() {
       }
       await saveConsultDiagnostics(consultId, principal, secondaire);
       setSavedId(consultId);
+      // Actions post-enregistrement selon l'issue de la consultation
+      if (f.statut === "hospitalise") {
+        navigate({ to: "/hospitalisations/nouveau", search: { patient_id: patient.id, consultation_id: consultId } });
+        return;
+      }
+      if (f.statut === "rdv_suivi") {
+        setRdvOpen(true);
+        return;
+      }
       if (!editing) {
         navigate({ to: "/consultations/$id", params: { id: consultId } });
       }
@@ -287,10 +298,11 @@ function Page() {
           <div className="md:col-span-2"><DiagnosticsPicker label="Diagnostic(s) secondaire(s)" value={secondaire} onChange={setSecondaire} /></div>
           <Textarea label="Conduite à tenir" value={f.conduite_a_tenir} onChange={(v) => setF({ ...f, conduite_a_tenir: v })} className="md:col-span-2" />
           <label className="block md:col-span-2">
-            <span className="mb-1.5 block text-sm font-medium">Statut de la consultation</span>
-            <select value={f.statut} onChange={(e) => setF({ ...f, statut: e.target.value as "en_cours" | "termine" | "arrive_decede" | "hospitalise" })} className="w-full max-w-xs rounded-md border bg-background px-3 py-2 text-sm">
+            <span className="mb-1.5 block text-sm font-medium">Issue de la consultation</span>
+            <select value={f.statut} onChange={(e) => setF({ ...f, statut: e.target.value as typeof f.statut })} className="w-full max-w-xs rounded-md border bg-background px-3 py-2 text-sm">
               <option value="en_cours">En cours</option>
               <option value="termine">Terminée</option>
+              <option value="rdv_suivi">Rendez-vous de suivi</option>
               <option value="hospitalise">Hospitalisé</option>
               <option value="arrive_decede">Arrivé décédé</option>
             </select>
@@ -325,6 +337,20 @@ function Page() {
           patientLabel={[patient.prenom, patient.nom].filter(Boolean).join(" ")}
           diagnosticPrincipal={diagnosticPrincipalTxt}
           consultationId={savedId ?? undefined}
+        />
+      )}
+      {patient && (
+        <RendezVousDialog
+          open={rdvOpen}
+          onClose={() => {
+            setRdvOpen(false);
+            if (!editing) navigate({ to: "/patients/$id", params: { id: patient.id }, search: { tab: "consultations" } });
+          }}
+          patientId={patient.id}
+          patientLabel={[patient.prenom, patient.nom].filter(Boolean).join(" ")}
+          defaultMotif={diagnosticPrincipalTxt}
+          defaultType="consultation"
+          enforceConsultationCap
         />
       )}
       <Dialog open={motifOpen} onOpenChange={setMotifOpen}>
