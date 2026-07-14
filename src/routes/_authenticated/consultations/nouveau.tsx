@@ -103,10 +103,11 @@ function Page() {
   // Pré-remplissage pour anciens patients (édition = non)
   const [oldStats, setOldStats] = useState<{ count: number; lastDiag: string | null; lastVpaStatus: string | null } | null>(null);
   const [prefilled, setPrefilled] = useState<{ premiere: boolean; survenue: boolean; premierSoin: boolean }>({ premiere: false, survenue: false, premierSoin: false });
+  const [activeConsult, setActiveConsult] = useState<{ id: string; date_consultation: string; motif: string | null } | null>(null);
   useEffect(() => {
-    if (editing || !patient) { setOldStats(null); setPrefilled({ premiere: false, survenue: false, premierSoin: false }); return; }
+    if (editing || !patient) { setOldStats(null); setPrefilled({ premiere: false, survenue: false, premierSoin: false }); setActiveConsult(null); return; }
     (async () => {
-      const [cRes, lastC, firstPremiere, firstSurvenue, firstPremierSoin, lastVpaRes] = await Promise.all([
+      const [cRes, lastC, firstPremiere, firstSurvenue, firstPremierSoin, lastVpaRes, activeRes] = await Promise.all([
         supabase.from("consultations").select("id", { count: "exact", head: true }).eq("patient_id", patient.id).is("deleted_at", null),
         supabase.from("consultations").select("date_consultation,diagnostic_principal").eq("patient_id", patient.id).is("deleted_at", null).order("date_consultation", { ascending: false }).limit(1).maybeSingle(),
         supabase.from("consultations").select("date_premiere_consultation").eq("patient_id", patient.id).is("deleted_at", null).not("date_premiere_consultation", "is", null).order("date_consultation", { ascending: true }).limit(1).maybeSingle(),
@@ -114,11 +115,13 @@ function Page() {
         supabase.from("consultations").select("date_premier_soin").eq("patient_id", patient.id).is("deleted_at", null).not("date_premier_soin", "is", null).order("date_consultation", { ascending: true }).limit(1).maybeSingle(),
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         (supabase.from("vpa_requests") as any).select("statut,decision,created_at").eq("patient_id", patient.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+        supabase.from("consultations").select("id,date_consultation,motif").eq("patient_id", patient.id).is("deleted_at", null).in("statut", ["en_cours", "hospitalise"]).order("date_consultation", { ascending: false }).limit(1).maybeSingle(),
       ]);
       const cnt = cRes.count ?? 0;
       const lc = lastC.data;
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const lv = (lastVpaRes as any).data;
+      setActiveConsult(activeRes.data ?? null);
       setOldStats({
         count: cnt,
         lastDiag: lc?.diagnostic_principal ?? null,
