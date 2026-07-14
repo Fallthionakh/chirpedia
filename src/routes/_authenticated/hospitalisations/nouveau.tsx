@@ -4,14 +4,15 @@ import { z } from "zod";
 import { zodValidator } from "@tanstack/zod-adapter";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { ArrowLeft, FileText, Save } from "lucide-react";
+import { FileText, Save } from "lucide-react";
 import { PatientPicker, type PickedPatient } from "@/components/PatientPicker";
 import { PathologieCombobox } from "@/components/PathologieCombobox";
 import { BedPicker } from "@/components/BedPicker";
 import { BackButton } from "@/components/BackButton";
 import { PrescriptionDialog } from "@/components/PrescriptionDialog";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { DEVENIRS, formatDate } from "@/lib/medical";
+import { formatDate } from "@/lib/medical";
+
 
 const schema = z.object({ patient_id: z.string().optional(), hospitalisation_id: z.string().optional(), motif_modification: z.string().optional(), diagnostic: z.string().optional(), motif: z.string().optional() });
 
@@ -34,7 +35,7 @@ function Page() {
       setHospitalizedIds(((data ?? []) as { patient_id: string | null }[]).map((h) => h.patient_id).filter((x): x is string => !!x));
     })();
   }, []);
-  const [f, setF] = useState({ date_entree: new Date().toISOString().slice(0, 10), date_sortie: "", service: "", lit: "", motif: "", diagnostic_entree: "", diagnostic_sortie: "", observations: "", devenir: "", devenir_commentaire: "" });
+  const [f, setF] = useState({ date_entree: new Date().toISOString().slice(0, 10), service: "", lit: "", motif: "", diagnostic_entree: "", observations: "" });
   const [saving, setSaving] = useState(false);
   const [savedId, setSavedId] = useState<string | null>(search.hospitalisation_id ?? null);
   const [modifieLe, setModifieLe] = useState<string | null>(null);
@@ -57,16 +58,13 @@ function Page() {
       setModifieLe(h.modifie_le ?? null);
       setF({
         date_entree: h.date_entree ?? new Date().toISOString().slice(0, 10),
-        date_sortie: h.date_sortie ?? "",
         service: h.service ?? "",
         lit: h.lit ?? "",
         motif: h.motif ?? "",
         diagnostic_entree: h.diagnostic_entree ?? "",
-        diagnostic_sortie: h.diagnostic_sortie ?? "",
         observations: h.observations ?? "",
-        devenir: h.devenir ?? "",
-        devenir_commentaire: h.devenir_commentaire ?? "",
       });
+
     })();
   }, [search.hospitalisation_id]);
 
@@ -107,11 +105,9 @@ function Page() {
       const { data: u } = await supabase.auth.getUser();
       const payload = {
         ...f,
-        date_sortie: f.date_sortie || null,
-        devenir: (f.devenir || null) as "gueri" | "ameliore" | "stable" | "refere" | "transfere" | "decede" | "perdu_de_vue" | null,
-        devenir_commentaire: f.devenir_commentaire || null,
         patient_id: patient.id,
       };
+
       if (editing && search.hospitalisation_id) {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const { error } = await supabase.from("hospitalisations").update({ ...payload, motif_modification: (motifModif ?? motifModification).trim() || null } as any).eq("id", search.hospitalisation_id);
@@ -173,21 +169,14 @@ function Page() {
         {patient && <p className="mb-3 text-xs text-muted-foreground">Champs pré-remplis depuis la dernière consultation (modifiables).</p>}
         <div className="grid gap-4 md:grid-cols-2">
           <Input label="Date d'entrée *" type="date" value={f.date_entree} onChange={(v) => setF({ ...f, date_entree: v })} />
-          <Input label="Date de sortie" type="date" value={f.date_sortie} onChange={(v) => setF({ ...f, date_sortie: v })} />
-          <Input label="Service" value={f.service} onChange={(v) => setF({ ...f, service: v })} />
-          <label className="block"><span className="mb-1.5 block text-sm font-medium">Lit attribué</span><BedPicker service={f.service} value={f.lit} onChange={(v) => setF({ ...f, lit: v })} onServiceChange={(s) => setF((prev) => ({ ...prev, service: s }))} /></label>
-          <Input label="Motif" value={f.motif} onChange={(v) => setF({ ...f, motif: v })} className="md:col-span-2" />
-          <PathologieCombobox label="Diagnostic d'entrée" value={f.diagnostic_entree} onChange={(v) => setF({ ...f, diagnostic_entree: v })} />
-          <PathologieCombobox label="Diagnostic de sortie" value={f.diagnostic_sortie} onChange={(v) => setF({ ...f, diagnostic_sortie: v })} />
-          <label className="block">
-            <span className="mb-1.5 block text-sm font-medium">Devenir du patient</span>
-            <select value={f.devenir} onChange={(e) => setF({ ...f, devenir: e.target.value })} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
-              <option value="">—</option>
-              {DEVENIRS.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
-            </select>
-          </label>
-          <Input label="Commentaire devenir" value={f.devenir_commentaire} onChange={(v) => setF({ ...f, devenir_commentaire: v })} />
+          <Input label="Motif" value={f.motif} onChange={(v) => setF({ ...f, motif: v })} />
+          <label className="block md:col-span-2"><span className="mb-1.5 block text-sm font-medium">Lit attribué</span><BedPicker service={f.service} value={f.lit} onChange={(v) => setF({ ...f, lit: v })} onServiceChange={(s) => setF((prev) => ({ ...prev, service: s }))} /></label>
+          {f.lit && (
+            <Input label="Service" value={f.service} onChange={(v) => setF({ ...f, service: v })} className="md:col-span-2" />
+          )}
+          <div className="md:col-span-2"><PathologieCombobox label="Diagnostic d'entrée" value={f.diagnostic_entree} onChange={(v) => setF({ ...f, diagnostic_entree: v })} /></div>
           <Textarea label="Observations" value={f.observations} onChange={(v) => setF({ ...f, observations: v })} className="md:col-span-2" />
+
         </div>
         <div className="mt-5 flex flex-wrap justify-end gap-2">
           <Link to="/hospitalisations" className="rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent">Annuler</Link>
@@ -202,7 +191,7 @@ function Page() {
           onClose={() => setPrescOpen(false)}
           patientId={patient.id}
           patientLabel={`${patient.prenom} ${patient.nom}`}
-          diagnosticPrincipal={f.diagnostic_entree || f.diagnostic_sortie || null}
+          diagnosticPrincipal={f.diagnostic_entree || null}
           hospitalisationId={savedId ?? undefined}
         />
       )}

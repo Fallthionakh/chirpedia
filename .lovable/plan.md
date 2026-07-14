@@ -1,19 +1,52 @@
 ## Objectif
-Afficher immédiatement la fenêtre « Nouveau rendez-vous » dès que l'utilisateur choisit « Rendez-vous de suivi » dans « Issue de la consultation », sans attendre le clic sur Enregistrer/Mettre à jour.
 
-## Changement
+Affiner le flux Consultation → Dossier → Hospitalisation, simplifier le formulaire de nouvelle hospitalisation, et enrichir l'exéat avec des motifs conditionnels.
+
+## 1. Consultation → Dossier patient
+
 Fichier : `src/routes/_authenticated/consultations/nouveau.tsx`
+- Après un `Enregistrer` ou `Mettre à jour` réussi (hors cas "Hospitalisé" et "Rendez-vous de suivi" déjà gérés), rediriger automatiquement vers `/patients/$id` (dossier du patient).
+- Conserver les branchements existants : `hospitalise` → nouvelle hospitalisation, `rdv_suivi` → ouverture du dialog RDV (après fermeture du dialog, aller au dossier).
 
-1. Dans le `<select>` de l'issue, ajouter un `onChange` qui, quand la valeur passe à `rdv_suivi`, ouvre immédiatement `RendezVousDialog` (`setRdvOpen(true)`), en plus de mettre à jour `f.statut`.
-2. Retirer le déclenchement de `setRdvOpen(true)` dans `doSave` (après la sauvegarde) pour l'issue `rdv_suivi` — le RDV est désormais créé avant l'enregistrement de la consultation.
-3. Ajuster le `onClose` du `RendezVousDialog` : ne plus rediriger automatiquement vers le dossier patient (l'utilisateur doit revenir sur le formulaire pour cliquer Enregistrer/Mettre à jour). Simplement fermer le dialogue.
-4. Conserver le mapping DB `rdv_suivi → termine` dans le payload de sauvegarde (contrainte SQL inchangée).
+## 2. Nouvelle hospitalisation depuis le dossier
 
-## Comportement final
-- Choix « Rendez-vous de suivi » → dialogue RDV s'ouvre tout de suite.
-- L'utilisateur saisit et enregistre le RDV → dialogue se ferme, formulaire consultation reste ouvert.
-- L'utilisateur clique Enregistrer/Mettre à jour pour finaliser la consultation.
-- Si l'utilisateur ferme le dialogue sans créer le RDV, il peut le rouvrir en re-sélectionnant l'issue (ou on garde la sélection telle quelle).
+Fichier : `src/routes/_authenticated/patients/$id.tsx` (onglet Hospitalisations)
+- Le bouton "Nouvelle hospitalisation" navigue vers `/hospitalisations/nouveau?patient_id=<id>` (déjà pré-remplissable via `search.patient_id` existant).
+- Vérifier que le `PatientPicker` affiche bien le patient pré-rempli et reste modifiable ou verrouillé selon la logique en place.
 
-## Vérification
-Test navigateur : ouvrir `/consultations/nouveau`, sélectionner un patient, changer l'issue en « Rendez-vous de suivi » → confirmer que le dialogue s'ouvre immédiatement.
+## 3. Simplification du formulaire Nouvelle hospitalisation
+
+Fichier : `src/routes/_authenticated/hospitalisations/nouveau.tsx`
+- Retirer les champs : `Date de sortie`, `Diagnostic de sortie`, `Devenir du patient`, `Commentaire devenir`.
+- Réordonner : afficher le sélecteur **Lit attribué** en premier ; le champ **Service** se pré-remplit automatiquement quand un lit est choisi (le `BedPicker` renvoie déjà `onServiceChange`) et s'affiche **sous** le lit.
+- Le service reste éditable si aucun lit n'a été choisi.
+- Ces champs restent disponibles côté édition/exéat (page `hospitalisations/$id.tsx`).
+
+## 4. Exéat enrichi (motifs conditionnels)
+
+Fichier : `src/routes/_authenticated/hospitalisations/$id.tsx` (bloc exéat / clôture)
+- Remplacer la liste `Devenir` actuelle par une liste **Motif d'exéat** avec les options :
+  - Guérison
+  - Amélioration
+  - État stable
+  - Référence → champ texte "Structure / service de référence" (obligatoire)
+  - Transfert → champ texte "Destination du transfert" (obligatoire)
+  - Sortie contre avis médical → champ texte "Précisions" (obligatoire)
+  - Décès → champ texte "Motif du décès" (obligatoire)
+  - Rendez-vous → ouvre le `RendezVousDialog` (type consultation, patient pré-rempli) pour créer le RDV de suivi
+  - Autres → champ texte libre (obligatoire)
+- Stockage : réutiliser les colonnes existantes `devenir` (mapping vers l'enum autorisé) + `devenir_commentaire` pour le complément saisi. Un mapping local traduit "Référence"→`refere`, "Transfert"→`transfere`, "Décès"→`decede`, "Guérison"→`gueri`, "Amélioration"→`ameliore`, "État stable"→`stable`, "Sortie contre avis médical"/"Autres"/"Rendez-vous"→`perdu_de_vue` ou `stable` (à confirmer selon l'enum SQL — sinon migration légère pour ajouter des libellés).
+- Validation : bloquer la clôture si le complément requis est vide.
+
+## Points techniques
+
+- Aucune migration nécessaire si l'enum `devenir` couvre les cas ; sinon, une petite migration ajoutera les valeurs manquantes.
+- Le `RendezVousDialog` existant est réutilisé tel quel pour l'option "Rendez-vous".
+- Aucun changement de permissions.
+
+## Fichiers modifiés
+
+- `src/routes/_authenticated/consultations/nouveau.tsx`
+- `src/routes/_authenticated/hospitalisations/nouveau.tsx`
+- `src/routes/_authenticated/hospitalisations/$id.tsx`
+- (Éventuellement) `src/routes/_authenticated/patients/$id.tsx` pour le bouton "Nouvelle hospitalisation"
