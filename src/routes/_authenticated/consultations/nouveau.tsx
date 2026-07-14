@@ -190,6 +190,15 @@ function Page() {
       }
       await saveConsultDiagnostics(consultId, principal, secondaire);
       setSavedId(consultId);
+      // Actions post-enregistrement selon l'issue de la consultation
+      if (f.statut === "hospitalise") {
+        navigate({ to: "/hospitalisations/nouveau", search: { patient_id: patient.id, consultation_id: consultId } });
+        return;
+      }
+      if (f.statut === "rdv_suivi") {
+        setRdvOpen(true);
+        return;
+      }
       if (!editing) {
         navigate({ to: "/consultations/$id", params: { id: consultId } });
       }
