@@ -81,6 +81,12 @@ function ConsultationsList() {
         arr.push(h.date_entree);
         hospByPatient.set(h.patient_id, arr);
       });
+      const activeByPatient = new Map<string, number>();
+      list.forEach((c) => {
+        if (c.statut === "en_cours" || c.statut === "hospitalise") {
+          if (c.patient) activeByPatient.set(c.patient.id, (activeByPatient.get(c.patient.id) ?? 0) + 1);
+        }
+      });
       const enriched: Enriched[] = list.map((c) => {
         const cd = c.date_consultation.slice(0, 10);
         let derived: DerivedStatut;
@@ -88,7 +94,8 @@ function ConsultationsList() {
         else if (c.patient && (hospByPatient.get(c.patient.id) ?? []).some((d) => d >= cd)) derived = "hospitalise";
         else if (c.patient && (rdvByPatient.get(c.patient.id) ?? []).some((d) => d >= cd)) derived = "suivi";
         else derived = "termine";
-        return { ...c, derived };
+        const isDoublon = !!c.patient && (activeByPatient.get(c.patient.id) ?? 0) > 1 && (c.statut === "en_cours" || c.statut === "hospitalise");
+        return { ...c, derived, isDoublon };
       });
       const rank: Record<DerivedStatut, number> = { en_cours: 0, suivi: 1, hospitalise: 2, termine: 3 };
       enriched.sort((a, b) => {
