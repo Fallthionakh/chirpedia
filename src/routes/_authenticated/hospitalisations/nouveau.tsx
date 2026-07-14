@@ -4,14 +4,15 @@ import { z } from "zod";
 import { zodValidator } from "@tanstack/zod-adapter";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { ArrowLeft, FileText, Save } from "lucide-react";
+import { FileText, Save } from "lucide-react";
 import { PatientPicker, type PickedPatient } from "@/components/PatientPicker";
 import { PathologieCombobox } from "@/components/PathologieCombobox";
 import { BedPicker } from "@/components/BedPicker";
 import { BackButton } from "@/components/BackButton";
 import { PrescriptionDialog } from "@/components/PrescriptionDialog";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { DEVENIRS, formatDate } from "@/lib/medical";
+import { formatDate } from "@/lib/medical";
+
 
 const schema = z.object({ patient_id: z.string().optional(), hospitalisation_id: z.string().optional(), motif_modification: z.string().optional(), diagnostic: z.string().optional(), motif: z.string().optional() });
 
