@@ -168,7 +168,7 @@ function Page() {
         plaintes: f.plaintes,
         examen_clinique: f.examen_clinique,
         conduite_a_tenir: f.conduite_a_tenir,
-        statut: f.statut,
+        statut: f.statut === "rdv_suivi" ? "termine" : f.statut,
         patient_id: patient.id,
         diagnostic_principal: diagnosticPrincipalTxt,
         diagnostic_principal_pathologie_id: principal[0]?.id ?? null,
