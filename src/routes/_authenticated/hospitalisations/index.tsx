@@ -69,6 +69,17 @@ function List() {
   const reset = () => { setStatut("tous"); setMotifSortie("tous"); setService(""); setDebut(""); setFin(""); setDiag(""); };
   const hasF = statut !== "tous" || motifSortie !== "tous" || !!service || !!debut || !!fin || !!diag;
 
+  const handleCloturer = async (id: string) => {
+    const reason = window.prompt("Motif de clôture (Exéat, Décès, Référence, Transfert) :", "Exéat");
+    if (!reason || !reason.trim()) return;
+    const today = new Date().toISOString().slice(0, 10);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { error } = await (supabase.from("hospitalisations") as any).update({ hospitalization_status: "cloturee", discharge_reason: reason.trim(), date_sortie: today }).eq("id", id);
+    if (error) { toast.error(error.message); return; }
+    toast.success("Hospitalisation clôturée");
+    setItems((prev) => prev.map((h) => h.id === id ? { ...h, hospitalization_status: "cloturee", discharge_reason: reason.trim(), date_sortie: today, isDoublon: false } : h));
+  };
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
