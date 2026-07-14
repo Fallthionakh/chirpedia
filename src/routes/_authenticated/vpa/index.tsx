@@ -363,9 +363,6 @@ function PickerDialog({ sansRdv, existingActive, onClose, onPickExisting, onCrea
     </div>
   );
 }
-    </div>
-  );
-}
 
 function RdvDialog({ row, onClose, onSaved }: { row: VpaRow; onClose: () => void; onSaved: () => void | Promise<void> }) {
   const [date, setDate] = useState(row.rdv_date ?? "");
