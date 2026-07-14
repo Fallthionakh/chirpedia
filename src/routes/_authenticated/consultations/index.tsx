@@ -210,8 +210,11 @@ function ConsultationsList() {
                 <td className="px-4 py-3">
                   <Link to="/consultations/$id" params={{ id: c.id }} className="hover:underline">{c.diagnostic_principal ?? "—"}</Link>
                 </td>
-                <td className="px-4 py-3 text-right">
-                  <button onClick={() => handleModifier(c.id)} title="Modifier la consultation" className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"><Pencil className="h-4 w-4" /></button>
+                <td className="px-4 py-3 text-right whitespace-nowrap">
+                  {c.isDoublon && !isSecretaire && (
+                    <button onClick={() => handleCloturer(c.id)} title="Clôturer cette consultation" className="mr-1 inline-flex items-center rounded-md border border-orange-500/40 bg-orange-500/10 px-2 py-1 text-xs font-medium text-orange-700 hover:bg-orange-500/20 dark:text-orange-400">Clôturer</button>
+                  )}
+                  {!isSecretaire && <button onClick={() => handleModifier(c.id)} title="Modifier la consultation" className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"><Pencil className="h-4 w-4" /></button>}
                 </td>
               </tr>
             ))}
