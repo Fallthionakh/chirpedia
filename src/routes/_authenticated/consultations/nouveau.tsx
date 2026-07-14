@@ -339,6 +339,20 @@ function Page() {
           consultationId={savedId ?? undefined}
         />
       )}
+      {patient && (
+        <RendezVousDialog
+          open={rdvOpen}
+          onClose={() => {
+            setRdvOpen(false);
+            if (!editing) navigate({ to: "/patients/$id", params: { id: patient.id }, search: { tab: "consultations" } });
+          }}
+          patientId={patient.id}
+          patientLabel={[patient.prenom, patient.nom].filter(Boolean).join(" ")}
+          defaultMotif={diagnosticPrincipalTxt}
+          defaultType="consultation"
+          enforceConsultationCap
+        />
+      )}
       <Dialog open={motifOpen} onOpenChange={setMotifOpen}>
         <DialogContent>
           <DialogHeader><DialogTitle>Motif de modification</DialogTitle></DialogHeader>
