@@ -195,9 +195,9 @@ function Page() {
         navigate({ to: "/hospitalisations/nouveau", search: { patient_id: patient.id, consultation_id: consultId } });
         return;
       }
-      if (!editing) {
-        navigate({ to: "/consultations/$id", params: { id: consultId } });
-      }
+      // Sinon, ouvrir le dossier du patient
+      navigate({ to: "/patients/$id", params: { id: patient.id }, search: { tab: "consultations" } });
+
     } catch (e: unknown) {
       const err = e as { message?: string; code?: string };
       const msg = err?.message ?? "Erreur";
