@@ -193,7 +193,7 @@ function ConsultationsList() {
                   <Link to="/consultations/$id" params={{ id: c.id }} className="font-medium text-primary hover:underline">{formatDate(c.date_consultation)}</Link>
                 </td>
                 <td className="px-4 py-3 whitespace-nowrap">
-                  <div className="flex flex-wrap gap-1.5"><StatutBadge statut={c.derived} />{c.modifie_le && <span className="inline-flex items-center rounded-full bg-amber-500/10 px-2.5 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-400">Modifiée</span>}</div>
+                  <div className="flex flex-wrap gap-1.5"><StatutBadge statut={c.derived} />{c.isDoublon && <span className="inline-flex items-center rounded-full bg-orange-500/15 px-2.5 py-0.5 text-xs font-medium text-orange-700 dark:text-orange-400" title="Plusieurs consultations en cours pour ce patient">Doublon</span>}{c.modifie_le && <span className="inline-flex items-center rounded-full bg-amber-500/10 px-2.5 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-400">Modifiée</span>}</div>
                 </td>
                 <td className="px-4 py-3">
                   {c.patient ? (
