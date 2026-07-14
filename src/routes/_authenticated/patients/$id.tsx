@@ -775,7 +775,6 @@ type Hospi = { id: string; date_entree: string; date_sortie: string | null; serv
 function HospitalisationsTab({ patientId, onChange }: { patientId: string; onChange: () => void }) {
   const isSecretaire = useIsSecretaire();
   const [items, setItems] = useState<Hospi[]>([]);
-  const [adding, setAdding] = useState(false);
   const [reporting, setReporting] = useState<Hospi | null>(null);
 
   const load = useCallback(async () => {
@@ -788,10 +787,10 @@ function HospitalisationsTab({ patientId, onChange }: { patientId: string; onCha
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2">
         <p className="text-xs text-muted-foreground">Cliquez : en cours → fiche d'hospitalisation, terminée → reporting PDF.</p>
-        {!isSecretaire && <button onClick={() => setAdding(true)} className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Plus className="h-4 w-4" />Nouvelle hospitalisation</button>}
+        {!isSecretaire && <Link to="/hospitalisations/nouveau" search={{ patient_id: patientId }} className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Plus className="h-4 w-4" />Nouvelle hospitalisation</Link>}
       </div>
-      {adding && <HospiForm patientId={patientId} onClose={() => { setAdding(false); load(); onChange(); }} />}
-      {items.length === 0 && !adding && <div className="rounded-lg border bg-card p-8 text-center text-sm text-muted-foreground"><BedDouble className="mx-auto mb-2 h-6 w-6" />Aucune hospitalisation.</div>}
+      {items.length === 0 && <div className="rounded-lg border bg-card p-8 text-center text-sm text-muted-foreground"><BedDouble className="mx-auto mb-2 h-6 w-6" />Aucune hospitalisation.</div>}
+
       <div className="space-y-2">
         {items.map((h) => {
           const cloturee = h.hospitalization_status === "cloturee";
@@ -894,53 +893,6 @@ function HospiReportingDialog({ hospi, onClose }: { hospi: Hospi; onClose: () =>
 }
 
 
-function HospiForm({ patientId, onClose }: { patientId: string; onClose: () => void }) {
-  const [f, setF] = useState({ date_entree: new Date().toISOString().slice(0, 10), date_sortie: "", motif: "", diagnostic_entree: "", diagnostic_sortie: "", service: "", lit: "", observations: "", devenir: "" as string, devenir_commentaire: "" });
-  const [saving, setSaving] = useState(false);
-  const save = async () => {
-    setSaving(true);
-    const { data: u } = await supabase.auth.getUser();
-    const { error } = await supabase.from("hospitalisations").insert({
-      ...f,
-      date_sortie: f.date_sortie || null,
-      devenir: (f.devenir || null) as "gueri" | "ameliore" | "stable" | "refere" | "transfere" | "decede" | "perdu_de_vue" | null,
-      devenir_commentaire: f.devenir_commentaire || null,
-      patient_id: patientId,
-      created_by: u.user?.id,
-    });
-    setSaving(false);
-    if (error) return toast.error(error.message);
-    toast.success("Hospitalisation ajoutée");
-    onClose();
-  };
-  return (
-    <div className="rounded-lg border bg-card p-5 shadow-sm">
-      <h3 className="mb-3 font-semibold">Nouvelle hospitalisation</h3>
-      <div className="grid gap-3 md:grid-cols-2">
-        <Input label="Date d'entrée *" type="date" value={f.date_entree} onChange={(v) => setF({ ...f, date_entree: v })} />
-        <Input label="Date de sortie" type="date" value={f.date_sortie} onChange={(v) => setF({ ...f, date_sortie: v })} />
-        <Input label="Service" value={f.service} onChange={(v) => setF({ ...f, service: v })} />
-        <Input label="Lit attribué" value={f.lit} onChange={(v) => setF({ ...f, lit: v })} />
-        <Input label="Motif" value={f.motif} onChange={(v) => setF({ ...f, motif: v })} className="md:col-span-2" />
-        <Input label="Diagnostic d'entrée" value={f.diagnostic_entree} onChange={(v) => setF({ ...f, diagnostic_entree: v })} />
-        <Input label="Diagnostic de sortie" value={f.diagnostic_sortie} onChange={(v) => setF({ ...f, diagnostic_sortie: v })} />
-        <label className="block">
-          <span className="mb-1.5 block text-sm font-medium">Devenir du patient</span>
-          <select value={f.devenir} onChange={(e) => setF({ ...f, devenir: e.target.value })} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
-            <option value="">—</option>
-            {DEVENIRS.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
-          </select>
-        </label>
-        <Input label="Commentaire devenir" value={f.devenir_commentaire} onChange={(v) => setF({ ...f, devenir_commentaire: v })} />
-        <Textarea label="Observations" value={f.observations} onChange={(v) => setF({ ...f, observations: v })} className="md:col-span-2" />
-      </div>
-      <div className="mt-4 flex justify-end gap-2">
-        <button onClick={onClose} className="rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent">Annuler</button>
-        <button onClick={save} disabled={saving} className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60">{saving ? "…" : "Enregistrer"}</button>
-      </div>
-    </div>
-  );
-}
 
 function HospiEditDialog({ hospi, onClose }: { hospi: Hospi; onClose: (changed: boolean) => void }) {
   const ask = useSoftDeleteCtx();

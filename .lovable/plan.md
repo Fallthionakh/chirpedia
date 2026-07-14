@@ -1,52 +1,20 @@
 ## Objectif
+Aligner « Nouvelle hospitalisation » depuis l'onglet Hospitalisations du dossier patient (capture 1) sur le formulaire complet de `/hospitalisations/nouveau` (capture 2), avec le patient pré-rempli.
 
-Affiner le flux Consultation → Dossier → Hospitalisation, simplifier le formulaire de nouvelle hospitalisation, et enrichir l'exéat avec des motifs conditionnels.
+## Constat
+Le dossier patient utilise un mini-formulaire interne (`HospiForm` dans `src/routes/_authenticated/patients/$id.tsx`) contenant encore les anciens champs (Date de sortie, Diagnostic de sortie, Devenir, Commentaire devenir) et sans BedPicker, PatientPicker, PathologieCombobox, ni bouton « Prescrire des examens ». Le formulaire standalone `src/routes/_authenticated/hospitalisations/nouveau.tsx` gère déjà tout cela et accepte `?patient_id=...` pour pré-remplir le patient.
 
-## 1. Consultation → Dossier patient
+## Approche retenue
+Rediriger le bouton « + Nouvelle hospitalisation » du dossier vers la route standalone, avec `patient_id` en search param — ainsi on hérite automatiquement de tous les comportements déjà implémentés (BedPicker auto-remplit le Service, pré-remplissage depuis dernière consultation, blocage doublon actif, PrescriptionDialog, motif, etc.) et il n'y a qu'un seul formulaire à maintenir.
 
-Fichier : `src/routes/_authenticated/consultations/nouveau.tsx`
-- Après un `Enregistrer` ou `Mettre à jour` réussi (hors cas "Hospitalisé" et "Rendez-vous de suivi" déjà gérés), rediriger automatiquement vers `/patients/$id` (dossier du patient).
-- Conserver les branchements existants : `hospitalise` → nouvelle hospitalisation, `rdv_suivi` → ouverture du dialog RDV (après fermeture du dialog, aller au dossier).
+## Changements
 
-## 2. Nouvelle hospitalisation depuis le dossier
+### `src/routes/_authenticated/patients/$id.tsx`
+- Remplacer le bouton qui déclenche `setAdding(true)` par un `<Link to="/hospitalisations/nouveau" search={{ patient_id }} />` (même style visuel, même icône).
+- Supprimer le rendu conditionnel `{adding && <HospiForm ... />}` et le composant local `HospiForm` (devient mort). Nettoyer l'état `adding` associé.
+- Après retour sur le dossier (la route standalone redirige déjà vers `/patients/$id?tab=...`), la liste est rafraîchie normalement.
 
-Fichier : `src/routes/_authenticated/patients/$id.tsx` (onglet Hospitalisations)
-- Le bouton "Nouvelle hospitalisation" navigue vers `/hospitalisations/nouveau?patient_id=<id>` (déjà pré-remplissable via `search.patient_id` existant).
-- Vérifier que le `PatientPicker` affiche bien le patient pré-rempli et reste modifiable ou verrouillé selon la logique en place.
+Aucune modification du formulaire standalone n'est nécessaire : il accepte déjà `patient_id` et charge le patient via l'effet existant.
 
-## 3. Simplification du formulaire Nouvelle hospitalisation
-
-Fichier : `src/routes/_authenticated/hospitalisations/nouveau.tsx`
-- Retirer les champs : `Date de sortie`, `Diagnostic de sortie`, `Devenir du patient`, `Commentaire devenir`.
-- Réordonner : afficher le sélecteur **Lit attribué** en premier ; le champ **Service** se pré-remplit automatiquement quand un lit est choisi (le `BedPicker` renvoie déjà `onServiceChange`) et s'affiche **sous** le lit.
-- Le service reste éditable si aucun lit n'a été choisi.
-- Ces champs restent disponibles côté édition/exéat (page `hospitalisations/$id.tsx`).
-
-## 4. Exéat enrichi (motifs conditionnels)
-
-Fichier : `src/routes/_authenticated/hospitalisations/$id.tsx` (bloc exéat / clôture)
-- Remplacer la liste `Devenir` actuelle par une liste **Motif d'exéat** avec les options :
-  - Guérison
-  - Amélioration
-  - État stable
-  - Référence → champ texte "Structure / service de référence" (obligatoire)
-  - Transfert → champ texte "Destination du transfert" (obligatoire)
-  - Sortie contre avis médical → champ texte "Précisions" (obligatoire)
-  - Décès → champ texte "Motif du décès" (obligatoire)
-  - Rendez-vous → ouvre le `RendezVousDialog` (type consultation, patient pré-rempli) pour créer le RDV de suivi
-  - Autres → champ texte libre (obligatoire)
-- Stockage : réutiliser les colonnes existantes `devenir` (mapping vers l'enum autorisé) + `devenir_commentaire` pour le complément saisi. Un mapping local traduit "Référence"→`refere`, "Transfert"→`transfere`, "Décès"→`decede`, "Guérison"→`gueri`, "Amélioration"→`ameliore`, "État stable"→`stable`, "Sortie contre avis médical"/"Autres"/"Rendez-vous"→`perdu_de_vue` ou `stable` (à confirmer selon l'enum SQL — sinon migration légère pour ajouter des libellés).
-- Validation : bloquer la clôture si le complément requis est vide.
-
-## Points techniques
-
-- Aucune migration nécessaire si l'enum `devenir` couvre les cas ; sinon, une petite migration ajoutera les valeurs manquantes.
-- Le `RendezVousDialog` existant est réutilisé tel quel pour l'option "Rendez-vous".
-- Aucun changement de permissions.
-
-## Fichiers modifiés
-
-- `src/routes/_authenticated/consultations/nouveau.tsx`
-- `src/routes/_authenticated/hospitalisations/nouveau.tsx`
-- `src/routes/_authenticated/hospitalisations/$id.tsx`
-- (Éventuellement) `src/routes/_authenticated/patients/$id.tsx` pour le bouton "Nouvelle hospitalisation"
+## Résultat attendu
+Cliquer sur « + Nouvelle hospitalisation » depuis l'onglet Hospitalisations du dossier ouvre exactement la même interface que « Hospitalisations → Nouvelle hospitalisation », avec le champ Patient déjà pré-rempli au patient courant et non modifiable via recherche (le PatientPicker affiche le patient sélectionné avec la croix pour désélection — comportement standard).
