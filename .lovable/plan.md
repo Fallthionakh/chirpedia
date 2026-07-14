@@ -1,47 +1,37 @@
 ## Objectif
 
-Empêcher les doublons "en cours" pour un même patient dans Consultations et Hospitalisations, et signaler visuellement les doublons déjà présents avec action manuelle.
+Renforcer le champ « Statut / Issue de la consultation » dans `consultations/nouveau.tsx` pour qu'il déclenche les actions correspondantes à l'enregistrement, et gérer une limite de 30 rendez-vous de consultation par jour.
 
-## Règles retenues
+## Modifications
 
-- **Consultation en cours** : `deleted_at IS NULL` ET `statut IN ('en_cours','hospitalise')` (tout sauf `termine` / `arrive_decede`).
-- **Hospitalisation en cours** : `deleted_at IS NULL` ET `date_sortie IS NULL` ET `hospitalization_status <> 'cloturee'`.
+### 1. Ajouter l'option « Rendez-vous de suivi » dans l'issue de la consultation
+Dans `src/routes/_authenticated/consultations/nouveau.tsx` :
+- Ajouter `"rdv_suivi"` à l'union de types du champ `statut` local (UI uniquement — en base la consultation sera enregistrée avec `statut = "termine"` pour rester compatible avec la contrainte SQL existante, et l'action déclenchera l'ouverture du dialog RDV).
+- Nouvelle option dans le `<select>` : « Rendez-vous de suivi ».
 
-## 1. Blocage à la création
+### 2. Actions automatiques au clic sur Enregistrer / Mettre à jour
+Dans la fonction `doSave` :
+- Après enregistrement réussi de la consultation :
+  - Si l'issue = **Hospitalisé** → rediriger vers `/hospitalisations/nouveau?patient_id=…&consultation_id=…` (pré-remplissage déjà en place) pour créer l'hospitalisation.
+  - Si l'issue = **Rendez-vous de suivi** → vérifier la limite (voir §3), puis ouvrir `RendezVousDialog` (état `rdvOpen`) avec le patient courant et `defaultMotif` = diagnostic principal. Après création, rediriger vers le dossier patient.
+  - Autres statuts : comportement actuel inchangé.
 
-### `src/routes/_authenticated/consultations/nouveau.tsx`
-- Après sélection du patient (nouvelle consultation seulement, pas édition), interroger `consultations` sur les critères "en cours" pour ce patient.
-- Si une consultation en cours existe :
-  - Afficher une **bannière rouge** en haut du formulaire : « Une consultation est déjà en cours pour ce patient (le JJ/MM/AAAA — motif). »
-  - Bouton **« Ouvrir la consultation existante »** → `/consultations/$id`.
-  - Désactiver le bouton **Enregistrer** + garde-fou dans `save()` avec `toast.error`.
+### 3. Limite de 30 rendez-vous par jour
+Avant d'ouvrir le `RendezVousDialog` (déclenchement depuis l'issue « Rendez-vous de suivi ») :
+- Compter dans `rendez_vous` les RDV du jour cible avec `type = 'consultation'` et `statut != 'annule'`.
+- Le comptage se fait dans le dialog lui-même à chaque changement de date : afficher un compteur `X / 30 RDV ce jour`.
+- Si `count >= 30` :
+  - Désactiver le bouton « Enregistrer » et afficher une bannière d'avertissement.
+  - Afficher un bouton secondaire « Forcer l'ajout » qui débloque l'enregistrement (le RDV est alors créé malgré la saturation, avec `commentaire` préfixé « [Forçage : jour saturé] »).
 
-### `src/routes/_authenticated/hospitalisations/nouveau.tsx`
-- Le picker exclut déjà les patients hospitalisés (`hospitalizedIds`). Renforcer :
-  - Lorsqu'un patient est pré-rempli via `?patient_id=...` et se trouve dans `hospitalizedIds` (hors édition), afficher une bannière rouge similaire avec lien vers l'hospitalisation en cours et bouton Enregistrer désactivé.
-  - Garde-fou serveur côté `doSave` : re-check avant insert.
+Extension du composant `RendezVousDialog` :
+- Nouvelle prop optionnelle `enforceConsultationCap?: boolean` (activée depuis la consultation).
+- Requête légère `count` sur `rendez_vous` filtrée par `date_rdv` et `type='consultation'` (avec `head: true, count: 'exact'`).
+- État local `forceAdd` pour la surcharge manuelle.
 
-## 2. Signalement visuel des doublons existants
+## Détails techniques
 
-### Liste des consultations (`consultations/index.tsx`)
-- Calculer côté client, à partir de la page chargée, un `Set<patient_id>` des patients ayant ≥ 2 consultations "en cours".
-- Sur chaque ligne concernée : badge orange **« Doublon »** à côté du statut.
-- Bouton discret **« Clôturer »** sur la ligne (visible aux profils autorisés) qui ouvre un mini-dialog demandant de choisir un statut final (`termine` / `arrive_decede`) et un motif court, puis met à jour la ligne.
-
-### Liste des hospitalisations (`hospitalisations/index.tsx`)
-- Même approche : détecter les patients avec ≥ 2 hospitalisations ouvertes.
-- Badge **« Doublon »** + bouton **« Clôturer »** qui pré-remplit la date de sortie du jour, `hospitalization_status = 'cloturee'`, et demande un motif.
-
-## 3. Notes techniques
-
-- Toutes les requêtes existantes de listes gardent leurs filtres actuels ; on ajoute uniquement une passe de dérivation côté client.
-- Aucune migration SQL nécessaire (les colonnes `statut`, `hospitalization_status`, `date_sortie`, `deleted_at` existent déjà).
-- Aucun changement de RLS ni de rôle : le bouton « Clôturer » respecte les permissions déjà en place (masqué pour la secrétaire, comme les autres actions d'édition consultation/hospitalisation).
-- Pas de régression sur l'édition existante (les gardes s'appliquent uniquement en création).
-
-## Fichiers modifiés
-
-- `src/routes/_authenticated/consultations/nouveau.tsx`
-- `src/routes/_authenticated/consultations/index.tsx`
-- `src/routes/_authenticated/hospitalisations/nouveau.tsx`
-- `src/routes/_authenticated/hospitalisations/index.tsx`
+- Ordre de sauvegarde : consultation d'abord (pour lier via `consultation_id` si nécessaire), puis action complémentaire (hospitalisation ou RDV).
+- Le statut UI `rdv_suivi` est mappé à `termine` avant l'INSERT/UPDATE Supabase pour ne pas violer la contrainte `consultations_statut_check`.
+- Aucune migration nécessaire : la table `rendez_vous` possède déjà `type`, `date_rdv`, `statut`.
+- Aucune modification des autres modules (VPA, hospitalisations, programme opératoire).

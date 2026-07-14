@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { CalendarPlus } from "lucide-react";
+import { CalendarPlus, AlertTriangle } from "lucide-react";
 
 type Props = {
   open: boolean;
@@ -11,30 +11,62 @@ type Props = {
   patientLabel?: string;
   onSaved?: () => void;
   defaultMotif?: string | null;
+  defaultType?: "consultation" | "hospitalisation" | "intervention" | "autre";
+  enforceConsultationCap?: boolean;
 };
 
-export function RendezVousDialog({ open, onClose, patientId, patientLabel, onSaved, defaultMotif }: Props) {
+const CAP = 30;
+
+export function RendezVousDialog({ open, onClose, patientId, patientLabel, onSaved, defaultMotif, defaultType, enforceConsultationCap }: Props) {
   const [f, setF] = useState({
     date_rdv: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10),
     heure_rdv: "09:00",
-    type: "consultation" as "consultation" | "hospitalisation" | "intervention" | "autre",
+    type: (defaultType ?? "consultation") as "consultation" | "hospitalisation" | "intervention" | "autre",
     motif: defaultMotif ?? "",
     commentaire: "",
   });
   const [saving, setSaving] = useState(false);
+  const [dayCount, setDayCount] = useState<number | null>(null);
+  const [forceAdd, setForceAdd] = useState(false);
+
+  // Comptage RDV consultation le jour choisi
+  useEffect(() => {
+    if (!open) return;
+    if (f.type !== "consultation" || !f.date_rdv) { setDayCount(null); return; }
+    let cancel = false;
+    (async () => {
+      const { count } = await supabase
+        .from("rendez_vous")
+        .select("id", { count: "exact", head: true })
+        .eq("date_rdv", f.date_rdv)
+        .eq("type", "consultation")
+        .neq("statut", "annule");
+      if (!cancel) setDayCount(count ?? 0);
+    })();
+    return () => { cancel = true; };
+  }, [open, f.date_rdv, f.type]);
+
+  useEffect(() => { if (open) setForceAdd(false); }, [open]);
+
+  const saturated = enforceConsultationCap && f.type === "consultation" && (dayCount ?? 0) >= CAP;
+  const blocked = saturated && !forceAdd;
 
   const save = async () => {
     if (!f.date_rdv) return toast.error("Date requise");
+    if (blocked) return toast.error(`Limite de ${CAP} RDV atteinte pour ce jour`);
     setSaving(true);
     try {
       const { data: u } = await supabase.auth.getUser();
+      const commentaire = saturated && forceAdd
+        ? `[Forçage : jour saturé] ${f.commentaire}`.trim()
+        : f.commentaire || null;
       const { error } = await supabase.from("rendez_vous").insert({
         patient_id: patientId,
         date_rdv: f.date_rdv,
         heure_rdv: f.heure_rdv || null,
         type: f.type,
         motif: f.motif || null,
-        commentaire: f.commentaire || null,
+        commentaire,
         statut: "prevu",
         created_by: u.user?.id,
       });
@@ -73,6 +105,23 @@ export function RendezVousDialog({ open, onClose, patientId, patientLabel, onSav
               <option value="autre">Autre</option>
             </select>
           </label>
+          {f.type === "consultation" && dayCount != null && (
+            <div className={`md:col-span-2 rounded-md border p-2 text-xs ${saturated ? "border-destructive/40 bg-destructive/10 text-destructive" : "border-primary/20 bg-primary/5 text-foreground"}`}>
+              <b>{dayCount} / {CAP}</b> RDV consultation ce jour
+              {saturated && (
+                <div className="mt-2 flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1"><AlertTriangle className="h-3.5 w-3.5" /> Jour saturé — l'ajout est bloqué.</span>
+                  {!forceAdd ? (
+                    <button type="button" onClick={() => setForceAdd(true)} className="rounded-md border border-destructive/40 bg-background px-2 py-1 text-[11px] font-medium text-destructive hover:bg-destructive/10">
+                      Forcer l'ajout
+                    </button>
+                  ) : (
+                    <span className="text-[11px] font-medium">Forçage activé</span>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
           <label className="block md:col-span-2">
             <span className="mb-1.5 block text-sm font-medium">Motif</span>
             <input value={f.motif} onChange={(e) => setF({ ...f, motif: e.target.value })} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
@@ -84,7 +133,7 @@ export function RendezVousDialog({ open, onClose, patientId, patientLabel, onSav
         </div>
         <DialogFooter>
           <button onClick={onClose} className="rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent">Annuler</button>
-          <button onClick={save} disabled={saving} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60">
+          <button onClick={save} disabled={saving || blocked} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60">
             <CalendarPlus className="h-4 w-4" />{saving ? "…" : "Enregistrer"}
           </button>
         </DialogFooter>
