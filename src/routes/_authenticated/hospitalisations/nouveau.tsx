@@ -91,8 +91,17 @@ function Page() {
     })();
   }, [patient, editing, search.motif, search.diagnostic]);
 
+  useEffect(() => {
+    if (editing || !patient) { setActiveHosp(null); return; }
+    (async () => {
+      const { data } = await supabase.from("hospitalisations").select("id,date_entree,service").eq("patient_id", patient.id).is("date_sortie", null).neq("hospitalization_status", "cloturee").order("date_entree", { ascending: false }).limit(1).maybeSingle();
+      setActiveHosp(data ?? null);
+    })();
+  }, [patient, editing]);
+
   const doSave = async (motifModif?: string) => {
     if (!patient) return toast.error("Sélectionnez un patient");
+    if (!editing && activeHosp) return toast.error("Une hospitalisation est déjà en cours pour ce patient.");
     setSaving(true);
     try {
       const { data: u } = await supabase.auth.getUser();
