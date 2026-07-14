@@ -10,6 +10,8 @@ import { useSoftDeleteCtx } from "@/components/DeleteReasonDialog";
 import { TraitementHospitalisationDialog } from "@/components/TraitementHospitalisationDialog";
 import { SurveillanceTraitements } from "@/components/SurveillanceTraitements";
 import { BackButton } from "@/components/BackButton";
+import { RendezVousDialog } from "@/components/RendezVousDialog";
+
 
 export const Route = createFileRoute("/_authenticated/hospitalisations/$id")({
   head: () => ({ meta: [{ title: "Détail hospitalisation — CHIRPED" }] }),
