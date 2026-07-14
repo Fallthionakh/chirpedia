@@ -142,7 +142,7 @@ function VpaList() {
         <div className="flex h-10 w-10 items-center justify-center rounded-md bg-primary/10 text-primary"><HeartPulse className="h-5 w-5" /></div>
         <div className="flex-1">
           <h1 className="text-xl font-semibold">Visites pré-anesthésiques</h1>
-          <p className="text-sm text-muted-foreground">Demandes émises par les chirurgiens. Cliquez une demande « Programmé » pour fixer le rendez-vous.</p>
+          <p className="text-sm text-muted-foreground">Demandes émises par les chirurgiens. Cliquez une demande « En attente » pour fixer le rendez-vous.</p>
         </div>
         <button onClick={() => setPickerOpen(true)} className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90">
           <CalendarClock className="h-4 w-4" /> Créer un rendez-vous VPA
