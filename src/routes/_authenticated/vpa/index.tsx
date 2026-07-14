@@ -57,6 +57,69 @@ function StatutPill({ k }: { k: keyof typeof DISPLAY_STATUS }) {
 }
 
 type PeriodKey = "tous" | "jour" | "semaine" | "personnalise";
+type EnrichedRow = VpaRow & { display: string };
+
+function exportFileBase(statut: string, bounds: { from: string; to: string } | null) {
+  const label = statut === "tous" ? "tous_statuts" : statut;
+  const period = bounds ? `${bounds.from}_${bounds.to}` : "toutes_periodes";
+  return `VPA_${label}_${period}`;
+}
+
+function rowsToExportData(rows: EnrichedRow[]) {
+  return rows.map((r) => ({
+    numero_dossier: r.patient?.numero_dossier ?? "",
+    patient: r.patient ? `${r.patient.prenom} ${r.patient.nom}` : "",
+    age: r.patient ? ageDisplay({ date_naissance: r.patient.date_naissance }) : "",
+    sexe: r.patient?.sexe ?? "",
+    intervention: r.intervention_prevue ?? "",
+    date_demande: formatDate(r.created_at),
+    date_rdv: r.rdv_date ? `${formatDate(r.rdv_date)}${r.rdv_heure ? " " + r.rdv_heure.slice(0, 5) : ""}` : "",
+    lieu: r.rdv_lieu ?? "",
+    anesthesiste: r.anesthesiste_nom ?? "",
+    urgence: r.niveau_urgence ?? "",
+    decision: r.decision ?? "",
+    statut: DISPLAY_STATUS[r.display]?.label ?? r.display,
+  }));
+}
+
+function exportExcel(rows: EnrichedRow[], statut: string, bounds: { from: string; to: string } | null) {
+  const data = rowsToExportData(rows);
+  downloadCsv(exportFileBase(statut, bounds), data, [
+    { header: "N° dossier", value: (r) => r.numero_dossier },
+    { header: "Patient", value: (r) => r.patient },
+    { header: "Âge", value: (r) => r.age },
+    { header: "Sexe", value: (r) => r.sexe },
+    { header: "Intervention prévue", value: (r) => r.intervention },
+    { header: "Date demande", value: (r) => r.date_demande },
+    { header: "Date RDV", value: (r) => r.date_rdv },
+    { header: "Lieu", value: (r) => r.lieu },
+    { header: "Anesthésiste", value: (r) => r.anesthesiste },
+    { header: "Urgence", value: (r) => r.urgence },
+    { header: "Décision", value: (r) => r.decision },
+    { header: "Statut", value: (r) => r.statut },
+  ]);
+}
+
+function exportPdf(rows: EnrichedRow[], statut: string, bounds: { from: string; to: string } | null) {
+  const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+  const label = statut === "tous" ? "Tous statuts" : DISPLAY_STATUS[statut]?.label ?? statut;
+  const period = bounds ? `${formatDate(bounds.from)} → ${formatDate(bounds.to)}` : "Toutes périodes";
+  doc.setFontSize(14);
+  doc.text("Visites pré-anesthésiques", 14, 14);
+  doc.setFontSize(10);
+  doc.text(`Statut : ${label}  ·  Période : ${period}  ·  ${rows.length} demande(s)`, 14, 20);
+  const data = rowsToExportData(rows);
+  autoTable(doc, {
+    startY: 25,
+    styles: { fontSize: 8, cellPadding: 1.5 },
+    headStyles: { fillColor: [30, 64, 175] },
+    head: [["N° dossier", "Patient", "Âge", "Intervention", "Demande", "RDV", "Anesthésiste", "Urgence", "Décision", "Statut"]],
+    body: data.map((r) => [r.numero_dossier, r.patient, r.age, r.intervention, r.date_demande, r.date_rdv, r.anesthesiste, r.urgence, r.decision, r.statut]),
+  });
+  doc.save(`${exportFileBase(statut, bounds)}.pdf`);
+}
+
+
 
 function VpaList() {
   const navigate = useNavigate();
