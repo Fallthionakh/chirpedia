@@ -24,7 +24,7 @@ type Row = {
 };
 
 type DerivedStatut = "en_cours" | "suivi" | "hospitalise" | "termine";
-type Enriched = Row & { derived: DerivedStatut };
+type Enriched = Row & { derived: DerivedStatut; isDoublon: boolean };
 
 function ConsultationsList() {
   const navigate = useNavigate();
