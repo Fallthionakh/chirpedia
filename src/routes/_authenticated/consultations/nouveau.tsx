@@ -153,6 +153,7 @@ function Page() {
 
   const doSave = async (motifModif?: string) => {
     if (!patient) return toast.error("Sélectionnez un patient");
+    if (!editing && activeConsult) return toast.error("Une consultation est déjà en cours pour ce patient.");
     setSaving(true);
     try {
       const { data: u } = await supabase.auth.getUser();
