@@ -29,9 +29,8 @@ type VpaRow = {
 
 // Mapping d'affichage des statuts pour la liste VPA
 const DISPLAY_STATUS: Record<string, { label: string; cls: string }> = {
-  programme: { label: "Programmé", cls: "bg-amber-100 text-amber-700" },
-  en_attente: { label: "En attente", cls: "bg-blue-100 text-blue-700" },
-  echeance: { label: "Échéance arrivée", cls: "bg-orange-100 text-orange-700" },
+  en_attente: { label: "En attente", cls: "bg-amber-100 text-amber-700" },
+  programme: { label: "Programmé", cls: "bg-blue-100 text-blue-700" },
   vpa_en_cours: { label: "VPA en cours", cls: "bg-purple-100 text-purple-700" },
   validee: { label: "VPA validée", cls: "bg-emerald-100 text-emerald-700" },
   non_validee: { label: "VPA non validée", cls: "bg-rose-100 text-rose-700" },
@@ -45,11 +44,8 @@ function computeDisplayStatus(r: VpaRow): keyof typeof DISPLAY_STATUS {
   if (r.decision === "non_validee") return "non_validee";
   if (r.decision === "reportee") return "reportee";
   if (r.statut === "vpa_en_cours" || r.date_realisation_vpa) return "vpa_en_cours";
-  if (r.rdv_date) {
-    const today = new Date().toISOString().slice(0, 10);
-    return r.rdv_date >= today ? "en_attente" : "echeance";
-  }
-  return "programme";
+  if (r.rdv_date) return "programme";
+  return "en_attente";
 }
 
 function StatutPill({ k }: { k: keyof typeof DISPLAY_STATUS }) {
