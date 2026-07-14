@@ -11,7 +11,7 @@ import { BedPicker } from "@/components/BedPicker";
 import { BackButton } from "@/components/BackButton";
 import { PrescriptionDialog } from "@/components/PrescriptionDialog";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { DEVENIRS } from "@/lib/medical";
+import { DEVENIRS, formatDate } from "@/lib/medical";
 
 const schema = z.object({ patient_id: z.string().optional(), hospitalisation_id: z.string().optional(), motif_modification: z.string().optional(), diagnostic: z.string().optional(), motif: z.string().optional() });
 
@@ -26,6 +26,7 @@ function Page() {
   const editing = !!search.hospitalisation_id;
   const [patient, setPatient] = useState<PickedPatient | null>(null);
   const [hospitalizedIds, setHospitalizedIds] = useState<string[]>([]);
+  const [activeHosp, setActiveHosp] = useState<{ id: string; date_entree: string; service: string | null } | null>(null);
 
   useEffect(() => {
     (async () => {
@@ -90,8 +91,17 @@ function Page() {
     })();
   }, [patient, editing, search.motif, search.diagnostic]);
 
+  useEffect(() => {
+    if (editing || !patient) { setActiveHosp(null); return; }
+    (async () => {
+      const { data } = await supabase.from("hospitalisations").select("id,date_entree,service").eq("patient_id", patient.id).is("date_sortie", null).neq("hospitalization_status", "cloturee").order("date_entree", { ascending: false }).limit(1).maybeSingle();
+      setActiveHosp(data ?? null);
+    })();
+  }, [patient, editing]);
+
   const doSave = async (motifModif?: string) => {
     if (!patient) return toast.error("Sélectionnez un patient");
+    if (!editing && activeHosp) return toast.error("Une hospitalisation est déjà en cours pour ce patient.");
     setSaving(true);
     try {
       const { data: u } = await supabase.auth.getUser();
@@ -146,7 +156,19 @@ function Page() {
         <h1 className="text-2xl font-semibold tracking-tight">{editing ? "Modifier l'hospitalisation" : "Nouvelle hospitalisation"}</h1>
         {editing && modifieLe && <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2.5 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-400">Modifiée le {new Date(modifieLe).toLocaleDateString("fr-FR")}</span>}
       </div>
-      <div className="rounded-lg border bg-card p-5 shadow-sm"><PatientPicker value={patient} onChange={setPatient} excludeIds={editing ? hospitalizedIds.filter((x) => x !== patient?.id) : hospitalizedIds} /></div>
+      <div className="rounded-lg border bg-card p-5 shadow-sm">
+        <PatientPicker value={patient} onChange={setPatient} excludeIds={editing ? hospitalizedIds.filter((x) => x !== patient?.id) : hospitalizedIds} />
+        {patient && !editing && activeHosp && (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm">
+            <div>
+              <b className="text-destructive">Hospitalisation déjà en cours</b> pour ce patient — entrée le {formatDate(activeHosp.date_entree)}{activeHosp.service ? ` (${activeHosp.service})` : ""}. Vous ne pouvez pas créer une nouvelle hospitalisation tant qu'elle n'est pas clôturée.
+            </div>
+            <Link to="/hospitalisations/$id" params={{ id: activeHosp.id }} className="inline-flex items-center gap-1.5 rounded-md bg-destructive px-3 py-1.5 text-xs font-medium text-destructive-foreground hover:opacity-90">
+              Ouvrir l'hospitalisation existante
+            </Link>
+          </div>
+        )}
+      </div>
       <div className="rounded-lg border bg-card p-5 shadow-sm">
         {patient && <p className="mb-3 text-xs text-muted-foreground">Champs pré-remplis depuis la dernière consultation (modifiables).</p>}
         <div className="grid gap-4 md:grid-cols-2">
@@ -170,7 +192,7 @@ function Page() {
         <div className="mt-5 flex flex-wrap justify-end gap-2">
           <Link to="/hospitalisations" className="rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent">Annuler</Link>
           <button type="button" onClick={() => setPrescOpen(true)} disabled={!patient} className="inline-flex items-center gap-2 rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent disabled:opacity-60"><FileText className="h-4 w-4" />Prescrire des examens</button>
-          <button onClick={save} disabled={saving || !patient} className="inline-flex items-center gap-2 rounded-md bg-primary px-5 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60"><Save className="h-4 w-4" />{saving ? "…" : editing ? "Mettre à jour" : "Enregistrer"}</button>
+          <button onClick={save} disabled={saving || !patient || (!editing && !!activeHosp)} className="inline-flex items-center gap-2 rounded-md bg-primary px-5 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60"><Save className="h-4 w-4" />{saving ? "…" : editing ? "Mettre à jour" : "Enregistrer"}</button>
           {savedId && patient && <Link to="/patients/$id" params={{ id: patient.id }} className="inline-flex items-center gap-2 rounded-md border bg-card px-5 py-2 text-sm hover:bg-accent">Aller au dossier</Link>}
         </div>
       </div>

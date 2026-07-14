@@ -103,10 +103,11 @@ function Page() {
   // Pré-remplissage pour anciens patients (édition = non)
   const [oldStats, setOldStats] = useState<{ count: number; lastDiag: string | null; lastVpaStatus: string | null } | null>(null);
   const [prefilled, setPrefilled] = useState<{ premiere: boolean; survenue: boolean; premierSoin: boolean }>({ premiere: false, survenue: false, premierSoin: false });
+  const [activeConsult, setActiveConsult] = useState<{ id: string; date_consultation: string; motif: string | null } | null>(null);
   useEffect(() => {
-    if (editing || !patient) { setOldStats(null); setPrefilled({ premiere: false, survenue: false, premierSoin: false }); return; }
+    if (editing || !patient) { setOldStats(null); setPrefilled({ premiere: false, survenue: false, premierSoin: false }); setActiveConsult(null); return; }
     (async () => {
-      const [cRes, lastC, firstPremiere, firstSurvenue, firstPremierSoin, lastVpaRes] = await Promise.all([
+      const [cRes, lastC, firstPremiere, firstSurvenue, firstPremierSoin, lastVpaRes, activeRes] = await Promise.all([
         supabase.from("consultations").select("id", { count: "exact", head: true }).eq("patient_id", patient.id).is("deleted_at", null),
         supabase.from("consultations").select("date_consultation,diagnostic_principal").eq("patient_id", patient.id).is("deleted_at", null).order("date_consultation", { ascending: false }).limit(1).maybeSingle(),
         supabase.from("consultations").select("date_premiere_consultation").eq("patient_id", patient.id).is("deleted_at", null).not("date_premiere_consultation", "is", null).order("date_consultation", { ascending: true }).limit(1).maybeSingle(),
@@ -114,11 +115,13 @@ function Page() {
         supabase.from("consultations").select("date_premier_soin").eq("patient_id", patient.id).is("deleted_at", null).not("date_premier_soin", "is", null).order("date_consultation", { ascending: true }).limit(1).maybeSingle(),
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         (supabase.from("vpa_requests") as any).select("statut,decision,created_at").eq("patient_id", patient.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+        supabase.from("consultations").select("id,date_consultation,motif").eq("patient_id", patient.id).is("deleted_at", null).in("statut", ["en_cours", "hospitalise"]).order("date_consultation", { ascending: false }).limit(1).maybeSingle(),
       ]);
       const cnt = cRes.count ?? 0;
       const lc = lastC.data;
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const lv = (lastVpaRes as any).data;
+      setActiveConsult(activeRes.data ?? null);
       setOldStats({
         count: cnt,
         lastDiag: lc?.diagnostic_principal ?? null,
@@ -150,6 +153,7 @@ function Page() {
 
   const doSave = async (motifModif?: string) => {
     if (!patient) return toast.error("Sélectionnez un patient");
+    if (!editing && activeConsult) return toast.error("Une consultation est déjà en cours pour ce patient.");
     setSaving(true);
     try {
       const { data: u } = await supabase.auth.getUser();
@@ -245,6 +249,16 @@ function Page() {
             {oldStats.lastVpaStatus && <span><b>Dernière VPA :</b> {oldStats.lastVpaStatus}</span>}
           </div>
         )}
+        {patient && !editing && activeConsult && (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm">
+            <div>
+              <b className="text-destructive">Consultation déjà en cours</b> pour ce patient — {formatDate(activeConsult.date_consultation)}{activeConsult.motif ? ` — ${activeConsult.motif}` : ""}. Vous ne pouvez pas créer de nouvelle consultation tant qu'elle n'est pas clôturée.
+            </div>
+            <Link to="/consultations/$id" params={{ id: activeConsult.id }} className="inline-flex items-center gap-1.5 rounded-md bg-destructive px-3 py-1.5 text-xs font-medium text-destructive-foreground hover:opacity-90">
+              Ouvrir la consultation existante
+            </Link>
+          </div>
+        )}
       </div>
 
       <div className="rounded-lg border bg-card p-5 shadow-sm">
@@ -292,7 +306,7 @@ function Page() {
           >
             <FileText className="h-4 w-4" />Prescrire des examens
           </button>
-          <button onClick={save} disabled={saving || !patient} className="inline-flex items-center gap-2 rounded-md bg-primary px-5 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60">
+          <button onClick={save} disabled={saving || !patient || (!editing && !!activeConsult)} className="inline-flex items-center gap-2 rounded-md bg-primary px-5 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60">
             <Save className="h-4 w-4" />{saving ? "…" : editing ? "Mettre à jour" : "Enregistrer"}
           </button>
           {savedId && patient && (

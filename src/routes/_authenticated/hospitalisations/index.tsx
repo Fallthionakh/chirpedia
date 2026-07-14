@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDate } from "@/lib/medical";
 import { BedDouble, Download, Plus, Search } from "lucide-react";
+import { toast } from "sonner";
 import { downloadCsv } from "@/lib/csv-export";
 import { useIsSecretaire } from "@/hooks/use-role";
 
@@ -11,7 +12,7 @@ export const Route = createFileRoute("/_authenticated/hospitalisations/")({
   component: List,
 });
 
-type Row = { id: string; date_entree: string; date_sortie: string | null; service: string | null; lit: string | null; diagnostic_entree: string | null; hospitalization_status: string | null; discharge_reason: string | null; modifie_le: string | null; patient: { id: string; prenom: string; nom: string; numero_dossier: string; ancien_numero_dossier: string | null; telephone_parent: string | null } | null };
+type Row = { id: string; date_entree: string; date_sortie: string | null; service: string | null; lit: string | null; diagnostic_entree: string | null; hospitalization_status: string | null; discharge_reason: string | null; modifie_le: string | null; patient: { id: string; prenom: string; nom: string; numero_dossier: string; ancien_numero_dossier: string | null; telephone_parent: string | null } | null; isDoublon?: boolean };
 
 function badgeFor(h: Row) {
   if (h.hospitalization_status === "cloturee") {
@@ -52,6 +53,13 @@ function List() {
       let list = (data ?? []) as unknown as Row[];
       const term = q.trim().toLowerCase();
       if (term) list = list.filter((h) => [h.patient?.prenom, h.patient?.nom, h.patient?.numero_dossier, h.patient?.ancien_numero_dossier, h.patient?.telephone_parent, h.service, h.lit, h.diagnostic_entree, h.hospitalization_status, h.discharge_reason].filter(Boolean).some((v) => String(v).toLowerCase().includes(term)));
+      const openByPatient = new Map<string, number>();
+      list.forEach((h) => {
+        if (!h.date_sortie && h.hospitalization_status !== "cloturee" && h.patient) {
+          openByPatient.set(h.patient.id, (openByPatient.get(h.patient.id) ?? 0) + 1);
+        }
+      });
+      list = list.map((h) => ({ ...h, isDoublon: !!h.patient && !h.date_sortie && h.hospitalization_status !== "cloturee" && (openByPatient.get(h.patient.id) ?? 0) > 1 }));
       setItems(list);
       setLoading(false);
     }, 200);
@@ -60,6 +68,17 @@ function List() {
 
   const reset = () => { setStatut("tous"); setMotifSortie("tous"); setService(""); setDebut(""); setFin(""); setDiag(""); };
   const hasF = statut !== "tous" || motifSortie !== "tous" || !!service || !!debut || !!fin || !!diag;
+
+  const handleCloturer = async (id: string) => {
+    const reason = window.prompt("Motif de clôture (Exéat, Décès, Référence, Transfert) :", "Exéat");
+    if (!reason || !reason.trim()) return;
+    const today = new Date().toISOString().slice(0, 10);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { error } = await (supabase.from("hospitalisations") as any).update({ hospitalization_status: "cloturee", discharge_reason: reason.trim(), date_sortie: today }).eq("id", id);
+    if (error) { toast.error(error.message); return; }
+    toast.success("Hospitalisation clôturée");
+    setItems((prev) => prev.map((h) => h.id === id ? { ...h, hospitalization_status: "cloturee", discharge_reason: reason.trim(), date_sortie: today, isDoublon: false } : h));
+  };
 
   return (
     <div className="space-y-5">
@@ -140,7 +159,7 @@ function List() {
                 <td className="px-4 py-3 text-muted-foreground">{h.service ?? "—"}</td>
                 <td className="px-4 py-3 text-muted-foreground">{h.lit ?? "—"}</td>
                 <td className="px-4 py-3"><Link to="/hospitalisations/$id" params={{ id: h.id }} className="hover:underline">{h.diagnostic_entree ?? "—"}</Link></td>
-                <td className="px-4 py-3"><div className="flex flex-wrap gap-1.5"><span className={`rounded-full px-2 py-0.5 text-xs font-medium ${b.cls}`}>{b.label}</span>{h.modifie_le && <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-400">Modifiée</span>}</div></td>
+                <td className="px-4 py-3"><div className="flex flex-wrap items-center gap-1.5"><span className={`rounded-full px-2 py-0.5 text-xs font-medium ${b.cls}`}>{b.label}</span>{h.isDoublon && <span className="rounded-full bg-orange-500/15 px-2 py-0.5 text-xs font-medium text-orange-700 dark:text-orange-400" title="Plusieurs hospitalisations ouvertes pour ce patient">Doublon</span>}{h.modifie_le && <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-400">Modifiée</span>}{h.isDoublon && !isSecretaire && <button onClick={() => handleCloturer(h.id)} className="rounded-md border border-orange-500/40 bg-orange-500/10 px-2 py-0.5 text-xs font-medium text-orange-700 hover:bg-orange-500/20 dark:text-orange-400">Clôturer</button>}</div></td>
               </tr>
               );
             })}
