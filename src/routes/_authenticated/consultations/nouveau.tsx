@@ -60,6 +60,7 @@ function Page() {
   const [motifModification, setMotifModification] = useState(search.motif_modification ?? "");
   const [motifOpen, setMotifOpen] = useState(false);
   const [prescOpen, setPrescOpen] = useState(false);
+  const [rdvOpen, setRdvOpen] = useState(false);
 
   // Charger consultation existante (mode édition)
   useEffect(() => {
