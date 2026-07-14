@@ -52,7 +52,7 @@ function Page() {
     plaintes: "",
     examen_clinique: "",
     conduite_a_tenir: "",
-    statut: "en_cours" as "en_cours" | "termine" | "arrive_decede" | "hospitalise",
+    statut: "en_cours" as "en_cours" | "termine" | "arrive_decede" | "hospitalise" | "rdv_suivi",
   });
   const [saving, setSaving] = useState(false);
   const [savedId, setSavedId] = useState<string | null>(search.consultation_id ?? null);
