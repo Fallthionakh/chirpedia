@@ -190,7 +190,7 @@ function Page() {
           onClose={() => setPrescOpen(false)}
           patientId={patient.id}
           patientLabel={`${patient.prenom} ${patient.nom}`}
-          diagnosticPrincipal={f.diagnostic_entree || f.diagnostic_sortie || null}
+          diagnosticPrincipal={f.diagnostic_entree || null}
           hospitalisationId={savedId ?? undefined}
         />
       )}
