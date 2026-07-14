@@ -159,7 +159,7 @@ function List() {
                 <td className="px-4 py-3 text-muted-foreground">{h.service ?? "—"}</td>
                 <td className="px-4 py-3 text-muted-foreground">{h.lit ?? "—"}</td>
                 <td className="px-4 py-3"><Link to="/hospitalisations/$id" params={{ id: h.id }} className="hover:underline">{h.diagnostic_entree ?? "—"}</Link></td>
-                <td className="px-4 py-3"><div className="flex flex-wrap gap-1.5"><span className={`rounded-full px-2 py-0.5 text-xs font-medium ${b.cls}`}>{b.label}</span>{h.modifie_le && <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-400">Modifiée</span>}</div></td>
+                <td className="px-4 py-3"><div className="flex flex-wrap items-center gap-1.5"><span className={`rounded-full px-2 py-0.5 text-xs font-medium ${b.cls}`}>{b.label}</span>{h.isDoublon && <span className="rounded-full bg-orange-500/15 px-2 py-0.5 text-xs font-medium text-orange-700 dark:text-orange-400" title="Plusieurs hospitalisations ouvertes pour ce patient">Doublon</span>}{h.modifie_le && <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-400">Modifiée</span>}{h.isDoublon && !isSecretaire && <button onClick={() => handleCloturer(h.id)} className="rounded-md border border-orange-500/40 bg-orange-500/10 px-2 py-0.5 text-xs font-medium text-orange-700 hover:bg-orange-500/20 dark:text-orange-400">Clôturer</button>}</div></td>
               </tr>
               );
             })}
