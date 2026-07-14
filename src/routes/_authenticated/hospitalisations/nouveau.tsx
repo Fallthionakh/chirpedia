@@ -192,7 +192,7 @@ function Page() {
         <div className="mt-5 flex flex-wrap justify-end gap-2">
           <Link to="/hospitalisations" className="rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent">Annuler</Link>
           <button type="button" onClick={() => setPrescOpen(true)} disabled={!patient} className="inline-flex items-center gap-2 rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent disabled:opacity-60"><FileText className="h-4 w-4" />Prescrire des examens</button>
-          <button onClick={save} disabled={saving || !patient} className="inline-flex items-center gap-2 rounded-md bg-primary px-5 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60"><Save className="h-4 w-4" />{saving ? "…" : editing ? "Mettre à jour" : "Enregistrer"}</button>
+          <button onClick={save} disabled={saving || !patient || (!editing && !!activeHosp)} className="inline-flex items-center gap-2 rounded-md bg-primary px-5 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60"><Save className="h-4 w-4" />{saving ? "…" : editing ? "Mettre à jour" : "Enregistrer"}</button>
           {savedId && patient && <Link to="/patients/$id" params={{ id: patient.id }} className="inline-flex items-center gap-2 rounded-md border bg-card px-5 py-2 text-sm hover:bg-accent">Aller au dossier</Link>}
         </div>
       </div>
