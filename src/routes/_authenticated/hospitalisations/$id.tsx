@@ -309,13 +309,26 @@ function SurveillanceDialog({ open, onClose, hospitalisationId, patientId, onSav
 }
 
 function ExeatDialog({ open, onClose, hospitalisation, onSaved }: { open: boolean; onClose: () => void; hospitalisation: Hospi; onSaved: () => void }) {
-  const [f, setF] = useState({ discharge_date: new Date().toISOString().slice(0, 10), discharge_time: new Date().toTimeString().slice(0, 5), discharge_reason: "Guérison", discharge_summary: "", discharge_treatment: "" });
+  const [f, setF] = useState({ discharge_date: new Date().toISOString().slice(0, 10), discharge_time: new Date().toTimeString().slice(0, 5), discharge_reason: "Guérison" as DischargeReason, discharge_detail: "", discharge_summary: "", discharge_treatment: "" });
   const [saving, setSaving] = useState(false);
+  const [rdvOpen, setRdvOpen] = useState(false);
+  const cfg = detailConfig(f.discharge_reason);
   const save = async () => {
+    if (cfg?.required && !f.discharge_detail.trim()) {
+      toast.error(`Veuillez renseigner : ${cfg.label}`);
+      return;
+    }
     setSaving(true);
     try {
+      const reasonWithDetail = f.discharge_detail.trim()
+        ? `${f.discharge_reason} — ${f.discharge_detail.trim()}`
+        : f.discharge_reason;
       const { error } = await supabase.from("hospitalisations").update({
-        ...f,
+        discharge_date: f.discharge_date,
+        discharge_time: f.discharge_time,
+        discharge_reason: reasonWithDetail,
+        discharge_summary: f.discharge_summary,
+        discharge_treatment: f.discharge_treatment,
         hospitalization_status: "cloturee",
         closed_at: new Date().toISOString(),
         date_sortie: f.discharge_date,
@@ -335,10 +348,29 @@ function ExeatDialog({ open, onClose, hospitalisation, onSaved }: { open: boolea
           <Field label="Heure de sortie" type="time" value={f.discharge_time} onChange={(v) => setF({ ...f, discharge_time: v })} />
           <label className="block md:col-span-2">
             <span className="mb-1.5 block text-sm font-medium">Motif de sortie</span>
-            <select value={f.discharge_reason} onChange={(e) => setF({ ...f, discharge_reason: e.target.value })} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
+            <select
+              value={f.discharge_reason}
+              onChange={(e) => {
+                const v = e.target.value as DischargeReason;
+                setF({ ...f, discharge_reason: v, discharge_detail: "" });
+                if (v === "Rendez-vous") setRdvOpen(true);
+              }}
+              className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+            >
               {DISCHARGE_REASONS.map((r) => <option key={r} value={r}>{r}</option>)}
             </select>
           </label>
+          {cfg && (
+            <label className="block md:col-span-2">
+              <span className="mb-1.5 block text-sm font-medium">{cfg.label}{cfg.required ? " *" : ""}</span>
+              <textarea value={f.discharge_detail} onChange={(e) => setF({ ...f, discharge_detail: e.target.value })} rows={2} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+            </label>
+          )}
+          {f.discharge_reason === "Rendez-vous" && (
+            <div className="md:col-span-2 rounded-md border border-primary/20 bg-primary/5 p-2 text-xs">
+              Créez le rendez-vous de suivi ci-contre. <button type="button" onClick={() => setRdvOpen(true)} className="ml-2 underline">Ouvrir la fenêtre de RDV</button>
+            </div>
+          )}
           <label className="block md:col-span-2"><span className="mb-1.5 block text-sm font-medium">Résumé de sortie</span><textarea value={f.discharge_summary} onChange={(e) => setF({ ...f, discharge_summary: e.target.value })} rows={4} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
           <label className="block md:col-span-2">
             <span className="mb-1.5 block text-sm font-medium">{f.discharge_reason === "Décès" ? "Circonstances du décès" : "Traitement de sortie"}</span>
@@ -350,9 +382,20 @@ function ExeatDialog({ open, onClose, hospitalisation, onSaved }: { open: boolea
           <button onClick={save} disabled={saving} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60"><LogOut className="h-4 w-4" />{saving ? "…" : "Valider l'exéat"}</button>
         </DialogFooter>
       </DialogContent>
+      {hospitalisation.patient && (
+        <RendezVousDialog
+          open={rdvOpen}
+          onClose={() => setRdvOpen(false)}
+          patientId={hospitalisation.patient_id}
+          patientLabel={`${hospitalisation.patient.prenom} ${hospitalisation.patient.nom}`}
+          defaultType="consultation"
+          enforceConsultationCap
+        />
+      )}
     </Dialog>
   );
 }
+
 
 function Field({ label, value, onChange, type = "text", step }: { label: string; value: string; onChange: (v: string) => void; type?: string; step?: string }) {
   return (<label className="block"><span className="mb-1.5 block text-sm font-medium">{label}</span><input type={type} step={step} value={value} onChange={(e) => onChange(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>);
