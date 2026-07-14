@@ -26,6 +26,7 @@ function Page() {
   const editing = !!search.hospitalisation_id;
   const [patient, setPatient] = useState<PickedPatient | null>(null);
   const [hospitalizedIds, setHospitalizedIds] = useState<string[]>([]);
+  const [activeHosp, setActiveHosp] = useState<{ id: string; date_entree: string; service: string | null } | null>(null);
 
   useEffect(() => {
     (async () => {
