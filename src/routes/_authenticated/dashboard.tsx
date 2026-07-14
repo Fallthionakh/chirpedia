@@ -1,22 +1,24 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { Users, Stethoscope, BedDouble, Scissors, ChevronLeft, ChevronRight, Plus, X, CalendarPlus, Download, UserPlus, Printer, Ticket } from "lucide-react";
+import { Users, Stethoscope, BedDouble, Scissors, ChevronLeft, ChevronRight, Plus, X, CalendarPlus, Download, UserPlus, Printer, Ticket, Search } from "lucide-react";
 import { formatDate } from "@/lib/medical";
 import { ymd, moisGrille, MOIS_FR, JOURS_FR } from "@/lib/agenda";
 import { PatientPicker, type PickedPatient } from "@/components/PatientPicker";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { useSoftDeleteCtx } from "@/components/DeleteReasonDialog";
-import { RendezVousDialog } from "@/components/RendezVousDialog";
 import { telechargerTicketRdv, imprimerTicketRdv, telechargerPlancheTickets, imprimerPlancheTickets, type RdvTicket } from "@/lib/rdv-ticket-pdf";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({ meta: [{ title: "Tableau de bord — CHIRPED" }] }),
   component: Dashboard,
 });
+
+const LIMITE_RDV_JOUR = 30;
 
 type Periode = "jour" | "semaine" | "mois" | "annee";
 function debutPeriode(p: Periode): Date {
@@ -115,6 +117,7 @@ function Dashboard() {
           <div className="flex items-center gap-3">
             <h2 className="font-semibold">Agenda des rendez-vous</h2>
             <span className="text-sm text-muted-foreground">{MOIS_FR[mois]} {annee}</span>
+            <span className="text-xs text-muted-foreground">· Limite {LIMITE_RDV_JOUR} RDV/jour</span>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <button onClick={() => setDateSel(ymd(new Date()))} className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90"><Plus className="h-3.5 w-3.5" />Nouveau rendez-vous</button>
@@ -134,24 +137,44 @@ function Dashboard() {
               const horsMois = d.getMonth() !== mois;
               const auj = ymd(new Date()) === key;
               const n = compteParJour.get(key) ?? 0;
+              const restant = Math.max(0, LIMITE_RDV_JOUR - n);
+              // Couleur restant : bleu 0-20 fixés, jaune 21-30, rouge >30
+              const couleurRestant = n > LIMITE_RDV_JOUR
+                ? "bg-red-500 text-white"
+                : n >= 21
+                  ? "bg-yellow-500 text-black"
+                  : "bg-blue-500 text-white";
               return (
                 <button key={key} onClick={() => setDateSel(key)} className={`relative aspect-square rounded-md border text-left p-1.5 transition hover:border-primary ${horsMois ? "bg-muted/30 text-muted-foreground" : "bg-background"} ${auj ? "ring-2 ring-primary" : ""}`}>
                   <div className="text-xs font-medium">{d.getDate()}</div>
-                  {n > 0 && <div className="absolute bottom-1 right-1 rounded-full bg-primary px-1.5 text-[10px] font-semibold text-primary-foreground">{n}</div>}
+                  {!horsMois && (
+                    <div className="absolute bottom-1 left-1 right-1 flex items-center justify-between gap-0.5">
+                      <span className="rounded bg-emerald-500 px-1 text-[9px] font-semibold text-white" title={`${n} RDV fixés`}>{n}</span>
+                      <span className={`rounded px-1 text-[9px] font-semibold ${couleurRestant}`} title={n > LIMITE_RDV_JOUR ? "Limite dépassée" : `${restant} places restantes`}>{n > LIMITE_RDV_JOUR ? `+${n - LIMITE_RDV_JOUR}` : restant}</span>
+                    </div>
+                  )}
                 </button>
               );
             })}
           </div>
+          <div className="mt-3 flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground">
+            <span className="inline-flex items-center gap-1"><span className="h-2 w-3 rounded bg-emerald-500" />Fixés</span>
+            <span className="inline-flex items-center gap-1"><span className="h-2 w-3 rounded bg-blue-500" />Restant (0-20 fixés)</span>
+            <span className="inline-flex items-center gap-1"><span className="h-2 w-3 rounded bg-yellow-500" />Restant (21-30)</span>
+            <span className="inline-flex items-center gap-1"><span className="h-2 w-3 rounded bg-red-500" />Dépassement</span>
+          </div>
         </div>
       </div>
 
-      {dateSel && <DialogJour dateISO={dateSel} rdvs={rdvJour} onClose={() => setDateSel(null)} onChange={() => setReload((x) => x + 1)} />}
+      <ListeRendezVous rdvsMois={rdvMois} annee={annee} mois={mois} onChange={() => setReload((x) => x + 1)} />
+
+      {dateSel && <DialogJour dateISO={dateSel} rdvs={rdvJour} nbActifsJour={compteParJour.get(dateSel) ?? 0} onClose={() => setDateSel(null)} onChange={() => setReload((x) => x + 1)} />}
       {imprGroup && <ImpressionGroupeeDialog onClose={() => setImprGroup(false)} />}
     </div>
   );
 }
 
-function DialogJour({ dateISO, rdvs, onClose, onChange }: { dateISO: string; rdvs: Rdv[]; onClose: () => void; onChange: () => void }) {
+function DialogJour({ dateISO, rdvs, nbActifsJour, onClose, onChange }: { dateISO: string; rdvs: Rdv[]; nbActifsJour: number; onClose: () => void; onChange: () => void }) {
   const [mode, setMode] = useState<"liste" | "nouveau">(rdvs.length === 0 ? "nouveau" : "liste");
   const actifs = rdvs.filter((r) => r.statut !== "annule");
 
@@ -184,7 +207,7 @@ function DialogJour({ dateISO, rdvs, onClose, onChange }: { dateISO: string; rdv
             </div>
           </div>
         ) : (
-          <NouveauRdv dateISO={dateISO} onCancel={() => (rdvs.length ? setMode("liste") : onClose())} onCreated={() => { onChange(); setMode("liste"); }} />
+          <NouveauRdv dateISO={dateISO} nbActifsJour={nbActifsJour} onCancel={() => (rdvs.length ? setMode("liste") : onClose())} onCreated={() => { onChange(); setMode("liste"); }} />
         )}
       </DialogContent>
     </Dialog>
@@ -306,20 +329,21 @@ function ImpressionGroupeeDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
-function NouveauRdv({ dateISO, onCancel, onCreated }: { dateISO: string; onCancel: () => void; onCreated: () => void }) {
+function NouveauRdv({ dateISO, nbActifsJour, onCancel, onCreated }: { dateISO: string; nbActifsJour: number; onCancel: () => void; onCreated: () => void }) {
   const [patient, setPatient] = useState<PickedPatient | null>(null);
   const [heure, setHeure] = useState("");
   const [motif, setMotif] = useState("");
   const [type, setType] = useState<"consultation" | "hospitalisation" | "intervention" | "autre">("consultation");
   const [saving, setSaving] = useState(false);
-  const save = async () => {
-    if (!patient) return toast.error("Sélectionnez un patient");
+  const [confirmForce, setConfirmForce] = useState(false);
+
+  const insert = async () => {
     setSaving(true);
     const { data: u } = await supabase.auth.getUser();
-    const { error } = await supabase.from("rendez_vous").insert({ patient_id: patient.id, date_rdv: dateISO, heure_rdv: heure || null, motif: motif || null, type, created_by: u.user?.id });
+    const { error } = await supabase.from("rendez_vous").insert({ patient_id: patient!.id, date_rdv: dateISO, heure_rdv: heure || null, motif: motif || null, type, created_by: u.user?.id });
     if (!error && type === "intervention") {
       await supabase.from("programmation_interventions").insert({
-        patient_id: patient.id, date_prevue: dateISO, heure_prevue: heure || null,
+        patient_id: patient!.id, date_prevue: dateISO, heure_prevue: heure || null,
         type_intervention: motif || "À préciser", created_by: u.user?.id,
       });
     }
@@ -327,9 +351,24 @@ function NouveauRdv({ dateISO, onCancel, onCreated }: { dateISO: string; onCance
     if (error) return toast.error(error.message);
     toast.success(type === "intervention" ? "Rendez-vous ajouté + programme opératoire" : "Rendez-vous ajouté"); onCreated();
   };
+
+  const save = async () => {
+    if (!patient) return toast.error("Sélectionnez un patient");
+    if (nbActifsJour >= LIMITE_RDV_JOUR) {
+      setConfirmForce(true);
+      return;
+    }
+    await insert();
+  };
+
   return (
     <div className="space-y-3">
       <div className="text-sm font-medium flex items-center gap-2"><CalendarPlus className="h-4 w-4" />Nouveau rendez-vous · {formatDate(dateISO)}</div>
+      {nbActifsJour >= LIMITE_RDV_JOUR && (
+        <div className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-400">
+          ⚠ La limite de {LIMITE_RDV_JOUR} rendez-vous pour ce jour est atteinte ({nbActifsJour} actuellement).
+        </div>
+      )}
       <PatientPicker value={patient} onChange={setPatient} />
       <div className="grid grid-cols-2 gap-3">
         <label className="block"><span className="mb-1 block text-xs font-medium">Heure</span><input type="time" value={heure} onChange={(e) => setHeure(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
@@ -344,6 +383,226 @@ function NouveauRdv({ dateISO, onCancel, onCreated }: { dateISO: string; onCance
         <button onClick={onCancel} className="rounded-md border px-4 py-2 text-sm">Annuler</button>
         <button onClick={save} disabled={saving} className="rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground disabled:opacity-60">{saving ? "…" : "Ajouter rendez-vous"}</button>
       </DialogFooter>
+
+      <AlertDialog open={confirmForce} onOpenChange={setConfirmForce}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Limite atteinte</AlertDialogTitle>
+            <AlertDialogDescription>
+              La limite de {LIMITE_RDV_JOUR} rendez-vous pour le {formatDate(dateISO)} est atteinte ({nbActifsJour} actuellement). Voulez-vous quand même ajouter ce rendez-vous ?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Annuler</AlertDialogCancel>
+            <AlertDialogAction onClick={async () => { setConfirmForce(false); await insert(); }}>Forcer l'ajout</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  );
+}
+
+// ================= Liste des rendez-vous sous l'agenda =================
+
+type FiltreListe = "jour" | "semaine" | "mois";
+
+function ListeRendezVous({ rdvsMois, annee, mois, onChange }: { rdvsMois: Rdv[]; annee: number; mois: number; onChange: () => void }) {
+  const [filtre, setFiltre] = useState<FiltreListe>("mois");
+  const [q, setQ] = useState("");
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [reprogOpen, setReprogOpen] = useState(false);
+  const [reprogDate, setReprogDate] = useState(ymd(new Date()));
+  const [confirmCancel, setConfirmCancel] = useState(false);
+  const [rowReprog, setRowReprog] = useState<{ id: string; date: string } | null>(null);
+
+  const bornes = useMemo(() => {
+    const now = new Date();
+    if (filtre === "jour") { const j = ymd(now); return { debut: j, fin: j }; }
+    if (filtre === "semaine") {
+      const d = new Date(now); const dow = (d.getDay() + 6) % 7;
+      const debut = new Date(d); debut.setDate(d.getDate() - dow);
+      const fin = new Date(debut); fin.setDate(debut.getDate() + 6);
+      return { debut: ymd(debut), fin: ymd(fin) };
+    }
+    return { debut: ymd(new Date(annee, mois, 1)), fin: ymd(new Date(annee, mois + 1, 0)) };
+  }, [filtre, annee, mois]);
+
+  const liste = useMemo(() => {
+    const ql = q.trim().toLowerCase();
+    return rdvsMois
+      .filter((r) => r.date_rdv >= bornes.debut && r.date_rdv <= bornes.fin)
+      .filter((r) => {
+        if (!ql) return true;
+        const s = `${r.patient?.prenom ?? ""} ${r.patient?.nom ?? ""} ${r.patient?.numero_dossier ?? ""} ${r.motif ?? ""} ${r.type}`.toLowerCase();
+        return s.includes(ql);
+      })
+      .sort((a, b) => (a.date_rdv + (a.heure_rdv ?? "")).localeCompare(b.date_rdv + (b.heure_rdv ?? "")));
+  }, [rdvsMois, bornes, q]);
+
+  const allChecked = liste.length > 0 && liste.every((r) => selected.has(r.id));
+  const toggleAll = () => {
+    if (allChecked) setSelected(new Set());
+    else setSelected(new Set(liste.map((r) => r.id)));
+  };
+  const toggle = (id: string) => {
+    const s = new Set(selected);
+    if (s.has(id)) s.delete(id); else s.add(id);
+    setSelected(s);
+  };
+
+  const exportPdfLigne = (r: Rdv) => {
+    const ticket: RdvTicket = { id: r.id, date_rdv: r.date_rdv, heure_rdv: r.heure_rdv, motif: r.motif, type: r.type, patient: r.patient };
+    telechargerTicketRdv(ticket);
+  };
+  const exportPdfSelection = () => {
+    const tickets: RdvTicket[] = liste.filter((r) => selected.has(r.id)).map((r) => ({ id: r.id, date_rdv: r.date_rdv, heure_rdv: r.heure_rdv, motif: r.motif, type: r.type, patient: r.patient }));
+    if (!tickets.length) return;
+    telechargerPlancheTickets(tickets, `${bornes.debut}_${bornes.fin}`);
+  };
+
+  const annulerLigne = async (id: string) => {
+    const { error } = await supabase.from("rendez_vous").update({ statut: "annule" }).eq("id", id);
+    if (error) return toast.error(error.message);
+    toast.success("Rendez-vous annulé"); onChange();
+  };
+  const annulerSelection = async () => {
+    const ids = Array.from(selected);
+    if (!ids.length) return;
+    const { error } = await supabase.from("rendez_vous").update({ statut: "annule" }).in("id", ids);
+    if (error) return toast.error(error.message);
+    toast.success(`${ids.length} rendez-vous annulés`); setSelected(new Set()); setConfirmCancel(false); onChange();
+  };
+  const reprogrammerLigne = async () => {
+    if (!rowReprog) return;
+    const { error } = await supabase.from("rendez_vous").update({ date_rdv: rowReprog.date, statut: "reporte" }).eq("id", rowReprog.id);
+    if (error) return toast.error(error.message);
+    toast.success("Reprogrammé"); setRowReprog(null); onChange();
+  };
+  const reprogrammerSelection = async () => {
+    const ids = Array.from(selected);
+    if (!ids.length) return;
+    const { error } = await supabase.from("rendez_vous").update({ date_rdv: reprogDate, statut: "reporte" }).in("id", ids);
+    if (error) return toast.error(error.message);
+    toast.success(`${ids.length} rendez-vous reprogrammés`); setSelected(new Set()); setReprogOpen(false); onChange();
+  };
+
+  return (
+    <div className="rounded-lg border bg-card shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b px-5 py-4">
+        <div className="flex items-center gap-3">
+          <h2 className="font-semibold">Liste des rendez-vous</h2>
+          <span className="text-xs text-muted-foreground">{liste.length} résultat{liste.length > 1 ? "s" : ""}</span>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex rounded-md border bg-background p-0.5 text-xs">
+            {(["jour", "semaine", "mois"] as FiltreListe[]).map((f) => (
+              <button key={f} onClick={() => setFiltre(f)} className={`rounded px-3 py-1 capitalize ${filtre === f ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}>{f}</button>
+            ))}
+          </div>
+          <div className="relative">
+            <Search className="absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher…" className="rounded-md border bg-background pl-7 pr-2 py-1 text-xs w-48" />
+          </div>
+        </div>
+      </div>
+
+      {selected.size > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-primary/5 px-5 py-2">
+          <span className="text-xs font-medium">{selected.size} sélectionné{selected.size > 1 ? "s" : ""}</span>
+          <div className="flex flex-wrap gap-2">
+            <button onClick={exportPdfSelection} className="inline-flex items-center gap-1 rounded border bg-background px-2 py-1 text-xs hover:bg-accent"><Download className="h-3 w-3" />Exporter</button>
+            <button onClick={() => setReprogOpen(true)} className="inline-flex items-center gap-1 rounded border bg-background px-2 py-1 text-xs hover:bg-accent"><CalendarPlus className="h-3 w-3" />Reprogrammer</button>
+            <button onClick={() => setConfirmCancel(true)} className="inline-flex items-center gap-1 rounded border bg-background px-2 py-1 text-xs text-destructive hover:bg-destructive/10"><X className="h-3 w-3" />Annuler</button>
+            <button onClick={() => setSelected(new Set())} className="rounded border bg-background px-2 py-1 text-xs hover:bg-accent">Désélectionner</button>
+          </div>
+        </div>
+      )}
+
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead className="bg-muted/40 text-xs text-muted-foreground">
+            <tr>
+              <th className="w-8 px-3 py-2 text-left"><input type="checkbox" checked={allChecked} onChange={toggleAll} /></th>
+              <th className="px-3 py-2 text-left">Date</th>
+              <th className="px-3 py-2 text-left">Heure</th>
+              <th className="px-3 py-2 text-left">Patient</th>
+              <th className="px-3 py-2 text-left">N° dossier</th>
+              <th className="px-3 py-2 text-left">Type</th>
+              <th className="px-3 py-2 text-left">Motif</th>
+              <th className="px-3 py-2 text-left">Statut</th>
+              <th className="px-3 py-2 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {liste.length === 0 && (
+              <tr><td colSpan={9} className="px-3 py-6 text-center text-xs text-muted-foreground">Aucun rendez-vous sur cette période.</td></tr>
+            )}
+            {liste.map((r) => (
+              <tr key={r.id} className={`border-t ${r.statut === "annule" ? "opacity-50" : ""}`}>
+                <td className="px-3 py-2"><input type="checkbox" checked={selected.has(r.id)} onChange={() => toggle(r.id)} /></td>
+                <td className="px-3 py-2 whitespace-nowrap">{formatDate(r.date_rdv)}</td>
+                <td className="px-3 py-2 font-mono text-xs">{r.heure_rdv?.slice(0, 5) ?? "—"}</td>
+                <td className="px-3 py-2">{r.patient ? `${r.patient.prenom} ${r.patient.nom}` : "—"}</td>
+                <td className="px-3 py-2 text-xs text-muted-foreground">{r.patient?.numero_dossier ?? ""}</td>
+                <td className="px-3 py-2 text-xs">{r.type}</td>
+                <td className="px-3 py-2 text-xs">{r.motif ?? ""}</td>
+                <td className="px-3 py-2"><RdvStatutBadge rdv={r} /></td>
+                <td className="px-3 py-2">
+                  <div className="flex flex-wrap justify-end gap-1">
+                    <button onClick={() => exportPdfLigne(r)} title="Exporter PDF" className="rounded border px-1.5 py-0.5 text-xs hover:bg-accent"><Download className="h-3 w-3" /></button>
+                    <button onClick={() => setRowReprog({ id: r.id, date: r.date_rdv })} title="Reprogrammer" className="rounded border px-1.5 py-0.5 text-xs hover:bg-accent"><CalendarPlus className="h-3 w-3" /></button>
+                    {r.statut !== "annule" && (
+                      <button onClick={() => annulerLigne(r.id)} title="Annuler" className="rounded border px-1.5 py-0.5 text-xs text-destructive hover:bg-destructive/10"><X className="h-3 w-3" /></button>
+                    )}
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Reprog ligne */}
+      <Dialog open={!!rowReprog} onOpenChange={(o) => !o && setRowReprog(null)}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader><DialogTitle>Reprogrammer le rendez-vous</DialogTitle></DialogHeader>
+          <label className="block"><span className="mb-1 block text-xs font-medium">Nouvelle date</span>
+            <input type="date" value={rowReprog?.date ?? ""} onChange={(e) => setRowReprog(rowReprog ? { ...rowReprog, date: e.target.value } : null)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+          </label>
+          <DialogFooter>
+            <button onClick={() => setRowReprog(null)} className="rounded-md border px-4 py-2 text-sm">Annuler</button>
+            <button onClick={reprogrammerLigne} className="rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground">Valider</button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Reprog groupée */}
+      <Dialog open={reprogOpen} onOpenChange={setReprogOpen}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader><DialogTitle>Reprogrammer {selected.size} rendez-vous</DialogTitle></DialogHeader>
+          <label className="block"><span className="mb-1 block text-xs font-medium">Nouvelle date (appliquée à tous)</span>
+            <input type="date" value={reprogDate} onChange={(e) => setReprogDate(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+          </label>
+          <DialogFooter>
+            <button onClick={() => setReprogOpen(false)} className="rounded-md border px-4 py-2 text-sm">Annuler</button>
+            <button onClick={reprogrammerSelection} className="rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground">Valider</button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Confirm annulation groupée */}
+      <AlertDialog open={confirmCancel} onOpenChange={setConfirmCancel}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Annuler {selected.size} rendez-vous ?</AlertDialogTitle>
+            <AlertDialogDescription>Cette action passera tous les rendez-vous sélectionnés au statut « annulé ».</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Retour</AlertDialogCancel>
+            <AlertDialogAction onClick={annulerSelection}>Confirmer</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
