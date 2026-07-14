@@ -1674,6 +1674,10 @@ type VpaRow = any;
 function VpaTab({ patientId }: { patientId: string }) {
   const [rows, setRows] = useState<VpaRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [dlgOpen, setDlgOpen] = useState(false);
+  const [patientLabel, setPatientLabel] = useState("");
+  const [diagPrincipal, setDiagPrincipal] = useState<string | null>(null);
+  const [consultationId, setConsultationId] = useState<string | undefined>(undefined);
   const navigate = useNavigate();
   const load = useCallback(async () => {
     setLoading(true);
@@ -1687,15 +1691,32 @@ function VpaTab({ patientId }: { patientId: string }) {
   }, [patientId]);
   useEffect(() => { load(); }, [load]);
 
+  useEffect(() => {
+    (async () => {
+      const { data: p } = await supabase.from("patients").select("nom,prenom").eq("id", patientId).maybeSingle();
+      if (p) setPatientLabel([p.nom, p.prenom].filter(Boolean).join(" "));
+      const { data: c } = await supabase.from("consultations").select("id,diagnostic_principal").eq("patient_id", patientId).is("deleted_at", null).order("date_consultation", { ascending: false }).limit(1).maybeSingle();
+      if (c?.id) setConsultationId(c.id);
+      if (c?.diagnostic_principal) setDiagPrincipal(c.diagnostic_principal);
+    })();
+  }, [patientId]);
+
   const shortId = (id: string) => parseInt(String(id).replace(/-/g, "").slice(0, 6), 16).toString();
   const statutLabel = (r: VpaRow) => r.decision === "validee" ? "Validée" : r.decision === "non_validee" ? "Non validée" : r.decision === "reportee" ? "Reportée" : r.statut === "annulee" ? "Annulée" : r.date_realisation_vpa ? "VPA en cours" : r.rdv_date ? "RDV fixé" : "Brouillon";
 
   const goNouvelle = async () => {
-    const { data: c } = await supabase.from("consultations").select("id,diagnostic_principal").eq("patient_id", patientId).order("date_consultation", { ascending: false }).limit(1).maybeSingle();
-    const params = new URLSearchParams({ patient_id: patientId });
-    if (c?.id) params.set("consultation_id", c.id);
-    if (c?.diagnostic_principal) params.set("diagnostic", c.diagnostic_principal);
-    window.location.href = `/vpa?${params.toString()}`;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { data: existing } = await (supabase.from("vpa_requests") as any)
+      .select("id,statut")
+      .eq("patient_id", patientId)
+      .in("statut", ["rdv_non_fixe", "rdv_fixe", "vpa_en_cours"])
+      .limit(1)
+      .maybeSingle();
+    if (existing) {
+      toast.error("Une demande de VPA est déjà en cours pour ce patient. Attendez qu'elle soit validée, non validée, reportée ou annulée.");
+      return;
+    }
+    setDlgOpen(true);
   };
 
   return (
@@ -1738,6 +1759,17 @@ function VpaTab({ patientId }: { patientId: string }) {
           </tbody>
         </table>
       </div>
+      {dlgOpen && (
+        <PrescriptionDialog
+          open={dlgOpen}
+          onClose={() => { setDlgOpen(false); load(); }}
+          patientId={patientId}
+          patientLabel={patientLabel}
+          diagnosticPrincipal={diagPrincipal}
+          consultationId={consultationId}
+          defaultTab="vpa"
+        />
+      )}
     </div>
   );
 }
