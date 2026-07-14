@@ -21,6 +21,7 @@ export function PrescriptionDialog({
   motif,
   consultationId,
   hospitalisationId,
+  defaultTab,
 }: {
   open: boolean;
   onClose: () => void;
@@ -30,8 +31,9 @@ export function PrescriptionDialog({
   motif?: string | null;
   consultationId?: string;
   hospitalisationId?: string;
+  defaultTab?: Tab;
 }) {
-  const [type, setType] = useState<Tab>("laboratoire");
+  const [type, setType] = useState<Tab>(defaultTab ?? "laboratoire");
   const [catalogue, setCatalogue] = useState<Examen[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [custom, setCustom] = useState("");
