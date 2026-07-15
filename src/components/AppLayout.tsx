@@ -76,6 +76,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const performSignOut = async () => {
     setSigningOut(true);
     try {
+      await endSession();
       await queryClient.cancelQueries();
       queryClient.clear();
       const { error } = await supabase.auth.signOut();
