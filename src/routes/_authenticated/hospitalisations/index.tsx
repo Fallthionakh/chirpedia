@@ -40,6 +40,37 @@ function List() {
   const [filtreSup, setFiltreSup] = useState<"actifs" | "supprimes" | "tous">("actifs");
   const [reloadKey, setReloadKey] = useState(0);
 
+  // Statistiques globales
+  type StatRow = { id: string; date_entree: string; date_sortie: string | null; service: string | null; lit: string | null; hospitalization_status: string | null; discharge_reason: string | null; patient: { id: string; prenom: string; nom: string; numero_dossier: string } | null };
+  const [allHospi, setAllHospi] = useState<StatRow[]>([]);
+  const [allBeds, setAllBeds] = useState<{ id: string; service: string | null; room: string | null; label: string | null }[]>([]);
+  useEffect(() => {
+    (async () => {
+      const [{ data: h }, { data: b }] = await Promise.all([
+        supabase.from("hospitalisations")
+          .select("id,date_entree,date_sortie,service,lit,hospitalization_status,discharge_reason,patient:patients!inner(id,prenom,nom,numero_dossier)")
+          .is("deleted_at", null)
+          .not("lit", "is", null)
+          .neq("lit", "")
+          .order("date_entree", { ascending: false })
+          .limit(2000),
+        supabase.from("beds").select("id,service,room,label").eq("status", "actif"),
+      ]);
+      setAllHospi((h ?? []) as unknown as StatRow[]);
+      setAllBeds((b ?? []) as { id: string; service: string | null; room: string | null; label: string | null }[]);
+    })();
+  }, [reloadKey]);
+
+  const stats = useMemo(() => {
+    const enCours = allHospi.filter((r) => !r.date_sortie && r.hospitalization_status !== "cloturee");
+    const exeats = allHospi.filter((r) => r.hospitalization_status === "cloturee" && r.discharge_reason === "Exéat");
+    const occ = new Set(enCours.map((r) => `${(r.service ?? "").trim().toLowerCase()}::${(r.lit ?? "").trim().toLowerCase()}`));
+    const libres = allBeds.filter((b) => !occ.has(`${(b.service ?? "").trim().toLowerCase()}::${(b.label ?? "").trim().toLowerCase()}`));
+    return { enCours, exeats, libres };
+  }, [allHospi, allBeds]);
+
+  const [drill, setDrill] = useState<null | "en_cours" | "exeat" | "libres">(null);
+
   useEffect(() => {
     setLoading(true);
     const t = setTimeout(async () => {
