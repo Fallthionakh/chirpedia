@@ -373,11 +373,6 @@ function ProgrammeSection({ reload, onReload, onEdit }: { reload: number; onRelo
             <option value="tous">Tous</option><option value="programme">Programmé</option><option value="reporte">Reporté</option><option value="annule">Annulé</option><option value="realise">Réalisé</option>
           </select>
         </label>
-        <label className="block"><span className="mb-1 block text-xs font-medium">Éléments</span>
-          <select value={filtreSup} onChange={(e) => setFiltreSup(e.target.value as typeof filtreSup)} className="rounded-md border bg-background px-3 py-2 text-sm">
-            <option value="actifs">Actifs</option><option value="supprimes">Supprimés</option><option value="tous">Tous (incl. supp.)</option>
-          </select>
-        </label>
         <div className="text-xs text-muted-foreground">Période : <b>{formatDate(debut)}</b> → <b>{formatDate(fin)}</b></div>
         <div className="ml-auto flex gap-2">
           {selected.size > 0 && <button onClick={() => pdfMass(selectedRows, `${selected.size} sélectionné(s)`)} className="inline-flex items-center gap-2 rounded-md border px-3 py-2 text-sm hover:bg-accent"><Printer className="h-4 w-4" />PDF sélection ({selected.size})</button>}
