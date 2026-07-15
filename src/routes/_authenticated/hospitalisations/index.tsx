@@ -1,12 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDate } from "@/lib/medical";
-import { BedDouble, Download, Plus, Search, Trash2 } from "lucide-react";
+import { BedDouble, Download, Plus, Search, Trash2, LogOut } from "lucide-react";
 import { toast } from "sonner";
 import { downloadCsv } from "@/lib/csv-export";
 import { useIsSecretaire } from "@/hooks/use-role";
 import { useSoftDelete } from "@/components/DeleteReasonDialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 export const Route = createFileRoute("/_authenticated/hospitalisations/")({
   head: () => ({ meta: [{ title: "Hospitalisations — CHIRPED" }] }),
@@ -38,6 +39,37 @@ function List() {
   const [diag, setDiag] = useState("");
   const [filtreSup, setFiltreSup] = useState<"actifs" | "supprimes" | "tous">("actifs");
   const [reloadKey, setReloadKey] = useState(0);
+
+  // Statistiques globales
+  type StatRow = { id: string; date_entree: string; date_sortie: string | null; service: string | null; lit: string | null; hospitalization_status: string | null; discharge_reason: string | null; patient: { id: string; prenom: string; nom: string; numero_dossier: string } | null };
+  const [allHospi, setAllHospi] = useState<StatRow[]>([]);
+  const [allBeds, setAllBeds] = useState<{ id: string; service: string | null; room: string | null; label: string | null }[]>([]);
+  useEffect(() => {
+    (async () => {
+      const [{ data: h }, { data: b }] = await Promise.all([
+        supabase.from("hospitalisations")
+          .select("id,date_entree,date_sortie,service,lit,hospitalization_status,discharge_reason,patient:patients!inner(id,prenom,nom,numero_dossier)")
+          .is("deleted_at", null)
+          .not("lit", "is", null)
+          .neq("lit", "")
+          .order("date_entree", { ascending: false })
+          .limit(2000),
+        supabase.from("beds").select("id,service,room,label").eq("status", "actif"),
+      ]);
+      setAllHospi((h ?? []) as unknown as StatRow[]);
+      setAllBeds((b ?? []) as { id: string; service: string | null; room: string | null; label: string | null }[]);
+    })();
+  }, [reloadKey]);
+
+  const stats = useMemo(() => {
+    const enCours = allHospi.filter((r) => !r.date_sortie && r.hospitalization_status !== "cloturee");
+    const exeats = allHospi.filter((r) => r.hospitalization_status === "cloturee" && r.discharge_reason === "Exéat");
+    const occ = new Set(enCours.map((r) => `${(r.service ?? "").trim().toLowerCase()}::${(r.lit ?? "").trim().toLowerCase()}`));
+    const libres = allBeds.filter((b) => !occ.has(`${(b.service ?? "").trim().toLowerCase()}::${(b.label ?? "").trim().toLowerCase()}`));
+    return { enCours, exeats, libres };
+  }, [allHospi, allBeds]);
+
+  const [drill, setDrill] = useState<null | "en_cours" | "exeat" | "libres">(null);
 
   useEffect(() => {
     setLoading(true);
@@ -120,6 +152,31 @@ function List() {
           {!isSecretaire && <Link to="/hospitalisations/nouveau" className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Plus className="h-4 w-4" />Nouvelle hospitalisation</Link>}
         </div>
       </div>
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <button onClick={() => setDrill("en_cours")} className="group flex items-center justify-between rounded-xl border bg-card p-4 text-left shadow-sm hover:border-primary/40 hover:shadow-md transition">
+          <div>
+            <div className="text-xs uppercase tracking-wide text-muted-foreground">Hospitalisations en cours</div>
+            <div className="mt-1 text-3xl font-bold text-primary">{stats.enCours.length}</div>
+          </div>
+          <BedDouble className="h-8 w-8 text-primary/70" strokeWidth={2.5} />
+        </button>
+        <button onClick={() => setDrill("exeat")} className="group flex items-center justify-between rounded-xl border bg-card p-4 text-left shadow-sm hover:border-emerald-400/50 hover:shadow-md transition">
+          <div>
+            <div className="text-xs uppercase tracking-wide text-muted-foreground">Exéats réalisés</div>
+            <div className="mt-1 text-3xl font-bold text-emerald-600 dark:text-emerald-400">{stats.exeats.length}</div>
+          </div>
+          <LogOut className="h-8 w-8 text-emerald-500/70" strokeWidth={2.5} />
+        </button>
+        <button onClick={() => setDrill("libres")} className="group flex items-center justify-between rounded-xl border bg-card p-4 text-left shadow-sm hover:border-sky-400/50 hover:shadow-md transition">
+          <div>
+            <div className="text-xs uppercase tracking-wide text-muted-foreground">Lits disponibles</div>
+            <div className="mt-1 text-3xl font-bold text-sky-600 dark:text-sky-400">{stats.libres.length}<span className="ml-1 text-sm font-medium text-muted-foreground">/ {allBeds.length}</span></div>
+          </div>
+          <BedDouble className="h-8 w-8 text-sky-500/70" strokeWidth={2.5} />
+        </button>
+      </div>
+
       <div className="relative">
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Recherche multicritère : patient, n° dossier, téléphone, service, lit, diagnostic, statut…" className="w-full rounded-md border bg-card py-2.5 pl-9 pr-3 text-sm" />
@@ -202,6 +259,75 @@ function List() {
         </table>
       </div>
       {deleteDialog}
+
+      <Dialog open={drill !== null} onOpenChange={(o) => !o && setDrill(null)}>
+        <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>
+              {drill === "en_cours" && `Hospitalisations en cours (${stats.enCours.length})`}
+              {drill === "exeat" && `Exéats réalisés (${stats.exeats.length})`}
+              {drill === "libres" && `Lits disponibles (${stats.libres.length}/${allBeds.length})`}
+            </DialogTitle>
+          </DialogHeader>
+          {drill === "libres" ? (
+            stats.libres.length === 0 ? (
+              <p className="py-6 text-center text-sm text-muted-foreground">Aucun lit disponible.</p>
+            ) : (
+              <div className="overflow-x-auto rounded-md border">
+                <table className="w-full text-sm">
+                  <thead className="bg-muted/40 text-xs uppercase text-muted-foreground">
+                    <tr><th className="px-3 py-2 text-left">Service</th><th className="px-3 py-2 text-left">Salle</th><th className="px-3 py-2 text-left">Lit</th></tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {stats.libres.map((b) => (
+                      <tr key={b.id}><td className="px-3 py-2">{b.service ?? "—"}</td><td className="px-3 py-2">{b.room ?? "—"}</td><td className="px-3 py-2 font-mono">{b.label ?? "—"}</td></tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )
+          ) : (
+            (() => {
+              const rows = drill === "en_cours" ? stats.enCours : stats.exeats;
+              if (rows.length === 0) return <p className="py-6 text-center text-sm text-muted-foreground">Aucun élément.</p>;
+              return (
+                <div className="overflow-x-auto rounded-md border">
+                  <table className="w-full text-sm">
+                    <thead className="bg-muted/40 text-xs uppercase text-muted-foreground">
+                      <tr>
+                        <th className="px-3 py-2 text-left">Patient</th>
+                        <th className="px-3 py-2 text-left">N° dossier</th>
+                        <th className="px-3 py-2 text-left">Service</th>
+                        <th className="px-3 py-2 text-left">Lit</th>
+                        <th className="px-3 py-2 text-left">Entrée</th>
+                        {drill === "exeat" && <th className="px-3 py-2 text-left">Sortie</th>}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y">
+                      {rows.map((r) => (
+                        <tr key={r.id} className="hover:bg-accent/40">
+                          <td className="px-3 py-2">
+                            {r.patient ? (
+                              <Link to="/hospitalisations/$id" params={{ id: r.id }} onClick={() => setDrill(null)} className="font-medium text-primary hover:underline">
+                                {r.patient.prenom} {r.patient.nom}
+                              </Link>
+                            ) : "—"}
+                          </td>
+                          <td className="px-3 py-2 font-mono text-xs">{r.patient?.numero_dossier ?? "—"}</td>
+                          <td className="px-3 py-2">{r.service ?? "—"}</td>
+                          <td className="px-3 py-2">{r.lit ?? "—"}</td>
+                          <td className="px-3 py-2">{formatDate(r.date_entree)}</td>
+                          {drill === "exeat" && <td className="px-3 py-2">{r.date_sortie ? formatDate(r.date_sortie) : "—"}</td>}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              );
+            })()
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
