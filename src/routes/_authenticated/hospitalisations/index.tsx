@@ -259,6 +259,75 @@ function List() {
         </table>
       </div>
       {deleteDialog}
+
+      <Dialog open={drill !== null} onOpenChange={(o) => !o && setDrill(null)}>
+        <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>
+              {drill === "en_cours" && `Hospitalisations en cours (${stats.enCours.length})`}
+              {drill === "exeat" && `Exéats réalisés (${stats.exeats.length})`}
+              {drill === "libres" && `Lits disponibles (${stats.libres.length}/${allBeds.length})`}
+            </DialogTitle>
+          </DialogHeader>
+          {drill === "libres" ? (
+            stats.libres.length === 0 ? (
+              <p className="py-6 text-center text-sm text-muted-foreground">Aucun lit disponible.</p>
+            ) : (
+              <div className="overflow-x-auto rounded-md border">
+                <table className="w-full text-sm">
+                  <thead className="bg-muted/40 text-xs uppercase text-muted-foreground">
+                    <tr><th className="px-3 py-2 text-left">Service</th><th className="px-3 py-2 text-left">Salle</th><th className="px-3 py-2 text-left">Lit</th></tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {stats.libres.map((b) => (
+                      <tr key={b.id}><td className="px-3 py-2">{b.service ?? "—"}</td><td className="px-3 py-2">{b.room ?? "—"}</td><td className="px-3 py-2 font-mono">{b.label ?? "—"}</td></tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )
+          ) : (
+            (() => {
+              const rows = drill === "en_cours" ? stats.enCours : stats.exeats;
+              if (rows.length === 0) return <p className="py-6 text-center text-sm text-muted-foreground">Aucun élément.</p>;
+              return (
+                <div className="overflow-x-auto rounded-md border">
+                  <table className="w-full text-sm">
+                    <thead className="bg-muted/40 text-xs uppercase text-muted-foreground">
+                      <tr>
+                        <th className="px-3 py-2 text-left">Patient</th>
+                        <th className="px-3 py-2 text-left">N° dossier</th>
+                        <th className="px-3 py-2 text-left">Service</th>
+                        <th className="px-3 py-2 text-left">Lit</th>
+                        <th className="px-3 py-2 text-left">Entrée</th>
+                        {drill === "exeat" && <th className="px-3 py-2 text-left">Sortie</th>}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y">
+                      {rows.map((r) => (
+                        <tr key={r.id} className="hover:bg-accent/40">
+                          <td className="px-3 py-2">
+                            {r.patient ? (
+                              <Link to="/hospitalisations/$id" params={{ id: r.id }} onClick={() => setDrill(null)} className="font-medium text-primary hover:underline">
+                                {r.patient.prenom} {r.patient.nom}
+                              </Link>
+                            ) : "—"}
+                          </td>
+                          <td className="px-3 py-2 font-mono text-xs">{r.patient?.numero_dossier ?? "—"}</td>
+                          <td className="px-3 py-2">{r.service ?? "—"}</td>
+                          <td className="px-3 py-2">{r.lit ?? "—"}</td>
+                          <td className="px-3 py-2">{formatDate(r.date_entree)}</td>
+                          {drill === "exeat" && <td className="px-3 py-2">{r.date_sortie ? formatDate(r.date_sortie) : "—"}</td>}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              );
+            })()
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
