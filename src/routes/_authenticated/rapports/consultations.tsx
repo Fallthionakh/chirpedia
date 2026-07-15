@@ -132,15 +132,23 @@ function RapportConsultations() {
       anciens: 0,
       deces: 0,
       total: 0,
+      patients: {},
     };
     for (const r of rows) {
       t.M += r.M; t.F += r.F;
       TRANCHES_CONS.forEach((x) => (t.age[x.key] += r.age[x.key]));
       TRANCHES_NOUV.forEach((x) => (t.nouv[x.key] += r.nouv[x.key]));
       t.totNouv += r.totNouv; t.anciens += r.anciens; t.deces += r.deces; t.total += r.total;
+      for (const [k, v] of Object.entries(r.patients)) (t.patients[k] ||= []).push(...v);
     }
     return t;
   }, [rows]);
+
+  const [cell, setCell] = useState<{ title: string; patients: CellPatient[] } | null>(null);
+  const openCell = (diag: string, key: string, list: CellPatient[] | undefined) => {
+    if (!list || list.length === 0) return;
+    setCell({ title: `${diag} — ${key}`, patients: list });
+  };
 
   function exportCSV() {
     const header = [
