@@ -252,16 +252,69 @@ function ConsultationsList() {
       </div>
 
 
-      <div className="overflow-hidden rounded-lg border bg-card shadow-sm">
+      <div className="grid grid-cols-2 gap-3 sm:max-w-md">
+        <button type="button" onClick={() => focusStatut("en_cours")} className={`rounded-lg border bg-card p-4 text-left transition hover:border-amber-500/50 hover:bg-amber-500/5 ${filtreStatut === "en_cours" ? "border-amber-500/60 ring-1 ring-amber-500/30" : ""}`}>
+          <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">En cours</div>
+          <div className="mt-1 text-3xl font-semibold text-amber-600 dark:text-amber-400">{stats.enCours}</div>
+          <div className="mt-1 text-xs text-muted-foreground">Cliquer pour voir les patients</div>
+        </button>
+        <button type="button" onClick={() => focusStatut("termine")} className={`rounded-lg border bg-card p-4 text-left transition hover:border-emerald-500/50 hover:bg-emerald-500/5 ${filtreStatut === "termine" ? "border-emerald-500/60 ring-1 ring-emerald-500/30" : ""}`}>
+          <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Clôturées</div>
+          <div className="mt-1 text-3xl font-semibold text-emerald-600 dark:text-emerald-400">{stats.cloturees}</div>
+          <div className="mt-1 text-xs text-muted-foreground">Cliquer pour voir les patients</div>
+        </button>
+      </div>
+
+      {!isSecretaire && selected.size > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/40 bg-primary/5 px-3 py-2 text-sm">
+          <div className="font-medium">{selected.size} consultation{selected.size > 1 ? "s" : ""} sélectionnée{selected.size > 1 ? "s" : ""}</div>
+          <div className="flex items-center gap-2">
+            <button disabled={bulkBusy} onClick={handleBulkCloturer} className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50">
+              {bulkBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />} Clôturer la sélection
+            </button>
+            <button onClick={() => setSelected(new Set())} className="inline-flex items-center gap-1 rounded-md border px-3 py-1.5 text-xs font-medium hover:bg-accent"><X className="h-3.5 w-3.5" /> Désélectionner</button>
+          </div>
+        </div>
+      )}
+
+      <div ref={tableRef} className="overflow-hidden rounded-lg border bg-card shadow-sm">
         <table className="w-full text-sm">
           <thead className="bg-secondary/60 text-left text-xs uppercase text-muted-foreground">
-            <tr><th className="px-4 py-3">Date</th><th className="px-4 py-3">Statut</th><th className="px-4 py-3">Patient</th><th className="px-4 py-3">Motif</th><th className="px-4 py-3">Diagnostic principal</th><th className="px-4 py-3 text-right">Actions</th></tr>
+            <tr>
+              {!isSecretaire && (
+                <th className="w-10 px-3 py-3">
+                  <input
+                    type="checkbox"
+                    aria-label="Tout sélectionner"
+                    checked={allSelected}
+                    ref={(el) => { if (el) el.indeterminate = someSelected; }}
+                    onChange={toggleAll}
+                    disabled={selectableIds.length === 0}
+                    className="h-4 w-4 rounded border-input"
+                  />
+                </th>
+              )}
+              <th className="px-4 py-3">Date</th><th className="px-4 py-3">Statut</th><th className="px-4 py-3">Patient</th><th className="px-4 py-3">Motif</th><th className="px-4 py-3">Diagnostic principal</th><th className="px-4 py-3 text-right">Actions</th>
+            </tr>
           </thead>
           <tbody className="divide-y">
-            {loading && <tr><td colSpan={6} className="p-8 text-center text-muted-foreground">Chargement…</td></tr>}
-            {!loading && items.length === 0 && <tr><td colSpan={6} className="p-10 text-center text-muted-foreground"><Stethoscope className="mx-auto mb-2 h-6 w-6" />Aucune consultation.</td></tr>}
+            {loading && <tr><td colSpan={isSecretaire ? 6 : 7} className="p-8 text-center text-muted-foreground">Chargement…</td></tr>}
+            {!loading && items.length === 0 && <tr><td colSpan={isSecretaire ? 6 : 7} className="p-10 text-center text-muted-foreground"><Stethoscope className="mx-auto mb-2 h-6 w-6" />Aucune consultation.</td></tr>}
             {items.map((c) => (
               <tr key={c.id} className="hover:bg-accent/40">
+                {!isSecretaire && (
+                  <td className="px-3 py-3">
+                    <input
+                      type="checkbox"
+                      aria-label="Sélectionner"
+                      checked={selected.has(c.id)}
+                      onChange={() => toggleOne(c.id)}
+                      disabled={c.derived !== "en_cours"}
+                      className="h-4 w-4 rounded border-input disabled:opacity-40"
+                      title={c.derived === "en_cours" ? "" : "Sélection réservée aux consultations en cours"}
+                    />
+                  </td>
+                )}
                 <td className="px-4 py-3 whitespace-nowrap">
                   <Link to="/consultations/$id" params={{ id: c.id }} className="font-medium text-primary hover:underline">{formatDate(c.date_consultation)}</Link>
                 </td>
@@ -284,8 +337,8 @@ function ConsultationsList() {
                   <Link to="/consultations/$id" params={{ id: c.id }} className="hover:underline">{c.diagnostic_principal ?? "—"}</Link>
                 </td>
                 <td className="px-4 py-3 text-right whitespace-nowrap">
-                  {c.isDoublon && !isSecretaire && (
-                    <button onClick={() => handleCloturer(c.id)} title="Clôturer cette consultation" className="mr-1 inline-flex items-center rounded-md border border-orange-500/40 bg-orange-500/10 px-2 py-1 text-xs font-medium text-orange-700 hover:bg-orange-500/20 dark:text-orange-400">Clôturer</button>
+                  {!isSecretaire && c.derived === "en_cours" && (
+                    <button onClick={() => handleCloturer(c.id)} title="Clôturer cette consultation" className="mr-1 inline-flex h-8 w-8 items-center justify-center rounded-md text-emerald-600 hover:bg-emerald-500/10 dark:text-emerald-400"><CheckCircle2 className="h-4 w-4" /></button>
                   )}
                   {!isSecretaire && <button onClick={() => handleModifier(c.id)} title="Modifier la consultation" className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"><Pencil className="h-4 w-4" /></button>}
                 </td>
@@ -294,6 +347,7 @@ function ConsultationsList() {
           </tbody>
         </table>
       </div>
+
     </div>
   );
 }
