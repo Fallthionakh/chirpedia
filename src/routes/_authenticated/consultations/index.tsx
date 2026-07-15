@@ -156,8 +156,7 @@ function ConsultationsList() {
     setSelected((prev) => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   };
   const toggleAll = () => {
-    setSelected((prev) => allSelected ? new Set() : new Set(selectableIds));
-    void prev;
+    setSelected(() => allSelected ? new Set() : new Set(selectableIds));
   };
 
   const focusStatut = (s: "en_cours" | "termine") => {
