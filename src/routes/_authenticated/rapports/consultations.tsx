@@ -255,6 +255,7 @@ function RapportConsultations() {
                   <td className="border px-2 py-1 text-center"><button type="button" className="w-full text-primary hover:underline" onClick={() => openCell("TOTAL", "Décès", totals.patients.deces)}>{totals.deces}</button></td>
                   <td className="border px-2 py-1 text-center"><button type="button" className="w-full text-primary hover:underline" onClick={() => openCell("TOTAL", "Consultations", totals.patients.total)}>{totals.total}</button></td>
                 </tr>
+              )}
             </tbody>
           </table>
         </CardContent>
