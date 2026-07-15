@@ -13,6 +13,13 @@ export const Route = createFileRoute("/_authenticated/lits/")({
 type Bed = { id: string; service: string; room: string | null; label: string; status: string; notes: string | null };
 type OccRow = { id: string; lit: string | null; service: string | null; date_entree: string; patient: { id: string; prenom: string; nom: string; numero_dossier: string } | null };
 
+function dureeSejour(dateEntree: string): { label: string; jours: number } {
+  const entree = new Date(dateEntree).getTime();
+  const now = Date.now();
+  const jours = Math.max(1, Math.floor((now - entree) / 86400000) + 1);
+  return { label: `${jours} j`, jours };
+}
+
 function LitsPage() {
   const [beds, setBeds] = useState<Bed[]>([]);
   const [occ, setOcc] = useState<OccRow[]>([]);
