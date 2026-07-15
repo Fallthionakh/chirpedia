@@ -58,6 +58,7 @@ function RapportConsultations() {
   }, [from, to]);
 
   async function load(isCancelled: () => boolean = () => false) {
+    if (!from || !to) { setLoading(false); return; }
     setLoading(true);
     try {
       const { data: cons } = await supabase
