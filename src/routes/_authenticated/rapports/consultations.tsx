@@ -221,20 +221,41 @@ function RapportConsultations() {
             <tbody>
               {loading && (<tr><td colSpan={20} className="px-3 py-6 text-center text-muted-foreground">Chargement…</td></tr>)}
               {!loading && rows.length === 0 && (<tr><td colSpan={20} className="px-3 py-6 text-center text-muted-foreground">Aucune consultation sur la période.</td></tr>)}
-              {rows.map((r) => (
-                <tr key={r.diag} className="hover:bg-muted/30">
-                  <td className="sticky left-0 z-10 border bg-card px-3 py-1.5 text-left font-medium">{r.diag}</td>
-                  <td className="border px-2 py-1 text-center">{r.M || ""}</td>
-                  <td className="border px-2 py-1 text-center">{r.F || ""}</td>
-                  {TRANCHES_CONS.map((t) => <td key={t.key} className="border px-2 py-1 text-center">{r.age[t.key] || ""}</td>)}
-                  {TRANCHES_NOUV.map((t) => <td key={t.key} className="border px-2 py-1 text-center">{r.nouv[t.key] || ""}</td>)}
-                  <td className="border px-2 py-1 text-center font-medium">{r.totNouv || ""}</td>
-                  <td className="border px-2 py-1 text-center">{r.anciens || ""}</td>
-                  <td className="border px-2 py-1 text-center">{r.deces || ""}</td>
-                  <td className="border px-2 py-1 text-center font-semibold">{r.total || ""}</td>
-                </tr>
-              ))}
+              {rows.map((r) => {
+                const Cell = ({ k, val, className = "" }: { k: string; val: number; className?: string }) => (
+                  <td className={`border px-2 py-1 text-center ${className}`}>
+                    {val ? (
+                      <button type="button" className="w-full text-primary underline-offset-2 hover:underline" onClick={() => openCell(r.diag, k, r.patients[k])}>{val}</button>
+                    ) : ""}
+                  </td>
+                );
+                return (
+                  <tr key={r.diag} className="hover:bg-muted/30">
+                    <td className="sticky left-0 z-10 border bg-card px-3 py-1.5 text-left font-medium">{r.diag}</td>
+                    <Cell k="M" val={r.M} />
+                    <Cell k="F" val={r.F} />
+                    {TRANCHES_CONS.map((t) => <Cell key={t.key} k={`age:${t.key}`} val={r.age[t.key]} />)}
+                    {TRANCHES_NOUV.map((t) => <Cell key={t.key} k={`nouv:${t.key}`} val={r.nouv[t.key]} />)}
+                    <Cell k="totNouv" val={r.totNouv} className="font-medium" />
+                    <Cell k="anciens" val={r.anciens} />
+                    <Cell k="deces" val={r.deces} />
+                    <Cell k="total" val={r.total} className="font-semibold" />
+                  </tr>
+                );
+              })}
               {rows.length > 0 && (
+                <tr className="bg-primary/10 font-semibold">
+                  <td className="sticky left-0 z-10 border bg-primary/10 px-3 py-2 text-left">TOTAL</td>
+                  <td className="border px-2 py-1 text-center"><button type="button" className="w-full text-primary hover:underline" onClick={() => openCell("TOTAL", "M", totals.patients.M)}>{totals.M}</button></td>
+                  <td className="border px-2 py-1 text-center"><button type="button" className="w-full text-primary hover:underline" onClick={() => openCell("TOTAL", "F", totals.patients.F)}>{totals.F}</button></td>
+                  {TRANCHES_CONS.map((t) => <td key={t.key} className="border px-2 py-1 text-center"><button type="button" className="w-full text-primary hover:underline" onClick={() => openCell("TOTAL", t.label, totals.patients[`age:${t.key}`])}>{totals.age[t.key]}</button></td>)}
+                  {TRANCHES_NOUV.map((t) => <td key={t.key} className="border px-2 py-1 text-center"><button type="button" className="w-full text-primary hover:underline" onClick={() => openCell("TOTAL", `Nouv ${t.label}`, totals.patients[`nouv:${t.key}`])}>{totals.nouv[t.key]}</button></td>)}
+                  <td className="border px-2 py-1 text-center"><button type="button" className="w-full text-primary hover:underline" onClick={() => openCell("TOTAL", "Nouveaux", totals.patients.totNouv)}>{totals.totNouv}</button></td>
+                  <td className="border px-2 py-1 text-center"><button type="button" className="w-full text-primary hover:underline" onClick={() => openCell("TOTAL", "Anciens", totals.patients.anciens)}>{totals.anciens}</button></td>
+                  <td className="border px-2 py-1 text-center"><button type="button" className="w-full text-primary hover:underline" onClick={() => openCell("TOTAL", "Décès", totals.patients.deces)}>{totals.deces}</button></td>
+                  <td className="border px-2 py-1 text-center"><button type="button" className="w-full text-primary hover:underline" onClick={() => openCell("TOTAL", "Consultations", totals.patients.total)}>{totals.total}</button></td>
+                </tr>
+              )}
                 <tr className="bg-primary/10 font-semibold">
                   <td className="sticky left-0 z-10 border bg-primary/10 px-3 py-2 text-left">TOTAL</td>
                   <td className="border px-2 py-1 text-center">{totals.M}</td>
