@@ -100,11 +100,19 @@ function Page() {
   }, [patient, editing]);
 
   const doSave = async (motifModif?: string) => {
+    if (saving) return;
     if (!patient) return toast.error("Sélectionnez un patient");
     if (!f.lit || !f.lit.trim()) return toast.error("Veuillez choisir un lit avant d'enregistrer");
     if (!editing && activeHosp) return toast.error("Une hospitalisation est déjà en cours pour ce patient.");
     setSaving(true);
     try {
+      if (!editing) {
+        const { data: fresh } = await supabase.from("hospitalisations").select("id,date_entree,service").eq("patient_id", patient.id).is("date_sortie", null).neq("hospitalization_status", "cloturee").limit(1).maybeSingle();
+        if (fresh) {
+          setActiveHosp(fresh as { id: string; date_entree: string; service: string | null });
+          throw new Error("Une hospitalisation est déjà en cours pour ce patient.");
+        }
+      }
       const { data: u } = await supabase.auth.getUser();
       const payload = {
         ...f,
@@ -125,7 +133,15 @@ function Page() {
         toast.success("Hospitalisation ajoutée");
       }
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Erreur");
+      const msg = e instanceof Error ? e.message : String(e);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const code = (e as any)?.code as string | undefined;
+      if (code === "23505" || /duplicate key|unique/i.test(msg)) {
+        if (/per_bed/i.test(msg)) toast.error("Ce lit est déjà occupé par un autre patient.");
+        else toast.error("Une hospitalisation est déjà en cours pour ce patient.");
+      } else {
+        toast.error(msg || "Erreur");
+      }
     } finally { setSaving(false); }
   };
 
