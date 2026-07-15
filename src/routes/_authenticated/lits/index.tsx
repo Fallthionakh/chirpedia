@@ -36,7 +36,7 @@ function LitsPage() {
     (async () => {
       const [{ data: b }, { data: h }] = await Promise.all([
         supabase.from("beds").select("id,service,room,label,status,notes").order("service").order("label"),
-        supabase.from("hospitalisations").select("id,lit,service,date_entree,patient:patients(id,prenom,nom,numero_dossier)").is("date_sortie", null).neq("hospitalization_status", "cloturee").not("lit", "is", null).not("service", "is", null),
+        supabase.from("hospitalisations").select("id,lit,service,date_entree,patient:patients(id,prenom,nom,numero_dossier)").is("date_sortie", null).neq("hospitalization_status", "cloturee").not("lit", "is", null).neq("lit", "").not("service", "is", null).neq("service", ""),
       ]);
       setBeds((b ?? []) as Bed[]);
       setOcc((h ?? []) as unknown as OccRow[]);
