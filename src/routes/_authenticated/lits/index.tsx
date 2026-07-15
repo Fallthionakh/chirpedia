@@ -205,12 +205,16 @@ function LitsPage() {
                         </div>
                         <span className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${hs ? "bg-muted text-muted-foreground" : o ? "bg-destructive/15 text-destructive" : "bg-success/15 text-success"}`}>{hs ? "Hors service" : o ? "Occupé" : "Libre"}</span>
                       </div>
-                      {o && o.patient && (
-                        <div className="mt-2 text-xs">
-                          <div className="font-medium text-primary">{o.patient.prenom} {o.patient.nom}</div>
-                          <div className="text-muted-foreground">{o.patient.numero_dossier} · entré le {formatDate(o.date_entree)}</div>
-                        </div>
-                      )}
+                      {o && o.patient && (() => {
+                        const d = dureeSejour(o.date_entree);
+                        return (
+                          <div className="mt-2 space-y-1 text-xs">
+                            <div className="font-medium text-primary">{o.patient.prenom} {o.patient.nom}</div>
+                            <div className="text-muted-foreground">{o.patient.numero_dossier} · entré le {formatDate(o.date_entree)}</div>
+                            <div><span className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-medium ${d.jours > 7 ? "bg-warning/15 text-warning" : "bg-muted text-muted-foreground"}`}>Séjour : {d.label}</span></div>
+                          </div>
+                        );
+                      })()}
                       {b.notes && <div className="mt-2 text-[11px] text-muted-foreground italic">{b.notes}</div>}
                       <div className="mt-2 flex gap-1 opacity-0 transition group-hover:opacity-100" onClick={(e) => e.stopPropagation()}>
                         <button onClick={() => setEditing(b)} className="rounded border px-2 py-1 text-[11px] hover:bg-accent" title="Modifier"><Pencil className="h-3 w-3" /></button>
