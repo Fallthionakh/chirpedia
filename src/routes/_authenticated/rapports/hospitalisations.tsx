@@ -54,7 +54,7 @@ function RapportHospi() {
     setLoading(true);
     const { data: hospi } = await supabase
       .from("hospitalisations")
-      .select("id, date_entree, date_sortie, diagnostic_sortie, diagnostic_entree, discharge_reason, patient_id, patients(date_naissance, sexe, tranche_age)")
+      .select("id, date_entree, date_sortie, diagnostic_sortie, diagnostic_entree, discharge_reason, patient_id, patients(id, prenom, nom, numero_dossier, date_naissance, sexe, tranche_age)")
       .gte("date_entree", from)
       .lte("date_entree", to)
       .order("date_entree", { ascending: true });
@@ -62,27 +62,32 @@ function RapportHospi() {
     const map = new Map<string, Row>();
     for (const h of (hospi ?? []) as any[]) {
       const diag = normalizeDiag(h.diagnostic_sortie || h.diagnostic_entree);
-      let r = map.get(diag);
-      if (!r) {
-        r = {
+      let existing = map.get(diag);
+      if (!existing) {
+        existing = {
           diag, M: 0, F: 0,
           age: { ...EMPTY_TRANCHES },
           mldes: 0, journees: 0,
           deces: { ...EMPTY_TRANCHES },
           totDC: 0,
+          patients: {},
         };
-        map.set(diag, r);
+        map.set(diag, existing);
       }
-      const sx = h.patients?.sexe;
-      if (sx === "M" || sx === "masculin") r.M++;
-      else if (sx === "F" || sx === "feminin") r.F++;
-      const tr = trancheAtDate(h.patients?.date_naissance, h.date_entree, h.patients?.tranche_age);
-      r.age[tr]++;
-      r.mldes++;
+      const r: Row = existing;
+      const p = h.patients;
+      const cp: CellPatient | null = p ? { id: p.id, prenom: p.prenom, nom: p.nom, numero_dossier: p.numero_dossier, date: h.date_entree } : null;
+      const push = (key: string) => { if (!cp) return; (r.patients[key] ||= []).push(cp); };
+      const sx = p?.sexe;
+      if (sx === "M" || sx === "masculin") { r.M++; push("M"); }
+      else if (sx === "F" || sx === "feminin") { r.F++; push("F"); }
+      const tr = trancheAtDate(p?.date_naissance, h.date_entree, p?.tranche_age);
+      r.age[tr]++; push(`age:${tr}`);
+      r.mldes++; push("mldes");
       r.journees += joursEntre(h.date_entree, h.date_sortie);
       if (h.discharge_reason === "Décès") {
-        r.deces[tr]++;
-        r.totDC++;
+        r.deces[tr]++; push(`deces:${tr}`);
+        r.totDC++; push("totDC");
       }
     }
     setRows(Array.from(map.values()).sort((a, b) => a.diag.localeCompare(b.diag)));
