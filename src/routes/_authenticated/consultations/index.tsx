@@ -1,8 +1,8 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDate } from "@/lib/medical";
-import { Download, Pencil, Plus, Search, Stethoscope } from "lucide-react";
+import { CheckCircle2, Download, Loader2, Pencil, Plus, Search, Stethoscope, X } from "lucide-react";
 import { toast } from "sonner";
 import { downloadCsv } from "@/lib/csv-export";
 import { matchesAllTokens, tokenize } from "@/lib/search";
