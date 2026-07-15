@@ -42,6 +42,7 @@ function Page() {
   const [motifModification, setMotifModification] = useState(search.motif_modification ?? "");
   const [motifOpen, setMotifOpen] = useState(false);
   const [prescOpen, setPrescOpen] = useState(false);
+  const [lastConsult, setLastConsult] = useState<{ date_consultation: string; diagnostic_principal: string | null } | null>(null);
 
   useEffect(() => {
     if (!search.hospitalisation_id) return;
