@@ -100,13 +100,21 @@ function RapportHospi() {
       age: { ...EMPTY_TRANCHES },
       mldes: 0, journees: 0,
       deces: { ...EMPTY_TRANCHES }, totDC: 0,
+      patients: {},
     };
     for (const r of rows) {
       t.M += r.M; t.F += r.F; t.mldes += r.mldes; t.journees += r.journees; t.totDC += r.totDC;
       TRANCHES_CONS.forEach((x) => { t.age[x.key] += r.age[x.key]; t.deces[x.key] += r.deces[x.key]; });
+      for (const [k, v] of Object.entries(r.patients)) (t.patients[k] ||= []).push(...v);
     }
     return t;
   }, [rows]);
+
+  const [cell, setCell] = useState<{ title: string; patients: CellPatient[] } | null>(null);
+  const openCell = (diag: string, key: string, list: CellPatient[] | undefined) => {
+    if (!list || list.length === 0) return;
+    setCell({ title: `${diag} — ${key}`, patients: list });
+  };
 
   const indicateurs = useMemo(() => {
     const jours = Math.max(1, joursEntre(from, to) + 1);
