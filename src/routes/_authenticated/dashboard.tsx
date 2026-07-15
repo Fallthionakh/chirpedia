@@ -453,7 +453,7 @@ function NouveauRdv({ dateISO, nbActifsJour, onCancel, onCreated }: { dateISO: s
 
 // ================= Liste des rendez-vous sous l'agenda =================
 
-type FiltreListe = "jour" | "semaine" | "mois";
+type FiltreListe = "jour" | "semaine" | "mois" | "date" | "intervalle";
 
 function ListeRendezVous({ rdvsMois, annee, mois, onChange }: { rdvsMois: Rdv[]; annee: number; mois: number; onChange: () => void }) {
   const [filtre, setFiltre] = useState<FiltreListe>("mois");
@@ -463,6 +463,10 @@ function ListeRendezVous({ rdvsMois, annee, mois, onChange }: { rdvsMois: Rdv[];
   const [reprogDate, setReprogDate] = useState(ymd(new Date()));
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [rowReprog, setRowReprog] = useState<{ id: string; date: string } | null>(null);
+  const [dateChoisie, setDateChoisie] = useState(ymd(new Date()));
+  const [intervalleDebut, setIntervalleDebut] = useState(ymd(new Date()));
+  const [intervalleFin, setIntervalleFin] = useState(ymd(new Date()));
+  const [extraRdvs, setExtraRdvs] = useState<Rdv[]>([]);
 
   const bornes = useMemo(() => {
     const now = new Date();
@@ -473,12 +477,37 @@ function ListeRendezVous({ rdvsMois, annee, mois, onChange }: { rdvsMois: Rdv[];
       const fin = new Date(debut); fin.setDate(debut.getDate() + 6);
       return { debut: ymd(debut), fin: ymd(fin) };
     }
+    if (filtre === "date") return { debut: dateChoisie, fin: dateChoisie };
+    if (filtre === "intervalle") {
+      const d = intervalleDebut, f = intervalleFin;
+      return d <= f ? { debut: d, fin: f } : { debut: f, fin: d };
+    }
     return { debut: ymd(new Date(annee, mois, 1)), fin: ymd(new Date(annee, mois + 1, 0)) };
-  }, [filtre, annee, mois]);
+  }, [filtre, annee, mois, dateChoisie, intervalleDebut, intervalleFin]);
+
+  const moisDebut = ymd(new Date(annee, mois, 1));
+  const moisFin = ymd(new Date(annee, mois + 1, 0));
+  const besoinFetch = bornes.debut < moisDebut || bornes.fin > moisFin;
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!besoinFetch) { setExtraRdvs([]); return; }
+    (async () => {
+      const { data } = await supabase
+        .from("rendez_vous")
+        .select("id,patient_id,date_rdv,heure_rdv,motif,type,statut,commentaire,patient:patients(id,prenom,nom,numero_dossier)")
+        .gte("date_rdv", bornes.debut).lte("date_rdv", bornes.fin);
+      if (cancelled) return;
+      setExtraRdvs((data as unknown as Rdv[]) ?? []);
+    })();
+    return () => { cancelled = true; };
+  }, [besoinFetch, bornes.debut, bornes.fin]);
+
+  const source = besoinFetch ? extraRdvs : rdvsMois;
 
   const liste = useMemo(() => {
     const ql = q.trim().toLowerCase();
-    return rdvsMois
+    return source
       .filter((r) => r.date_rdv >= bornes.debut && r.date_rdv <= bornes.fin)
       .filter((r) => {
         if (!ql) return true;
@@ -486,7 +515,7 @@ function ListeRendezVous({ rdvsMois, annee, mois, onChange }: { rdvsMois: Rdv[];
         return s.includes(ql);
       })
       .sort((a, b) => (a.date_rdv + (a.heure_rdv ?? "")).localeCompare(b.date_rdv + (b.heure_rdv ?? "")));
-  }, [rdvsMois, bornes, q]);
+  }, [source, bornes, q]);
 
   const allChecked = liste.length > 0 && liste.every((r) => selected.has(r.id));
   const toggleAll = () => {
