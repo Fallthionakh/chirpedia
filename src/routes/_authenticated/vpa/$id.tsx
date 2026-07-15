@@ -5,7 +5,7 @@ import { formatDate, ageDisplay } from "@/lib/medical";
 import { Save, FlaskConical, Stethoscope, ClipboardCheck, ListChecks, History as HistoryIcon, AlertTriangle, CheckCircle2, XCircle, FileText, Download, Printer, Plus } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
-import { StatutBadge } from "./_components";
+import { StatutBadge } from "./-components";
 import { useAuth, useRoles } from "@/hooks/use-auth";
 import { generateVpaSummaryPdf } from "@/lib/vpa-pdf";
 import { BackButton } from "@/components/BackButton";
