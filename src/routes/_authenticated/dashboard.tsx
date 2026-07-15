@@ -294,40 +294,89 @@ function ImpressionGroupeeDialog({ onClose }: { onClose: () => void }) {
   const [debut, setDebut] = useState(ymd(new Date()));
   const [fin, setFin] = useState(ymd(new Date()));
   const [loading, setLoading] = useState(false);
+  const [liste, setListe] = useState<RdvTicket[]>([]);
 
-  const fetch = async () => {
-    setLoading(true);
-    const { data, error } = await supabase.from("rendez_vous")
-      .select("id,date_rdv,heure_rdv,motif,type,patient:patients(prenom,nom,numero_dossier)")
-      .gte("date_rdv", debut).lte("date_rdv", fin)
-      .neq("statut", "annule")
-      .order("date_rdv", { ascending: true }).order("heure_rdv", { ascending: true });
-    setLoading(false);
-    if (error) { toast.error(error.message); return null; }
-    return (data ?? []) as unknown as RdvTicket[];
-  };
+  useEffect(() => {
+    let cancelled = false;
+    const run = async () => {
+      if (!debut || !fin || debut > fin) { setListe([]); return; }
+      setLoading(true);
+      const { data, error } = await supabase.from("rendez_vous")
+        .select("id,date_rdv,heure_rdv,motif,type,patient:patients(prenom,nom,numero_dossier)")
+        .gte("date_rdv", debut).lte("date_rdv", fin)
+        .neq("statut", "annule")
+        .order("date_rdv", { ascending: true }).order("heure_rdv", { ascending: true });
+      if (cancelled) return;
+      setLoading(false);
+      if (error) { toast.error(error.message); setListe([]); return; }
+      setListe((data ?? []) as unknown as RdvTicket[]);
+    };
+    const t = setTimeout(run, 150);
+    return () => { cancelled = true; clearTimeout(t); };
+  }, [debut, fin]);
 
-  const dl = async () => { const l = await fetch(); if (l && l.length) telechargerPlancheTickets(l, `${debut}_${fin}`); else if (l) toast.info("Aucun rendez-vous sur la période"); };
-  const pr = async () => { const l = await fetch(); if (l && l.length) imprimerPlancheTickets(l); else if (l) toast.info("Aucun rendez-vous sur la période"); };
+  const dl = () => { if (!liste.length) { toast.info("Aucun rendez-vous sur la période"); return; } telechargerPlancheTickets(liste, `${debut}_${fin}`); };
+  const pr = () => { if (!liste.length) { toast.info("Aucun rendez-vous sur la période"); return; } imprimerPlancheTickets(liste); };
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-w-2xl">
         <DialogHeader><DialogTitle>Impression groupée · tickets 6×5 cm</DialogTitle></DialogHeader>
         <div className="grid grid-cols-2 gap-3">
           <label className="block"><span className="mb-1 block text-xs font-medium">Du</span><input type="date" value={debut} onChange={(e) => { setDebut(e.target.value); if (e.target.value > fin) setFin(e.target.value); }} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
           <label className="block"><span className="mb-1 block text-xs font-medium">Au</span><input type="date" value={fin} onChange={(e) => setFin(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
         </div>
+
+        <div className="rounded-md border">
+          <div className="flex items-center justify-between border-b bg-muted/40 px-3 py-2 text-xs font-medium">
+            <span>Aperçu de la planche</span>
+            <span className="text-muted-foreground">{loading ? "Chargement…" : `${liste.length} rendez-vous`}</span>
+          </div>
+          <div className="max-h-72 overflow-auto">
+            {loading ? (
+              <div className="p-4 text-center text-xs text-muted-foreground">Chargement…</div>
+            ) : liste.length === 0 ? (
+              <div className="p-4 text-center text-xs text-muted-foreground">Aucun rendez-vous sur la période.</div>
+            ) : (
+              <table className="w-full text-xs">
+                <thead className="bg-background text-left text-muted-foreground">
+                  <tr>
+                    <th className="px-3 py-1.5 font-medium">Date</th>
+                    <th className="px-3 py-1.5 font-medium">Heure</th>
+                    <th className="px-3 py-1.5 font-medium">Patient</th>
+                    <th className="px-3 py-1.5 font-medium">N°</th>
+                    <th className="px-3 py-1.5 font-medium">Type</th>
+                    <th className="px-3 py-1.5 font-medium">Motif</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {liste.map((r) => (
+                    <tr key={r.id} className="border-t even:bg-muted/30">
+                      <td className="px-3 py-1.5">{formatDate(r.date_rdv)}</td>
+                      <td className="px-3 py-1.5">{r.heure_rdv ? r.heure_rdv.slice(0, 5) : "—"}</td>
+                      <td className="px-3 py-1.5">{r.patient ? `${r.patient.prenom} ${r.patient.nom}` : "—"}</td>
+                      <td className="px-3 py-1.5 text-muted-foreground">{r.patient?.numero_dossier ?? "—"}</td>
+                      <td className="px-3 py-1.5"><span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary">{r.type}</span></td>
+                      <td className="px-3 py-1.5 max-w-[220px] truncate" title={r.motif ?? ""}>{r.motif ?? "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+        </div>
+
         <p className="text-xs text-muted-foreground">Une planche A4 de tickets 6×5 cm à découper et remettre aux patients.</p>
         <DialogFooter>
           <button onClick={onClose} className="rounded-md border px-4 py-2 text-sm">Fermer</button>
-          <button onClick={pr} disabled={loading} className="inline-flex items-center gap-2 rounded-md border px-4 py-2 text-sm hover:bg-accent disabled:opacity-60"><Printer className="h-4 w-4" />Imprimer</button>
-          <button onClick={dl} disabled={loading} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground hover:bg-primary/90 disabled:opacity-60"><Download className="h-4 w-4" />PDF</button>
+          <button onClick={pr} disabled={loading || !liste.length} className="inline-flex items-center gap-2 rounded-md border px-4 py-2 text-sm hover:bg-accent disabled:opacity-60"><Printer className="h-4 w-4" />Imprimer</button>
+          <button onClick={dl} disabled={loading || !liste.length} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground hover:bg-primary/90 disabled:opacity-60"><Download className="h-4 w-4" />PDF{liste.length ? ` (${liste.length})` : ""}</button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
   );
 }
+
 
 function NouveauRdv({ dateISO, nbActifsJour, onCancel, onCreated }: { dateISO: string; nbActifsJour: number; onCancel: () => void; onCreated: () => void }) {
   const [patient, setPatient] = useState<PickedPatient | null>(null);
