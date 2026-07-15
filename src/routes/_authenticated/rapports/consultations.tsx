@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Download, FileSpreadsheet } from "lucide-react";
+import { PatientsCellDialog, type CellPatient } from "@/components/PatientsCellDialog";
 import {
   TRANCHES_CONS,
   TRANCHES_NOUV,
@@ -32,6 +33,7 @@ type Row = {
   anciens: number;
   deces: number;
   total: number;
+  patients: Record<string, CellPatient[]>;
 };
 
 function firstOfMonth() {
