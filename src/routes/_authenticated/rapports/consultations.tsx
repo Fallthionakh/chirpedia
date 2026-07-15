@@ -255,23 +255,11 @@ function RapportConsultations() {
                   <td className="border px-2 py-1 text-center"><button type="button" className="w-full text-primary hover:underline" onClick={() => openCell("TOTAL", "Décès", totals.patients.deces)}>{totals.deces}</button></td>
                   <td className="border px-2 py-1 text-center"><button type="button" className="w-full text-primary hover:underline" onClick={() => openCell("TOTAL", "Consultations", totals.patients.total)}>{totals.total}</button></td>
                 </tr>
-              )}
-                <tr className="bg-primary/10 font-semibold">
-                  <td className="sticky left-0 z-10 border bg-primary/10 px-3 py-2 text-left">TOTAL</td>
-                  <td className="border px-2 py-1 text-center">{totals.M}</td>
-                  <td className="border px-2 py-1 text-center">{totals.F}</td>
-                  {TRANCHES_CONS.map((t) => <td key={t.key} className="border px-2 py-1 text-center">{totals.age[t.key]}</td>)}
-                  {TRANCHES_NOUV.map((t) => <td key={t.key} className="border px-2 py-1 text-center">{totals.nouv[t.key]}</td>)}
-                  <td className="border px-2 py-1 text-center">{totals.totNouv}</td>
-                  <td className="border px-2 py-1 text-center">{totals.anciens}</td>
-                  <td className="border px-2 py-1 text-center">{totals.deces}</td>
-                  <td className="border px-2 py-1 text-center">{totals.total}</td>
-                </tr>
-              )}
             </tbody>
           </table>
         </CardContent>
       </Card>
+      <PatientsCellDialog open={!!cell} onOpenChange={(v) => !v && setCell(null)} title={cell?.title ?? ""} patients={cell?.patients ?? []} />
     </div>
   );
 }
