@@ -1,18 +1,38 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Eye, EyeOff, Trash2, UserPlus, ShieldAlert, Pencil } from "lucide-react";
+import { Eye, EyeOff, Trash2, UserPlus, ShieldAlert, Pencil, Power, PowerOff, Circle } from "lucide-react";
 import { useAuth, useRoles } from "@/hooks/use-auth";
-import { listAppUsers, createAppUser, updateAppUser, deleteAppUser } from "@/lib/admin-users.functions";
+import {
+  listAppUsers, createAppUser, updateAppUser, deleteAppUser,
+  setUserActive, listFeaturePermissions, setFeaturePermissions,
+} from "@/lib/admin-users.functions";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { ROLES, ROLE_LABELS, ROLE_DESCRIPTIONS, type AppRole } from "@/lib/permissions";
+import { FeaturePermissionsMatrix, deriveFromRoles, type PermissionMap } from "@/components/FeaturePermissionsMatrix";
 
 export const Route = createFileRoute("/_authenticated/admin/utilisateurs")({
   head: () => ({ meta: [{ title: "Utilisateurs — CHIRPED" }] }),
   component: AdminUsersPage,
 });
+
+function formatDateTime(iso: string | null) {
+  if (!iso) return "—";
+  try {
+    return new Intl.DateTimeFormat("fr-FR", { dateStyle: "short", timeStyle: "short" }).format(new Date(iso));
+  } catch { return "—"; }
+}
+function formatDuration(sec: number | null) {
+  if (sec == null) return "—";
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  if (h > 0) return `${h} h ${String(m).padStart(2, "0")} min`;
+  if (m > 0) return `${m} min`;
+  return `${sec}s`;
+}
 
 function AdminUsersPage() {
   const { user } = useAuth();
@@ -23,12 +43,16 @@ function AdminUsersPage() {
   const create = useServerFn(createAppUser);
   const updUser = useServerFn(updateAppUser);
   const del = useServerFn(deleteAppUser);
+  const activate = useServerFn(setUserActive);
+  const listPerms = useServerFn(listFeaturePermissions);
+  const savePerms = useServerFn(setFeaturePermissions);
   const qc = useQueryClient();
 
   const { data: users, isLoading } = useQuery({
     queryKey: ["admin-users"],
     queryFn: () => list(),
     enabled: allowed,
+    refetchInterval: 30_000,
   });
 
   const createMut = useMutation({
@@ -41,13 +65,38 @@ function AdminUsersPage() {
     onSuccess: () => { toast.success("Utilisateur supprimé"); qc.invalidateQueries({ queryKey: ["admin-users"] }); },
     onError: (e: Error) => toast.error(e.message),
   });
+  const activateMut = useMutation({
+    mutationFn: (v: { userId: string; active: boolean }) => activate({ data: v }),
+    onSuccess: (_, v) => { toast.success(v.active ? "Utilisateur activé" : "Utilisateur désactivé"); qc.invalidateQueries({ queryKey: ["admin-users"] }); },
+    onError: (e: Error) => toast.error(e.message),
+  });
   const editMut = useMutation({
-    mutationFn: (vars: { userId: string; email?: string; password?: string; prenom?: string; nom?: string; roles?: AppRole[] }) => updUser({ data: vars }),
+    mutationFn: async (vars: { userId: string; email?: string; password?: string; prenom?: string; nom?: string; roles?: AppRole[]; permissions?: PermissionMap }) => {
+      await updUser({ data: { userId: vars.userId, email: vars.email, password: vars.password, prenom: vars.prenom, nom: vars.nom, roles: vars.roles } });
+      if (vars.permissions) {
+        const entries = Object.entries(vars.permissions).map(([feature_key, access]) => ({ feature_key, access }));
+        await savePerms({ data: { userId: vars.userId, entries } });
+      }
+    },
     onSuccess: () => { toast.success("Utilisateur mis à jour"); qc.invalidateQueries({ queryKey: ["admin-users"] }); setEditing(null); },
     onError: (e: Error) => toast.error(e.message),
   });
 
-  const [editing, setEditing] = useState<null | { id: string; email: string; prenom: string; nom: string; roles: AppRole[]; password: string; showPwd: boolean }>(null);
+  const [editing, setEditing] = useState<null | { id: string; email: string; prenom: string; nom: string; roles: AppRole[]; password: string; showPwd: boolean; permissions: PermissionMap }>(null);
+
+  // charger permissions à l'ouverture
+  useEffect(() => {
+    if (!editing) return;
+    let cancel = false;
+    listPerms({ data: { userId: editing.id } }).then((rows) => {
+      if (cancel) return;
+      const base = deriveFromRoles(editing.roles);
+      for (const r of rows) base[r.feature_key] = r.access;
+      setEditing((prev) => (prev && prev.id === editing.id ? { ...prev, permissions: base } : prev));
+    }).catch(() => {});
+    return () => { cancel = true; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editing?.id]);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -75,7 +124,7 @@ function AdminUsersPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold">Gestion des utilisateurs</h1>
-        <p className="text-sm text-muted-foreground">Créer, modifier et attribuer un ou plusieurs rôles aux comptes du service.</p>
+        <p className="text-sm text-muted-foreground">Créer, modifier, activer/désactiver et attribuer des rôles ou permissions fines aux comptes.</p>
       </div>
 
       <div className="rounded-lg border bg-card p-5">
@@ -123,6 +172,9 @@ function AdminUsersPage() {
                   <th className="px-4 py-2">Email</th>
                   <th className="px-4 py-2">Nom</th>
                   <th className="px-4 py-2">Rôles</th>
+                  <th className="px-4 py-2">Statut</th>
+                  <th className="px-4 py-2">Dernière connexion</th>
+                  <th className="px-4 py-2">Durée session</th>
                   <th className="px-4 py-2 text-right">Actions</th>
                 </tr>
               </thead>
@@ -138,8 +190,36 @@ function AdminUsersPage() {
                         ))}
                       </div>
                     </td>
+                    <td className="px-4 py-2">
+                      <div className="flex items-center gap-2">
+                        {u.is_active ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs font-medium text-emerald-600">
+                            <Circle className="h-2 w-2 fill-current" /> Actif
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
+                            <Circle className="h-2 w-2 fill-current" /> Inactif
+                          </span>
+                        )}
+                        {u.online && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/10 px-2 py-0.5 text-[10px] font-medium text-sky-600">
+                            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-sky-500" /> en ligne
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                    <td className="px-4 py-2 text-xs">{formatDateTime(u.last_login_at)}</td>
+                    <td className="px-4 py-2 text-xs">{formatDuration(u.last_session_seconds)}</td>
                     <td className="px-4 py-2 text-right">
                       <div className="inline-flex items-center gap-2">
+                        <button
+                          onClick={() => activateMut.mutate({ userId: u.id, active: !u.is_active })}
+                          disabled={u.id === user?.id}
+                          title={u.is_active ? "Désactiver" : "Activer"}
+                          className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs disabled:opacity-40 ${u.is_active ? "hover:bg-amber-500/10 hover:text-amber-600" : "hover:bg-emerald-500/10 hover:text-emerald-600"}`}
+                        >
+                          {u.is_active ? <><PowerOff className="h-3.5 w-3.5" /> Désactiver</> : <><Power className="h-3.5 w-3.5" /> Activer</>}
+                        </button>
                         <button
                           onClick={() => setEditing({
                             id: u.id,
@@ -149,6 +229,7 @@ function AdminUsersPage() {
                             roles: (u.roles as AppRole[]).length ? (u.roles as AppRole[]) : ["secretaire"],
                             password: "",
                             showPwd: false,
+                            permissions: deriveFromRoles((u.roles as AppRole[]).length ? (u.roles as AppRole[]) : ["secretaire"]),
                           })}
                           className="inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs hover:bg-muted"
                         >
@@ -172,7 +253,7 @@ function AdminUsersPage() {
       </div>
 
       <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="max-w-3xl">
           <DialogHeader>
             <DialogTitle>Modifier l'utilisateur</DialogTitle>
           </DialogHeader>
@@ -186,34 +267,57 @@ function AdminUsersPage() {
                   prenom: editing.prenom,
                   nom: editing.nom,
                   roles: editing.roles,
+                  permissions: editing.permissions,
                   ...(editing.password ? { password: editing.password } : {}),
                 });
               }}
-              className="grid grid-cols-1 gap-3 md:grid-cols-2"
             >
-              <Field label="Prénom" value={editing.prenom} onChange={(v) => setEditing({ ...editing, prenom: v })} />
-              <Field label="Nom" value={editing.nom} onChange={(v) => setEditing({ ...editing, nom: v })} />
-              <Field label="Email" type="email" value={editing.email} onChange={(v) => setEditing({ ...editing, email: v })} required />
-              <label className="block">
-                <span className="mb-1.5 block text-sm font-medium">Nouveau mot de passe (optionnel)</span>
-                <div className="relative">
-                  <input
-                    type={editing.showPwd ? "text" : "password"}
-                    value={editing.password}
-                    onChange={(e) => setEditing({ ...editing, password: e.target.value })}
-                    minLength={6}
-                    placeholder="Laisser vide pour conserver"
-                    className="w-full rounded-md border bg-background px-3 py-2 pr-10 text-sm outline-none focus:ring-2 focus:ring-ring"
+              <Tabs defaultValue="infos">
+                <TabsList>
+                  <TabsTrigger value="infos">Informations</TabsTrigger>
+                  <TabsTrigger value="roles">Rôles</TabsTrigger>
+                  <TabsTrigger value="perms">Permissions</TabsTrigger>
+                </TabsList>
+
+                <TabsContent value="infos" className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
+                  <Field label="Prénom" value={editing.prenom} onChange={(v) => setEditing({ ...editing, prenom: v })} />
+                  <Field label="Nom" value={editing.nom} onChange={(v) => setEditing({ ...editing, nom: v })} />
+                  <Field label="Email" type="email" value={editing.email} onChange={(v) => setEditing({ ...editing, email: v })} required />
+                  <label className="block">
+                    <span className="mb-1.5 block text-sm font-medium">Nouveau mot de passe (optionnel)</span>
+                    <div className="relative">
+                      <input
+                        type={editing.showPwd ? "text" : "password"}
+                        value={editing.password}
+                        onChange={(e) => setEditing({ ...editing, password: e.target.value })}
+                        minLength={6}
+                        placeholder="Laisser vide pour conserver"
+                        className="w-full rounded-md border bg-background px-3 py-2 pr-10 text-sm outline-none focus:ring-2 focus:ring-ring"
+                      />
+                      <button type="button" onClick={() => setEditing({ ...editing, showPwd: !editing.showPwd })} className="absolute inset-y-0 right-2 flex items-center text-muted-foreground hover:text-foreground">
+                        {editing.showPwd ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </button>
+                    </div>
+                  </label>
+                </TabsContent>
+
+                <TabsContent value="roles" className="mt-4">
+                  <RolesPicker
+                    value={editing.roles}
+                    onChange={(rs) => setEditing({ ...editing, roles: rs, permissions: deriveFromRoles(rs) })}
                   />
-                  <button type="button" onClick={() => setEditing({ ...editing, showPwd: !editing.showPwd })} className="absolute inset-y-0 right-2 flex items-center text-muted-foreground hover:text-foreground">
-                    {editing.showPwd ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </button>
-                </div>
-              </label>
-              <div className="md:col-span-2">
-                <RolesPicker value={editing.roles} onChange={(rs) => setEditing({ ...editing, roles: rs })} />
-              </div>
-              <DialogFooter className="md:col-span-2">
+                </TabsContent>
+
+                <TabsContent value="perms" className="mt-4">
+                  <FeaturePermissionsMatrix
+                    value={editing.permissions}
+                    onChange={(v) => setEditing({ ...editing, permissions: v })}
+                    roles={editing.roles}
+                  />
+                </TabsContent>
+              </Tabs>
+
+              <DialogFooter className="mt-4">
                 <button type="button" onClick={() => setEditing(null)} className="rounded-md border px-4 py-2 text-sm">Annuler</button>
                 <button type="submit" disabled={editMut.isPending} className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60">
                   {editMut.isPending ? "Enregistrement…" : "Enregistrer"}

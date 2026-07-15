@@ -9,6 +9,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth, useRoles } from "@/hooks/use-auth";
+import { useSessionHeartbeat } from "@/hooks/use-session-heartbeat";
 import { ROLE_LABELS, type AppRole, type Permission } from "@/lib/permissions";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import {
@@ -56,6 +57,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const { roles, can } = useRoles(user?.id);
+  const { endSession } = useSessionHeartbeat(user?.id);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [signOutOpen, setSignOutOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -74,6 +76,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const performSignOut = async () => {
     setSigningOut(true);
     try {
+      await endSession();
       await queryClient.cancelQueries();
       queryClient.clear();
       const { error } = await supabase.auth.signOut();

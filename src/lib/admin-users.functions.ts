@@ -37,11 +37,28 @@ export const listAppUsers = createServerFn({ method: "GET" })
     const { data: list, error } = await supabaseAdmin.auth.admin.listUsers({ perPage: 200 });
     if (error) throw new Error(error.message);
     const ids = list.users.map((u) => u.id);
-    const { data: profiles } = await supabaseAdmin.from("profiles").select("id, prenom, nom").in("id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]);
-    const { data: roles } = await supabaseAdmin.from("user_roles").select("user_id, role").in("user_id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]);
+    const guardIds = ids.length ? ids : ["00000000-0000-0000-0000-000000000000"];
+    const { data: profiles } = await supabaseAdmin
+      .from("profiles")
+      .select("id, prenom, nom, is_active, deactivated_at, last_login_at, last_session_seconds")
+      .in("id", guardIds);
+    const { data: roles } = await supabaseAdmin.from("user_roles").select("user_id, role").in("user_id", guardIds);
+    const { data: sessions } = await supabaseAdmin
+      .from("user_sessions")
+      .select("user_id, login_at, last_seen_at, logout_at, duration_seconds")
+      .in("user_id", guardIds)
+      .order("login_at", { ascending: false });
+    const lastByUser = new Map<string, { login_at: string; last_seen_at: string; logout_at: string | null; duration_seconds: number | null }>();
+    for (const s of sessions ?? []) {
+      const uid = s.user_id as string;
+      if (!lastByUser.has(uid)) lastByUser.set(uid, s as never);
+    }
+    const now = Date.now();
     return list.users.map((u) => {
-      const p = profiles?.find((x) => x.id === u.id);
+      const p = profiles?.find((x) => x.id === u.id) as { is_active?: boolean; last_login_at?: string | null; last_session_seconds?: number | null; prenom?: string | null; nom?: string | null } | undefined;
       const rs = roles?.filter((x) => x.user_id === u.id).map((x) => x.role as AppRole) ?? [];
+      const s = lastByUser.get(u.id);
+      const online = !!s && !s.logout_at && (now - new Date(s.last_seen_at).getTime()) < 2 * 60_000;
       return {
         id: u.id,
         email: u.email,
@@ -49,6 +66,10 @@ export const listAppUsers = createServerFn({ method: "GET" })
         prenom: p?.prenom ?? null,
         nom: p?.nom ?? null,
         roles: rs,
+        is_active: p?.is_active ?? true,
+        last_login_at: s?.login_at ?? p?.last_login_at ?? null,
+        last_session_seconds: s?.duration_seconds ?? p?.last_session_seconds ?? null,
+        online,
       };
     });
   });
@@ -143,3 +164,62 @@ export const deleteAppUser = createServerFn({ method: "POST" })
     await context.supabase.rpc("log_audit", { _action: "delete_user", _module: "users", _row_id: data.userId });
     return { ok: true };
   });
+
+export const setUserActive = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { userId: string; active: boolean }) => input)
+  .handler(async ({ context, data }) => {
+    await assertAdmin(context);
+    if (data.userId === context.userId && !data.active) {
+      throw new Error("Vous ne pouvez pas désactiver votre propre compte");
+    }
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin
+      .from("profiles")
+      .update({ is_active: data.active, deactivated_at: data.active ? null : new Date().toISOString() })
+      .eq("id", data.userId);
+    if (error) throw new Error(error.message);
+    if (!data.active) {
+      try { await supabaseAdmin.auth.admin.signOut(data.userId); } catch { /* ignore */ }
+      try { await supabaseAdmin.auth.admin.updateUserById(data.userId, { ban_duration: "876000h" }); } catch { /* ignore */ }
+    } else {
+      try { await supabaseAdmin.auth.admin.updateUserById(data.userId, { ban_duration: "none" }); } catch { /* ignore */ }
+    }
+    await context.supabase.rpc("log_audit", { _action: data.active ? "activate_user" : "deactivate_user", _module: "users", _row_id: data.userId });
+    return { ok: true };
+  });
+
+export const listFeaturePermissions = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { userId: string }) => input)
+  .handler(async ({ context, data }) => {
+    await assertAdmin(context);
+    const { data: rows, error } = await context.supabase
+      .from("user_feature_permissions")
+      .select("feature_key, access")
+      .eq("user_id", data.userId);
+    if (error) throw new Error(error.message);
+    return (rows ?? []) as { feature_key: string; access: "none" | "read" | "write" }[];
+  });
+
+export const setFeaturePermissions = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { userId: string; entries: { feature_key: string; access: "none" | "read" | "write" }[] }) => input)
+  .handler(async ({ context, data }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await supabaseAdmin.from("user_feature_permissions").delete().eq("user_id", data.userId);
+    if (data.entries.length > 0) {
+      const rows = data.entries.map((e) => ({
+        user_id: data.userId,
+        feature_key: e.feature_key,
+        access: e.access,
+        updated_by: context.userId,
+      }));
+      const { error } = await supabaseAdmin.from("user_feature_permissions").insert(rows);
+      if (error) throw new Error(error.message);
+    }
+    await context.supabase.rpc("log_audit", { _action: "update_user_permissions", _module: "users", _row_id: data.userId, _details: { count: data.entries.length } });
+    return { ok: true };
+  });
+
