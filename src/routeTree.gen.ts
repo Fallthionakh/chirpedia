@@ -19,6 +19,7 @@ import { Route as AuthenticatedDashboardRouteImport } from './routes/_authentica
 import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } from './routes/[.well-known]/oauth-protected-resource'
 import { Route as Char91DotmcpChar93ListToolsRouteImport } from './routes/[.mcp]/list-tools'
 import { Route as AuthenticatedVpaIndexRouteImport } from './routes/_authenticated/vpa/index'
+import { Route as AuthenticatedSuppressionsIndexRouteImport } from './routes/_authenticated/suppressions/index'
 import { Route as AuthenticatedProgrammeOperatoireIndexRouteImport } from './routes/_authenticated/programme-operatoire/index'
 import { Route as AuthenticatedPatientsIndexRouteImport } from './routes/_authenticated/patients/index'
 import { Route as AuthenticatedLitsIndexRouteImport } from './routes/_authenticated/lits/index'
@@ -93,6 +94,12 @@ const AuthenticatedVpaIndexRoute = AuthenticatedVpaIndexRouteImport.update({
   path: '/vpa/',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedSuppressionsIndexRoute =
+  AuthenticatedSuppressionsIndexRouteImport.update({
+    id: '/suppressions/',
+    path: '/suppressions/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedProgrammeOperatoireIndexRoute =
   AuthenticatedProgrammeOperatoireIndexRouteImport.update({
     id: '/programme-operatoire/',
@@ -244,6 +251,7 @@ export interface FileRoutesByFullPath {
   '/lits/': typeof AuthenticatedLitsIndexRoute
   '/patients/': typeof AuthenticatedPatientsIndexRoute
   '/programme-operatoire/': typeof AuthenticatedProgrammeOperatoireIndexRoute
+  '/suppressions/': typeof AuthenticatedSuppressionsIndexRoute
   '/vpa/': typeof AuthenticatedVpaIndexRoute
   '/patients/$id/dossier': typeof AuthenticatedPatientsIdDossierRoute
 }
@@ -276,6 +284,7 @@ export interface FileRoutesByTo {
   '/lits': typeof AuthenticatedLitsIndexRoute
   '/patients': typeof AuthenticatedPatientsIndexRoute
   '/programme-operatoire': typeof AuthenticatedProgrammeOperatoireIndexRoute
+  '/suppressions': typeof AuthenticatedSuppressionsIndexRoute
   '/vpa': typeof AuthenticatedVpaIndexRoute
   '/patients/$id/dossier': typeof AuthenticatedPatientsIdDossierRoute
 }
@@ -310,6 +319,7 @@ export interface FileRoutesById {
   '/_authenticated/lits/': typeof AuthenticatedLitsIndexRoute
   '/_authenticated/patients/': typeof AuthenticatedPatientsIndexRoute
   '/_authenticated/programme-operatoire/': typeof AuthenticatedProgrammeOperatoireIndexRoute
+  '/_authenticated/suppressions/': typeof AuthenticatedSuppressionsIndexRoute
   '/_authenticated/vpa/': typeof AuthenticatedVpaIndexRoute
   '/_authenticated/patients/$id/dossier': typeof AuthenticatedPatientsIdDossierRoute
 }
@@ -344,6 +354,7 @@ export interface FileRouteTypes {
     | '/lits/'
     | '/patients/'
     | '/programme-operatoire/'
+    | '/suppressions/'
     | '/vpa/'
     | '/patients/$id/dossier'
   fileRoutesByTo: FileRoutesByTo
@@ -376,6 +387,7 @@ export interface FileRouteTypes {
     | '/lits'
     | '/patients'
     | '/programme-operatoire'
+    | '/suppressions'
     | '/vpa'
     | '/patients/$id/dossier'
   id:
@@ -409,6 +421,7 @@ export interface FileRouteTypes {
     | '/_authenticated/lits/'
     | '/_authenticated/patients/'
     | '/_authenticated/programme-operatoire/'
+    | '/_authenticated/suppressions/'
     | '/_authenticated/vpa/'
     | '/_authenticated/patients/$id/dossier'
   fileRoutesById: FileRoutesById
@@ -495,6 +508,13 @@ declare module '@tanstack/react-router' {
       path: '/vpa'
       fullPath: '/vpa/'
       preLoaderRoute: typeof AuthenticatedVpaIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/suppressions/': {
+      id: '/_authenticated/suppressions/'
+      path: '/suppressions'
+      fullPath: '/suppressions/'
+      preLoaderRoute: typeof AuthenticatedSuppressionsIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/programme-operatoire/': {
@@ -682,6 +702,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedLitsIndexRoute: typeof AuthenticatedLitsIndexRoute
   AuthenticatedPatientsIndexRoute: typeof AuthenticatedPatientsIndexRoute
   AuthenticatedProgrammeOperatoireIndexRoute: typeof AuthenticatedProgrammeOperatoireIndexRoute
+  AuthenticatedSuppressionsIndexRoute: typeof AuthenticatedSuppressionsIndexRoute
   AuthenticatedVpaIndexRoute: typeof AuthenticatedVpaIndexRoute
 }
 
@@ -713,6 +734,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedPatientsIndexRoute: AuthenticatedPatientsIndexRoute,
   AuthenticatedProgrammeOperatoireIndexRoute:
     AuthenticatedProgrammeOperatoireIndexRoute,
+  AuthenticatedSuppressionsIndexRoute: AuthenticatedSuppressionsIndexRoute,
   AuthenticatedVpaIndexRoute: AuthenticatedVpaIndexRoute,
 }
 

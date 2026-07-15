@@ -260,12 +260,6 @@ function VpaList() {
             </div>
           )}
         </div>
-        <div className="flex items-center gap-1 ml-2">
-          <span className="text-xs text-muted-foreground mr-1">Éléments :</span>
-          {([["actifs", "Actifs"], ["supprimes", "Supprimés"], ["tous", "Tous"]] as const).map(([v, l]) => (
-            <button key={v} onClick={() => setFiltreSup(v)} className={`rounded-full border px-3 py-1 text-xs ${filtreSup === v ? "bg-primary text-primary-foreground border-primary" : "bg-card"}`}>{l}</button>
-          ))}
-        </div>
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2">

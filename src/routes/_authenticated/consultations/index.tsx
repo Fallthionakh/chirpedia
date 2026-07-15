@@ -248,11 +248,6 @@ function ConsultationsList() {
             <button key={v} onClick={() => setFiltreStatut(v)} className={`rounded px-3 py-1.5 font-medium transition ${filtreStatut === v ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent"}`}>{l}</button>
           ))}
         </div>
-        <div className="flex items-center gap-1 rounded-md border bg-card p-1 text-xs">
-          {([["actifs", "Actifs"], ["supprimes", "Supprimés"], ["tous", "Tous (incl. supp.)"]] as const).map(([v, l]) => (
-            <button key={v} onClick={() => setFiltreSup(v)} className={`rounded px-3 py-1.5 font-medium transition ${filtreSup === v ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent"}`}>{l}</button>
-          ))}
-        </div>
       </div>
 
       <div className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-3">
