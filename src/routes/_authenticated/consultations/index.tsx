@@ -32,8 +32,8 @@ const listCache: { key: string; items: Enriched[] } = { key: "", items: [] };
 function ConsultationsList() {
   const navigate = useNavigate();
   const isSecretaire = useIsSecretaire();
-  const [items, setItems] = useState<Enriched[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [items, setItems] = useState<Enriched[]>(listCache.items);
+  const [loading, setLoading] = useState(listCache.items.length === 0);
   const [q, setQ] = useState("");
   const [filtreStatut, setFiltreStatut] = useState<"tous" | "en_cours" | "termine">("tous");
   const [debut, setDebut] = useState("");
@@ -42,7 +42,14 @@ function ConsultationsList() {
   const [diag, setDiag] = useState("");
 
   useEffect(() => {
-    setLoading(true);
+    const cacheKey = JSON.stringify({ q, filtreStatut, debut, fin, motif, diag });
+    // Affichage instantané si cache correspond, revalidation en arrière-plan
+    if (listCache.key === cacheKey && listCache.items.length > 0) {
+      setItems(listCache.items);
+      setLoading(false);
+    } else if (items.length === 0) {
+      setLoading(true);
+    }
     const t = setTimeout(async () => {
       let req = supabase.from("consultations")
         .select("id,date_consultation,motif,diagnostic_principal,statut,modifie_le,patient:patients!inner(id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent)")
