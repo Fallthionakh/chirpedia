@@ -125,6 +125,52 @@ function ConsultationsList() {
   const reset = () => { setDebut(""); setFin(""); setMotif(""); setDiag(""); setFiltreStatut("tous"); };
   const hasF = !!debut || !!fin || !!motif || !!diag || filtreStatut !== "tous";
 
+  const stats = useMemo(() => {
+    let enCours = 0, cloturees = 0;
+    for (const c of items) {
+      if (c.derived === "en_cours") enCours++;
+      else if (c.derived === "termine") cloturees++;
+    }
+    return { enCours, cloturees };
+  }, [items]);
+
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const tableRef = useRef<HTMLDivElement | null>(null);
+
+  // Purge selection when items change (filter, refetch)
+  useEffect(() => {
+    setSelected((prev) => {
+      const next = new Set<string>();
+      const ids = new Set(items.map((i) => i.id));
+      for (const id of prev) if (ids.has(id)) next.add(id);
+      return next;
+    });
+  }, [items]);
+
+  const selectableIds = useMemo(() => items.filter((c) => c.derived === "en_cours").map((c) => c.id), [items]);
+  const allSelected = selectableIds.length > 0 && selectableIds.every((id) => selected.has(id));
+  const someSelected = selected.size > 0 && !allSelected;
+
+  const toggleOne = (id: string) => {
+    setSelected((prev) => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  };
+  const toggleAll = () => {
+    setSelected((prev) => allSelected ? new Set() : new Set(selectableIds));
+    void prev;
+  };
+
+  const focusStatut = (s: "en_cours" | "termine") => {
+    setFiltreStatut(s);
+    setTimeout(() => tableRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+  };
+
+  const applyCloture = (ids: string[]) => {
+    const set = new Set(ids);
+    setItems((prev) => prev.map((c) => set.has(c.id) ? { ...c, statut: "termine", derived: "termine" as DerivedStatut, isDoublon: false } : c));
+    listCache.key = "";
+  };
+
   const handleModifier = (id: string) => {
     const motif = window.prompt("Motif de la modification :", "");
     if (motif === null) return;
@@ -138,8 +184,23 @@ function ConsultationsList() {
     const { error } = await (supabase.from("consultations") as any).update({ statut: "termine" }).eq("id", id);
     if (error) { toast.error(error.message); return; }
     toast.success("Consultation clôturée");
-    setItems((prev) => prev.map((c) => c.id === id ? { ...c, statut: "termine", derived: "termine" as DerivedStatut, isDoublon: false } : c));
+    applyCloture([id]);
   };
+
+  const handleBulkCloturer = async () => {
+    const ids = Array.from(selected);
+    if (ids.length === 0) return;
+    if (!window.confirm(`Clôturer ${ids.length} consultation(s) sélectionnée(s) ?`)) return;
+    setBulkBusy(true);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { error } = await (supabase.from("consultations") as any).update({ statut: "termine" }).in("id", ids);
+    setBulkBusy(false);
+    if (error) { toast.error(error.message); return; }
+    toast.success(`${ids.length} consultation(s) clôturée(s)`);
+    applyCloture(ids);
+    setSelected(new Set());
+  };
+
 
   return (
     <div className="space-y-5">
