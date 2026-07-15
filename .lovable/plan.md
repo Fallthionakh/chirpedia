@@ -1,22 +1,33 @@
-## Problème
-Le patient Lamine Kadam (CHP-000518) apparaît 2 fois dans la liste des hospitalisés : deux enregistrements identiques créés à 9 secondes d'intervalle (66d78c88… et 4f0cd544…), même lit `9_1`, même service `CHIR PED`, même date d'entrée. Cause probable : double-clic sur « Enregistrer » — le contrôle applicatif `activeHosp` a été chargé avant les deux clics et n'a pas bloqué le second insert.
+## Objectif
+Ajouter dans la page **Consultations** des compteurs cliquables (En cours / Clôturées) et permettre la modification et la clôture, à la fois individuellement et en masse.
 
-## Correctif immédiat (données)
-- Supprimer (soft-delete via `hospitalization_status = 'cloturee'`, `date_sortie = date_entree`) le doublon le plus récent (`4f0cd544-65e8-458e-970f-f311225cfe43`), en conservant le premier enregistrement.
+## Changements dans `src/routes/_authenticated/consultations/index.tsx`
 
-## Prévention (schéma DB)
-Migration SQL ajoutant deux index uniques partiels sur `public.hospitalisations` :
-1. `UNIQUE (patient_id) WHERE date_sortie IS NULL AND hospitalization_status <> 'cloturee'` — un patient ne peut avoir qu'une hospitalisation active.
-2. `UNIQUE (service, lit) WHERE date_sortie IS NULL AND hospitalization_status <> 'cloturee' AND lit IS NOT NULL` — un même lit ne peut être occupé qu'une seule fois simultanément.
+### 1. Bandeau de statistiques
+Deux cartes en haut de la liste :
+- **En cours** — nombre de consultations avec `derived === "en_cours"`.
+- **Clôturées** — nombre de consultations avec `derived === "termine"` (les statuts « suivi » et « hospitalisé » restent comptés à part visuellement mais ne sont pas dans ces deux compteurs principaux).
 
-Ces contraintes empêchent définitivement les doublons même en cas de double-clic ou de course entre plusieurs onglets.
+Clic sur un chiffre → applique le filtre statut correspondant (`en_cours` ou `termine`) et scroll vers le tableau. La liste filtrée = « patients concernés ».
 
-## Prévention (UI)
-Dans `src/routes/_authenticated/hospitalisations/nouveau.tsx` :
-- Désactiver le bouton « Enregistrer » dès le premier clic (utiliser `saving` comme garde stricte) et redirection immédiate après succès pour éviter tout second déclenchement.
-- Re-vérifier `activeHosp` juste avant l'insert (requête fraîche) plutôt que se fier à l'état chargé au montage.
-- Traduire l'erreur unique violation Postgres (`23505`) en message clair : « Une hospitalisation est déjà en cours pour ce patient / ce lit est déjà occupé. »
+### 2. Sélection multiple dans le tableau
+- Colonne checkbox à gauche (header = select-all des lignes visibles).
+- État `selected: Set<string>` des IDs cochés.
+- Barre d'actions groupées qui apparaît quand `selected.size > 0` :
+  - Compteur « X sélectionnée(s) ».
+  - Bouton **Clôturer la sélection** (update `statut = 'termine'` en masse, confirmation).
+  - Bouton **Désélectionner**.
+- Masquer les actions groupées pour le rôle secrétaire (déjà géré via `useIsSecretaire`).
 
-## Livrables
-- 1 migration SQL (nettoyage doublon + 2 index uniques partiels).
-- Édition de `hospitalisations/nouveau.tsx` (garde saving + re-check + gestion erreur 23505).
+### 3. Actions individuelles
+Déjà présentes : Modifier (crayon) et Clôturer (bouton orange pour doublons). 
+- Étendre le bouton **Clôturer** à **toute consultation `en_cours`** (pas seulement les doublons), sous forme d'icône discrète à côté du crayon.
+- Confirmation avant clôture (déjà en place).
+
+### 4. Rafraîchissement
+Après clôture (individuelle ou en masse) : mise à jour locale de l'état `items` + invalidation du `listCache` pour rester cohérent au retour sur la page.
+
+## Notes techniques
+- Aucune migration SQL, ni changement de RLS : la table `consultations` accepte déjà l'update `statut` par les rôles cliniques.
+- Réutiliser les composants/patterns existants (badges, boutons Tailwind) — pas de nouvelle dépendance.
+- Les compteurs se basent sur `items` déjà enrichi (donc respectent les filtres actifs : date, motif, diagnostic, recherche). Un petit texte « sur la période/filtre courant » sous les cartes clarifie.
