@@ -1,14 +1,22 @@
-## Modifications dans `src/routes/_authenticated/lits/index.tsx`
+## Problème
+Le patient Lamine Kadam (CHP-000518) apparaît 2 fois dans la liste des hospitalisés : deux enregistrements identiques créés à 9 secondes d'intervalle (66d78c88… et 4f0cd544…), même lit `9_1`, même service `CHIR PED`, même date d'entrée. Cause probable : double-clic sur « Enregistrer » — le contrôle applicatif `activeHosp` a été chargé avant les deux clics et n'a pas bloqué le second insert.
 
-1. **Filtrage strict des hospitalisations** : ajouter `.not("lit", "is", null).not("service", "is", null)` sur la requête `hospitalisations` (ligne 33) pour n'afficher dans la section "Patients actuellement hospitalisés" et dans les cartes que ceux avec un lit réellement attribué.
+## Correctif immédiat (données)
+- Supprimer (soft-delete via `hospitalization_status = 'cloturee'`, `date_sortie = date_entree`) le doublon le plus récent (`4f0cd544-65e8-458e-970f-f311225cfe43`), en conservant le premier enregistrement.
 
-2. **Durée de séjour** : ajouter un utilitaire local `dureeSejour(dateEntree)` qui calcule le nombre de jours écoulés depuis l'entrée (`Math.max(1, Math.floor((now - entree) / 86400000))`) et retourne une chaîne type `3 j` (ou `1 j` le jour même).
+## Prévention (schéma DB)
+Migration SQL ajoutant deux index uniques partiels sur `public.hospitalisations` :
+1. `UNIQUE (patient_id) WHERE date_sortie IS NULL AND hospitalization_status <> 'cloturee'` — un patient ne peut avoir qu'une hospitalisation active.
+2. `UNIQUE (service, lit) WHERE date_sortie IS NULL AND hospitalization_status <> 'cloturee' AND lit IS NOT NULL` — un même lit ne peut être occupé qu'une seule fois simultanément.
 
-3. **Affichage dans les cartes de lit** (bloc `o && o.patient`, autour de la ligne 190) : compléter la ligne actuelle en :
-   - Ligne 1 : nom du patient (inchangé)
-   - Ligne 2 : `N° dossier · entré le {date}`
-   - Ligne 3 (nouvelle) : badge discret `Séjour : {durée}` en `text-[11px]` avec fond `bg-muted/50` ou couleur d'accent selon la durée (>7j en warning).
+Ces contraintes empêchent définitivement les doublons même en cas de double-clic ou de course entre plusieurs onglets.
 
-4. **Colonne "Durée" dans le tableau** "Patients actuellement hospitalisés" : ajouter un `<th>Durée</th>` après "Entrée" et un `<td>` correspondant affichant la durée calculée.
+## Prévention (UI)
+Dans `src/routes/_authenticated/hospitalisations/nouveau.tsx` :
+- Désactiver le bouton « Enregistrer » dès le premier clic (utiliser `saving` comme garde stricte) et redirection immédiate après succès pour éviter tout second déclenchement.
+- Re-vérifier `activeHosp` juste avant l'insert (requête fraîche) plutôt que se fier à l'état chargé au montage.
+- Traduire l'erreur unique violation Postgres (`23505`) en message clair : « Une hospitalisation est déjà en cours pour ce patient / ce lit est déjà occupé. »
 
-Aucun changement de schéma ni de logique métier — uniquement affichage et filtre de requête.
+## Livrables
+- 1 migration SQL (nettoyage doublon + 2 index uniques partiels).
+- Édition de `hospitalisations/nouveau.tsx` (garde saving + re-check + gestion erreur 23505).
