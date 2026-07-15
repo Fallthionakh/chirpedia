@@ -26,11 +26,14 @@ type Row = {
 type DerivedStatut = "en_cours" | "suivi" | "hospitalise" | "termine";
 type Enriched = Row & { derived: DerivedStatut; isDoublon: boolean };
 
+// Cache module-scope : affichage instantané au retour sur la liste
+const listCache: { key: string; items: Enriched[] } = { key: "", items: [] };
+
 function ConsultationsList() {
   const navigate = useNavigate();
   const isSecretaire = useIsSecretaire();
-  const [items, setItems] = useState<Enriched[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [items, setItems] = useState<Enriched[]>(listCache.items);
+  const [loading, setLoading] = useState(listCache.items.length === 0);
   const [q, setQ] = useState("");
   const [filtreStatut, setFiltreStatut] = useState<"tous" | "en_cours" | "termine">("tous");
   const [debut, setDebut] = useState("");
@@ -39,7 +42,14 @@ function ConsultationsList() {
   const [diag, setDiag] = useState("");
 
   useEffect(() => {
-    setLoading(true);
+    const cacheKey = JSON.stringify({ q, filtreStatut, debut, fin, motif, diag });
+    // Affichage instantané si cache correspond, revalidation en arrière-plan
+    if (listCache.key === cacheKey && listCache.items.length > 0) {
+      setItems(listCache.items);
+      setLoading(false);
+    } else if (items.length === 0) {
+      setLoading(true);
+    }
     const t = setTimeout(async () => {
       let req = supabase.from("consultations")
         .select("id,date_consultation,motif,diagnostic_principal,statut,modifie_le,patient:patients!inner(id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent)")
@@ -103,10 +113,13 @@ function ConsultationsList() {
         if (r !== 0) return r;
         return b.date_consultation.localeCompare(a.date_consultation);
       });
+      listCache.key = cacheKey;
+      listCache.items = enriched;
       setItems(enriched);
       setLoading(false);
-    }, 200);
+    }, 120);
     return () => clearTimeout(t);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q, filtreStatut, debut, fin, motif, diag]);
 
   const reset = () => { setDebut(""); setFin(""); setMotif(""); setDiag(""); setFiltreStatut("tous"); };

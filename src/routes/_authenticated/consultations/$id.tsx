@@ -46,6 +46,10 @@ type Prescription = {
 };
 type SpPresc = SpecialtyPrescription & { deleted_at?: string | null; deletion_reason?: string | null };
 
+// Cache module-scope : navigation instantanée entre consultations déjà vues
+type DetailSnapshot = { c: Consult; diag: { type: string; nom: string }[]; presc: Prescription[]; specPresc: SpPresc[] };
+const detailCache = new Map<string, DetailSnapshot>();
+
 function diffJours(a?: string | null, b?: string | null) {
   if (!a || !b) return null;
   const da = String(a).slice(0, 10);
@@ -61,39 +65,39 @@ function Page() {
   const router = useRouter();
   const navigate = useNavigate();
   const ask = useSoftDeleteCtx();
-  const [c, setC] = useState<Consult | null>(null);
-  const [diag, setDiag] = useState<{ type: string; nom: string }[]>([]);
-  const [presc, setPresc] = useState<Prescription[]>([]);
-  const [specPresc, setSpecPresc] = useState<SpPresc[]>([]);
-  const [loading, setLoading] = useState(true);
+  const cached = detailCache.get(id);
+  const [c, setC] = useState<Consult | null>(cached?.c ?? null);
+  const [diag, setDiag] = useState<{ type: string; nom: string }[]>(cached?.diag ?? []);
+  const [presc, setPresc] = useState<Prescription[]>(cached?.presc ?? []);
+  const [specPresc, setSpecPresc] = useState<SpPresc[]>(cached?.specPresc ?? []);
+  const [loading, setLoading] = useState(!cached);
   const [open, setOpen] = useState(false);
   const [rdvOpen, setRdvOpen] = useState(false);
   const [trtOpen, setTrtOpen] = useState(false);
   const [specEdit, setSpecEdit] = useState<{ kind: SpecialtyKind; id?: string } | null>(null);
 
   const load = useCallback(async () => {
-    setLoading(true);
+    if (!detailCache.has(id)) setLoading(true);
     const { data: cons } = await supabase
       .from("consultations")
       .select("id,date_consultation,date_premiere_consultation,date_survenue,date_premier_soin,motif,plaintes,examen_clinique,conduite_a_tenir,diagnostic_principal,statut,modifie_le,motif_modification,patient_id,patient:patients!inner(id,prenom,nom,numero_dossier,telephone_parent,sexe,date_naissance,tranche_age)")
       .eq("id", id).maybeSingle();
-    setC(cons as unknown as Consult);
+    const consult = cons as unknown as Consult;
+    setC(consult);
     if (cons) {
-      const { data: d } = await supabase
-        .from("consultation_diagnostics")
-        .select("type,pathologie:pathologies(nom)")
-        .eq("consultation_id", id);
-      setDiag((d ?? []).map((x: { type: string; pathologie: { nom: string } | null }) => ({ type: x.type, nom: x.pathologie?.nom ?? "" })));
-      const { data: p } = await supabase
-        .from("prescriptions")
-        .select("id,date_prescription,type,examens,notes,numero_vpa,date_vpa,decision_vpa,deleted_at,deletion_reason")
-        .eq("consultation_id", id)
-        .order("date_prescription", { ascending: false });
-      setPresc((p ?? []) as Prescription[]);
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { data: sp } = await (supabase.from("specialty_prescriptions") as any)
-        .select("*").eq("consultation_id", id).order("prescription_date", { ascending: false });
-      setSpecPresc((sp ?? []) as SpPresc[]);
+      const [dRes, pRes, spRes] = await Promise.all([
+        supabase.from("consultation_diagnostics").select("type,pathologie:pathologies(nom)").eq("consultation_id", id),
+        supabase.from("prescriptions").select("id,date_prescription,type,examens,notes,numero_vpa,date_vpa,decision_vpa,deleted_at,deletion_reason").eq("consultation_id", id).order("date_prescription", { ascending: false }),
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        (supabase.from("specialty_prescriptions") as any).select("*").eq("consultation_id", id).order("prescription_date", { ascending: false }),
+      ]);
+      const nextDiag = ((dRes.data ?? []) as { type: string; pathologie: { nom: string } | null }[]).map((x) => ({ type: x.type, nom: x.pathologie?.nom ?? "" }));
+      const nextPresc = (pRes.data ?? []) as Prescription[];
+      const nextSpec = (spRes.data ?? []) as SpPresc[];
+      setDiag(nextDiag);
+      setPresc(nextPresc);
+      setSpecPresc(nextSpec);
+      detailCache.set(id, { c: consult, diag: nextDiag, presc: nextPresc, specPresc: nextSpec });
     }
     setLoading(false);
   }, [id]);
