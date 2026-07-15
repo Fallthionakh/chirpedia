@@ -59,7 +59,7 @@ function RapportConsultations() {
     setLoading(true);
     const { data: cons } = await supabase
       .from("consultations")
-      .select("id, date_consultation, diagnostic_principal, patient_id, statut, patients(date_naissance, sexe, tranche_age)")
+      .select("id, date_consultation, diagnostic_principal, patient_id, statut, patients(id, prenom, nom, numero_dossier, date_naissance, sexe, tranche_age)")
       .gte("date_consultation", from)
       .lte("date_consultation", to)
       .order("date_consultation", { ascending: true });
@@ -93,25 +93,29 @@ function RapportConsultations() {
           anciens: 0,
           deces: 0,
           total: 0,
+          patients: {},
         };
         map.set(diag, r);
       }
       const row: Row = r;
-      const sx = c.patients?.sexe;
-      if (sx === "M" || sx === "masculin") row.M++;
-      else if (sx === "F" || sx === "feminin") row.F++;
-      const tr = trancheAtDate(c.patients?.date_naissance, c.date_consultation, c.patients?.tranche_age);
-      row.age[tr]++;
+      const p = c.patients;
+      const cp: CellPatient | null = p ? { id: p.id, prenom: p.prenom, nom: p.nom, numero_dossier: p.numero_dossier, date: c.date_consultation } : null;
+      const push = (key: string) => { if (!cp) return; (row.patients[key] ||= []).push(cp); };
+      const sx = p?.sexe;
+      if (sx === "M" || sx === "masculin") { row.M++; push("M"); }
+      else if (sx === "F" || sx === "feminin") { row.F++; push("F"); }
+      const tr = trancheAtDate(p?.date_naissance, c.date_consultation, p?.tranche_age);
+      row.age[tr]++; push(`age:${tr}`);
       const isNew = firstByPatient.get(c.patient_id) === c.date_consultation;
       if (isNew) {
-        row.totNouv++;
-        const tn = trancheNouvAtDate(c.patients?.date_naissance, c.date_consultation, c.patients?.tranche_age);
-        row.nouv[tn]++;
+        row.totNouv++; push("totNouv");
+        const tn = trancheNouvAtDate(p?.date_naissance, c.date_consultation, p?.tranche_age);
+        row.nouv[tn]++; push(`nouv:${tn}`);
       } else {
-        row.anciens++;
+        row.anciens++; push("anciens");
       }
-      if (c.statut === "arrive_decede") row.deces++;
-      row.total++;
+      if (c.statut === "arrive_decede") { row.deces++; push("deces"); }
+      row.total++; push("total");
     }
     setRows(Array.from(map.values()).sort((a, b) => a.diag.localeCompare(b.diag)));
     setLoading(false);
