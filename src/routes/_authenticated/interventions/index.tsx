@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useIsSecretaire } from "@/hooks/use-role";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDate, ageDisplay } from "@/lib/medical";
-import { Plus, Scissors, Search, CalendarPlus, Download, Eye, Pencil, X, Check, Printer, UserPlus } from "lucide-react";
+import { Plus, Scissors, Search, CalendarPlus, Download, Eye, Pencil, X, Check, Printer, UserPlus, Trash2 } from "lucide-react";
 import { PatientPicker, type PickedPatient } from "@/components/PatientPicker";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { toast } from "sonner";
@@ -11,6 +11,7 @@ import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { zodValidator, fallback } from "@tanstack/zod-adapter";
 import { z } from "zod";
+import { useSoftDelete } from "@/components/DeleteReasonDialog";
 
 const interventionsSearch = z.object({
   tab: fallback(z.enum(["programme", "realisees"]), "programme").default("programme"),
@@ -41,13 +42,14 @@ function buildBackUrl(search: { tab: string; q: string; debut: string; fin: stri
   return `/interventions${qs ? `?${qs}` : ""}`;
 }
 
-type Row = { id: string; date_operatoire: string; type_intervention: string | null; chirurgien: string | null; evolution: string | null; patient: { id: string; prenom: string; nom: string; numero_dossier: string; ancien_numero_dossier: string | null; telephone_parent: string | null } | null };
+type Row = { id: string; date_operatoire: string; type_intervention: string | null; chirurgien: string | null; evolution: string | null; deleted_at: string | null; deletion_reason: string | null; patient: { id: string; prenom: string; nom: string; numero_dossier: string; ancien_numero_dossier: string | null; telephone_parent: string | null } | null };
 
 type Prog = {
   id: string; patient_id: string; date_prevue: string; heure_prevue: string | null;
   type_intervention: string; chirurgien: string | null; salle: string | null; statut: string; commentaire: string | null;
   numero_vpa: number | null; date_vpa: string | null; responsable_vpa: string | null; note: string | null;
   diagnostic: string | null; indication: string | null;
+  deleted_at: string | null; deletion_reason: string | null;
   patient: { id: string; prenom: string; nom: string; numero_dossier: string; ancien_numero_dossier: string | null; date_naissance: string | null; tranche_age: string | null } | null;
 };
 
@@ -75,6 +77,8 @@ function List() {
   const [progEdit, setProgEdit] = useState<Prog | null>(null);
   const [progPrefill, setProgPrefill] = useState<{ patientId?: string; diagnostic?: string; indication?: string } | null>(null);
   const [reload, setReload] = useState(0);
+  const [filtreSup, setFiltreSup] = useState<"actifs" | "supprimes" | "tous">("actifs");
+  const { ask: askDelete, dialog: deleteDialog } = useSoftDelete();
   const backUrl = buildBackUrl(search);
 
   // Auto-ouverture depuis VPA décision
@@ -92,7 +96,7 @@ function List() {
     setLoading(true);
     const t = setTimeout(async () => {
       let req = supabase.from("interventions")
-        .select("id,date_operatoire,type_intervention,chirurgien,evolution,patient:patients!inner(id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent)")
+        .select("id,date_operatoire,type_intervention,chirurgien,evolution,deleted_at,deletion_reason,patient:patients!inner(id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent)")
         .order("date_operatoire", { ascending: false })
         .limit(500);
       if (debut) req = req.gte("date_operatoire", debut);
@@ -100,6 +104,8 @@ function List() {
       if (typeF.trim()) req = req.ilike("type_intervention", `%${typeF.trim()}%`);
       if (chirF.trim()) req = req.ilike("chirurgien", `%${chirF.trim()}%`);
       if (evoF !== "tous") req = req.eq("evolution", evoF);
+      if (filtreSup === "actifs") req = req.is("deleted_at", null);
+      if (filtreSup === "supprimes") req = req.not("deleted_at", "is", null);
       const { data } = await req;
       let list = (data ?? []) as unknown as Row[];
       const term = q.trim().toLowerCase();
@@ -108,7 +114,7 @@ function List() {
       setLoading(false);
     }, 200);
     return () => clearTimeout(t);
-  }, [q, debut, fin, typeF, chirF, evoF]);
+  }, [q, debut, fin, typeF, chirF, evoF, filtreSup, reload]);
 
   const resetF = () => navigate({ search: (s: typeof search) => ({ ...s, debut: "", fin: "", type: "", chir: "", evo: "tous" }) });
   const hasF = !!debut || !!fin || !!typeF || !!chirF || evoF !== "tous";
@@ -153,28 +159,47 @@ function List() {
                 <option value="tous">Toutes</option><option value="favorable">Favorable</option><option value="defavorable">Défavorable</option>
               </select>
             </label>
+            <label className="block"><span className="mb-1 block text-xs font-medium">Éléments</span>
+              <select value={filtreSup} onChange={(e) => setFiltreSup(e.target.value as typeof filtreSup)} className="rounded-md border bg-background px-3 py-2 text-sm">
+                <option value="actifs">Actifs</option><option value="supprimes">Supprimés</option><option value="tous">Tous (incl. supp.)</option>
+              </select>
+            </label>
             {hasF && <button onClick={resetF} className="rounded-md border px-3 py-2 text-sm hover:bg-accent">Réinitialiser</button>}
           </div>
           <div className="overflow-hidden rounded-lg border bg-card shadow-sm">
             <table className="w-full text-sm">
-              <thead className="bg-secondary/60 text-left text-xs uppercase text-muted-foreground"><tr><th className="px-4 py-3">Date</th><th className="px-4 py-3">Patient</th><th className="px-4 py-3">Type</th><th className="px-4 py-3">Chirurgien</th><th className="px-4 py-3">Évolution</th></tr></thead>
+              <thead className="bg-secondary/60 text-left text-xs uppercase text-muted-foreground"><tr><th className="px-4 py-3">Date</th><th className="px-4 py-3">Patient</th><th className="px-4 py-3">Type</th><th className="px-4 py-3">Chirurgien</th><th className="px-4 py-3">Évolution</th><th className="px-4 py-3 text-right">Actions</th></tr></thead>
               <tbody className="divide-y">
-                {loading && <tr><td colSpan={5} className="p-8 text-center text-muted-foreground">Chargement…</td></tr>}
-                {!loading && items.length === 0 && <tr><td colSpan={5} className="p-10 text-center text-muted-foreground"><Scissors className="mx-auto mb-2 h-6 w-6" />Aucune intervention.</td></tr>}
+                {loading && <tr><td colSpan={6} className="p-8 text-center text-muted-foreground">Chargement…</td></tr>}
+                {!loading && items.length === 0 && <tr><td colSpan={6} className="p-10 text-center text-muted-foreground"><Scissors className="mx-auto mb-2 h-6 w-6" />Aucune intervention.</td></tr>}
                 {items.map((i) => {
-                  const target = i.patient ? `/patients/${i.patient.id}?tab=interventions&intervention_id=${i.id}&back=${encodeURIComponent(backUrl)}` : "#";
+                  const isDeleted = !!i.deleted_at;
                   return (
-                    <tr key={i.id} className="cursor-pointer hover:bg-accent/40" onClick={() => i.patient && navigate({ to: "/patients/$id", params: { id: i.patient.id }, search: { tab: "interventions", intervention_id: i.id, back: backUrl } })}>
+                    <tr key={i.id} className={`hover:bg-accent/40 ${isDeleted ? "opacity-60" : ""}`}>
                       <td className="px-4 py-3 whitespace-nowrap">
-                        <a href={target} onClick={(e) => e.preventDefault()} className="font-medium text-primary hover:underline">{formatDate(i.date_operatoire)}</a>
+                        {isDeleted ? <span className="font-medium">{formatDate(i.date_operatoire)}</span> :
+                          <button onClick={() => i.patient && navigate({ to: "/patients/$id", params: { id: i.patient.id }, search: { tab: "interventions", intervention_id: i.id, back: backUrl } })} className="font-medium text-primary hover:underline">{formatDate(i.date_operatoire)}</button>}
                       </td>
-                      <td className="px-4 py-3">{i.patient ? (<><span className="font-medium text-primary hover:underline">{i.patient.prenom} {i.patient.nom}</span><div className="text-xs font-mono text-muted-foreground">{i.patient.numero_dossier}{i.patient.ancien_numero_dossier && <span className="ml-2">· ancien : {i.patient.ancien_numero_dossier}</span>}</div></>) : "—"}</td>
+                      <td className="px-4 py-3">{i.patient ? (<><span className="font-medium">{i.patient.prenom} {i.patient.nom}</span><div className="text-xs font-mono text-muted-foreground">{i.patient.numero_dossier}{i.patient.ancien_numero_dossier && <span className="ml-2">· ancien : {i.patient.ancien_numero_dossier}</span>}</div></>) : "—"}</td>
                       <td className="px-4 py-3">{i.type_intervention ?? "—"}</td>
                       <td className="px-4 py-3 text-muted-foreground">{i.chirurgien ?? "—"}</td>
                       <td className="px-4 py-3">
-                        {i.evolution === "favorable" && <span className="rounded-full bg-success/15 px-2 py-0.5 text-xs text-success">Favorable</span>}
-                        {i.evolution === "defavorable" && <span className="rounded-full bg-destructive/15 px-2 py-0.5 text-xs text-destructive">Défavorable</span>}
-                        {!i.evolution && "—"}
+                        {isDeleted && <span className="rounded-full bg-rose-500/15 px-2 py-0.5 text-xs font-medium text-rose-700" title={i.deletion_reason ?? ""}>Supprimé</span>}
+                        {!isDeleted && i.evolution === "favorable" && <span className="rounded-full bg-success/15 px-2 py-0.5 text-xs text-success">Favorable</span>}
+                        {!isDeleted && i.evolution === "defavorable" && <span className="rounded-full bg-destructive/15 px-2 py-0.5 text-xs text-destructive">Défavorable</span>}
+                        {!isDeleted && !i.evolution && "—"}
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        {!isSecretaire && !isDeleted && (
+                          <button
+                            onClick={() => askDelete("interventions", i.id, {
+                              label: `Intervention du ${formatDate(i.date_operatoire)}${i.patient ? " — " + i.patient.prenom + " " + i.patient.nom : ""}`,
+                              onDone: () => setReload((x) => x + 1),
+                            })}
+                            title="Supprimer"
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-md text-destructive hover:bg-destructive/10"
+                          ><Trash2 className="h-4 w-4" /></button>
+                        )}
                       </td>
                     </tr>
                   );
@@ -184,6 +209,8 @@ function List() {
           </div>
         </>
       )}
+
+      {deleteDialog}
 
       {progDialog && <ProgrammerDialog initial={progEdit} prefill={progPrefill} onClose={() => { setProgDialog(false); setProgPrefill(null); }} onSaved={() => { setProgDialog(false); setProgPrefill(null); setReload((x) => x + 1); }} />}
     </div>
@@ -218,9 +245,11 @@ function ProgrammeSection({ reload, onReload, onEdit }: { reload: number; onRelo
   const [debut, setDebut] = useState(initial.debut);
   const [fin, setFin] = useState(initial.fin);
   const [statutF, setStatutF] = useState<string>("tous");
+  const [filtreSup, setFiltreSup] = useState<"actifs" | "supprimes" | "tous">("actifs");
   const [rows, setRows] = useState<Prog[]>([]);
   const [voir, setVoir] = useState<Prog | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const { ask: askDelete, dialog: deleteDialog } = useSoftDelete();
 
   useEffect(() => {
     if (mode === "custom") return;
@@ -230,13 +259,15 @@ function ProgrammeSection({ reload, onReload, onEdit }: { reload: number; onRelo
 
   useEffect(() => {
     (async () => {
-      let req = supabase.from("programmation_interventions").select("id,patient_id,date_prevue,heure_prevue,type_intervention,chirurgien,salle,statut,commentaire,numero_vpa,date_vpa,responsable_vpa,note,diagnostic,indication,patient:patients(id,prenom,nom,numero_dossier,ancien_numero_dossier,date_naissance,tranche_age)").gte("date_prevue", debut).lte("date_prevue", fin).order("date_prevue").order("heure_prevue");
+      let req = supabase.from("programmation_interventions").select("id,patient_id,date_prevue,heure_prevue,type_intervention,chirurgien,salle,statut,commentaire,numero_vpa,date_vpa,responsable_vpa,note,diagnostic,indication,deleted_at,deletion_reason,patient:patients(id,prenom,nom,numero_dossier,ancien_numero_dossier,date_naissance,tranche_age)").gte("date_prevue", debut).lte("date_prevue", fin).order("date_prevue").order("heure_prevue");
       if (statutF !== "tous") req = req.eq("statut", statutF as "programme" | "annule" | "reporte" | "realise");
+      if (filtreSup === "actifs") req = req.is("deleted_at", null);
+      if (filtreSup === "supprimes") req = req.not("deleted_at", "is", null);
       const { data } = await req;
       setRows((data ?? []) as unknown as Prog[]);
       setSelected(new Set());
     })();
-  }, [debut, fin, statutF, reload]);
+  }, [debut, fin, statutF, filtreSup, reload]);
 
   const annuler = async (p: Prog) => {
     const motif = window.prompt("Motif d'annulation :", p.commentaire ?? "");
@@ -347,6 +378,11 @@ function ProgrammeSection({ reload, onReload, onEdit }: { reload: number; onRelo
             <option value="tous">Tous</option><option value="programme">Programmé</option><option value="reporte">Reporté</option><option value="annule">Annulé</option><option value="realise">Réalisé</option>
           </select>
         </label>
+        <label className="block"><span className="mb-1 block text-xs font-medium">Éléments</span>
+          <select value={filtreSup} onChange={(e) => setFiltreSup(e.target.value as typeof filtreSup)} className="rounded-md border bg-background px-3 py-2 text-sm">
+            <option value="actifs">Actifs</option><option value="supprimes">Supprimés</option><option value="tous">Tous (incl. supp.)</option>
+          </select>
+        </label>
         <div className="text-xs text-muted-foreground">Période : <b>{formatDate(debut)}</b> → <b>{formatDate(fin)}</b></div>
         <div className="ml-auto flex gap-2">
           {selected.size > 0 && <button onClick={() => pdfMass(selectedRows, `${selected.size} sélectionné(s)`)} className="inline-flex items-center gap-2 rounded-md border px-3 py-2 text-sm hover:bg-accent"><Printer className="h-4 w-4" />PDF sélection ({selected.size})</button>}
@@ -378,12 +414,13 @@ function ProgrammeSection({ reload, onReload, onEdit }: { reload: number; onRelo
             {rows.length === 0 && <tr><td colSpan={15} className="p-8 text-center text-muted-foreground">Aucune intervention programmée sur cette période.</td></tr>}
             {rows.map((r) => {
               const st = computeStatut(r);
+              const isDeleted = !!r.deleted_at;
               return (
-                <tr key={r.id} className={`hover:bg-accent/40 ${r.statut === "annule" ? "opacity-50" : ""}`}>
-                  <td className="px-2 py-3"><input type="checkbox" checked={selected.has(r.id)} onChange={() => toggleOne(r.id)} /></td>
+                <tr key={r.id} className={`hover:bg-accent/40 ${r.statut === "annule" || isDeleted ? "opacity-60" : ""}`}>
+                  <td className="px-2 py-3"><input type="checkbox" checked={selected.has(r.id)} onChange={() => toggleOne(r.id)} disabled={isDeleted} /></td>
                   <td className="px-3 py-3 whitespace-nowrap">{formatDate(r.date_prevue)}</td>
                   <td className="px-3 py-3 font-mono text-xs">{r.heure_prevue?.slice(0, 5) ?? "—"}</td>
-                  <td className="px-3 py-3">{r.patient ? (<>{isSecretaire ? (<span className="font-medium">{r.patient.prenom} {r.patient.nom}</span>) : (<Link to="/patients/$id" params={{ id: r.patient.id }} className="font-medium text-primary hover:underline">{r.patient.prenom} {r.patient.nom}</Link>)}{r.patient.ancien_numero_dossier && <div className="text-xs text-muted-foreground">ancien : {r.patient.ancien_numero_dossier}</div>}</>) : "—"}</td>
+                  <td className="px-3 py-3">{r.patient ? (<>{isSecretaire || isDeleted ? (<span className="font-medium">{r.patient.prenom} {r.patient.nom}</span>) : (<Link to="/patients/$id" params={{ id: r.patient.id }} className="font-medium text-primary hover:underline">{r.patient.prenom} {r.patient.nom}</Link>)}{r.patient.ancien_numero_dossier && <div className="text-xs text-muted-foreground">ancien : {r.patient.ancien_numero_dossier}</div>}</>) : "—"}</td>
                   <td className="px-3 py-3 whitespace-nowrap">{ageDisplay(r.patient)}</td>
                   <td className="px-3 py-3 font-mono text-xs">{r.patient?.numero_dossier ?? "—"}</td>
                   <td className="px-3 py-3 max-w-[180px] truncate" title={r.diagnostic ?? ""}>{r.diagnostic ?? "—"}</td>
@@ -393,15 +430,25 @@ function ProgrammeSection({ reload, onReload, onEdit }: { reload: number; onRelo
                   <td className="px-3 py-3 text-xs">{r.numero_vpa != null ? <span>N°{r.numero_vpa}{r.date_vpa && <span className="text-muted-foreground"> · {formatDate(r.date_vpa)}</span>}</span> : "—"}</td>
                   <td className="px-3 py-3 text-muted-foreground">{r.chirurgien ?? "—"}</td>
                   <td className="px-3 py-3 max-w-[160px] truncate" title={r.commentaire ?? ""}>{r.commentaire ?? "—"}</td>
-                  <td className="px-3 py-3"><StatutBadge s={st} /></td>
+                  <td className="px-3 py-3">{isDeleted ? <span className="rounded-full bg-rose-500/15 px-2 py-0.5 text-xs font-medium text-rose-700" title={r.deletion_reason ?? ""}>Supprimé</span> : <StatutBadge s={st} />}</td>
                   <td className="px-3 py-3">
                     <div className="flex justify-end gap-1">
-                      <button onClick={() => setVoir(r)} title="Voir" className="rounded p-1 hover:bg-accent"><Eye className="h-4 w-4" /></button>
-                      <button onClick={() => pdfIndividuel(r)} title="PDF individuel" className="rounded p-1 hover:bg-accent"><Printer className="h-4 w-4" /></button>
-                      {r.statut !== "realise" && r.statut !== "annule" && <button onClick={() => onEdit(r)} title="Modifier" className="rounded p-1 hover:bg-accent"><Pencil className="h-4 w-4" /></button>}
-                      {r.statut !== "realise" && r.statut !== "annule" && <button onClick={() => reprogrammer(r)} title="Reprogrammer" className="rounded p-1 hover:bg-accent text-amber-600"><CalendarPlus className="h-4 w-4" /></button>}
-                      {r.statut !== "realise" && r.statut !== "annule" && !isSecretaire && <button onClick={() => marquerRealise(r)} title="Marquer effectué" className="rounded p-1 hover:bg-accent text-success"><Check className="h-4 w-4" /></button>}
-                      {r.statut !== "annule" && r.statut !== "realise" && !isSecretaire && <button onClick={() => annuler(r)} title="Annuler" className="rounded p-1 hover:bg-accent text-destructive"><X className="h-4 w-4" /></button>}
+                      {!isDeleted && <button onClick={() => setVoir(r)} title="Voir" className="rounded p-1 hover:bg-accent"><Eye className="h-4 w-4" /></button>}
+                      {!isDeleted && <button onClick={() => pdfIndividuel(r)} title="PDF individuel" className="rounded p-1 hover:bg-accent"><Printer className="h-4 w-4" /></button>}
+                      {!isDeleted && r.statut !== "realise" && r.statut !== "annule" && <button onClick={() => onEdit(r)} title="Modifier" className="rounded p-1 hover:bg-accent"><Pencil className="h-4 w-4" /></button>}
+                      {!isDeleted && r.statut !== "realise" && r.statut !== "annule" && <button onClick={() => reprogrammer(r)} title="Reprogrammer" className="rounded p-1 hover:bg-accent text-amber-600"><CalendarPlus className="h-4 w-4" /></button>}
+                      {!isDeleted && r.statut !== "realise" && r.statut !== "annule" && !isSecretaire && <button onClick={() => marquerRealise(r)} title="Marquer effectué" className="rounded p-1 hover:bg-accent text-success"><Check className="h-4 w-4" /></button>}
+                      {!isDeleted && r.statut !== "annule" && r.statut !== "realise" && !isSecretaire && <button onClick={() => annuler(r)} title="Annuler" className="rounded p-1 hover:bg-accent text-destructive"><X className="h-4 w-4" /></button>}
+                      {!isDeleted && !isSecretaire && (
+                        <button
+                          onClick={() => askDelete("programmation_interventions", r.id, {
+                            label: `Programmation du ${formatDate(r.date_prevue)}${r.patient ? " — " + r.patient.prenom + " " + r.patient.nom : ""}`,
+                            onDone: () => onReload(),
+                          })}
+                          title="Supprimer"
+                          className="rounded p-1 hover:bg-accent text-destructive"
+                        ><Trash2 className="h-4 w-4" /></button>
+                      )}
                     </div>
                   </td>
                 </tr>
@@ -438,6 +485,7 @@ function ProgrammeSection({ reload, onReload, onEdit }: { reload: number; onRelo
           </DialogContent>
         </Dialog>
       )}
+      {deleteDialog}
     </div>
   );
 }
