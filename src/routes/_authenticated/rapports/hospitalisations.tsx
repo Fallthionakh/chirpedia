@@ -30,6 +30,7 @@ type Row = {
   journees: number;
   deces: Record<TrancheCons, number>;
   totDC: number;
+  patients: Record<string, CellPatient[]>;
 };
 
 function firstOfMonth() {
