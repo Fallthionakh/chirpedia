@@ -1942,6 +1942,10 @@ export type Database = {
         }
         Returns: string
       }
+      user_has_care_relation: {
+        Args: { _patient: string; _user: string }
+        Returns: boolean
+      }
     }
     Enums: {
       app_role:
