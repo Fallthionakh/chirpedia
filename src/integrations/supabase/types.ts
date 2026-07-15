@@ -1059,24 +1059,36 @@ export type Database = {
       profiles: {
         Row: {
           created_at: string
+          deactivated_at: string | null
           email: string | null
           id: string
+          is_active: boolean
+          last_login_at: string | null
+          last_session_seconds: number | null
           nom: string | null
           prenom: string | null
           updated_at: string
         }
         Insert: {
           created_at?: string
+          deactivated_at?: string | null
           email?: string | null
           id: string
+          is_active?: boolean
+          last_login_at?: string | null
+          last_session_seconds?: number | null
           nom?: string | null
           prenom?: string | null
           updated_at?: string
         }
         Update: {
           created_at?: string
+          deactivated_at?: string | null
           email?: string | null
           id?: string
+          is_active?: boolean
+          last_login_at?: string | null
+          last_session_seconds?: number | null
           nom?: string | null
           prenom?: string | null
           updated_at?: string
@@ -1533,6 +1545,30 @@ export type Database = {
         }
         Relationships: []
       }
+      user_feature_permissions: {
+        Row: {
+          access: string
+          feature_key: string
+          updated_at: string
+          updated_by: string | null
+          user_id: string
+        }
+        Insert: {
+          access: string
+          feature_key: string
+          updated_at?: string
+          updated_by?: string | null
+          user_id: string
+        }
+        Update: {
+          access?: string
+          feature_key?: string
+          updated_at?: string
+          updated_by?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           created_at: string
@@ -1550,6 +1586,39 @@ export type Database = {
           created_at?: string
           id?: string
           role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
+      user_sessions: {
+        Row: {
+          created_at: string
+          duration_seconds: number | null
+          id: string
+          last_seen_at: string
+          login_at: string
+          logout_at: string | null
+          user_agent: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          duration_seconds?: number | null
+          id?: string
+          last_seen_at?: string
+          login_at?: string
+          logout_at?: string | null
+          user_agent?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          duration_seconds?: number | null
+          id?: string
+          last_seen_at?: string
+          login_at?: string
+          logout_at?: string | null
+          user_agent?: string | null
           user_id?: string
         }
         Relationships: []
