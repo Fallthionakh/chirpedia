@@ -1,22 +1,24 @@
 ## Objectif
-Filtrer la liste des hospitalisations pour n'afficher que les patients ayant un lit attribué, et renforcer la sélection du lit lors de la création.
+Sur toute création d'hospitalisation, pré-remplir automatiquement le **Diagnostic d'entrée** avec le diagnostic principal de la dernière consultation du patient. Si le patient n'a jamais été consulté, laisser l'utilisateur saisir/choisir librement le diagnostic.
 
-## 1. Liste des hospitalisations (`src/routes/_authenticated/hospitalisations/index.tsx`)
-- Ajouter un filtre côté requête `.not("lit", "is", null).neq("lit", "")` pour exclure les hospitalisations sans lit attribué.
-- Ainsi seuls les patients réellement placés dans un lit apparaissent.
+## Modifications — `src/routes/_authenticated/hospitalisations/nouveau.tsx`
 
-## 2. Création d'hospitalisation (`src/routes/_authenticated/hospitalisations/nouveau.tsx`)
-- Rendre le champ **Lit attribué obligatoire** :
-  - Dans `doSave`, si `f.lit` est vide → `toast.error("Veuillez choisir un lit avant d'enregistrer")` et stopper.
-  - Désactiver le bouton Enregistrer tant que `f.lit` est vide.
-- **Griser le champ Service** :
-  - Toujours afficher le champ Service (au lieu de conditionnel sur `f.lit`).
-  - Le rendre en lecture seule (`disabled`/`readOnly`) — se remplit automatiquement lorsqu'un lit est choisi via `onServiceChange` du `BedPicker`.
-- **BedPicker : n'afficher que les lits libres** :
-  - Le composant filtre déjà les lits occupés via la Map `occupied`. Vérifier que la logique exclut bien tous les lits actuellement occupés (elle le fait déjà : `beds.filter((b) => !occupied.has(...))`).
-  - Retirer l'exception `|| b.label === value` en mode création (garder pour édition via `excludeHospitalisationId`) pour ne montrer que des lits strictement libres à la création.
+1. **Détecter l'existence d'une consultation**
+   - Étendre le `useEffect` de pré-remplissage (ligne 79) pour stocker un état `lastConsult` (`{ date_consultation, diagnostic_principal } | null`) en plus du remplissage des champs.
+   - Si `data?.diagnostic_principal` existe, remplir `f.diagnostic_entree` avec cette valeur (comportement actuel conservé).
+   - Si aucune consultation trouvée → `lastConsult = null`, laisser le champ vide.
+
+2. **Affichage conditionnel du diagnostic d'entrée**
+   - Quand `lastConsult` existe et a un diagnostic :
+     - Afficher un petit badge/mention au-dessus du champ : « Repris de la consultation du {date} » avec un bouton discret « Modifier » pour permettre l'édition manuelle si besoin.
+     - Le champ reste éditable via `PathologieCombobox` (l'utilisateur peut corriger).
+   - Quand aucune consultation ou pas de diagnostic principal :
+     - Afficher un message « Aucune consultation trouvée — sélectionnez le diagnostic d'entrée » et laisser le `PathologieCombobox` accessible normalement.
+
+3. **Édition (mode `editing`)**
+   - Ne pas modifier ce comportement : on charge simplement le `diagnostic_entree` existant depuis la table.
 
 ## Détails techniques
-- Le `BedPicker` accepte déjà `excludeHospitalisationId`. En création, on ne le passe pas, donc les lits occupés sont bien exclus.
-- Le champ Service devient `<input disabled>` avec fond `bg-muted` pour indiquer le grisage.
-- Message d'erreur clair si l'utilisateur tente de sauvegarder sans lit.
+- Ajouter `const [lastConsult, setLastConsult] = useState<{ date_consultation: string; diagnostic_principal: string | null } | null>(null);`
+- Requête existante déjà filtre `order("date_consultation", desc).limit(1)` — ajouter `date_consultation` à la sélection.
+- Aucune modification base de données ; purement UI.

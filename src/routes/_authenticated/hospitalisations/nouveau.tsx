@@ -42,6 +42,7 @@ function Page() {
   const [motifModification, setMotifModification] = useState(search.motif_modification ?? "");
   const [motifOpen, setMotifOpen] = useState(false);
   const [prescOpen, setPrescOpen] = useState(false);
+  const [lastConsult, setLastConsult] = useState<{ date_consultation: string; diagnostic_principal: string | null } | null>(null);
 
   useEffect(() => {
     if (!search.hospitalisation_id) return;
@@ -79,7 +80,8 @@ function Page() {
   useEffect(() => {
     if (editing || !patient) return;
     (async () => {
-      const { data } = await supabase.from("consultations").select("motif,diagnostic_principal,plaintes,examen_clinique").eq("patient_id", patient.id).order("date_consultation", { ascending: false }).limit(1).maybeSingle();
+      const { data } = await supabase.from("consultations").select("date_consultation,motif,diagnostic_principal,plaintes,examen_clinique").eq("patient_id", patient.id).order("date_consultation", { ascending: false }).limit(1).maybeSingle();
+      setLastConsult(data ? { date_consultation: data.date_consultation, diagnostic_principal: data.diagnostic_principal ?? null } : null);
       setF((prev) => ({
         ...prev,
         motif: prev.motif || search.motif || data?.motif || "",
@@ -173,7 +175,19 @@ function Page() {
           <Input label="Motif" value={f.motif} onChange={(v) => setF({ ...f, motif: v })} />
           <label className="block md:col-span-2"><span className="mb-1.5 block text-sm font-medium">Lit attribué *</span><BedPicker service={f.service} value={f.lit} onChange={(v) => setF({ ...f, lit: v })} onServiceChange={(s) => setF((prev) => ({ ...prev, service: s }))} excludeHospitalisationId={editing ? search.hospitalisation_id : undefined} /></label>
           <label className="block md:col-span-2"><span className="mb-1.5 block text-sm font-medium">Service</span><input value={f.service} disabled readOnly placeholder="Se remplit automatiquement selon le lit choisi" className="w-full cursor-not-allowed rounded-md border bg-muted px-3 py-2 text-sm text-muted-foreground" /></label>
-          <div className="md:col-span-2"><PathologieCombobox label="Diagnostic d'entrée" value={f.diagnostic_entree} onChange={(v) => setF({ ...f, diagnostic_entree: v })} /></div>
+          <div className="md:col-span-2 space-y-1.5">
+            {!editing && patient && lastConsult?.diagnostic_principal && (
+              <div className="rounded-md border border-primary/30 bg-primary/5 px-3 py-1.5 text-xs text-primary">
+                Repris de la consultation du {formatDate(lastConsult.date_consultation)} — modifiable ci-dessous.
+              </div>
+            )}
+            {!editing && patient && !lastConsult?.diagnostic_principal && (
+              <div className="rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs text-amber-700 dark:text-amber-400">
+                Aucune consultation trouvée pour ce patient — sélectionnez le diagnostic d'entrée.
+              </div>
+            )}
+            <PathologieCombobox label="Diagnostic d'entrée" value={f.diagnostic_entree} onChange={(v) => setF({ ...f, diagnostic_entree: v })} />
+          </div>
           <Textarea label="Observations" value={f.observations} onChange={(v) => setF({ ...f, observations: v })} className="md:col-span-2" />
 
         </div>
