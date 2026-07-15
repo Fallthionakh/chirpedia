@@ -13,6 +13,13 @@ export const Route = createFileRoute("/_authenticated/lits/")({
 type Bed = { id: string; service: string; room: string | null; label: string; status: string; notes: string | null };
 type OccRow = { id: string; lit: string | null; service: string | null; date_entree: string; patient: { id: string; prenom: string; nom: string; numero_dossier: string } | null };
 
+function dureeSejour(dateEntree: string): { label: string; jours: number } {
+  const entree = new Date(dateEntree).getTime();
+  const now = Date.now();
+  const jours = Math.max(1, Math.floor((now - entree) / 86400000) + 1);
+  return { label: `${jours} j`, jours };
+}
+
 function LitsPage() {
   const [beds, setBeds] = useState<Bed[]>([]);
   const [occ, setOcc] = useState<OccRow[]>([]);
@@ -29,7 +36,7 @@ function LitsPage() {
     (async () => {
       const [{ data: b }, { data: h }] = await Promise.all([
         supabase.from("beds").select("id,service,room,label,status,notes").order("service").order("label"),
-        supabase.from("hospitalisations").select("id,lit,service,date_entree,patient:patients(id,prenom,nom,numero_dossier)").is("date_sortie", null).neq("hospitalization_status", "cloturee"),
+        supabase.from("hospitalisations").select("id,lit,service,date_entree,patient:patients(id,prenom,nom,numero_dossier)").is("date_sortie", null).neq("hospitalization_status", "cloturee").not("lit", "is", null).not("service", "is", null),
       ]);
       setBeds((b ?? []) as Bed[]);
       setOcc((h ?? []) as unknown as OccRow[]);
@@ -135,20 +142,25 @@ function LitsPage() {
                         <th className="px-4 py-2 text-left">Service</th>
                         <th className="px-4 py-2 text-left">Lit</th>
                         <th className="px-4 py-2 text-left">Entrée</th>
+                        <th className="px-4 py-2 text-left">Durée</th>
                         <th className="px-4 py-2 text-right">Action</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {hospitalises.map((o) => (
-                        <tr key={o.id} className="border-t">
-                          <td className="px-4 py-2"><Link to="/patients/$id" params={{ id: o.patient!.id }} className="font-medium text-primary hover:underline">{o.patient!.prenom} {o.patient!.nom}</Link></td>
-                          <td className="px-4 py-2 text-muted-foreground">{o.patient!.numero_dossier}</td>
-                          <td className="px-4 py-2">{o.service ?? "—"}</td>
-                          <td className="px-4 py-2">{o.lit ?? "—"}</td>
-                          <td className="px-4 py-2 text-muted-foreground">{formatDate(o.date_entree)}</td>
-                          <td className="px-4 py-2 text-right"><Link to="/hospitalisations/$id" params={{ id: o.id }} className="text-[12px] text-primary hover:underline">Voir →</Link></td>
-                        </tr>
-                      ))}
+                      {hospitalises.map((o) => {
+                        const d = dureeSejour(o.date_entree);
+                        return (
+                          <tr key={o.id} className="border-t">
+                            <td className="px-4 py-2"><Link to="/patients/$id" params={{ id: o.patient!.id }} className="font-medium text-primary hover:underline">{o.patient!.prenom} {o.patient!.nom}</Link></td>
+                            <td className="px-4 py-2 text-muted-foreground">{o.patient!.numero_dossier}</td>
+                            <td className="px-4 py-2">{o.service ?? "—"}</td>
+                            <td className="px-4 py-2">{o.lit ?? "—"}</td>
+                            <td className="px-4 py-2 text-muted-foreground">{formatDate(o.date_entree)}</td>
+                            <td className="px-4 py-2"><span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${d.jours > 7 ? "bg-warning/15 text-warning" : "bg-muted text-muted-foreground"}`}>{d.label}</span></td>
+                            <td className="px-4 py-2 text-right"><Link to="/hospitalisations/$id" params={{ id: o.id }} className="text-[12px] text-primary hover:underline">Voir →</Link></td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
@@ -193,12 +205,16 @@ function LitsPage() {
                         </div>
                         <span className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${hs ? "bg-muted text-muted-foreground" : o ? "bg-destructive/15 text-destructive" : "bg-success/15 text-success"}`}>{hs ? "Hors service" : o ? "Occupé" : "Libre"}</span>
                       </div>
-                      {o && o.patient && (
-                        <div className="mt-2 text-xs">
-                          <div className="font-medium text-primary">{o.patient.prenom} {o.patient.nom}</div>
-                          <div className="text-muted-foreground">{o.patient.numero_dossier} · entré le {formatDate(o.date_entree)}</div>
-                        </div>
-                      )}
+                      {o && o.patient && (() => {
+                        const d = dureeSejour(o.date_entree);
+                        return (
+                          <div className="mt-2 space-y-1 text-xs">
+                            <div className="font-medium text-primary">{o.patient.prenom} {o.patient.nom}</div>
+                            <div className="text-muted-foreground">{o.patient.numero_dossier} · entré le {formatDate(o.date_entree)}</div>
+                            <div><span className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-medium ${d.jours > 7 ? "bg-warning/15 text-warning" : "bg-muted text-muted-foreground"}`}>Séjour : {d.label}</span></div>
+                          </div>
+                        );
+                      })()}
                       {b.notes && <div className="mt-2 text-[11px] text-muted-foreground italic">{b.notes}</div>}
                       <div className="mt-2 flex gap-1 opacity-0 transition group-hover:opacity-100" onClick={(e) => e.stopPropagation()}>
                         <button onClick={() => setEditing(b)} className="rounded border px-2 py-1 text-[11px] hover:bg-accent" title="Modifier"><Pencil className="h-3 w-3" /></button>

@@ -1,24 +1,14 @@
-## Objectif
-Sur toute création d'hospitalisation, pré-remplir automatiquement le **Diagnostic d'entrée** avec le diagnostic principal de la dernière consultation du patient. Si le patient n'a jamais été consulté, laisser l'utilisateur saisir/choisir librement le diagnostic.
+## Modifications dans `src/routes/_authenticated/lits/index.tsx`
 
-## Modifications — `src/routes/_authenticated/hospitalisations/nouveau.tsx`
+1. **Filtrage strict des hospitalisations** : ajouter `.not("lit", "is", null).not("service", "is", null)` sur la requête `hospitalisations` (ligne 33) pour n'afficher dans la section "Patients actuellement hospitalisés" et dans les cartes que ceux avec un lit réellement attribué.
 
-1. **Détecter l'existence d'une consultation**
-   - Étendre le `useEffect` de pré-remplissage (ligne 79) pour stocker un état `lastConsult` (`{ date_consultation, diagnostic_principal } | null`) en plus du remplissage des champs.
-   - Si `data?.diagnostic_principal` existe, remplir `f.diagnostic_entree` avec cette valeur (comportement actuel conservé).
-   - Si aucune consultation trouvée → `lastConsult = null`, laisser le champ vide.
+2. **Durée de séjour** : ajouter un utilitaire local `dureeSejour(dateEntree)` qui calcule le nombre de jours écoulés depuis l'entrée (`Math.max(1, Math.floor((now - entree) / 86400000))`) et retourne une chaîne type `3 j` (ou `1 j` le jour même).
 
-2. **Affichage conditionnel du diagnostic d'entrée**
-   - Quand `lastConsult` existe et a un diagnostic :
-     - Afficher un petit badge/mention au-dessus du champ : « Repris de la consultation du {date} » avec un bouton discret « Modifier » pour permettre l'édition manuelle si besoin.
-     - Le champ reste éditable via `PathologieCombobox` (l'utilisateur peut corriger).
-   - Quand aucune consultation ou pas de diagnostic principal :
-     - Afficher un message « Aucune consultation trouvée — sélectionnez le diagnostic d'entrée » et laisser le `PathologieCombobox` accessible normalement.
+3. **Affichage dans les cartes de lit** (bloc `o && o.patient`, autour de la ligne 190) : compléter la ligne actuelle en :
+   - Ligne 1 : nom du patient (inchangé)
+   - Ligne 2 : `N° dossier · entré le {date}`
+   - Ligne 3 (nouvelle) : badge discret `Séjour : {durée}` en `text-[11px]` avec fond `bg-muted/50` ou couleur d'accent selon la durée (>7j en warning).
 
-3. **Édition (mode `editing`)**
-   - Ne pas modifier ce comportement : on charge simplement le `diagnostic_entree` existant depuis la table.
+4. **Colonne "Durée" dans le tableau** "Patients actuellement hospitalisés" : ajouter un `<th>Durée</th>` après "Entrée" et un `<td>` correspondant affichant la durée calculée.
 
-## Détails techniques
-- Ajouter `const [lastConsult, setLastConsult] = useState<{ date_consultation: string; diagnostic_principal: string | null } | null>(null);`
-- Requête existante déjà filtre `order("date_consultation", desc).limit(1)` — ajouter `date_consultation` à la sélection.
-- Aucune modification base de données ; purement UI.
+Aucun changement de schéma ni de logique métier — uniquement affichage et filtre de requête.
