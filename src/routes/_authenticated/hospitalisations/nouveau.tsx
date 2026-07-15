@@ -99,6 +99,7 @@ function Page() {
 
   const doSave = async (motifModif?: string) => {
     if (!patient) return toast.error("Sélectionnez un patient");
+    if (!f.lit || !f.lit.trim()) return toast.error("Veuillez choisir un lit avant d'enregistrer");
     if (!editing && activeHosp) return toast.error("Une hospitalisation est déjà en cours pour ce patient.");
     setSaving(true);
     try {
@@ -170,10 +171,8 @@ function Page() {
         <div className="grid gap-4 md:grid-cols-2">
           <Input label="Date d'entrée *" type="date" value={f.date_entree} onChange={(v) => setF({ ...f, date_entree: v })} />
           <Input label="Motif" value={f.motif} onChange={(v) => setF({ ...f, motif: v })} />
-          <label className="block md:col-span-2"><span className="mb-1.5 block text-sm font-medium">Lit attribué</span><BedPicker service={f.service} value={f.lit} onChange={(v) => setF({ ...f, lit: v })} onServiceChange={(s) => setF((prev) => ({ ...prev, service: s }))} /></label>
-          {f.lit && (
-            <Input label="Service" value={f.service} onChange={(v) => setF({ ...f, service: v })} className="md:col-span-2" />
-          )}
+          <label className="block md:col-span-2"><span className="mb-1.5 block text-sm font-medium">Lit attribué *</span><BedPicker service={f.service} value={f.lit} onChange={(v) => setF({ ...f, lit: v })} onServiceChange={(s) => setF((prev) => ({ ...prev, service: s }))} excludeHospitalisationId={editing ? search.hospitalisation_id : undefined} /></label>
+          <label className="block md:col-span-2"><span className="mb-1.5 block text-sm font-medium">Service</span><input value={f.service} disabled readOnly placeholder="Se remplit automatiquement selon le lit choisi" className="w-full cursor-not-allowed rounded-md border bg-muted px-3 py-2 text-sm text-muted-foreground" /></label>
           <div className="md:col-span-2"><PathologieCombobox label="Diagnostic d'entrée" value={f.diagnostic_entree} onChange={(v) => setF({ ...f, diagnostic_entree: v })} /></div>
           <Textarea label="Observations" value={f.observations} onChange={(v) => setF({ ...f, observations: v })} className="md:col-span-2" />
 
@@ -181,7 +180,7 @@ function Page() {
         <div className="mt-5 flex flex-wrap justify-end gap-2">
           <Link to="/hospitalisations" className="rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent">Annuler</Link>
           <button type="button" onClick={() => setPrescOpen(true)} disabled={!patient} className="inline-flex items-center gap-2 rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent disabled:opacity-60"><FileText className="h-4 w-4" />Prescrire des examens</button>
-          <button onClick={save} disabled={saving || !patient || (!editing && !!activeHosp)} className="inline-flex items-center gap-2 rounded-md bg-primary px-5 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60"><Save className="h-4 w-4" />{saving ? "…" : editing ? "Mettre à jour" : "Enregistrer"}</button>
+          <button onClick={save} disabled={saving || !patient || !f.lit || (!editing && !!activeHosp)} className="inline-flex items-center gap-2 rounded-md bg-primary px-5 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60"><Save className="h-4 w-4" />{saving ? "…" : editing ? "Mettre à jour" : "Enregistrer"}</button>
           {savedId && patient && <Link to="/patients/$id" params={{ id: patient.id }} className="inline-flex items-center gap-2 rounded-md border bg-card px-5 py-2 text-sm hover:bg-accent">Aller au dossier</Link>}
         </div>
       </div>

@@ -40,6 +40,8 @@ function List() {
     const t = setTimeout(async () => {
       let req = supabase.from("hospitalisations")
         .select("id,date_entree,date_sortie,service,lit,diagnostic_entree,hospitalization_status,discharge_reason,modifie_le,patient:patients!inner(id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent)")
+        .not("lit", "is", null)
+        .neq("lit", "")
         .order("date_entree", { ascending: false })
         .limit(500);
       if (statut === "en_cours") req = req.is("date_sortie", null);
