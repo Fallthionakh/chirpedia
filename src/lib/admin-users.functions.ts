@@ -164,3 +164,62 @@ export const deleteAppUser = createServerFn({ method: "POST" })
     await context.supabase.rpc("log_audit", { _action: "delete_user", _module: "users", _row_id: data.userId });
     return { ok: true };
   });
+
+export const setUserActive = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { userId: string; active: boolean }) => input)
+  .handler(async ({ context, data }) => {
+    await assertAdmin(context);
+    if (data.userId === context.userId && !data.active) {
+      throw new Error("Vous ne pouvez pas désactiver votre propre compte");
+    }
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin
+      .from("profiles")
+      .update({ is_active: data.active, deactivated_at: data.active ? null : new Date().toISOString() })
+      .eq("id", data.userId);
+    if (error) throw new Error(error.message);
+    if (!data.active) {
+      try { await supabaseAdmin.auth.admin.signOut(data.userId); } catch { /* ignore */ }
+      try { await supabaseAdmin.auth.admin.updateUserById(data.userId, { ban_duration: "876000h" }); } catch { /* ignore */ }
+    } else {
+      try { await supabaseAdmin.auth.admin.updateUserById(data.userId, { ban_duration: "none" }); } catch { /* ignore */ }
+    }
+    await context.supabase.rpc("log_audit", { _action: data.active ? "activate_user" : "deactivate_user", _module: "users", _row_id: data.userId });
+    return { ok: true };
+  });
+
+export const listFeaturePermissions = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { userId: string }) => input)
+  .handler(async ({ context, data }) => {
+    await assertAdmin(context);
+    const { data: rows, error } = await context.supabase
+      .from("user_feature_permissions")
+      .select("feature_key, access")
+      .eq("user_id", data.userId);
+    if (error) throw new Error(error.message);
+    return (rows ?? []) as { feature_key: string; access: "none" | "read" | "write" }[];
+  });
+
+export const setFeaturePermissions = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { userId: string; entries: { feature_key: string; access: "none" | "read" | "write" }[] }) => input)
+  .handler(async ({ context, data }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await supabaseAdmin.from("user_feature_permissions").delete().eq("user_id", data.userId);
+    if (data.entries.length > 0) {
+      const rows = data.entries.map((e) => ({
+        user_id: data.userId,
+        feature_key: e.feature_key,
+        access: e.access,
+        updated_by: context.userId,
+      }));
+      const { error } = await supabaseAdmin.from("user_feature_permissions").insert(rows);
+      if (error) throw new Error(error.message);
+    }
+    await context.supabase.rpc("log_audit", { _action: "update_user_permissions", _module: "users", _row_id: data.userId, _details: { count: data.entries.length } });
+    return { ok: true };
+  });
+
