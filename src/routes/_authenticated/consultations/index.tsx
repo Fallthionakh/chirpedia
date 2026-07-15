@@ -26,6 +26,9 @@ type Row = {
 type DerivedStatut = "en_cours" | "suivi" | "hospitalise" | "termine";
 type Enriched = Row & { derived: DerivedStatut; isDoublon: boolean };
 
+// Cache module-scope : affichage instantané au retour sur la liste
+const listCache: { key: string; items: Enriched[] } = { key: "", items: [] };
+
 function ConsultationsList() {
   const navigate = useNavigate();
   const isSecretaire = useIsSecretaire();
