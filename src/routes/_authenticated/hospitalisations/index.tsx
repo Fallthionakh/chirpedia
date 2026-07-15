@@ -152,6 +152,31 @@ function List() {
           {!isSecretaire && <Link to="/hospitalisations/nouveau" className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Plus className="h-4 w-4" />Nouvelle hospitalisation</Link>}
         </div>
       </div>
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <button onClick={() => setDrill("en_cours")} className="group flex items-center justify-between rounded-xl border bg-card p-4 text-left shadow-sm hover:border-primary/40 hover:shadow-md transition">
+          <div>
+            <div className="text-xs uppercase tracking-wide text-muted-foreground">Hospitalisations en cours</div>
+            <div className="mt-1 text-3xl font-bold text-primary">{stats.enCours.length}</div>
+          </div>
+          <BedDouble className="h-8 w-8 text-primary/70" strokeWidth={2.5} />
+        </button>
+        <button onClick={() => setDrill("exeat")} className="group flex items-center justify-between rounded-xl border bg-card p-4 text-left shadow-sm hover:border-emerald-400/50 hover:shadow-md transition">
+          <div>
+            <div className="text-xs uppercase tracking-wide text-muted-foreground">Exéats réalisés</div>
+            <div className="mt-1 text-3xl font-bold text-emerald-600 dark:text-emerald-400">{stats.exeats.length}</div>
+          </div>
+          <LogOut className="h-8 w-8 text-emerald-500/70" strokeWidth={2.5} />
+        </button>
+        <button onClick={() => setDrill("libres")} className="group flex items-center justify-between rounded-xl border bg-card p-4 text-left shadow-sm hover:border-sky-400/50 hover:shadow-md transition">
+          <div>
+            <div className="text-xs uppercase tracking-wide text-muted-foreground">Lits disponibles</div>
+            <div className="mt-1 text-3xl font-bold text-sky-600 dark:text-sky-400">{stats.libres.length}<span className="ml-1 text-sm font-medium text-muted-foreground">/ {allBeds.length}</span></div>
+          </div>
+          <BedDouble className="h-8 w-8 text-sky-500/70" strokeWidth={2.5} />
+        </button>
+      </div>
+
       <div className="relative">
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Recherche multicritère : patient, n° dossier, téléphone, service, lit, diagnostic, statut…" className="w-full rounded-md border bg-card py-2.5 pl-9 pr-3 text-sm" />
