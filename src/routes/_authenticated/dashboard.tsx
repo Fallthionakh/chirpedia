@@ -573,10 +573,21 @@ function ListeRendezVous({ rdvsMois, annee, mois, onChange }: { rdvsMois: Rdv[];
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex rounded-md border bg-background p-0.5 text-xs">
-            {(["jour", "semaine", "mois"] as FiltreListe[]).map((f) => (
+            {(["jour", "semaine", "mois", "date", "intervalle"] as FiltreListe[]).map((f) => (
               <button key={f} onClick={() => setFiltre(f)} className={`rounded px-3 py-1 capitalize ${filtre === f ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}>{f}</button>
             ))}
           </div>
+          {filtre === "date" && (
+            <input type="date" value={dateChoisie} onChange={(e) => setDateChoisie(e.target.value)} className="rounded-md border bg-background px-2 py-1 text-xs" />
+          )}
+          {filtre === "intervalle" && (
+            <div className="flex items-center gap-1 text-xs">
+              <span className="text-muted-foreground">Du</span>
+              <input type="date" value={intervalleDebut} onChange={(e) => setIntervalleDebut(e.target.value)} className="rounded-md border bg-background px-2 py-1" />
+              <span className="text-muted-foreground">au</span>
+              <input type="date" value={intervalleFin} onChange={(e) => setIntervalleFin(e.target.value)} className="rounded-md border bg-background px-2 py-1" />
+            </div>
+          )}
           <div className="relative">
             <Search className="absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher…" className="rounded-md border bg-background pl-7 pr-2 py-1 text-xs w-48" />
