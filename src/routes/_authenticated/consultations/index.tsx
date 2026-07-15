@@ -55,11 +55,12 @@ function ConsultationsList() {
     } else if (items.length === 0) {
       setLoading(true);
     }
+    let cancelled = false;
     const t = setTimeout(async () => {
       let req = supabase.from("consultations")
         .select("id,date_consultation,motif,diagnostic_principal,statut,modifie_le,deleted_at,deletion_reason,patient:patients!inner(id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent)")
         .order("date_consultation", { ascending: false })
-        .limit(500);
+        .limit(150);
       if (filtreStatut !== "tous") req = req.eq("statut", filtreStatut);
       if (filtreSup === "actifs") req = req.is("deleted_at", null);
       if (filtreSup === "supprimes") req = req.not("deleted_at", "is", null);
@@ -68,6 +69,7 @@ function ConsultationsList() {
       if (motif.trim()) req = req.ilike("motif", `%${motif.trim()}%`);
       if (diag.trim()) req = req.ilike("diagnostic_principal", `%${diag.trim()}%`);
       const { data } = await req;
+      if (cancelled) return;
       let list = (data ?? []) as unknown as Row[];
       const tokens = tokenize(q);
       if (tokens.length) {
@@ -80,29 +82,49 @@ function ConsultationsList() {
         });
       }
 
-      // Derive statuts: hospitalisé (hospitalisation patient après la consultation) / suivi (rendez-vous de suivi après) / terminé / en_cours
-      const patientIds = Array.from(new Set(list.map((c) => c.patient?.id).filter(Boolean) as string[]));
-      const [rdvRes, hospRes] = await Promise.all([
-        patientIds.length ? supabase.from("rendez_vous").select("patient_id,date_rdv,type").in("patient_id", patientIds).is("deleted_at", null) : Promise.resolve({ data: [] as { patient_id: string; date_rdv: string; type: string }[] }),
-        patientIds.length ? supabase.from("hospitalisations").select("patient_id,date_entree").in("patient_id", patientIds).is("deleted_at", null) : Promise.resolve({ data: [] as { patient_id: string; date_entree: string }[] }),
-      ]);
-      const rdvByPatient = new Map<string, string[]>();
-      (rdvRes.data ?? []).forEach((r) => {
-        const arr = rdvByPatient.get(r.patient_id) ?? [];
-        arr.push(r.date_rdv);
-        rdvByPatient.set(r.patient_id, arr);
-      });
-      const hospByPatient = new Map<string, string[]>();
-      (hospRes.data ?? []).forEach((h) => {
-        const arr = hospByPatient.get(h.patient_id) ?? [];
-        arr.push(h.date_entree);
-        hospByPatient.set(h.patient_id, arr);
-      });
+      // Doublons (peu coûteux) + statut brut → affichage immédiat
       const activeByPatient = new Map<string, number>();
       list.forEach((c) => {
         if (c.statut === "en_cours" || c.statut === "hospitalise") {
           if (c.patient) activeByPatient.set(c.patient.id, (activeByPatient.get(c.patient.id) ?? 0) + 1);
         }
+      });
+      const baseEnriched: Enriched[] = list.map((c) => {
+        const derived: DerivedStatut = c.statut === "en_cours" ? "en_cours" : c.statut === "hospitalise" ? "hospitalise" : "termine";
+        const isDoublon = !!c.patient && (activeByPatient.get(c.patient.id) ?? 0) > 1 && (c.statut === "en_cours" || c.statut === "hospitalise");
+        return { ...c, derived, isDoublon };
+      });
+      const rank: Record<DerivedStatut, number> = { en_cours: 0, suivi: 1, hospitalise: 2, termine: 3 };
+      const sorter = (a: Enriched, b: Enriched) => {
+        const r = rank[a.derived] - rank[b.derived];
+        if (r !== 0) return r;
+        return b.date_consultation.localeCompare(a.date_consultation);
+      };
+      baseEnriched.sort(sorter);
+      listCache.key = cacheKey;
+      listCache.items = baseEnriched;
+      setItems(baseEnriched);
+      setLoading(false);
+
+      // Enrichissement en arrière-plan (rdv suivi + hospitalisation) — ne bloque pas l'affichage
+      const patientIds = Array.from(new Set(list.map((c) => c.patient?.id).filter(Boolean) as string[]));
+      if (patientIds.length === 0) return;
+      const [rdvRes, hospRes] = await Promise.all([
+        supabase.from("rendez_vous").select("patient_id,date_rdv").in("patient_id", patientIds).is("deleted_at", null),
+        supabase.from("hospitalisations").select("patient_id,date_entree").in("patient_id", patientIds).is("deleted_at", null),
+      ]);
+      if (cancelled) return;
+      const rdvByPatient = new Map<string, string[]>();
+      (rdvRes.data ?? []).forEach((r: { patient_id: string; date_rdv: string }) => {
+        const arr = rdvByPatient.get(r.patient_id) ?? [];
+        arr.push(r.date_rdv);
+        rdvByPatient.set(r.patient_id, arr);
+      });
+      const hospByPatient = new Map<string, string[]>();
+      (hospRes.data ?? []).forEach((h: { patient_id: string; date_entree: string }) => {
+        const arr = hospByPatient.get(h.patient_id) ?? [];
+        arr.push(h.date_entree);
+        hospByPatient.set(h.patient_id, arr);
       });
       const enriched: Enriched[] = list.map((c) => {
         const cd = c.date_consultation.slice(0, 10);
@@ -114,20 +136,14 @@ function ConsultationsList() {
         const isDoublon = !!c.patient && (activeByPatient.get(c.patient.id) ?? 0) > 1 && (c.statut === "en_cours" || c.statut === "hospitalise");
         return { ...c, derived, isDoublon };
       });
-      const rank: Record<DerivedStatut, number> = { en_cours: 0, suivi: 1, hospitalise: 2, termine: 3 };
-      enriched.sort((a, b) => {
-        const r = rank[a.derived] - rank[b.derived];
-        if (r !== 0) return r;
-        return b.date_consultation.localeCompare(a.date_consultation);
-      });
-      listCache.key = cacheKey;
+      enriched.sort(sorter);
       listCache.items = enriched;
       setItems(enriched);
-      setLoading(false);
     }, 120);
-    return () => clearTimeout(t);
+    return () => { cancelled = true; clearTimeout(t); };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q, filtreStatut, filtreSup, debut, fin, motif, diag]);
+
 
   const reset = () => { setDebut(""); setFin(""); setMotif(""); setDiag(""); setFiltreStatut("tous"); setFiltreSup("actifs"); };
   const hasF = !!debut || !!fin || !!motif || !!diag || filtreStatut !== "tous" || filtreSup !== "actifs";
