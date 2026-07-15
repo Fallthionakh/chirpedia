@@ -113,10 +113,13 @@ function ConsultationsList() {
         if (r !== 0) return r;
         return b.date_consultation.localeCompare(a.date_consultation);
       });
+      listCache.key = cacheKey;
+      listCache.items = enriched;
       setItems(enriched);
       setLoading(false);
-    }, 200);
+    }, 120);
     return () => clearTimeout(t);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q, filtreStatut, debut, fin, motif, diag]);
 
   const reset = () => { setDebut(""); setFin(""); setMotif(""); setDiag(""); setFiltreStatut("tous"); };
