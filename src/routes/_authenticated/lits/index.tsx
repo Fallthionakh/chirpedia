@@ -142,20 +142,25 @@ function LitsPage() {
                         <th className="px-4 py-2 text-left">Service</th>
                         <th className="px-4 py-2 text-left">Lit</th>
                         <th className="px-4 py-2 text-left">Entrée</th>
+                        <th className="px-4 py-2 text-left">Durée</th>
                         <th className="px-4 py-2 text-right">Action</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {hospitalises.map((o) => (
-                        <tr key={o.id} className="border-t">
-                          <td className="px-4 py-2"><Link to="/patients/$id" params={{ id: o.patient!.id }} className="font-medium text-primary hover:underline">{o.patient!.prenom} {o.patient!.nom}</Link></td>
-                          <td className="px-4 py-2 text-muted-foreground">{o.patient!.numero_dossier}</td>
-                          <td className="px-4 py-2">{o.service ?? "—"}</td>
-                          <td className="px-4 py-2">{o.lit ?? "—"}</td>
-                          <td className="px-4 py-2 text-muted-foreground">{formatDate(o.date_entree)}</td>
-                          <td className="px-4 py-2 text-right"><Link to="/hospitalisations/$id" params={{ id: o.id }} className="text-[12px] text-primary hover:underline">Voir →</Link></td>
-                        </tr>
-                      ))}
+                      {hospitalises.map((o) => {
+                        const d = dureeSejour(o.date_entree);
+                        return (
+                          <tr key={o.id} className="border-t">
+                            <td className="px-4 py-2"><Link to="/patients/$id" params={{ id: o.patient!.id }} className="font-medium text-primary hover:underline">{o.patient!.prenom} {o.patient!.nom}</Link></td>
+                            <td className="px-4 py-2 text-muted-foreground">{o.patient!.numero_dossier}</td>
+                            <td className="px-4 py-2">{o.service ?? "—"}</td>
+                            <td className="px-4 py-2">{o.lit ?? "—"}</td>
+                            <td className="px-4 py-2 text-muted-foreground">{formatDate(o.date_entree)}</td>
+                            <td className="px-4 py-2"><span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${d.jours > 7 ? "bg-warning/15 text-warning" : "bg-muted text-muted-foreground"}`}>{d.label}</span></td>
+                            <td className="px-4 py-2 text-right"><Link to="/hospitalisations/$id" params={{ id: o.id }} className="text-[12px] text-primary hover:underline">Voir →</Link></td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
