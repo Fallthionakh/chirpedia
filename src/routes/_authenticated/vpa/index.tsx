@@ -2,12 +2,13 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { ageDisplay, formatDate } from "@/lib/medical";
-import { HeartPulse, Search, Eye, Zap, CalendarClock, Save, X, FileSpreadsheet, FileText } from "lucide-react";
+import { HeartPulse, Search, Eye, Zap, CalendarClock, Save, X, FileSpreadsheet, FileText, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { PatientPicker, type PickedPatient } from "@/components/PatientPicker";
 import { downloadCsv } from "@/lib/csv-export";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
+import { useSoftDelete } from "@/components/DeleteReasonDialog";
 
 export const Route = createFileRoute("/_authenticated/vpa/")({
   head: () => ({ meta: [{ title: "VPA — CHIRPED" }] }),
@@ -27,6 +28,8 @@ type VpaRow = {
   anesthesiste_nom: string | null;
   created_at: string;
   date_realisation_vpa: string | null;
+  deleted_at: string | null;
+  deletion_reason: string | null;
   patient: { id: string; prenom: string; nom: string; numero_dossier: string; sexe: string | null; date_naissance: string | null } | null;
 };
 
@@ -123,6 +126,7 @@ function exportPdf(rows: EnrichedRow[], statut: string, bounds: { from: string; 
 
 function VpaList() {
   const navigate = useNavigate();
+  const { ask: askDelete, dialog: deleteDialog } = useSoftDelete();
   const [rows, setRows] = useState<VpaRow[]>([]);
   const [q, setQ] = useState("");
   const [statut, setStatut] = useState<string>("tous");
@@ -132,18 +136,22 @@ function VpaList() {
   const today = new Date().toISOString().slice(0, 10);
   const [dateFrom, setDateFrom] = useState<string>(today);
   const [dateTo, setDateTo] = useState<string>(today);
+  const [filtreSup, setFiltreSup] = useState<"actifs" | "supprimes" | "tous">("actifs");
 
   const reload = async () => {
     setLoading(true);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data } = await (supabase.from("vpa_requests") as any).select(
-      "id,statut,rdv_date,rdv_heure,rdv_lieu,rdv_statut,intervention_prevue,niveau_urgence,decision,anesthesiste_nom,created_at,date_realisation_vpa,patient:patients(id,prenom,nom,numero_dossier,sexe,date_naissance)"
-    ).order("created_at", { ascending: false });
+    let req: any = (supabase.from("vpa_requests") as any).select(
+      "id,statut,rdv_date,rdv_heure,rdv_lieu,rdv_statut,intervention_prevue,niveau_urgence,decision,anesthesiste_nom,created_at,date_realisation_vpa,deleted_at,deletion_reason,patient:patients(id,prenom,nom,numero_dossier,sexe,date_naissance)"
+    );
+    if (filtreSup === "actifs") req = req.is("deleted_at", null);
+    else if (filtreSup === "supprimes") req = req.not("deleted_at", "is", null);
+    const { data } = await req.order("created_at", { ascending: false });
     setRows((data ?? []) as VpaRow[]);
     setLoading(false);
   };
 
-  useEffect(() => { reload(); }, []);
+  useEffect(() => { reload(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [filtreSup]);
 
   const enriched = useMemo(() => rows.map((r) => ({ ...r, display: computeDisplayStatus(r) })), [rows]);
 
@@ -199,7 +207,7 @@ function VpaList() {
     else openDemande(r.id);
   };
 
-  const sansRdv = enriched.filter((r) => !r.rdv_date && r.statut !== "annulee" && r.decision !== "validee");
+  const sansRdv = enriched.filter((r) => !r.deleted_at && !r.rdv_date && r.statut !== "annulee" && r.decision !== "validee");
   const [pickerOpen, setPickerOpen] = useState(false);
 
   return (
@@ -252,6 +260,12 @@ function VpaList() {
             </div>
           )}
         </div>
+        <div className="flex items-center gap-1 ml-2">
+          <span className="text-xs text-muted-foreground mr-1">Éléments :</span>
+          {([["actifs", "Actifs"], ["supprimes", "Supprimés"], ["tous", "Tous"]] as const).map(([v, l]) => (
+            <button key={v} onClick={() => setFiltreSup(v)} className={`rounded-full border px-3 py-1 text-xs ${filtreSup === v ? "bg-primary text-primary-foreground border-primary" : "bg-card"}`}>{l}</button>
+          ))}
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -289,39 +303,58 @@ function VpaList() {
           <tbody>
             {loading && <tr><td colSpan={10} className="px-3 py-6 text-center text-muted-foreground">Chargement…</td></tr>}
             {!loading && filtered.length === 0 && <tr><td colSpan={10} className="px-3 py-6 text-center text-muted-foreground">Aucune demande VPA.</td></tr>}
-            {filtered.map((r) => (
-              <tr key={r.id} onClick={() => onRowClick(r)} className="cursor-pointer border-t hover:bg-muted/30">
+            {filtered.map((r) => {
+              const isDeleted = !!r.deleted_at;
+              return (
+              <tr key={r.id} onClick={() => !isDeleted && onRowClick(r)} className={`border-t hover:bg-muted/30 ${isDeleted ? "opacity-60" : "cursor-pointer"}`}>
                 <td className="px-3 py-2 font-mono text-xs">{r.patient?.numero_dossier}</td>
-                <td className="px-3 py-2 font-medium text-primary hover:underline">{r.patient ? `${r.patient.prenom} ${r.patient.nom}` : "—"}</td>
+                <td className="px-3 py-2 font-medium">{r.patient ? `${r.patient.prenom} ${r.patient.nom}` : "—"}</td>
                 <td className="px-3 py-2">{r.patient ? ageDisplay({ date_naissance: r.patient.date_naissance }) : "—"}</td>
                 <td className="px-3 py-2">{r.intervention_prevue ?? "—"}</td>
                 <td className="px-3 py-2">{formatDate(r.created_at)}</td>
                 <td className="px-3 py-2">{r.rdv_date ? `${formatDate(r.rdv_date)}${r.rdv_heure ? " " + r.rdv_heure.slice(0,5) : ""}` : "—"}</td>
                 <td className="px-3 py-2">{r.anesthesiste_nom ?? "—"}</td>
                 <td className="px-3 py-2">{r.decision ?? "—"}</td>
-                <td className="px-3 py-2"><StatutPill k={r.display as keyof typeof DISPLAY_STATUS} /></td>
+                <td className="px-3 py-2">
+                  {isDeleted
+                    ? <span className="inline-flex rounded-full bg-rose-500/15 px-2 py-0.5 text-xs font-medium text-rose-700" title={r.deletion_reason ?? ""}>Supprimé</span>
+                    : <StatutPill k={r.display as keyof typeof DISPLAY_STATUS} />}
+                </td>
                 <td className="px-3 py-2 text-right" onClick={(e) => e.stopPropagation()}>
                   <div className="flex justify-end gap-1">
-                    <button onClick={() => recevoirUrgence(r)} title="Recevoir en urgence" className="inline-flex items-center gap-1 rounded-md border border-rose-300 bg-card px-2 py-1 text-xs text-rose-700 hover:bg-rose-50">
-                      <Zap className="h-3.5 w-3.5" /> Urgence
-                    </button>
-                    {!r.rdv_date && r.statut !== "annulee" && r.decision !== "validee" && (
-                      <button onClick={() => setRdvFor(r)} className="inline-flex items-center gap-1 rounded-md border border-primary/40 bg-primary/5 px-2 py-1 text-xs text-primary hover:bg-primary/10">
-                        <CalendarClock className="h-3.5 w-3.5" /> Fixer RDV
-                      </button>
+                    {!isDeleted && (
+                      <>
+                        <button onClick={() => recevoirUrgence(r)} title="Recevoir en urgence" className="inline-flex items-center gap-1 rounded-md border border-rose-300 bg-card px-2 py-1 text-xs text-rose-700 hover:bg-rose-50">
+                          <Zap className="h-3.5 w-3.5" /> Urgence
+                        </button>
+                        {!r.rdv_date && r.statut !== "annulee" && r.decision !== "validee" && (
+                          <button onClick={() => setRdvFor(r)} className="inline-flex items-center gap-1 rounded-md border border-primary/40 bg-primary/5 px-2 py-1 text-xs text-primary hover:bg-primary/10">
+                            <CalendarClock className="h-3.5 w-3.5" /> Fixer RDV
+                          </button>
+                        )}
+                        {r.rdv_date && r.statut !== "annulee" && r.decision !== "validee" && (
+                          <button onClick={() => setRdvFor(r)} className="inline-flex items-center gap-1 rounded-md border bg-card px-2 py-1 text-xs hover:bg-accent">
+                            <CalendarClock className="h-3.5 w-3.5" /> Modifier RDV
+                          </button>
+                        )}
+                        <button onClick={() => openDemande(r.id)} className="inline-flex items-center gap-1 rounded-md border bg-card px-2 py-1 text-xs hover:bg-accent">
+                          <Eye className="h-3.5 w-3.5" /> Ouvrir
+                        </button>
+                        <button
+                          onClick={() => askDelete("vpa_requests", r.id, {
+                            label: `Demande VPA${r.patient ? " — " + r.patient.prenom + " " + r.patient.nom : ""}`,
+                            onDone: () => reload(),
+                          })}
+                          title="Supprimer"
+                          className="inline-flex items-center gap-1 rounded-md border border-rose-300 bg-card px-2 py-1 text-xs text-rose-700 hover:bg-rose-50"
+                        ><Trash2 className="h-3.5 w-3.5" /></button>
+                      </>
                     )}
-                    {r.rdv_date && r.statut !== "annulee" && r.decision !== "validee" && (
-                      <button onClick={() => setRdvFor(r)} className="inline-flex items-center gap-1 rounded-md border bg-card px-2 py-1 text-xs hover:bg-accent">
-                        <CalendarClock className="h-3.5 w-3.5" /> Modifier RDV
-                      </button>
-                    )}
-                    <button onClick={() => openDemande(r.id)} className="inline-flex items-center gap-1 rounded-md border bg-card px-2 py-1 text-xs hover:bg-accent">
-                      <Eye className="h-3.5 w-3.5" /> Ouvrir
-                    </button>
                   </div>
                 </td>
               </tr>
-            ))}
+              );
+            })}
           </tbody>
         </table>
       </div>
@@ -340,9 +373,10 @@ function VpaList() {
           onClose={() => setPickerOpen(false)}
           onPickExisting={(r) => { setPickerOpen(false); setRdvFor(r); }}
           onCreated={async (r) => { setPickerOpen(false); await reload(); setRdvFor(r); }}
-          existingActive={enriched.filter((r) => r.statut !== "annulee" && r.decision !== "validee" && r.decision !== "non_validee")}
+          existingActive={enriched.filter((r) => !r.deleted_at && r.statut !== "annulee" && r.decision !== "validee" && r.decision !== "non_validee")}
         />
       )}
+      {deleteDialog}
     </div>
   );
 }

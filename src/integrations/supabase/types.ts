@@ -652,6 +652,9 @@ export type Database = {
           created_at: string
           created_by: string | null
           date_operatoire: string
+          deleted_at: string | null
+          deleted_by: string | null
+          deletion_reason: string | null
           diagnostic_postop: string | null
           diagnostic_preop: string | null
           evolution: Database["public"]["Enums"]["evolution_postop"] | null
@@ -672,6 +675,9 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           date_operatoire: string
+          deleted_at?: string | null
+          deleted_by?: string | null
+          deletion_reason?: string | null
           diagnostic_postop?: string | null
           diagnostic_preop?: string | null
           evolution?: Database["public"]["Enums"]["evolution_postop"] | null
@@ -692,6 +698,9 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           date_operatoire?: string
+          deleted_at?: string | null
+          deleted_by?: string | null
+          deletion_reason?: string | null
           diagnostic_postop?: string | null
           diagnostic_preop?: string | null
           evolution?: Database["public"]["Enums"]["evolution_postop"] | null
@@ -1082,6 +1091,9 @@ export type Database = {
           created_by: string | null
           date_prevue: string
           date_vpa: string | null
+          deleted_at: string | null
+          deleted_by: string | null
+          deletion_reason: string | null
           diagnostic: string | null
           heure_prevue: string | null
           id: string
@@ -1103,6 +1115,9 @@ export type Database = {
           created_by?: string | null
           date_prevue: string
           date_vpa?: string | null
+          deleted_at?: string | null
+          deleted_by?: string | null
+          deletion_reason?: string | null
           diagnostic?: string | null
           heure_prevue?: string | null
           id?: string
@@ -1124,6 +1139,9 @@ export type Database = {
           created_by?: string | null
           date_prevue?: string
           date_vpa?: string | null
+          deleted_at?: string | null
+          deleted_by?: string | null
+          deletion_reason?: string | null
           diagnostic?: string | null
           heure_prevue?: string | null
           id?: string
@@ -1690,6 +1708,9 @@ export type Database = {
           date_intervention_souhaitee: string | null
           date_realisation_vpa: string | null
           decision: string | null
+          deleted_at: string | null
+          deleted_by: string | null
+          deletion_reason: string | null
           dentition: string | null
           diabete: boolean | null
           diagnostic: string | null
@@ -1764,6 +1785,9 @@ export type Database = {
           date_intervention_souhaitee?: string | null
           date_realisation_vpa?: string | null
           decision?: string | null
+          deleted_at?: string | null
+          deleted_by?: string | null
+          deletion_reason?: string | null
           dentition?: string | null
           diabete?: boolean | null
           diagnostic?: string | null
@@ -1838,6 +1862,9 @@ export type Database = {
           date_intervention_souhaitee?: string | null
           date_realisation_vpa?: string | null
           decision?: string | null
+          deleted_at?: string | null
+          deleted_by?: string | null
+          deletion_reason?: string | null
           dentition?: string | null
           diabete?: boolean | null
           diagnostic?: string | null

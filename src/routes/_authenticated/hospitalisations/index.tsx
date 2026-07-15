@@ -2,17 +2,18 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDate } from "@/lib/medical";
-import { BedDouble, Download, Plus, Search } from "lucide-react";
+import { BedDouble, Download, Plus, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { downloadCsv } from "@/lib/csv-export";
 import { useIsSecretaire } from "@/hooks/use-role";
+import { useSoftDelete } from "@/components/DeleteReasonDialog";
 
 export const Route = createFileRoute("/_authenticated/hospitalisations/")({
   head: () => ({ meta: [{ title: "Hospitalisations — CHIRPED" }] }),
   component: List,
 });
 
-type Row = { id: string; date_entree: string; date_sortie: string | null; service: string | null; lit: string | null; diagnostic_entree: string | null; hospitalization_status: string | null; discharge_reason: string | null; modifie_le: string | null; patient: { id: string; prenom: string; nom: string; numero_dossier: string; ancien_numero_dossier: string | null; telephone_parent: string | null } | null; isDoublon?: boolean };
+type Row = { id: string; date_entree: string; date_sortie: string | null; service: string | null; lit: string | null; diagnostic_entree: string | null; hospitalization_status: string | null; discharge_reason: string | null; modifie_le: string | null; deleted_at: string | null; deletion_reason: string | null; patient: { id: string; prenom: string; nom: string; numero_dossier: string; ancien_numero_dossier: string | null; telephone_parent: string | null } | null; isDoublon?: boolean };
 
 function badgeFor(h: Row) {
   if (h.hospitalization_status === "cloturee") {
@@ -25,6 +26,7 @@ function badgeFor(h: Row) {
 
 function List() {
   const isSecretaire = useIsSecretaire();
+  const { ask: askDelete, dialog: deleteDialog } = useSoftDelete();
   const [items, setItems] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState("");
@@ -34,12 +36,14 @@ function List() {
   const [debut, setDebut] = useState("");
   const [fin, setFin] = useState("");
   const [diag, setDiag] = useState("");
+  const [filtreSup, setFiltreSup] = useState<"actifs" | "supprimes" | "tous">("actifs");
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     setLoading(true);
     const t = setTimeout(async () => {
       let req = supabase.from("hospitalisations")
-        .select("id,date_entree,date_sortie,service,lit,diagnostic_entree,hospitalization_status,discharge_reason,modifie_le,patient:patients!inner(id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent)")
+        .select("id,date_entree,date_sortie,service,lit,diagnostic_entree,hospitalization_status,discharge_reason,modifie_le,deleted_at,deletion_reason,patient:patients!inner(id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent)")
         .not("lit", "is", null)
         .neq("lit", "")
         .order("date_entree", { ascending: false })
@@ -47,6 +51,8 @@ function List() {
       if (statut === "en_cours") req = req.is("date_sortie", null);
       if (statut === "cloturee") req = req.eq("hospitalization_status", "cloturee");
       if (motifSortie !== "tous") req = req.eq("discharge_reason", motifSortie);
+      if (filtreSup === "actifs") req = req.is("deleted_at", null);
+      if (filtreSup === "supprimes") req = req.not("deleted_at", "is", null);
       if (service.trim()) req = req.ilike("service", `%${service.trim()}%`);
       if (debut) req = req.gte("date_entree", debut);
       if (fin) req = req.lte("date_entree", fin);
@@ -66,10 +72,10 @@ function List() {
       setLoading(false);
     }, 200);
     return () => clearTimeout(t);
-  }, [q, statut, motifSortie, service, debut, fin, diag]);
+  }, [q, statut, motifSortie, service, debut, fin, diag, filtreSup, reloadKey]);
 
-  const reset = () => { setStatut("tous"); setMotifSortie("tous"); setService(""); setDebut(""); setFin(""); setDiag(""); };
-  const hasF = statut !== "tous" || motifSortie !== "tous" || !!service || !!debut || !!fin || !!diag;
+  const reset = () => { setStatut("tous"); setMotifSortie("tous"); setService(""); setDebut(""); setFin(""); setDiag(""); setFiltreSup("actifs"); };
+  const hasF = statut !== "tous" || motifSortie !== "tous" || !!service || !!debut || !!fin || !!diag || filtreSup !== "actifs";
 
   const handleCloturer = async (id: string) => {
     const reason = window.prompt("Motif de clôture (Exéat, Décès, Référence, Transfert) :", "Exéat");
@@ -133,21 +139,27 @@ function List() {
         <label className="block"><span className="mb-1 block text-xs font-medium">Diag. d'entrée</span><input value={diag} onChange={(e) => setDiag(e.target.value)} className="rounded-md border bg-background px-3 py-2 text-sm" /></label>
         <label className="block"><span className="mb-1 block text-xs font-medium">Entrée du</span><input type="date" value={debut} onChange={(e) => setDebut(e.target.value)} className="rounded-md border bg-background px-3 py-2 text-sm" /></label>
         <label className="block"><span className="mb-1 block text-xs font-medium">Au</span><input type="date" value={fin} onChange={(e) => setFin(e.target.value)} className="rounded-md border bg-background px-3 py-2 text-sm" /></label>
+        <label className="block"><span className="mb-1 block text-xs font-medium">Éléments</span>
+          <select value={filtreSup} onChange={(e) => setFiltreSup(e.target.value as typeof filtreSup)} className="rounded-md border bg-background px-3 py-2 text-sm">
+            <option value="actifs">Actifs</option><option value="supprimes">Supprimés</option><option value="tous">Tous (incl. supp.)</option>
+          </select>
+        </label>
         {hasF && <button onClick={reset} className="rounded-md border px-3 py-2 text-sm hover:bg-accent">Réinitialiser</button>}
       </div>
       <div className="overflow-hidden rounded-lg border bg-card shadow-sm">
         <table className="w-full text-sm">
           <thead className="bg-secondary/60 text-left text-xs uppercase text-muted-foreground">
-            <tr><th className="px-4 py-3">Entrée</th><th className="px-4 py-3">Sortie</th><th className="px-4 py-3">Patient</th><th className="px-4 py-3">Salle</th><th className="px-4 py-3">Lit</th><th className="px-4 py-3">Diagnostic d'entrée</th><th className="px-4 py-3">Statut</th></tr>
+            <tr><th className="px-4 py-3">Entrée</th><th className="px-4 py-3">Sortie</th><th className="px-4 py-3">Patient</th><th className="px-4 py-3">Salle</th><th className="px-4 py-3">Lit</th><th className="px-4 py-3">Diagnostic d'entrée</th><th className="px-4 py-3">Statut</th><th className="px-4 py-3 text-right">Actions</th></tr>
           </thead>
           <tbody className="divide-y">
-            {loading && <tr><td colSpan={7} className="p-8 text-center text-muted-foreground">Chargement…</td></tr>}
-            {!loading && items.length === 0 && <tr><td colSpan={7} className="p-10 text-center text-muted-foreground"><BedDouble className="mx-auto mb-2 h-6 w-6" />Aucune hospitalisation.</td></tr>}
+            {loading && <tr><td colSpan={8} className="p-8 text-center text-muted-foreground">Chargement…</td></tr>}
+            {!loading && items.length === 0 && <tr><td colSpan={8} className="p-10 text-center text-muted-foreground"><BedDouble className="mx-auto mb-2 h-6 w-6" />Aucune hospitalisation.</td></tr>}
             {items.map((h) => {
               const b = badgeFor(h);
+              const isDeleted = !!h.deleted_at;
               return (
-              <tr key={h.id} className="hover:bg-accent/40">
-                <td className="px-4 py-3 whitespace-nowrap"><Link to="/hospitalisations/$id" params={{ id: h.id }} className="text-primary hover:underline">{formatDate(h.date_entree)}</Link></td>
+              <tr key={h.id} className={`hover:bg-accent/40 ${isDeleted ? "opacity-60" : ""}`}>
+                <td className="px-4 py-3 whitespace-nowrap">{isDeleted ? formatDate(h.date_entree) : <Link to="/hospitalisations/$id" params={{ id: h.id }} className="text-primary hover:underline">{formatDate(h.date_entree)}</Link>}</td>
                 <td className="px-4 py-3 whitespace-nowrap">{h.date_sortie ? formatDate(h.date_sortie) : <span className="text-success">En cours</span>}</td>
                 <td className="px-4 py-3">
                   {h.patient ? <Link to="/patients/$id" params={{ id: h.patient.id }} className="font-medium text-primary hover:underline">{h.patient.prenom} {h.patient.nom}</Link> : "—"}
@@ -160,14 +172,36 @@ function List() {
                 </td>
                 <td className="px-4 py-3 text-muted-foreground">{h.service ?? "—"}</td>
                 <td className="px-4 py-3 text-muted-foreground">{h.lit ?? "—"}</td>
-                <td className="px-4 py-3"><Link to="/hospitalisations/$id" params={{ id: h.id }} className="hover:underline">{h.diagnostic_entree ?? "—"}</Link></td>
-                <td className="px-4 py-3"><div className="flex flex-wrap items-center gap-1.5"><span className={`rounded-full px-2 py-0.5 text-xs font-medium ${b.cls}`}>{b.label}</span>{h.isDoublon && <span className="rounded-full bg-orange-500/15 px-2 py-0.5 text-xs font-medium text-orange-700 dark:text-orange-400" title="Plusieurs hospitalisations ouvertes pour ce patient">Doublon</span>}{h.modifie_le && <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-400">Modifiée</span>}{h.isDoublon && !isSecretaire && <button onClick={() => handleCloturer(h.id)} className="rounded-md border border-orange-500/40 bg-orange-500/10 px-2 py-0.5 text-xs font-medium text-orange-700 hover:bg-orange-500/20 dark:text-orange-400">Clôturer</button>}</div></td>
+                <td className="px-4 py-3">{isDeleted ? (h.diagnostic_entree ?? "—") : <Link to="/hospitalisations/$id" params={{ id: h.id }} className="hover:underline">{h.diagnostic_entree ?? "—"}</Link>}</td>
+                <td className="px-4 py-3">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {isDeleted
+                      ? <span className="rounded-full bg-rose-500/15 px-2 py-0.5 text-xs font-medium text-rose-700 dark:text-rose-400" title={h.deletion_reason ?? ""}>Supprimé</span>
+                      : <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${b.cls}`}>{b.label}</span>}
+                    {h.isDoublon && !isDeleted && <span className="rounded-full bg-orange-500/15 px-2 py-0.5 text-xs font-medium text-orange-700 dark:text-orange-400">Doublon</span>}
+                    {h.modifie_le && !isDeleted && <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-400">Modifiée</span>}
+                    {h.isDoublon && !isSecretaire && !isDeleted && <button onClick={() => handleCloturer(h.id)} className="rounded-md border border-orange-500/40 bg-orange-500/10 px-2 py-0.5 text-xs font-medium text-orange-700 hover:bg-orange-500/20 dark:text-orange-400">Clôturer</button>}
+                  </div>
+                </td>
+                <td className="px-4 py-3 text-right whitespace-nowrap">
+                  {!isSecretaire && !isDeleted && (
+                    <button
+                      onClick={() => askDelete("hospitalisations", h.id, {
+                        label: `Hospitalisation du ${formatDate(h.date_entree)}${h.patient ? " — " + h.patient.prenom + " " + h.patient.nom : ""}`,
+                        onDone: () => setReloadKey((k) => k + 1),
+                      })}
+                      title="Supprimer"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-md text-destructive hover:bg-destructive/10"
+                    ><Trash2 className="h-4 w-4" /></button>
+                  )}
+                </td>
               </tr>
               );
             })}
           </tbody>
         </table>
       </div>
+      {deleteDialog}
     </div>
   );
 }

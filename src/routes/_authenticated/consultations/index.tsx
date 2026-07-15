@@ -2,11 +2,12 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDate } from "@/lib/medical";
-import { CheckCircle2, Download, Loader2, Pencil, Plus, Search, Stethoscope, X } from "lucide-react";
+import { CheckCircle2, Download, Loader2, Pencil, Plus, Search, Stethoscope, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { downloadCsv } from "@/lib/csv-export";
 import { matchesAllTokens, tokenize } from "@/lib/search";
 import { useIsSecretaire } from "@/hooks/use-role";
+import { useSoftDelete } from "@/components/DeleteReasonDialog";
 
 export const Route = createFileRoute("/_authenticated/consultations/")({
   head: () => ({ meta: [{ title: "Consultations — CHIRPED" }] }),
@@ -20,6 +21,8 @@ type Row = {
   diagnostic_principal: string | null;
   statut: string;
   modifie_le: string | null;
+  deleted_at: string | null;
+  deletion_reason: string | null;
   patient: { id: string; prenom: string; nom: string; numero_dossier: string; ancien_numero_dossier: string | null; telephone_parent: string | null } | null;
 };
 
@@ -32,17 +35,19 @@ const listCache: { key: string; items: Enriched[] } = { key: "", items: [] };
 function ConsultationsList() {
   const navigate = useNavigate();
   const isSecretaire = useIsSecretaire();
+  const { ask: askDelete, dialog: deleteDialog } = useSoftDelete();
   const [items, setItems] = useState<Enriched[]>(listCache.items);
   const [loading, setLoading] = useState(listCache.items.length === 0);
   const [q, setQ] = useState("");
   const [filtreStatut, setFiltreStatut] = useState<"tous" | "en_cours" | "termine">("tous");
+  const [filtreSup, setFiltreSup] = useState<"actifs" | "supprimes" | "tous">("actifs");
   const [debut, setDebut] = useState("");
   const [fin, setFin] = useState("");
   const [motif, setMotif] = useState("");
   const [diag, setDiag] = useState("");
 
   useEffect(() => {
-    const cacheKey = JSON.stringify({ q, filtreStatut, debut, fin, motif, diag });
+    const cacheKey = JSON.stringify({ q, filtreStatut, filtreSup, debut, fin, motif, diag });
     // Affichage instantané si cache correspond, revalidation en arrière-plan
     if (listCache.key === cacheKey && listCache.items.length > 0) {
       setItems(listCache.items);
@@ -52,10 +57,12 @@ function ConsultationsList() {
     }
     const t = setTimeout(async () => {
       let req = supabase.from("consultations")
-        .select("id,date_consultation,motif,diagnostic_principal,statut,modifie_le,patient:patients!inner(id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent)")
+        .select("id,date_consultation,motif,diagnostic_principal,statut,modifie_le,deleted_at,deletion_reason,patient:patients!inner(id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent)")
         .order("date_consultation", { ascending: false })
         .limit(500);
       if (filtreStatut !== "tous") req = req.eq("statut", filtreStatut);
+      if (filtreSup === "actifs") req = req.is("deleted_at", null);
+      if (filtreSup === "supprimes") req = req.not("deleted_at", "is", null);
       if (debut) req = req.gte("date_consultation", debut);
       if (fin) req = req.lte("date_consultation", fin);
       if (motif.trim()) req = req.ilike("motif", `%${motif.trim()}%`);
@@ -120,10 +127,10 @@ function ConsultationsList() {
     }, 120);
     return () => clearTimeout(t);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q, filtreStatut, debut, fin, motif, diag]);
+  }, [q, filtreStatut, filtreSup, debut, fin, motif, diag]);
 
-  const reset = () => { setDebut(""); setFin(""); setMotif(""); setDiag(""); setFiltreStatut("tous"); };
-  const hasF = !!debut || !!fin || !!motif || !!diag || filtreStatut !== "tous";
+  const reset = () => { setDebut(""); setFin(""); setMotif(""); setDiag(""); setFiltreStatut("tous"); setFiltreSup("actifs"); };
+  const hasF = !!debut || !!fin || !!motif || !!diag || filtreStatut !== "tous" || filtreSup !== "actifs";
 
   const stats = useMemo(() => {
     let enCours = 0, cloturees = 0;
@@ -241,6 +248,11 @@ function ConsultationsList() {
             <button key={v} onClick={() => setFiltreStatut(v)} className={`rounded px-3 py-1.5 font-medium transition ${filtreStatut === v ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent"}`}>{l}</button>
           ))}
         </div>
+        <div className="flex items-center gap-1 rounded-md border bg-card p-1 text-xs">
+          {([["actifs", "Actifs"], ["supprimes", "Supprimés"], ["tous", "Tous (incl. supp.)"]] as const).map(([v, l]) => (
+            <button key={v} onClick={() => setFiltreSup(v)} className={`rounded px-3 py-1.5 font-medium transition ${filtreSup === v ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent"}`}>{l}</button>
+          ))}
+        </div>
       </div>
 
       <div className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-3">
@@ -300,8 +312,10 @@ function ConsultationsList() {
           <tbody className="divide-y">
             {loading && <tr><td colSpan={isSecretaire ? 6 : 7} className="p-8 text-center text-muted-foreground">Chargement…</td></tr>}
             {!loading && items.length === 0 && <tr><td colSpan={isSecretaire ? 6 : 7} className="p-10 text-center text-muted-foreground"><Stethoscope className="mx-auto mb-2 h-6 w-6" />Aucune consultation.</td></tr>}
-            {items.map((c) => (
-              <tr key={c.id} className="hover:bg-accent/40">
+            {items.map((c) => {
+              const isDeleted = !!c.deleted_at;
+              return (
+              <tr key={c.id} className={`hover:bg-accent/40 ${isDeleted ? "opacity-60" : ""}`}>
                 {!isSecretaire && (
                   <td className="px-3 py-3">
                     <input
@@ -309,17 +323,23 @@ function ConsultationsList() {
                       aria-label="Sélectionner"
                       checked={selected.has(c.id)}
                       onChange={() => toggleOne(c.id)}
-                      disabled={c.derived !== "en_cours"}
+                      disabled={c.derived !== "en_cours" || isDeleted}
                       className="h-4 w-4 rounded border-input disabled:opacity-40"
-                      title={c.derived === "en_cours" ? "" : "Sélection réservée aux consultations en cours"}
                     />
                   </td>
                 )}
                 <td className="px-4 py-3 whitespace-nowrap">
-                  <Link to="/consultations/$id" params={{ id: c.id }} className="font-medium text-primary hover:underline">{formatDate(c.date_consultation)}</Link>
+                  {isDeleted ? <span className="font-medium">{formatDate(c.date_consultation)}</span> :
+                    <Link to="/consultations/$id" params={{ id: c.id }} className="font-medium text-primary hover:underline">{formatDate(c.date_consultation)}</Link>}
                 </td>
                 <td className="px-4 py-3 whitespace-nowrap">
-                  <div className="flex flex-wrap gap-1.5"><StatutBadge statut={c.derived} />{c.isDoublon && <span className="inline-flex items-center rounded-full bg-orange-500/15 px-2.5 py-0.5 text-xs font-medium text-orange-700 dark:text-orange-400" title="Plusieurs consultations en cours pour ce patient">Doublon</span>}{c.modifie_le && <span className="inline-flex items-center rounded-full bg-amber-500/10 px-2.5 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-400">Modifiée</span>}</div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {isDeleted
+                      ? <span className="inline-flex items-center rounded-full bg-rose-500/15 px-2.5 py-0.5 text-xs font-medium text-rose-700 dark:text-rose-400" title={c.deletion_reason ?? ""}>Supprimé</span>
+                      : <StatutBadge statut={c.derived} />}
+                    {c.isDoublon && !isDeleted && <span className="inline-flex items-center rounded-full bg-orange-500/15 px-2.5 py-0.5 text-xs font-medium text-orange-700 dark:text-orange-400">Doublon</span>}
+                    {c.modifie_le && !isDeleted && <span className="inline-flex items-center rounded-full bg-amber-500/10 px-2.5 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-400">Modifiée</span>}
+                  </div>
                 </td>
                 <td className="px-4 py-3">
                   {c.patient ? (
@@ -334,19 +354,32 @@ function ConsultationsList() {
                 </td>
                 <td className="px-4 py-3 text-muted-foreground">{c.motif ?? "—"}</td>
                 <td className="px-4 py-3">
-                  <Link to="/consultations/$id" params={{ id: c.id }} className="hover:underline">{c.diagnostic_principal ?? "—"}</Link>
+                  {isDeleted ? (c.diagnostic_principal ?? "—") : (
+                    <Link to="/consultations/$id" params={{ id: c.id }} className="hover:underline">{c.diagnostic_principal ?? "—"}</Link>
+                  )}
                 </td>
                 <td className="px-4 py-3 text-right whitespace-nowrap">
-                  {!isSecretaire && c.derived === "en_cours" && (
-                    <button onClick={() => handleCloturer(c.id)} title="Clôturer cette consultation" className="mr-1 inline-flex h-8 w-8 items-center justify-center rounded-md text-emerald-600 hover:bg-emerald-500/10 dark:text-emerald-400"><CheckCircle2 className="h-4 w-4" /></button>
+                  {!isSecretaire && !isDeleted && c.derived === "en_cours" && (
+                    <button onClick={() => handleCloturer(c.id)} title="Clôturer" className="mr-1 inline-flex h-8 w-8 items-center justify-center rounded-md text-emerald-600 hover:bg-emerald-500/10"><CheckCircle2 className="h-4 w-4" /></button>
                   )}
-                  {!isSecretaire && <button onClick={() => handleModifier(c.id)} title="Modifier la consultation" className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"><Pencil className="h-4 w-4" /></button>}
+                  {!isSecretaire && !isDeleted && <button onClick={() => handleModifier(c.id)} title="Modifier" className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"><Pencil className="h-4 w-4" /></button>}
+                  {!isSecretaire && !isDeleted && (
+                    <button
+                      onClick={() => askDelete("consultations", c.id, {
+                        label: `Consultation du ${formatDate(c.date_consultation)}${c.patient ? " — " + c.patient.prenom + " " + c.patient.nom : ""}`,
+                        onDone: () => { listCache.key = ""; setItems((prev) => prev.map((x) => x.id === c.id ? { ...x, deleted_at: new Date().toISOString() } : x)); },
+                      })}
+                      title="Supprimer"
+                      className="ml-1 inline-flex h-8 w-8 items-center justify-center rounded-md text-destructive hover:bg-destructive/10"
+                    ><Trash2 className="h-4 w-4" /></button>
+                  )}
                 </td>
               </tr>
-            ))}
+            );})}
           </tbody>
         </table>
       </div>
+      {deleteDialog}
 
     </div>
   );
