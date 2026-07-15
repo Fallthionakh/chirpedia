@@ -46,6 +46,10 @@ type Prescription = {
 };
 type SpPresc = SpecialtyPrescription & { deleted_at?: string | null; deletion_reason?: string | null };
 
+// Cache module-scope : navigation instantanée entre consultations déjà vues
+type DetailSnapshot = { c: Consult; diag: { type: string; nom: string }[]; presc: Prescription[]; specPresc: SpPresc[] };
+const detailCache = new Map<string, DetailSnapshot>();
+
 function diffJours(a?: string | null, b?: string | null) {
   if (!a || !b) return null;
   const da = String(a).slice(0, 10);
