@@ -195,10 +195,11 @@ function VpaDetail() {
       </div>
 
       <Tabs defaultValue={tab ?? "demande"} className="w-full">
-        <TabsList className="grid w-full grid-cols-5">
+        <TabsList className="grid w-full grid-cols-6">
           <TabsTrigger value="demande"><ClipboardCheck className="mr-1 h-3.5 w-3.5" />Demande</TabsTrigger>
           <TabsTrigger value="exams"><FlaskConical className="mr-1 h-3.5 w-3.5" />Examens</TabsTrigger>
-          <TabsTrigger value="vpa"><Stethoscope className="mr-1 h-3.5 w-3.5" />Réalisation VPA</TabsTrigger>
+          <TabsTrigger value="vpa"><Stethoscope className="mr-1 h-3.5 w-3.5" />Réalisation</TabsTrigger>
+          <TabsTrigger value="fiche"><ClipboardList className="mr-1 h-3.5 w-3.5" />Fiche</TabsTrigger>
           <TabsTrigger value="resume"><FileText className="mr-1 h-3.5 w-3.5" />Résumé</TabsTrigger>
           <TabsTrigger value="decision"><CheckCircle2 className="mr-1 h-3.5 w-3.5" />Décision</TabsTrigger>
         </TabsList>
@@ -206,6 +207,7 @@ function VpaDetail() {
         <TabsContent value="demande"><DemandeTab vpa={vpa} patient={patient} /></TabsContent>
         <TabsContent value="exams"><ExamsTab items={items} canExams={canExams} saveItem={saveItem} reload={load} /></TabsContent>
         <TabsContent value="vpa"><RealisationTab vpa={vpa} canManage={canManage} saving={saving} save={save} /></TabsContent>
+        <TabsContent value="fiche"><FicheTab vpa={vpa} patient={patient} canManage={canManage} saving={saving} save={save} /></TabsContent>
         <TabsContent value="resume"><ResumeTab vpa={vpa} patient={patient} items={items} canManage={canManage} saving={saving} save={save} /></TabsContent>
         <TabsContent value="decision"><DecisionTab vpa={vpa} canManage={canManage} saving={saving} save={save} navigate={navigate} /></TabsContent>
       </Tabs>
