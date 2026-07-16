@@ -1,59 +1,40 @@
 ## Objectif
+Enrichir la page **Nouvelle intervention** (`src/routes/_authenticated/interventions/nouveau.tsx`) avec le contexte VPA et permettre l'ajout de pièces jointes.
 
-1. Sur une VPA marquée **Inapte**, permettre à l'anesthésiste soit de **clôturer la demande**, soit de **fixer un nouveau RDV** pour poursuivre la VPA. Ajouter des **alertes J-3 / J-2 / jour J** pour les patients ayant un RDV VPA à venir.
-2. Ajouter un bouton **Traitement** dans l'onglet Décision de la VPA, qui ouvre la même interface (onglets « Exécuter / Prescrire ») que dans l'hospitalisation.
+## Modifications
 
----
+### 1. Pré-remplissage depuis la VPA validée
+Dans le `useEffect` qui charge la dernière VPA validée du patient, étendre la sélection à `numero_vpa, date_realisation_vpa, anesthesiste_nom, type_anesthesie` et pré-remplir :
+- `type_anesthesie` ← `vpa.type_anesthesie` (modifiable)
+- `anesthesiste` ← `vpa.anesthesiste_nom` (déjà fait, conservé, modifiable)
 
-## 1. Inapte → clôturer ou reprogrammer
+Stocker aussi `numero_vpa`, `date_realisation_vpa`, `vpa_id` dans un state local `vpaInfo` pour l'affichage.
 
-Fichier : `src/routes/_authenticated/vpa/$id.tsx` (composant `DecisionTab`).
+### 2. Bandeau "Contexte VPA"
+Sous la sélection patient, afficher une carte compacte quand `vpaInfo` existe :
+- **N° VPA** (cliquable, en `text-primary underline`) → `Link to="/vpa/$id" params={{ id: vpaInfo.id }} search={{ from: "intervention-nouveau", patientId }}`
+- **Date VPA** formatée
+- **Anesthésiste VPA**
 
-Après enregistrement d'une décision **Inapte** (`vpa.decision === "non_validee"`), afficher un encart rose sous la zone d'actions avec deux boutons :
+### 3. Bouton "Retour à Nouvelle intervention" dans la fiche VPA
+Dans `src/routes/_authenticated/vpa/$id.tsx` :
+- Ajouter validation search `{ from?: string, patientId?: string }`
+- Si `search.from === "intervention-nouveau"`, afficher en haut un bouton `Retour à la nouvelle intervention` → `navigate({ to: "/interventions/nouveau", search: { patient_id: search.patientId } })`
 
-- **Clôturer la demande** → `save({ statut: "annulee" }, "Demande clôturée")` puis retour à la liste VPA.
-- **Fixer un nouveau RDV pour poursuivre la VPA** → ouvre une petite modale (date + heure) qui applique :
-  ```
-  {
-    decision: null, motif: null, motif_categorie: null,
-    rdv_date, rdv_heure, rdv_statut: "fixe",
-    nouvelle_date_proposee: null,
-    date_realisation_vpa: null,
-  }
-  ```
-  Le trigger `vpa_compute_statut` remettra automatiquement `statut = 'rdv_fixe'`, et la ligne réintègre le flux normal.
+### 4. Pièces jointes (documents, photos)
+Sous le champ « Compte rendu opératoire », ajouter une zone d'upload :
+- Utilise le bucket Storage existant `intervention-files` (déjà utilisé ailleurs — à vérifier ; sinon créer via `supabase--storage_create_bucket` privé).
+- Composant local `InterventionFilesUploader` :
+  - À la création : buffer local (`File[]`) tant que l'intervention n'est pas enregistrée.
+  - Après `insert` de l'intervention (obtention de `inserted.id`), boucler : upload dans `intervention-files/{patient_id}/{intervention_id}/{uuid}-{filename}` puis `insert` dans `public.intervention_files`.
+  - Aperçu des images (miniature) et lien pour les PDF/autres.
+  - Bouton retirer avant enregistrement.
 
-Aucune migration nécessaire (colonnes existantes).
+### 5. Détails techniques
+- Types : étendre la requête VPA (déjà via `as any`) pour inclure les nouveaux champs.
+- Aucune migration nécessaire (colonnes et table `intervention_files` existent).
+- Vérifier l'existence du bucket ; à défaut créer bucket privé `intervention-files` avec policies RLS (owner-only via `auth.uid()`).
+- `BackButton` déjà utilisé pour retour standard ; le bouton dédié VPA→Intervention est distinct (préserve les données saisies via `search.patient_id`).
 
-## 2. Alertes RDV VPA imminent (J-3, J-2, J-0)
-
-Fichier : `src/routes/_authenticated/vpa/index.tsx`.
-
-- Calculer `daysUntil = date(rdv_date) - aujourd'hui` pour toute ligne avec `rdv_date` non nul et sans décision finale (`statut` ∈ `rdv_fixe`, `en_attente`, `demande`).
-- Ajouter une **pastille d'alerte** dans la ligne :
-  - `daysUntil === 0` → pastille rouge « RDV aujourd'hui »
-  - `daysUntil === 2` → pastille orange « RDV dans 2 j »
-  - `daysUntil === 3` → pastille ambre « RDV dans 3 j »
-- Ajouter en haut de la page, au-dessus de l'agenda, un **bandeau récapitulatif** listant les patients concernés (`X RDV VPA à J-3, Y à J-2, Z aujourd'hui`), cliquable pour filtrer la liste sur ces échéances.
-
-Purement front — aucun changement SQL.
-
-## 3. Bouton Traitement dans la décision VPA
-
-Fichier : `src/routes/_authenticated/vpa/$id.tsx` (`DecisionTab`) + petit composant réutilisable.
-
-- Adapter `src/components/SurveillanceTraitements.tsx` pour rendre `hospitalisationId` optionnel : quand il est absent, la requête filtre uniquement sur `patient_id` (les traitements prescrits en contexte VPA sont enregistrés avec `hospitalisation_id = null`, ce que `TraitementPrescriptionForm` fait déjà).
-- Créer `src/components/TraitementVpaDialog.tsx`, jumeau de `TraitementHospitalisationDialog` : mêmes onglets **Exécuter** / **Prescrire**, mais sans `hospitalisationId`. Titre : « Traitements — {patient} (VPA) ».
-- Dans `DecisionTab`, ajouter un bouton **« Traitement »** (icône `Pill`) à côté de « Enregistrer la décision ». Clic → ouvre `TraitementVpaDialog`.
-
-## Détails techniques
-
-- Type `Vpa` reste `any`, aucun changement de schéma.
-- La modale « Nouveau RDV » réutilise le même style compact que `RdvDialog` existant dans `vpa/index.tsx` mais reste locale au fichier `$id.tsx` pour éviter d'exporter un nouveau composant global.
-- Les couleurs des pastilles J-3 / J-2 / J-0 utilisent les tokens Tailwind (`amber-*`, `orange-*`, `rose-*`) déjà présents dans le module VPA.
-- Aucune nouvelle table, aucune nouvelle colonne, aucune migration.
-
-## Hors périmètre
-
-- Notifications email/push : non demandées, on reste sur des alertes visuelles dans l'app.
-- Traitement lié directement à une VPA (colonne `vpa_id`) : les prescriptions restent rattachées au patient (`hospitalisation_id = null`), comme aujourd'hui pour les consultations.
+## Limite connue
+Les fichiers sélectionnés avant enregistrement restent en mémoire ; si l'utilisateur quitte la page sans sauvegarder, ils sont perdus (comportement attendu).
