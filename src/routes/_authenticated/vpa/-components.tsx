@@ -1,6 +1,8 @@
-// Mapping d'affichage simplifié : 5 statuts visibles.
-// Les états internes "rdv_non_fixe", "rdv_fixe", "vpa_en_cours" sont repliés en "En attente".
+// Mapping d'affichage : 6 statuts visibles.
+// - "Demande" : demande créée (via Prescrire examens) sans RDV fixé.
+// - "En attente" : RDV fixé mais décision non prise.
 const DISPLAY: Record<string, { label: string; cls: string }> = {
+  demande: { label: "Demande", cls: "bg-sky-100 text-sky-700" },
   en_attente: { label: "En attente", cls: "bg-amber-100 text-amber-700" },
   validee: { label: "Apte", cls: "bg-emerald-100 text-emerald-700" },
   non_validee: { label: "Inapte", cls: "bg-rose-100 text-rose-700" },
@@ -8,15 +10,16 @@ const DISPLAY: Record<string, { label: string; cls: string }> = {
   annulee: { label: "Annulé", cls: "bg-zinc-200 text-zinc-700" },
 };
 
-function toDisplay(statut: string): keyof typeof DISPLAY {
+function toDisplay(statut: string, hasRdv = true): keyof typeof DISPLAY {
   if (statut === "validee" || statut === "non_validee" || statut === "reportee" || statut === "annulee") return statut;
+  if (statut === "rdv_non_fixe" || !hasRdv) return "demande";
   return "en_attente";
 }
 
 // Compat : conservé pour d'éventuels imports externes.
 export const STATUT_LABELS = DISPLAY;
 
-export function StatutBadge({ statut }: { statut: string }) {
-  const s = DISPLAY[toDisplay(statut)];
+export function StatutBadge({ statut, hasRdv }: { statut: string; hasRdv?: boolean }) {
+  const s = DISPLAY[toDisplay(statut, hasRdv)];
   return <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${s.cls}`}>{s.label}</span>;
 }
