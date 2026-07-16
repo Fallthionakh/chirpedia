@@ -178,7 +178,30 @@ function VpaList() {
     if (filtreSup === "actifs") req = req.is("deleted_at", null);
     else if (filtreSup === "supprimes") req = req.not("deleted_at", "is", null);
     const { data } = await req.order("created_at", { ascending: false });
-    setRows((data ?? []) as VpaRow[]);
+    const list = ((data ?? []) as VpaRow[]);
+    // Hydrate hospi info for patients decided "hospitaliser"
+    const pids = Array.from(new Set(list.filter((r) => r.decision === "hospitaliser" && r.patient?.id).map((r) => r.patient!.id)));
+    if (pids.length > 0) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { data: hs } = await (supabase.from("hospitalisations") as any)
+        .select("id,patient_id,date_entree,date_sortie")
+        .in("patient_id", pids)
+        .is("deleted_at", null)
+        .order("date_entree", { ascending: false });
+      const map = new Map<string, { id: string; date_sortie: string | null }>();
+      for (const h of (hs ?? []) as { id: string; patient_id: string; date_sortie: string | null }[]) {
+        if (!map.has(h.patient_id)) map.set(h.patient_id, { id: h.id, date_sortie: h.date_sortie });
+      }
+      for (const r of list) {
+        if (r.decision === "hospitaliser" && r.patient?.id && map.has(r.patient.id)) {
+          const h = map.get(r.patient.id)!;
+          r.hospi_id = h.id;
+          r.hospi_sortie = h.date_sortie;
+          r.hospi_active = !h.date_sortie;
+        }
+      }
+    }
+    setRows(list);
     setLoading(false);
   };
 
