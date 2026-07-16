@@ -242,6 +242,7 @@ function ProgrammeSection({ reload, onReload, onEdit }: { reload: number; onRelo
   const [statutF, setStatutF] = useState<string>("tous");
   const [filtreSup, setFiltreSup] = useState<"actifs" | "supprimes" | "tous">("actifs");
   const [rows, setRows] = useState<Prog[]>([]);
+  const [bloodSet, setBloodSet] = useState<Set<string>>(new Set());
   const [voir, setVoir] = useState<Prog | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const { ask: askDelete, dialog: deleteDialog } = useSoftDelete();
