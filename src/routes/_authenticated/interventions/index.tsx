@@ -540,10 +540,10 @@ function ProgrammerDialog({ initial, prefill, onClose, onSaved }: { initial: Pro
     (async () => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { data } = await (supabase.from("vpa_requests") as any)
-        .select("id,numero_vpa,diagnostic,intervention_prevue,anesthesiste_nom,date_realisation_vpa,rdv_date,created_at")
+        .select("id,numero_vpa,date_validation_vpa,diagnostic,intervention_prevue,anesthesiste_nom,date_realisation_vpa,rdv_date,created_at")
         .eq("patient_id", patient.id)
         .eq("decision", "validee")
-        .order("date_realisation_vpa", { ascending: false, nullsFirst: false })
+        .order("date_validation_vpa", { ascending: false, nullsFirst: false })
         .order("created_at", { ascending: false })
         .limit(1)
         .maybeSingle();
@@ -555,13 +555,12 @@ function ProgrammerDialog({ initial, prefill, onClose, onSaved }: { initial: Pro
         if (interv.length) setType((v) => v || interv.join(", "));
         const resp = data.anesthesiste_nom ?? "";
         if (resp) { setResponsableVpa((v) => v || resp); marks.responsable = true; }
-        const dvpa = data.date_realisation_vpa || data.rdv_date || "";
+        const dvpa = data.date_validation_vpa || data.date_realisation_vpa || data.rdv_date || "";
         if (dvpa) { setDateVpa((v) => v || dvpa); marks.date = true; }
-        const num = data.numero_vpa != null
-          ? String(data.numero_vpa)
-          : parseInt(String(data.id).replace(/-/g, "").slice(0, 6), 16).toString();
+        const num = data.numero_vpa != null ? String(data.numero_vpa) : "";
         if (num) { setNumeroVpa((v) => v || num); marks.numero = true; }
       }
+
       // Fallback : dernière consultation si diagnostic toujours vide
       if (!marks.diagnostic) {
         const { data: lastC } = await supabase

@@ -1779,6 +1779,7 @@ export type Database = {
           created_by: string | null
           date_intervention_souhaitee: string | null
           date_realisation_vpa: string | null
+          date_validation_vpa: string | null
           decision: string | null
           deleted_at: string | null
           deleted_by: string | null
@@ -1807,6 +1808,7 @@ export type Database = {
           motif_categorie: string | null
           niveau_urgence: string | null
           nouvelle_date_proposee: string | null
+          numero_vpa: number | null
           observations_chirurgien: string | null
           observations_cliniques: string | null
           ouverture_buccale: string | null
@@ -1856,6 +1858,7 @@ export type Database = {
           created_by?: string | null
           date_intervention_souhaitee?: string | null
           date_realisation_vpa?: string | null
+          date_validation_vpa?: string | null
           decision?: string | null
           deleted_at?: string | null
           deleted_by?: string | null
@@ -1884,6 +1887,7 @@ export type Database = {
           motif_categorie?: string | null
           niveau_urgence?: string | null
           nouvelle_date_proposee?: string | null
+          numero_vpa?: number | null
           observations_chirurgien?: string | null
           observations_cliniques?: string | null
           ouverture_buccale?: string | null
@@ -1933,6 +1937,7 @@ export type Database = {
           created_by?: string | null
           date_intervention_souhaitee?: string | null
           date_realisation_vpa?: string | null
+          date_validation_vpa?: string | null
           decision?: string | null
           deleted_at?: string | null
           deleted_by?: string | null
@@ -1961,6 +1966,7 @@ export type Database = {
           motif_categorie?: string | null
           niveau_urgence?: string | null
           nouvelle_date_proposee?: string | null
+          numero_vpa?: number | null
           observations_chirurgien?: string | null
           observations_cliniques?: string | null
           ouverture_buccale?: string | null
