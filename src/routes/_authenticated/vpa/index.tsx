@@ -481,7 +481,9 @@ function PickerDialog({ sansRdv, existingActive, onClose, onPickExisting, onCrea
     // Ajout au calendrier si RDV fixé
     if (hasRdv) {
       try {
-        const motif = `VPA${intervention.trim() ? " — " + intervention.trim() : ""}${rdvLieu.trim() ? " (" + rdvLieu.trim() + ")" : ""}`;
+        const interventionsStr = serializeInterventions(interventions);
+        const motif = `VPA${interventionsStr ? " — " + interventionsStr : ""}${rdvLieu.trim() ? " (" + rdvLieu.trim() + ")" : ""}`;
+
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         await (supabase.from("rendez_vous") as any).insert({
           patient_id: patient.id,
