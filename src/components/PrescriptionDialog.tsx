@@ -104,10 +104,6 @@ export function PrescriptionDialog({
         .maybeSingle();
       setVpaActive(existing ?? null);
 
-      // Types d'intervention (source partagée avec le module Intervention)
-      const { data: ti } = await supabase.from("types_interventions").select("nom").order("nom");
-      setInterventionTypes((ti ?? []).map((d: { nom: string }) => d.nom));
-
       // Pré-remplissage du diagnostic : prop si fournie, sinon dernière consultation
       if (diagnosticPrincipal) {
         setVpaDiagnostic((v) => v || diagnosticPrincipal);
@@ -131,31 +127,7 @@ export function PrescriptionDialog({
   }, [open, patientId, diagnosticPrincipal]);
 
 
-  // Fermer le dropdown types au clic extérieur
-  useEffect(() => {
-    const onDoc = (e: MouseEvent) => {
-      if (interventionTypeRef.current && !interventionTypeRef.current.contains(e.target as Node)) setInterventionTypeOpen(false);
-    };
-    document.addEventListener("mousedown", onDoc);
-    return () => document.removeEventListener("mousedown", onDoc);
-  }, []);
 
-  const filteredInterventionTypes = useMemo(() => {
-    const q = interventionTypeQ.trim().toLowerCase();
-    return q ? interventionTypes.filter((t) => t.toLowerCase().includes(q)) : interventionTypes;
-  }, [interventionTypes, interventionTypeQ]);
-  const canAddInterventionType = interventionTypeQ.trim() && !interventionTypes.some((t) => t.toLowerCase() === interventionTypeQ.trim().toLowerCase());
-
-  const ajouterInterventionType = async () => {
-    const nom = interventionTypeQ.trim();
-    if (!nom) return;
-    const { error } = await supabase.from("types_interventions").insert({ nom });
-    if (error) return toast.error(error.message);
-    setInterventionTypes((t) => [...t, nom].sort());
-    setVpaInterventionPrevue(nom);
-    setInterventionTypeQ("");
-    setInterventionTypeOpen(false);
-  };
 
 
   const ageStr = useMemo(() => {
