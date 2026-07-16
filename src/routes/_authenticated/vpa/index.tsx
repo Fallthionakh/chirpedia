@@ -33,7 +33,35 @@ type VpaRow = {
   deleted_at: string | null;
   deletion_reason: string | null;
   patient: { id: string; prenom: string; nom: string; numero_dossier: string; sexe: string | null; date_naissance: string | null } | null;
+  hospi_id?: string | null;
+  hospi_active?: boolean;
+  hospi_sortie?: string | null;
 };
+
+const DECISION_BADGE: Record<string, { label: string; cls: string }> = {
+  validee: { label: "Apte", cls: "bg-emerald-100 text-emerald-700 border-emerald-200" },
+  non_validee: { label: "Inapte", cls: "bg-rose-100 text-rose-700 border-rose-200" },
+  reportee: { label: "Reporté", cls: "bg-yellow-100 text-yellow-700 border-yellow-200" },
+  hospitaliser: { label: "À hospitaliser", cls: "bg-red-100 text-red-700 border-red-200" },
+  hospitalise: { label: "Hospitalisé", cls: "bg-emerald-600 text-white border-emerald-700" },
+};
+
+function DecisionCell({ r, onOpenHospi }: { r: VpaRow; onOpenHospi: (id: string) => void }) {
+  if (!r.decision) return <span className="text-muted-foreground">—</span>;
+  if (r.decision === "hospitaliser" && r.hospi_id && r.hospi_active) {
+    const b = DECISION_BADGE.hospitalise;
+    return (
+      <button
+        onClick={(e) => { e.stopPropagation(); onOpenHospi(r.hospi_id!); }}
+        title="Ouvrir le dossier d'hospitalisation"
+        className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-medium ${b.cls} hover:opacity-90`}
+      >{b.label}</button>
+    );
+  }
+  const b = DECISION_BADGE[r.decision];
+  if (!b) return <span>{r.decision}</span>;
+  return <span className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-medium ${b.cls}`}>{b.label}</span>;
+}
 
 // Mapping d'affichage des statuts pour la liste VPA
 const DISPLAY_STATUS: Record<string, { label: string; cls: string }> = {
