@@ -2,7 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { ageDisplay, formatDate } from "@/lib/medical";
-import { HeartPulse, Search, Eye, Zap, CalendarClock, Save, X, FileSpreadsheet, FileText, Trash2 } from "lucide-react";
+import { HeartPulse, Search, Eye, Zap, CalendarClock, Save, X, FileSpreadsheet, FileText, Trash2, ChevronLeft, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 import { PatientPicker, type PickedPatient } from "@/components/PatientPicker";
 import { downloadCsv } from "@/lib/csv-export";
