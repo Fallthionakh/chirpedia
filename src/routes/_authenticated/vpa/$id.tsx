@@ -21,6 +21,8 @@ export const Route = createFileRoute("/_authenticated/vpa/$id")({
   head: () => ({ meta: [{ title: "Détail VPA — CHIRPED" }] }),
   validateSearch: (s: Record<string, unknown>) => ({
     tab: (TABS as readonly string[]).includes(s.tab as string) ? (s.tab as TabKey) : undefined,
+    from: typeof s.from === "string" ? (s.from as string) : undefined,
+    patientId: typeof s.patientId === "string" ? (s.patientId as string) : undefined,
   }),
   component: VpaDetail,
 });
