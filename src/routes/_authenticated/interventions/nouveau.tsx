@@ -152,6 +152,28 @@ function Page() {
         <p className="mb-2 text-xs text-muted-foreground">Seuls les patients avec une VPA validée sont proposés.</p>
         <PatientPicker value={patient} onChange={setPatient} includeIds={programmeIds ?? []} />
       </div>
+      {patient && vpaInfo && (
+        <div className="rounded-lg border border-primary/30 bg-primary/5 p-4 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-sm">
+              <FileText className="h-4 w-4 text-primary" />
+              <span className="font-medium">Contexte VPA</span>
+              <span className="text-muted-foreground">·</span>
+              <button
+                type="button"
+                onClick={() => navigate({ to: "/vpa/$id", params: { id: vpaInfo.id }, search: { from: "intervention-nouveau", patientId: patient.id } })}
+                className="font-mono text-primary hover:underline"
+              >
+                N° VPA {vpaInfo.numero_vpa ?? "—"}
+              </button>
+              <span className="text-muted-foreground">·</span>
+              <span>Date : {fmt(vpaInfo.date_realisation_vpa ?? vpaInfo.date_validation_vpa)}</span>
+              <span className="text-muted-foreground">·</span>
+              <span>Anesthésiste : {vpaInfo.anesthesiste_nom ?? "—"}</span>
+            </div>
+          </div>
+        </div>
+      )}
       <div className="rounded-lg border bg-card p-5 shadow-sm">
         {patient && <p className="mb-3 text-xs text-muted-foreground">Pré-remplissage depuis la dernière consultation (modifiable).</p>}
         <div className="grid gap-4 md:grid-cols-2">
@@ -164,6 +186,24 @@ function Page() {
           <Input label="Anesthésiste" value={f.anesthesiste} onChange={(v) => setF({ ...f, anesthesiste: v })} />
           <Input label="Type d'anesthésie" value={f.type_anesthesie} onChange={(v) => setF({ ...f, type_anesthesie: v })} />
           <Textarea label="Compte rendu opératoire" value={f.compte_rendu} onChange={(v) => setF({ ...f, compte_rendu: v })} className="md:col-span-2" />
+          <div className="md:col-span-2">
+            <span className="mb-1.5 block text-sm font-medium">Documents / photos (joints au CRO)</span>
+            <label className="flex cursor-pointer items-center gap-2 rounded-md border border-dashed bg-background px-3 py-2 text-sm hover:bg-accent">
+              <Upload className="h-4 w-4" />
+              <span className="text-muted-foreground">Ajouter des fichiers (images, PDF…)</span>
+              <input type="file" multiple accept="image/*,application/pdf" className="hidden" onChange={(e) => { addFiles(e.target.files); e.currentTarget.value = ""; }} />
+            </label>
+            {pendingFiles.length > 0 && (
+              <ul className="mt-2 space-y-1">
+                {pendingFiles.map((file, i) => (
+                  <li key={i} className="flex items-center justify-between rounded-md border bg-background px-3 py-1.5 text-xs">
+                    <span className="truncate">{file.name} <span className="text-muted-foreground">({Math.round(file.size / 1024)} Ko)</span></span>
+                    <button type="button" onClick={() => removeFile(i)} className="text-muted-foreground hover:text-destructive"><X className="h-3.5 w-3.5" /></button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
           <label className="block">
             <span className="mb-1.5 block text-sm font-medium">Évolution post-opératoire</span>
             <select value={f.evolution} onChange={(e) => setF({ ...f, evolution: e.target.value as "" | "favorable" | "defavorable" })} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
