@@ -656,23 +656,38 @@ function DecisionTab({ vpa, canManage, saving, save, navigate }: { vpa: Vpa; can
   const [motif, setMotif] = useState<string>(vpa.motif ?? "");
   const [reco, setReco] = useState<string>(vpa.recommandations ?? "");
   const [newDate, setNewDate] = useState<string>(vpa.nouvelle_date_proposee ?? "");
+  const [newHeure, setNewHeure] = useState<string>(vpa.rdv_heure ?? "");
 
-  const needsMotif = decision === "non_validee" || decision === "reportee";
-  const canSubmit = decision && (!needsMotif || (motif.trim() && motifCat && (decision !== "reportee" || newDate)));
+  const needsMotif = decision === "non_validee" || decision === "reportee" || decision === "hospitaliser";
+  const needsCat = decision === "non_validee" || decision === "reportee";
+  const canSubmit = !!decision && (!needsMotif || (motif.trim() && (!needsCat || motifCat) && (decision !== "reportee" || newDate)));
 
-  const submit = () => save({
-    decision, motif_categorie: needsMotif ? motifCat : null, motif: needsMotif ? motif : null,
-    recommandations: reco || null, nouvelle_date_proposee: decision === "reportee" ? newDate : null,
-    date_realisation_vpa: vpa.date_realisation_vpa ?? new Date().toISOString().slice(0, 10),
-  }, "Décision enregistrée");
+  const submit = () => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const patch: any = {
+      decision,
+      motif_categorie: needsCat ? motifCat : null,
+      motif: needsMotif ? motif : null,
+      recommandations: reco || null,
+      nouvelle_date_proposee: decision === "reportee" ? newDate : null,
+      date_realisation_vpa: vpa.date_realisation_vpa ?? new Date().toISOString().slice(0, 10),
+    };
+    if (decision === "reportee" && newDate) {
+      patch.rdv_date = newDate;
+      if (newHeure) patch.rdv_heure = newHeure;
+      patch.rdv_statut = "reporte";
+    }
+    save(patch, "Décision enregistrée");
+  };
 
   return (
     <div className="space-y-4 rounded-md border bg-card p-4">
       <div className="flex flex-wrap gap-2">
         {[
-          { v: "validee", label: "VPA validée", icon: CheckCircle2, cls: "border-emerald-300 hover:bg-emerald-50" },
-          { v: "non_validee", label: "VPA non validée", icon: XCircle, cls: "border-rose-300 hover:bg-rose-50" },
-          { v: "reportee", label: "VPA reportée", icon: AlertTriangle, cls: "border-amber-300 hover:bg-amber-50" },
+          { v: "validee", label: "Apte", icon: CheckCircle2, cls: "border-emerald-300 hover:bg-emerald-50" },
+          { v: "non_validee", label: "Inapte", icon: XCircle, cls: "border-rose-300 hover:bg-rose-50" },
+          { v: "hospitaliser", label: "Hospitaliser", icon: BedDouble, cls: "border-indigo-300 hover:bg-indigo-50" },
+          { v: "reportee", label: "Reporter", icon: AlertTriangle, cls: "border-amber-300 hover:bg-amber-50" },
         ].map((o) => {
           const on = decision === o.v;
           return (
@@ -685,15 +700,22 @@ function DecisionTab({ vpa, canManage, saving, save, navigate }: { vpa: Vpa; can
 
       {needsMotif && (
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Catégorie du motif *">
-            <MotifCategorieSelect value={motifCat} onChange={setMotifCat} disabled={!canManage} />
-          </Field>
-          {decision === "reportee" && (
-            <Field label="Nouvelle date proposée *">
-              <input disabled={!canManage} type="date" value={newDate} onChange={(e) => setNewDate(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+          {needsCat && (
+            <Field label="Catégorie du motif *">
+              <MotifCategorieSelect value={motifCat} onChange={setMotifCat} disabled={!canManage} />
             </Field>
           )}
-          <Field label="Motif détaillé *" className="sm:col-span-2">
+          {decision === "reportee" && (
+            <>
+              <Field label="Nouvelle date RDV VPA *">
+                <input disabled={!canManage} type="date" value={newDate} onChange={(e) => setNewDate(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+              </Field>
+              <Field label="Heure du RDV">
+                <input disabled={!canManage} type="time" value={newHeure} onChange={(e) => setNewHeure(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+              </Field>
+            </>
+          )}
+          <Field label={decision === "hospitaliser" ? "Motif d'hospitalisation *" : "Motif détaillé *"} className="sm:col-span-2">
             <textarea disabled={!canManage} value={motif} onChange={(e) => setMotif(e.target.value)} rows={3} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
           </Field>
         </div>
@@ -711,11 +733,18 @@ function DecisionTab({ vpa, canManage, saving, save, navigate }: { vpa: Vpa; can
 
       {vpa.decision === "validee" && (
         <div className="flex items-center justify-between rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm">
-          <span><CheckCircle2 className="mr-1 inline h-4 w-4 text-emerald-600" />VPA validée — vous pouvez programmer l'intervention.</span>
+          <span><CheckCircle2 className="mr-1 inline h-4 w-4 text-emerald-600" />Apte — vous pouvez programmer l'intervention.</span>
           <button onClick={async () => {
             await save({ consulte_par_chirurgien_le: new Date().toISOString() }, "Programmation lancée");
             navigate({ to: "/interventions", search: { tab: "programme", q: "", debut: "", fin: "", statut: "tous", type: "", chir: "", evo: "tous", openProgrammer: 1, patientId: vpa.patient_id, vpaId: vpa.id, diagnostic: vpa.diagnostic ?? "", indication: vpa.intervention_prevue ?? "" } as never });
           }} className="rounded-md bg-emerald-600 px-3 py-1.5 text-xs text-white hover:bg-emerald-700">Programmer l'intervention</button>
+        </div>
+      )}
+
+      {vpa.decision === "hospitaliser" && (
+        <div className="flex items-center justify-between rounded-md border border-indigo-200 bg-indigo-50 p-3 text-sm">
+          <span><BedDouble className="mr-1 inline h-4 w-4 text-indigo-600" />À hospitaliser — retrouvez ce patient en haut de la liste des hospitalisations.</span>
+          <button onClick={() => navigate({ to: "/hospitalisations/nouveau", search: { patient_id: vpa.patient_id, diagnostic: vpa.diagnostic ?? "", motif: vpa.motif ?? "" } as never })} className="rounded-md bg-indigo-600 px-3 py-1.5 text-xs text-white hover:bg-indigo-700">Hospitaliser</button>
         </div>
       )}
     </div>
