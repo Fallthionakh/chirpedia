@@ -415,7 +415,7 @@ function VpaList() {
           sansRdv={sansRdv}
           onClose={() => setPickerOpen(false)}
           onPickExisting={(r) => { setPickerOpen(false); setRdvFor(r); }}
-          onCreated={async (r) => { setPickerOpen(false); await reload(); setRdvFor(r); }}
+          onCreated={async (r) => { setPickerOpen(false); await reload(); if (!r.rdv_date) setRdvFor(r); }}
           existingActive={enriched.filter((r) => !r.deleted_at && r.statut !== "annulee" && r.decision !== "validee" && r.decision !== "non_validee")}
         />
       )}
