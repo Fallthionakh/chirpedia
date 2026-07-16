@@ -7,6 +7,7 @@ const DISPLAY: Record<string, { label: string; cls: string }> = {
   validee: { label: "Apte", cls: "bg-emerald-100 text-emerald-700" },
   non_validee: { label: "Inapte", cls: "bg-rose-100 text-rose-700" },
   reportee: { label: "Reporté", cls: "bg-yellow-100 text-yellow-700" },
+  hospitaliser: { label: "À hospitaliser", cls: "bg-indigo-100 text-indigo-700" },
   annulee: { label: "Annulé", cls: "bg-zinc-200 text-zinc-700" },
 };
 
