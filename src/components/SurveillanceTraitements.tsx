@@ -70,7 +70,7 @@ function labelExec(t: Exec["traitement"]): string {
   return [t.acte?.libelle, t.instructions].filter(Boolean).join(" · ") || "Acte";
 }
 
-export function SurveillanceTraitements({ patientId, hospitalisationId }: { patientId: string; hospitalisationId: string }) {
+export function SurveillanceTraitements({ patientId, hospitalisationId }: { patientId: string; hospitalisationId?: string | null }) {
   const [items, setItems] = useState<Exec[]>([]);
   const [editing, setEditing] = useState<Exec | null>(null);
   const [, setTick] = useState(0);
