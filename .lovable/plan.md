@@ -1,35 +1,42 @@
-# Simplification des statuts VPA
+## Contexte
 
-Objectif : dans le module Visites pré-anesthésiques, afficher une liste unique avec seulement 5 statuts visibles.
+- Le module « Programme opératoire » redirige déjà vers `/interventions` (onglet « Programme opératoire »).
+- Le `ProgrammerDialog` (`src/routes/_authenticated/interventions/index.tsx`) restreint déjà `PatientPicker` aux patients ayant au moins une VPA `decision = 'validee'` via `includeIds={validatedIds}`.
+- Aucun raccourci de programmation n'existe encore côté liste VPA.
 
-## Mapping des statuts
+## Objectifs
 
-| Statut affiché | Correspondance interne (`vpa_requests.statut`) |
-|---|---|
-| **En attente** | `rdv_non_fixe`, `rdv_fixe`, `vpa_en_cours` |
-| **Apte** | `validee` |
-| **Inapte** | `non_validee` |
-| **Reporté** | `reportee` |
-| **Annulé** | `annulee` |
-
-La logique métier (RDV, décision, historique, triggers SQL `vpa_compute_statut`) reste inchangée : seule la couche présentation est simplifiée.
+1. Verrouiller le picker patient du Programme opératoire aux VPA validées (aucune ouverture possible sur un patient sans VPA validée, même via pré-remplissage).
+2. Afficher, dans la liste des VPA, une icône « Programmer » **uniquement** en face des patients dont la VPA est validée.
+3. Ce clic ouvre le dialogue de programmation d'intervention pré-rempli (patient, diagnostic, intervention prévue, N°/date/responsable VPA).
 
 ## Changements
 
-### `src/routes/_authenticated/vpa/index.tsx`
-- Remplacer les onglets/filtres de statut par les 5 nouveaux libellés.
-- Ajouter un helper `displayStatut(statut)` qui replie les 3 états d'attente en `en_attente`.
-- Adapter les badges de la liste (couleurs + labels) : En attente (gris/ambre), Apte (vert), Inapte (rouge), Reporté (orange), Annulé (neutre).
-- Adapter les compteurs / cartes de stats en tête sur les 5 statuts.
-- Adapter le filtre d'export sur la même base.
+### 1. `src/routes/_authenticated/vpa/index.tsx`
 
-### `src/routes/_authenticated/vpa/-components.tsx` (si des badges y sont définis)
-- Aligner le composant `StatutBadge` (ou équivalent) sur les 5 libellés.
+- Importer `CalendarPlus` de `lucide-react` et `useNavigate`.
+- Dans la colonne actions de chaque ligne du tableau VPA, ajouter, lorsque `r.decision === 'validee'` et `!r.deleted_at`, un bouton icône `CalendarPlus` (titre « Programmer l'intervention »).
+- Au clic : `navigate({ to: '/interventions', search: { tab: 'programme', openProgrammer: 1, patientId: r.patient_id, vpaId: r.id, diagnostic: r.diagnostic ?? '', indication: r.intervention_prevue ?? '' } })`.
+- Le flux `openProgrammer` existe déjà dans `interventions/index.tsx` (lignes 78-91) et déclenche l'ouverture du `ProgrammerDialog` avec `progPrefill`.
 
-### `src/routes/_authenticated/vpa/$id.tsx`
-- Afficher le statut résumé (5 valeurs) en tête du dossier, tout en conservant les actions détaillées (fixer RDV, marquer réalisée, décision) qui pilotent le statut interne.
+### 2. `src/routes/_authenticated/interventions/index.tsx` — `ProgrammerDialog`
+
+- Attendre `validatedIds` avant d'accepter un `prefill.patientId` : si l'ID pré-rempli n'est pas dans `validatedIds`, ne pas hydrater `patient` et afficher un message « Ce patient n'a pas de VPA validée ».
+- Garder `includeIds={validatedIds ?? []}` (au lieu de `undefined`) pour que le `PatientPicker` ne renvoie jamais de résultats tant que la liste n'est pas chargée, empêchant tout choix hors périmètre.
+- Conserver le mode « Nouveau patient » désactivé côté programmation (un nouveau patient n'a jamais de VPA validée) : masquer le bouton `UserPlus` dans ce dialogue.
+
+### 3. `src/routes/_authenticated/interventions/index.tsx` — onglet « Programme opératoire »
+
+Aucune modification de requête nécessaire : la liste affiche déjà les enregistrements `programmation_interventions`, qui ne peuvent être créés que via le dialogue verrouillé. Le pré-remplissage VPA (numéro, date, responsable, diagnostic, type d'intervention) est déjà en place.
+
+## Vérifications
+
+- Depuis `/vpa`, l'icône « Programmer » n'apparaît que sur les lignes « Apte » (validée).
+- Le clic ouvre `/interventions?tab=programme` avec le dialogue ouvert, patient verrouillé, champs VPA pré-remplis.
+- Depuis `/interventions` → bouton « Programmer », le `PatientPicker` ne propose que les patients avec VPA validée.
+- Un lien direct `?openProgrammer=1&patientId=<non-validé>` n'hydrate plus le patient.
 
 ## Hors périmètre
-- Pas de migration SQL : les valeurs internes et les triggers sont conservés.
-- Aucun changement dans `PrescriptionDialog` (la création de demande reste identique).
-- Le flux de fixation de rendez-vous et de saisie de décision par l'anesthésiste est préservé, seule l'étiquette affichée change.
+
+- Pas de modification du schéma DB ni des politiques RLS.
+- Pas de refonte visuelle de la liste VPA ou du programme opératoire.
