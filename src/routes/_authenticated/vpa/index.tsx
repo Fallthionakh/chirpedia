@@ -53,6 +53,8 @@ function computeDisplayStatus(r: VpaRow): keyof typeof DISPLAY_STATUS {
 }
 
 
+const DAILY_CAP = 10;
+
 function StatutPill({ k }: { k: keyof typeof DISPLAY_STATUS }) {
   const s = DISPLAY_STATUS[k];
   return <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${s.cls}`}>{s.label}</span>;
