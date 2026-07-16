@@ -260,8 +260,21 @@ function ProgrammeSection({ reload, onReload, onEdit }: { reload: number; onRelo
       if (filtreSup === "actifs") req = req.is("deleted_at", null);
       if (filtreSup === "supprimes") req = req.not("deleted_at", "is", null);
       const { data } = await req;
-      setRows((data ?? []) as unknown as Prog[]);
+      const list = (data ?? []) as unknown as Prog[];
+      setRows(list);
       setSelected(new Set());
+      // Alerte produits sanguins (depuis VPA validée)
+      const pids = Array.from(new Set(list.map((r) => r.patient_id))).filter(Boolean);
+      if (pids.length) {
+        const { data: vpas } = await supabase
+          .from("vpa_requests")
+          .select("patient_id,besoin_produits_sanguins,decision")
+          .in("patient_id", pids)
+          .eq("besoin_produits_sanguins", true);
+        setBloodSet(new Set((vpas ?? []).map((v: { patient_id: string }) => v.patient_id)));
+      } else {
+        setBloodSet(new Set());
+      }
     })();
   }, [debut, fin, statutF, filtreSup, reload]);
 
