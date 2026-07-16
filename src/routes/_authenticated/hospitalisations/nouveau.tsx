@@ -163,6 +163,7 @@ function Page() {
       const code = (e as any)?.code as string | undefined;
       if (code === "23505" || /duplicate key|unique/i.test(msg)) {
         if (/per_bed/i.test(msg)) toast.error("Ce lit est déjà occupé par un autre patient.");
+        else if (/numero_dossier_hospitalisation/i.test(msg)) toast.error("Ce n° de dossier d'hospitalisation existe déjà.");
         else toast.error("Une hospitalisation est déjà en cours pour ce patient.");
       } else {
         toast.error(msg || "Erreur");
