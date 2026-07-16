@@ -10,7 +10,7 @@ import { useAuth, useRoles } from "@/hooks/use-auth";
 import { generateVpaSummaryPdf } from "@/lib/vpa-pdf";
 import { generateFicheAnesthesiePdf } from "@/lib/anesthesie-fiche-pdf";
 import { BackButton } from "@/components/BackButton";
-import { GROUPES_SANGUINS, ASA_VALUES, ETAT_GENERAL_TAGS, LAB_FIELDS } from "@/lib/medical";
+import { GROUPES_SANGUINS, ASA_VALUES, ETAT_GENERAL_TAGS, LAB_FIELDS, PLAN_ANESTH_TYPES } from "@/lib/medical";
 
 const TABS = ["demande", "exams", "vpa", "fiche", "resume", "decision"] as const;
 type TabKey = typeof TABS[number];
