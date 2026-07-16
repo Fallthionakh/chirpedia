@@ -241,6 +241,19 @@ function VpaList() {
         </button>
       </div>
 
+      {/* Agenda VPA */}
+      <VpaAgendaBlock
+        month={agendaMonth}
+        setMonth={setAgendaMonth}
+        rdvsByDay={rdvsByDay}
+        selectedDay={selectedDay}
+        setSelectedDay={setSelectedDay}
+        rdvsOfSelectedDay={rdvsOfSelectedDay}
+        fixesJour={fixesJour}
+        disponibleJour={disponibleJour}
+        onOpen={(id) => openDemande(id)}
+        onEditRdv={(r) => setRdvFor(r)}
+      />
 
       {/* Compteurs par statut */}
       <div className="flex flex-wrap gap-2">
