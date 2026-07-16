@@ -35,6 +35,7 @@ type VpaRow = {
 
 // Mapping d'affichage des statuts pour la liste VPA
 const DISPLAY_STATUS: Record<string, { label: string; cls: string }> = {
+  demande: { label: "Demande", cls: "bg-sky-100 text-sky-700" },
   en_attente: { label: "En attente", cls: "bg-amber-100 text-amber-700" },
   validee: { label: "Apte", cls: "bg-emerald-100 text-emerald-700" },
   non_validee: { label: "Inapte", cls: "bg-rose-100 text-rose-700" },
@@ -47,6 +48,7 @@ function computeDisplayStatus(r: VpaRow): keyof typeof DISPLAY_STATUS {
   if (r.decision === "validee") return "validee";
   if (r.decision === "non_validee") return "non_validee";
   if (r.decision === "reportee") return "reportee";
+  if (!r.rdv_date) return "demande";
   return "en_attente";
 }
 
