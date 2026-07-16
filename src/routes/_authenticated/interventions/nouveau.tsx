@@ -52,7 +52,7 @@ function Page() {
       // Pré-remplissage depuis la VPA validée la plus récente
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { data: vpa } = await (supabase.from("vpa_requests") as any)
-        .select("id,numero_vpa,diagnostic,intervention_prevue,anesthesiste_nom,type_anesthesie,date_realisation_vpa,date_validation_vpa,rdv_date")
+        .select("id,numero_vpa,diagnostic,intervention_prevue,anesthesiste_nom,type_anesthesie,plan_types,plan_generale_details,plan_locoregionale_details,date_realisation_vpa,date_validation_vpa,rdv_date")
         .eq("patient_id", patient.id)
         .eq("decision", "validee")
         .order("date_realisation_vpa", { ascending: false, nullsFirst: false })
