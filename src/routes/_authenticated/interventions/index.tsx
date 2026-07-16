@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useIsSecretaire } from "@/hooks/use-role";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDate, ageDisplay } from "@/lib/medical";
-import { Plus, Scissors, Search, CalendarPlus, Download, Eye, Pencil, X, Check, Printer, UserPlus, Trash2 } from "lucide-react";
+import { Plus, Scissors, Search, CalendarPlus, Download, Eye, Pencil, X, Check, Printer, Trash2 } from "lucide-react";
 import { PatientPicker, type PickedPatient } from "@/components/PatientPicker";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { toast } from "sonner";
@@ -524,14 +524,14 @@ function ProgrammerDialog({ initial, prefill, onClose, onSaved }: { initial: Pro
       const { data } = await (supabase.from("vpa_requests") as any).select("patient_id").eq("decision", "validee");
       const ids = Array.from(new Set(((data ?? []) as { patient_id: string }[]).map((r) => r.patient_id)));
       setValidatedIds(ids);
+      const loadPatientId = initial?.patient_id ?? prefill?.patientId;
+      if (loadPatientId && (initial || ids.includes(loadPatientId))) {
+        const { data: p } = await supabase.from("patients").select("id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent,sexe,date_naissance,tranche_age").eq("id", loadPatientId).maybeSingle();
+        if (p) setPatient(p as PickedPatient);
+      } else if (loadPatientId) {
+        toast.error("Ce patient n'a pas de VPA validée");
+      }
     })();
-    const loadPatientId = initial?.patient_id ?? prefill?.patientId;
-    if (loadPatientId) {
-      (async () => {
-        const { data } = await supabase.from("patients").select("id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent,sexe,date_naissance,tranche_age").eq("id", loadPatientId).maybeSingle();
-        if (data) setPatient(data as PickedPatient);
-      })();
-    }
   }, [initial, prefill]);
 
   // Auto-remplissage depuis la VPA validée la plus récente lorsqu'un patient est choisi
@@ -641,13 +641,8 @@ function ProgrammerDialog({ initial, prefill, onClose, onSaved }: { initial: Pro
         <div className="space-y-3">
           {!addPatientMode ? (
             <>
-              <PatientPicker value={patient} onChange={setPatient} includeIds={validatedIds ?? undefined} />
+              <PatientPicker value={patient} onChange={setPatient} includeIds={validatedIds ?? []} />
               {!initial && <p className="text-xs text-muted-foreground">Seuls les patients avec une VPA validée sont proposés.</p>}
-              {!patient && !initial && (
-                <button type="button" onClick={() => setAddPatientMode(true)} className="inline-flex items-center gap-2 text-xs text-primary hover:underline">
-                  <UserPlus className="h-3.5 w-3.5" />Patient introuvable ? Ajouter un nouveau patient
-                </button>
-              )}
             </>
           ) : (
             <NouveauPatientInline

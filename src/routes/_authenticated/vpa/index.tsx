@@ -2,7 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { ageDisplay, formatDate } from "@/lib/medical";
-import { HeartPulse, Search, Eye, Zap, CalendarClock, Save, X, FileSpreadsheet, FileText, Trash2, ChevronLeft, ChevronRight } from "lucide-react";
+import { HeartPulse, Search, Eye, Zap, CalendarClock, CalendarPlus, Save, X, FileSpreadsheet, FileText, Trash2, ChevronLeft, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 import { PatientPicker, type PickedPatient } from "@/components/PatientPicker";
 import { downloadCsv } from "@/lib/csv-export";
@@ -359,6 +359,25 @@ function VpaList() {
                         {r.rdv_date && r.statut !== "annulee" && r.decision !== "validee" && (
                           <button onClick={() => setRdvFor(r)} className="inline-flex items-center gap-1 rounded-md border bg-card px-2 py-1 text-xs hover:bg-accent">
                             <CalendarClock className="h-3.5 w-3.5" /> Modifier RDV
+                          </button>
+                        )}
+                        {r.decision === "validee" && r.patient && (
+                          <button
+                            onClick={() => navigate({
+                              to: "/interventions",
+                              search: {
+                                tab: "programme",
+                                openProgrammer: 1,
+                                patientId: r.patient!.id,
+                                vpaId: r.id,
+                                diagnostic: "",
+                                indication: r.intervention_prevue ?? "",
+                              },
+                            })}
+                            title="Programmer l'intervention"
+                            className="inline-flex items-center gap-1 rounded-md border border-emerald-300 bg-emerald-50 px-2 py-1 text-xs text-emerald-700 hover:bg-emerald-100"
+                          >
+                            <CalendarPlus className="h-3.5 w-3.5" /> Programmer
                           </button>
                         )}
                         <button onClick={() => openDemande(r.id)} className="inline-flex items-center gap-1 rounded-md border bg-card px-2 py-1 text-xs hover:bg-accent">
