@@ -958,6 +958,7 @@ function FicheTab({ vpa, patient, canManage, saving, save }: { vpa: Vpa; patient
           <Field label="Allergies (préciser)"><textarea disabled={dis} value={f.allergies_precision ?? ""} onChange={(e) => upd("allergies_precision", e.target.value)} rows={2} className={cls} /></Field>
           <Field label="Phlébite"><textarea disabled={dis} value={f.atcd_phlebite ?? ""} onChange={(e) => upd("atcd_phlebite", e.target.value)} rows={2} className={cls} /></Field>
           <Field label="Affection rénale"><textarea disabled={dis} value={f.atcd_affection_renale ?? ""} onChange={(e) => upd("atcd_affection_renale", e.target.value)} rows={2} className={cls} /></Field>
+          <Field label="Chimiothérapie" className="sm:col-span-2"><textarea disabled={dis} value={f.atcd_chimiotherapie ?? ""} onChange={(e) => upd("atcd_chimiotherapie", e.target.value)} rows={2} className={cls} /></Field>
           <Field label="Traitement en cours" className="sm:col-span-2"><textarea disabled={dis} value={f.traitements_en_cours ?? ""} onChange={(e) => upd("traitements_en_cours", e.target.value)} rows={2} className={cls} /></Field>
         </div>
       </Section>
