@@ -191,7 +191,7 @@ function Page() {
       <div className="rounded-lg border bg-card p-5 shadow-sm">
         {patient && <p className="mb-3 text-xs text-muted-foreground">Champs pré-remplis depuis la dernière consultation (modifiables).</p>}
         <div className="grid gap-4 md:grid-cols-2">
-          <Input label="N° dossier hospitalisation *" value={f.numero_dossier_hospitalisation} onChange={(v) => setF({ ...f, numero_dossier_hospitalisation: v })} />
+          <Input label="N° dossier hospitalisation" value={f.numero_dossier_hospitalisation} onChange={(v) => setF({ ...f, numero_dossier_hospitalisation: v })} />
           <Input label="Date d'entrée *" type="date" value={f.date_entree} onChange={(v) => setF({ ...f, date_entree: v })} />
           <Input label="Motif" value={f.motif} onChange={(v) => setF({ ...f, motif: v })} className="md:col-span-2" />
           <label className="block md:col-span-2"><span className="mb-1.5 block text-sm font-medium">Lit attribué *</span><BedPicker service={f.service} value={f.lit} onChange={(v) => setF({ ...f, lit: v })} onServiceChange={(s) => setF((prev) => ({ ...prev, service: s }))} excludeHospitalisationId={editing ? search.hospitalisation_id : undefined} /></label>
