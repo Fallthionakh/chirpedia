@@ -5,6 +5,8 @@ import { ageDisplay, formatDate } from "@/lib/medical";
 import { HeartPulse, Search, Eye, Zap, CalendarClock, CalendarPlus, Save, X, FileSpreadsheet, FileText, Trash2, ChevronLeft, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 import { PatientPicker, type PickedPatient } from "@/components/PatientPicker";
+import { InterventionsMultiSelect, serializeInterventions } from "@/components/InterventionsMultiSelect";
+
 import { downloadCsv } from "@/lib/csv-export";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
@@ -433,7 +435,7 @@ function PickerDialog({ sansRdv, existingActive, onClose, onPickExisting, onCrea
 }) {
   const [tab, setTab] = useState<"existing" | "new">("existing");
   const [patient, setPatient] = useState<PickedPatient | null>(null);
-  const [intervention, setIntervention] = useState("");
+  const [interventions, setInterventions] = useState<string[]>([]);
   const [urgence, setUrgence] = useState<"programme" | "urgent" | "urgence">("programme");
   const [rdvDate, setRdvDate] = useState("");
   const [rdvHeure, setRdvHeure] = useState("");
@@ -465,7 +467,7 @@ function PickerDialog({ sansRdv, existingActive, onClose, onPickExisting, onCrea
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { data, error } = await (supabase.from("vpa_requests") as any).insert({
       patient_id: patient.id,
-      intervention_prevue: intervention.trim() || null,
+      intervention_prevue: serializeInterventions(interventions) || null,
       niveau_urgence: urgence,
       chirurgien_id: u.user?.id ?? null,
       statut: hasRdv ? "rdv_fixe" : "rdv_non_fixe",
@@ -479,7 +481,9 @@ function PickerDialog({ sansRdv, existingActive, onClose, onPickExisting, onCrea
     // Ajout au calendrier si RDV fixé
     if (hasRdv) {
       try {
-        const motif = `VPA${intervention.trim() ? " — " + intervention.trim() : ""}${rdvLieu.trim() ? " (" + rdvLieu.trim() + ")" : ""}`;
+        const interventionsStr = serializeInterventions(interventions);
+        const motif = `VPA${interventionsStr ? " — " + interventionsStr : ""}${rdvLieu.trim() ? " (" + rdvLieu.trim() + ")" : ""}`;
+
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         await (supabase.from("rendez_vous") as any).insert({
           patient_id: patient.id,
@@ -538,10 +542,11 @@ function PickerDialog({ sansRdv, existingActive, onClose, onPickExisting, onCrea
                 <button onClick={() => onPickExisting(existingForPatient)} className="ml-2 underline">Ouvrir la demande existante</button>
               </div>
             )}
-            <label className="block">
+            <div className="block">
               <span className="mb-1 block text-xs font-medium text-muted-foreground">Intervention prévue</span>
-              <input value={intervention} onChange={(e) => setIntervention(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
-            </label>
+              <InterventionsMultiSelect value={interventions} onChange={setInterventions} />
+            </div>
+
             <label className="block">
               <span className="mb-1 block text-xs font-medium text-muted-foreground">Niveau d'urgence</span>
               <select value={urgence} onChange={(e) => setUrgence(e.target.value as typeof urgence)} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
