@@ -1021,6 +1021,63 @@ function FicheTab({ vpa, patient, canManage, saving, save }: { vpa: Vpa; patient
         </div>
       </Section>
 
+      <Section title="Plan anesthésique">
+        {(() => {
+          const planTypes: string[] = Array.isArray(f.plan_types) ? f.plan_types : [];
+          const togglePlan = (v: string) => upd("plan_types", planTypes.includes(v) ? planTypes.filter((x) => x !== v) : [...planTypes, v]);
+          const generaleDetails: string[] = Array.isArray(f.plan_generale_details) ? f.plan_generale_details : [];
+          const lrDetails: string[] = Array.isArray(f.plan_locoregionale_details) ? f.plan_locoregionale_details : [];
+          const showGen = planTypes.includes("generale") || planTypes.includes("mixte");
+          const showLr = planTypes.includes("loco_regionale") || planTypes.includes("mixte");
+          return (
+            <div className="space-y-4">
+              <Field label="Type d'anesthésie prévue">
+                <div className="flex flex-wrap gap-1.5">
+                  {PLAN_ANESTH_TYPES.map((t) => (
+                    <button key={t.value} type="button" disabled={dis} onClick={() => togglePlan(t.value)}
+                      className={`rounded-full border px-2.5 py-0.5 text-xs ${planTypes.includes(t.value) ? "bg-primary text-primary-foreground" : "bg-card"}`}>
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+              </Field>
+              {showGen && (
+                <Field label="Détails Anesthésie générale">
+                  <ExtensibleChipsMulti table="vpa_plan_generale_options" disabled={dis} values={generaleDetails}
+                    onChange={(v) => upd("plan_generale_details", v)}
+                    seed={[{ value: "AG+IOT", label: "AG+IOT" }, { value: "AG+ML", label: "AG+ML" }, { value: "AG+MS", label: "AG+MS" }]} />
+                </Field>
+              )}
+              {showLr && (
+                <Field label="Détails Loco-régionale">
+                  <ExtensibleChipsMulti table="vpa_plan_locoregionale_options" disabled={dis} values={lrDetails}
+                    onChange={(v) => upd("plan_locoregionale_details", v)}
+                    seed={[
+                      { value: "RA", label: "RA" },
+                      { value: "bloc_membre_superieur", label: "Bloc membre supérieur" },
+                      { value: "bloc_membre_inferieur", label: "Bloc membre inférieur" },
+                      { value: "blocs_parietaux", label: "Blocs pariétaux" },
+                    ]} />
+                </Field>
+              )}
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="Technique de ventilation"><input disabled={dis} value={f.technique_ventilation ?? ""} onChange={(e) => upd("technique_ventilation", e.target.value)} className={cls} /></Field>
+                <Field label="Monitoring prévu"><input disabled={dis} value={f.monitoring_prevu ?? ""} onChange={(e) => upd("monitoring_prevu", e.target.value)} className={cls} /></Field>
+                <Field label="Prémédication"><input disabled={dis} value={f.premedication ?? ""} onChange={(e) => upd("premedication", e.target.value)} className={cls} /></Field>
+                <Field label="Antibioprophylaxie"><input disabled={dis} value={f.antibioprophylaxie ?? ""} onChange={(e) => upd("antibioprophylaxie", e.target.value)} className={cls} /></Field>
+                <Field label="Antibiothérapie" className="sm:col-span-2"><input disabled={dis} value={f.antibiotherapie ?? ""} onChange={(e) => upd("antibiotherapie", e.target.value)} className={cls} /></Field>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <Field label="Besoin produits sanguins"><label className="flex items-center gap-2 text-xs"><input disabled={dis} type="checkbox" checked={!!f.besoin_produits_sanguins} onChange={(e) => upd("besoin_produits_sanguins", e.target.checked)} /> Oui</label></Field>
+                <Field label="Réanimation postop"><label className="flex items-center gap-2 text-xs"><input disabled={dis} type="checkbox" checked={!!f.reanimation_postop} onChange={(e) => upd("reanimation_postop", e.target.checked)} /> Oui</label></Field>
+                <Field label="Admission soins intensifs"><label className="flex items-center gap-2 text-xs"><input disabled={dis} type="checkbox" checked={!!f.admission_soins_intensifs} onChange={(e) => upd("admission_soins_intensifs", e.target.checked)} /> Oui</label></Field>
+              </div>
+            </div>
+          );
+        })()}
+      </Section>
+
+
       {canManage && (
         <div className="flex justify-end">
           <button onClick={submit} disabled={saving} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground hover:bg-primary/90 disabled:opacity-60"><Save className="h-4 w-4" />Enregistrer la fiche</button>
