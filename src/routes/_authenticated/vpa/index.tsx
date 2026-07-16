@@ -208,6 +208,22 @@ function VpaList() {
 
   const sansRdv = enriched.filter((r) => !r.deleted_at && !r.rdv_date && r.statut !== "annulee" && r.decision !== "validee");
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [agendaMonth, setAgendaMonth] = useState(() => { const d = new Date(); return { y: d.getFullYear(), m: d.getMonth() }; });
+  const [selectedDay, setSelectedDay] = useState<string | null>(today);
+
+  const rdvsByDay = useMemo(() => {
+    const m = new Map<string, (VpaRow & { display: string })[]>();
+    enriched.forEach((r) => {
+      if (!r.rdv_date || r.deleted_at || r.statut === "annulee") return;
+      const arr = m.get(r.rdv_date) ?? [];
+      arr.push(r); m.set(r.rdv_date, arr);
+    });
+    return m;
+  }, [enriched]);
+
+  const rdvsOfSelectedDay = selectedDay ? (rdvsByDay.get(selectedDay) ?? []) : [];
+  const fixesJour = rdvsOfSelectedDay.length;
+  const disponibleJour = Math.max(0, DAILY_CAP - fixesJour);
 
   return (
     <div className="space-y-4">
