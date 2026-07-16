@@ -496,8 +496,9 @@ function VpaList() {
       {rdvFor && (
         <RdvDialog
           row={rdvFor}
-          onClose={() => setRdvFor(null)}
-          onSaved={async () => { setRdvFor(null); await reload(); }}
+          resetDecision={rdvResetDecision}
+          onClose={() => { setRdvFor(null); setRdvResetDecision(false); }}
+          onSaved={async () => { setRdvFor(null); setRdvResetDecision(false); await reload(); }}
         />
       )}
 
