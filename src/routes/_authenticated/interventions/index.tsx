@@ -524,14 +524,14 @@ function ProgrammerDialog({ initial, prefill, onClose, onSaved }: { initial: Pro
       const { data } = await (supabase.from("vpa_requests") as any).select("patient_id").eq("decision", "validee");
       const ids = Array.from(new Set(((data ?? []) as { patient_id: string }[]).map((r) => r.patient_id)));
       setValidatedIds(ids);
+      const loadPatientId = initial?.patient_id ?? prefill?.patientId;
+      if (loadPatientId && (initial || ids.includes(loadPatientId))) {
+        const { data: p } = await supabase.from("patients").select("id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent,sexe,date_naissance,tranche_age").eq("id", loadPatientId).maybeSingle();
+        if (p) setPatient(p as PickedPatient);
+      } else if (loadPatientId) {
+        toast.error("Ce patient n'a pas de VPA validée");
+      }
     })();
-    const loadPatientId = initial?.patient_id ?? prefill?.patientId;
-    if (loadPatientId) {
-      (async () => {
-        const { data } = await supabase.from("patients").select("id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent,sexe,date_naissance,tranche_age").eq("id", loadPatientId).maybeSingle();
-        if (data) setPatient(data as PickedPatient);
-      })();
-    }
   }, [initial, prefill]);
 
   // Auto-remplissage depuis la VPA validée la plus récente lorsqu'un patient est choisi
