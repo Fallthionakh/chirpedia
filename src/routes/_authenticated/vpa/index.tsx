@@ -35,6 +35,7 @@ type VpaRow = {
 
 // Mapping d'affichage des statuts pour la liste VPA
 const DISPLAY_STATUS: Record<string, { label: string; cls: string }> = {
+  demande: { label: "Demande", cls: "bg-sky-100 text-sky-700" },
   en_attente: { label: "En attente", cls: "bg-amber-100 text-amber-700" },
   validee: { label: "Apte", cls: "bg-emerald-100 text-emerald-700" },
   non_validee: { label: "Inapte", cls: "bg-rose-100 text-rose-700" },
@@ -47,6 +48,7 @@ function computeDisplayStatus(r: VpaRow): keyof typeof DISPLAY_STATUS {
   if (r.decision === "validee") return "validee";
   if (r.decision === "non_validee") return "non_validee";
   if (r.decision === "reportee") return "reportee";
+  if (!r.rdv_date) return "demande";
   return "en_attente";
 }
 
@@ -200,7 +202,7 @@ function VpaList() {
   };
 
   const onRowClick = (r: VpaRow & { display: string }) => {
-    if (r.display === "en_attente") setRdvFor(r);
+    if (r.display === "demande") setRdvFor(r);
     else openDemande(r.id);
   };
 
@@ -213,7 +215,7 @@ function VpaList() {
         <div className="flex h-10 w-10 items-center justify-center rounded-md bg-primary/10 text-primary"><HeartPulse className="h-5 w-5" /></div>
         <div className="flex-1">
           <h1 className="text-xl font-semibold">Visites pré-anesthésiques</h1>
-          <p className="text-sm text-muted-foreground">Demandes émises par les chirurgiens. Cliquez une demande « En attente » pour fixer le rendez-vous.</p>
+          <p className="text-sm text-muted-foreground">Demandes émises via « Prescrire des examens » ou créées depuis cette liste. Cliquez une « Demande » pour fixer le rendez-vous.</p>
         </div>
         <button onClick={() => setPickerOpen(true)} className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90">
           <CalendarClock className="h-4 w-4" /> Créer un rendez-vous VPA
