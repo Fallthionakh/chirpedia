@@ -4,7 +4,7 @@ import { z } from "zod";
 import { zodValidator } from "@tanstack/zod-adapter";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { ArrowLeft, Save } from "lucide-react";
+import { FileText, Save, Upload, X } from "lucide-react";
 import { PatientPicker, type PickedPatient } from "@/components/PatientPicker";
 import { PathologieCombobox } from "@/components/PathologieCombobox";
 import { BackButton } from "@/components/BackButton";
@@ -17,11 +17,15 @@ export const Route = createFileRoute("/_authenticated/interventions/nouveau")({
   component: Page,
 });
 
+type VpaInfo = { id: string; numero_vpa: number | null; date_realisation_vpa: string | null; date_validation_vpa: string | null; anesthesiste_nom: string | null };
+
 function Page() {
   const search = Route.useSearch();
   const navigate = useNavigate();
   const [patient, setPatient] = useState<PickedPatient | null>(null);
   const [programmeIds, setProgrammeIds] = useState<string[] | null>(null);
+  const [vpaInfo, setVpaInfo] = useState<VpaInfo | null>(null);
+  const [pendingFiles, setPendingFiles] = useState<File[]>([]);
   const [f, setF] = useState({ date_operatoire: new Date().toISOString().slice(0, 10), diagnostic_preop: "", diagnostic_postop: "", type_intervention: "", chirurgien: "", aide_operatoire: "", anesthesiste: "", type_anesthesie: "", compte_rendu: "", evolution: "" as "" | "favorable" | "defavorable", complications: "", observation_postop: "" });
   const [saving, setSaving] = useState(false);
 
@@ -48,7 +52,7 @@ function Page() {
       // Pré-remplissage depuis la VPA validée la plus récente
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { data: vpa } = await (supabase.from("vpa_requests") as any)
-        .select("diagnostic,intervention_prevue,anesthesiste_nom,date_realisation_vpa,rdv_date")
+        .select("id,numero_vpa,diagnostic,intervention_prevue,anesthesiste_nom,type_anesthesie,date_realisation_vpa,date_validation_vpa,rdv_date")
         .eq("patient_id", patient.id)
         .eq("decision", "validee")
         .order("date_realisation_vpa", { ascending: false, nullsFirst: false })
@@ -63,6 +67,17 @@ function Page() {
         .limit(1)
         .maybeSingle();
       const { data } = await supabase.from("consultations").select("diagnostic_principal,examen_clinique").eq("patient_id", patient.id).order("date_consultation", { ascending: false }).limit(1).maybeSingle();
+      if (vpa?.id) {
+        setVpaInfo({
+          id: vpa.id,
+          numero_vpa: vpa.numero_vpa ?? null,
+          date_realisation_vpa: vpa.date_realisation_vpa ?? null,
+          date_validation_vpa: vpa.date_validation_vpa ?? null,
+          anesthesiste_nom: vpa.anesthesiste_nom ?? null,
+        });
+      } else {
+        setVpaInfo(null);
+      }
       setF((prev) => ({
         ...prev,
         type_intervention: prev.type_intervention || prog?.type_intervention || (vpa?.intervention_prevue ?? "").split(/\s*;\s*/)[0] || "",
@@ -70,6 +85,7 @@ function Page() {
         date_operatoire: prog?.date_prevue || prev.date_operatoire,
         diagnostic_preop: prev.diagnostic_preop || vpa?.diagnostic || data?.diagnostic_principal || "",
         anesthesiste: prev.anesthesiste || vpa?.anesthesiste_nom || "",
+        type_anesthesie: prev.type_anesthesie || vpa?.type_anesthesie || "",
         compte_rendu: prev.compte_rendu || (data?.examen_clinique ? `Examen clinique préopératoire :\n${data.examen_clinique}` : ""),
       }));
     })();
@@ -94,6 +110,21 @@ function Page() {
           .update({ statut: "realise", intervention_id: inserted.id })
           .eq("patient_id", patient.id)
           .in("statut", ["programme", "reporte"]);
+
+        // Upload des pièces jointes
+        for (const file of pendingFiles) {
+          const path = `interventions/${inserted.id}/${Date.now()}-${file.name}`;
+          const { error: upErr } = await supabase.storage.from("examens").upload(path, file);
+          if (upErr) { toast.error(`Fichier ${file.name} : ${upErr.message}`); continue; }
+          await supabase.from("intervention_files").insert({
+            intervention_id: inserted.id,
+            patient_id: patient.id,
+            file_name: file.name,
+            file_type: file.type || null,
+            file_path: path,
+            uploaded_by: u.user?.id,
+          });
+        }
       }
       toast.success("Intervention ajoutée");
       navigate({ to: "/patients/$id", params: { id: patient.id } });
@@ -101,6 +132,15 @@ function Page() {
       toast.error(e instanceof Error ? e.message : "Erreur");
     } finally { setSaving(false); }
   };
+
+  const addFiles = (list: FileList | null) => {
+    if (!list) return;
+    const arr = Array.from(list);
+    setPendingFiles((prev) => [...prev, ...arr]);
+  };
+  const removeFile = (idx: number) => setPendingFiles((prev) => prev.filter((_, i) => i !== idx));
+
+  const fmt = (d?: string | null) => d ? new Date(d).toLocaleDateString("fr-FR") : "—";
 
   return (
     <div className="mx-auto max-w-4xl space-y-5">
@@ -112,6 +152,28 @@ function Page() {
         <p className="mb-2 text-xs text-muted-foreground">Seuls les patients avec une VPA validée sont proposés.</p>
         <PatientPicker value={patient} onChange={setPatient} includeIds={programmeIds ?? []} />
       </div>
+      {patient && vpaInfo && (
+        <div className="rounded-lg border border-primary/30 bg-primary/5 p-4 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-sm">
+              <FileText className="h-4 w-4 text-primary" />
+              <span className="font-medium">Contexte VPA</span>
+              <span className="text-muted-foreground">·</span>
+              <button
+                type="button"
+                onClick={() => navigate({ to: "/vpa/$id", params: { id: vpaInfo.id }, search: { from: "intervention-nouveau", patientId: patient.id } })}
+                className="font-mono text-primary hover:underline"
+              >
+                N° VPA {vpaInfo.numero_vpa ?? "—"}
+              </button>
+              <span className="text-muted-foreground">·</span>
+              <span>Date : {fmt(vpaInfo.date_realisation_vpa ?? vpaInfo.date_validation_vpa)}</span>
+              <span className="text-muted-foreground">·</span>
+              <span>Anesthésiste : {vpaInfo.anesthesiste_nom ?? "—"}</span>
+            </div>
+          </div>
+        </div>
+      )}
       <div className="rounded-lg border bg-card p-5 shadow-sm">
         {patient && <p className="mb-3 text-xs text-muted-foreground">Pré-remplissage depuis la dernière consultation (modifiable).</p>}
         <div className="grid gap-4 md:grid-cols-2">
@@ -124,6 +186,24 @@ function Page() {
           <Input label="Anesthésiste" value={f.anesthesiste} onChange={(v) => setF({ ...f, anesthesiste: v })} />
           <Input label="Type d'anesthésie" value={f.type_anesthesie} onChange={(v) => setF({ ...f, type_anesthesie: v })} />
           <Textarea label="Compte rendu opératoire" value={f.compte_rendu} onChange={(v) => setF({ ...f, compte_rendu: v })} className="md:col-span-2" />
+          <div className="md:col-span-2">
+            <span className="mb-1.5 block text-sm font-medium">Documents / photos (joints au CRO)</span>
+            <label className="flex cursor-pointer items-center gap-2 rounded-md border border-dashed bg-background px-3 py-2 text-sm hover:bg-accent">
+              <Upload className="h-4 w-4" />
+              <span className="text-muted-foreground">Ajouter des fichiers (images, PDF…)</span>
+              <input type="file" multiple accept="image/*,application/pdf" className="hidden" onChange={(e) => { addFiles(e.target.files); e.currentTarget.value = ""; }} />
+            </label>
+            {pendingFiles.length > 0 && (
+              <ul className="mt-2 space-y-1">
+                {pendingFiles.map((file, i) => (
+                  <li key={i} className="flex items-center justify-between rounded-md border bg-background px-3 py-1.5 text-xs">
+                    <span className="truncate">{file.name} <span className="text-muted-foreground">({Math.round(file.size / 1024)} Ko)</span></span>
+                    <button type="button" onClick={() => removeFile(i)} className="text-muted-foreground hover:text-destructive"><X className="h-3.5 w-3.5" /></button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
           <label className="block">
             <span className="mb-1.5 block text-sm font-medium">Évolution post-opératoire</span>
             <select value={f.evolution} onChange={(e) => setF({ ...f, evolution: e.target.value as "" | "favorable" | "defavorable" })} className="w-full rounded-md border bg-background px-3 py-2 text-sm">

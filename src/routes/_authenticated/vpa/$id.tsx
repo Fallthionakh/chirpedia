@@ -21,6 +21,8 @@ export const Route = createFileRoute("/_authenticated/vpa/$id")({
   head: () => ({ meta: [{ title: "Détail VPA — CHIRPED" }] }),
   validateSearch: (s: Record<string, unknown>) => ({
     tab: (TABS as readonly string[]).includes(s.tab as string) ? (s.tab as TabKey) : undefined,
+    from: typeof s.from === "string" ? (s.from as string) : undefined,
+    patientId: typeof s.patientId === "string" ? (s.patientId as string) : undefined,
   }),
   component: VpaDetail,
 });
@@ -93,7 +95,7 @@ function MotifCategorieSelect({ value, onChange, disabled }: { value: string; on
 
 function VpaDetail() {
   const { id } = Route.useParams();
-  const { tab } = Route.useSearch();
+  const { tab, from, patientId: fromPatientId } = Route.useSearch();
   const navigate = useNavigate();
   const { user } = useAuth();
   const { can } = useRoles(user?.id);
@@ -181,6 +183,15 @@ function VpaDetail() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-start gap-3">
           <BackButton fallback="/vpa" variant="pill" />
+          {from === "intervention-nouveau" && (
+            <button
+              type="button"
+              onClick={() => navigate({ to: "/interventions/nouveau", search: fromPatientId ? { patient_id: fromPatientId } : {} })}
+              className="inline-flex items-center gap-1 rounded-full border bg-primary/10 px-3 py-1.5 text-xs font-medium text-primary hover:bg-primary/20"
+            >
+              ← Retour à la nouvelle intervention
+            </button>
+          )}
           <div>
             <h1 className="text-xl font-semibold">Visite pré-anesthésique</h1>
             <p className="text-sm text-muted-foreground">
