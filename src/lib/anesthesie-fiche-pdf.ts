@@ -124,6 +124,33 @@ export function generateFicheAnesthesiePdf(vpa: Any, patient: Any): jsPDF {
     body: rows,
   });
 
+  // Plan anesthésique
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const yPlan = (doc as any).lastAutoTable.finalY + 4;
+  const planTypes = Array.isArray(vpa.plan_types) ? vpa.plan_types.join(", ") : "—";
+  const planGen = Array.isArray(vpa.plan_generale_details) && vpa.plan_generale_details.length ? vpa.plan_generale_details.join(", ") : "—";
+  const planLr = Array.isArray(vpa.plan_locoregionale_details) && vpa.plan_locoregionale_details.length ? vpa.plan_locoregionale_details.join(", ") : "—";
+  autoTable(doc, {
+    startY: yPlan,
+    theme: "grid",
+    styles: { fontSize: 9, cellPadding: 2 },
+    headStyles: { fillColor: [30, 64, 175], textColor: 255 },
+    head: [["Plan anesthésique", ""]],
+    body: [
+      ["Type d'anesthésie prévue", planTypes || "—"],
+      ["Détails Anesthésie générale", planGen],
+      ["Détails Loco-régionale", planLr],
+      ["Technique de ventilation", v(vpa.technique_ventilation)],
+      ["Monitoring prévu", v(vpa.monitoring_prevu)],
+      ["Prémédication", v(vpa.premedication)],
+      ["Antibioprophylaxie", v(vpa.antibioprophylaxie)],
+      ["Antibiothérapie", v(vpa.antibiotherapie)],
+      ["Besoin produits sanguins", yn(vpa.besoin_produits_sanguins)],
+      ["Réanimation postop", yn(vpa.reanimation_postop)],
+      ["Admission soins intensifs", yn(vpa.admission_soins_intensifs)],
+    ],
+  });
+
   // Conclusion
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const y4 = (doc as any).lastAutoTable.finalY + 4;
