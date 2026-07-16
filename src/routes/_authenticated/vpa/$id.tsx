@@ -723,6 +723,63 @@ function DecisionTab({ vpa, canManage, saving, save, navigate }: { vpa: Vpa; can
 }
 
 // ---------- Fiche d'anesthésie (nouveaux champs) ----------
+type OptItem = { value: string; label: string };
+
+function ExtensibleChipsMulti({ table, disabled, values, onChange, seed }: {
+  table: "vpa_plan_generale_options" | "vpa_plan_locoregionale_options";
+  disabled?: boolean;
+  values: string[];
+  onChange: (v: string[]) => void;
+  seed: OptItem[];
+}) {
+  const [items, setItems] = useState<OptItem[]>(seed);
+  const [adding, setAdding] = useState(false);
+  const [label, setLabel] = useState("");
+  const load = useCallback(async () => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { data } = await (supabase.from(table) as any).select("value,label").order("label");
+    if (Array.isArray(data) && data.length) setItems(data as OptItem[]);
+  }, [table]);
+  useEffect(() => { load(); }, [load]);
+  const toggle = (v: string) => onChange(values.includes(v) ? values.filter((x) => x !== v) : [...values, v]);
+  const add = async () => {
+    const lbl = label.trim();
+    if (!lbl) return toast.error("Libellé requis");
+    const val = slugify(lbl);
+    if (!val) return toast.error("Libellé invalide");
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { error } = await (supabase.from(table) as any).insert({ value: val, label: lbl });
+    if (error) { toast.error(error.message); return; }
+    toast.success("Ajouté");
+    setLabel(""); setAdding(false);
+    await load();
+    onChange([...values, val]);
+  };
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap gap-1.5">
+        {items.map((o) => (
+          <button key={o.value} type="button" disabled={disabled} onClick={() => toggle(o.value)}
+            className={`rounded-full border px-2.5 py-0.5 text-xs ${values.includes(o.value) ? "bg-primary text-primary-foreground" : "bg-card"}`}>
+            {o.label}
+          </button>
+        ))}
+        {!disabled && (
+          <button type="button" onClick={() => setAdding((s) => !s)} className="inline-flex items-center gap-1 rounded-full border bg-card px-2 py-0.5 text-xs hover:bg-accent">
+            <Plus className="h-3 w-3" />Ajouter
+          </button>
+        )}
+      </div>
+      {adding && !disabled && (
+        <div className="flex gap-2">
+          <input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Nouveau libellé" className="flex-1 rounded-md border bg-background px-2 py-1 text-xs" />
+          <button type="button" onClick={add} className="rounded-md bg-primary px-2 py-1 text-xs text-primary-foreground">OK</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function FicheTab({ vpa, patient, canManage, saving, save }: { vpa: Vpa; patient: { id: string; prenom: string; nom: string; numero_dossier: string; sexe: string | null; date_naissance: string | null } | null; canManage: boolean; saving: boolean; save: (p: Partial<Vpa>, m?: string) => Promise<void> }) {
   const [f, setF] = useState<Vpa>(vpa);
   useEffect(() => { setF(vpa); }, [vpa]);
@@ -735,17 +792,49 @@ function FicheTab({ vpa, patient, canManage, saving, save }: { vpa: Vpa; patient
     if (!patient) return;
     const patch: Record<string, unknown> = {};
     // Antécédents patient
-    const { data: p } = await supabase.from("patients").select("atcd_medicaux,atcd_chirurgicaux,atcd_allergiques,atcd_medicamenteux").eq("id", patient.id).maybeSingle();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { data: p } = await (supabase.from("patients") as any).select("*").eq("id", patient.id).maybeSingle();
     if (p) {
-      if (!f.atcd_medicaux && p.atcd_medicaux) patch.atcd_medicaux = p.atcd_medicaux;
-      if (!f.atcd_chirurgicaux && p.atcd_chirurgicaux) patch.atcd_chirurgicaux = p.atcd_chirurgicaux;
-      if (!f.allergies_precision && p.atcd_allergiques) patch.allergies_precision = p.atcd_allergiques;
-      if (!f.traitements_en_cours && p.atcd_medicamenteux) patch.traitements_en_cours = p.atcd_medicamenteux;
+      const map: Array<[string, string]> = [
+        ["atcd_medicaux","atcd_medicaux"],
+        ["atcd_chirurgicaux","atcd_chirurgicaux"],
+        ["atcd_allergiques","allergies_precision"],
+        ["atcd_medicamenteux","traitements_en_cours"],
+        ["atcd_anesthesiques","atcd_anesthesiques"],
+        ["atcd_transfusion","atcd_transfusion"],
+        ["atcd_grossesse","atcd_grossesse"],
+        ["atcd_phlebite","atcd_phlebite"],
+        ["atcd_affection_renale","atcd_affection_renale"],
+        ["atcd_chimiotherapie","atcd_chimiotherapie"],
+      ];
+      for (const [src, dst] of map) {
+        if (!f[dst] && p[src]) patch[dst] = p[src];
+      }
     }
-    // Dernière consultation → diagnostic
-    const { data: c } = await supabase.from("consultations").select("diagnostic_principal,date_consultation").eq("patient_id", patient.id).is("deleted_at", null).order("date_consultation", { ascending: false }).limit(1).maybeSingle();
-    if (c?.diagnostic_principal && !f.diagnostic) patch.diagnostic = c.diagnostic_principal;
-    if (c?.diagnostic_principal && !f.diagnostic_intervention) patch.diagnostic_intervention = c.diagnostic_principal;
+    // Dernière consultation → diagnostic + antécédents éventuels
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { data: c } = await (supabase.from("consultations") as any).select("*").eq("patient_id", patient.id).is("deleted_at", null).order("date_consultation", { ascending: false }).limit(1).maybeSingle();
+    if (c) {
+      if (c.diagnostic_principal && !f.diagnostic) patch.diagnostic = c.diagnostic_principal;
+      if (c.diagnostic_principal && !f.diagnostic_intervention) patch.diagnostic_intervention = c.diagnostic_principal;
+      const map2: Array<[string, string]> = [
+        ["atcd_medicaux","atcd_medicaux"],
+        ["atcd_chirurgicaux","atcd_chirurgicaux"],
+        ["atcd_anesthesiques","atcd_anesthesiques"],
+        ["atcd_transfusion","atcd_transfusion"],
+        ["atcd_grossesse","atcd_grossesse"],
+        ["atcd_phlebite","atcd_phlebite"],
+        ["atcd_affection_renale","atcd_affection_renale"],
+        ["atcd_chimiotherapie","atcd_chimiotherapie"],
+        ["traitements_en_cours","traitements_en_cours"],
+        ["allergies_precision","allergies_precision"],
+      ];
+      for (const [src, dst] of map2) {
+        if (!patch[dst] && !f[dst] && c[src]) patch[dst] = c[src];
+      }
+      if (c.diabete === true && !f.diabete) patch.diabete = true;
+      if (c.asthme === true && !f.asthme) patch.asthme = true;
+    }
     // Hospitalisation en cours → service + date d'entrée
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { data: h } = await (supabase.from("hospitalisations") as any).select("service,date_entree,statut").eq("patient_id", patient.id).is("deleted_at", null).order("date_entree", { ascending: false }).limit(1).maybeSingle();
