@@ -183,6 +183,15 @@ function VpaDetail() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-start gap-3">
           <BackButton fallback="/vpa" variant="pill" />
+          {from === "intervention-nouveau" && (
+            <button
+              type="button"
+              onClick={() => navigate({ to: "/interventions/nouveau", search: fromPatientId ? { patient_id: fromPatientId } : {} })}
+              className="inline-flex items-center gap-1 rounded-full border bg-primary/10 px-3 py-1.5 text-xs font-medium text-primary hover:bg-primary/20"
+            >
+              ← Retour à la nouvelle intervention
+            </button>
+          )}
           <div>
             <h1 className="text-xl font-semibold">Visite pré-anesthésique</h1>
             <p className="text-sm text-muted-foreground">
