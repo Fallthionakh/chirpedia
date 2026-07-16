@@ -2,15 +2,17 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDate, ageDisplay } from "@/lib/medical";
-import { Save, FlaskConical, Stethoscope, ClipboardCheck, ListChecks, History as HistoryIcon, AlertTriangle, CheckCircle2, XCircle, FileText, Download, Printer, Plus } from "lucide-react";
+import { Save, FlaskConical, Stethoscope, ClipboardCheck, ListChecks, History as HistoryIcon, AlertTriangle, CheckCircle2, XCircle, FileText, Download, Printer, Plus, ClipboardList } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import { StatutBadge } from "./-components";
 import { useAuth, useRoles } from "@/hooks/use-auth";
 import { generateVpaSummaryPdf } from "@/lib/vpa-pdf";
+import { generateFicheAnesthesiePdf } from "@/lib/anesthesie-fiche-pdf";
 import { BackButton } from "@/components/BackButton";
+import { GROUPES_SANGUINS, ASA_VALUES, ETAT_GENERAL_TAGS, LAB_FIELDS } from "@/lib/medical";
 
-const TABS = ["demande", "exams", "vpa", "resume", "decision"] as const;
+const TABS = ["demande", "exams", "vpa", "fiche", "resume", "decision"] as const;
 type TabKey = typeof TABS[number];
 
 export const Route = createFileRoute("/_authenticated/vpa/$id")({
