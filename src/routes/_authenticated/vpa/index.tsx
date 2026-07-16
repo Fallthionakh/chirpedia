@@ -317,6 +317,35 @@ function VpaList() {
         onEditRdv={(r) => setRdvFor(r)}
       />
 
+      {/* VPA à reprogrammer après séjour */}
+      {aReprogrammer.length > 0 && (
+        <div className="rounded-md border border-amber-300 bg-amber-50 p-3">
+          <div className="mb-2 flex items-center gap-2 text-sm font-medium text-amber-900">
+            <BedDouble className="h-4 w-4" />
+            VPA à reprogrammer après séjour
+            <span className="rounded-full bg-amber-200 px-2 py-0.5 text-xs">{aReprogrammer.length}</span>
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {aReprogrammer.map((r) => (
+              <div key={r.id} className="flex items-center justify-between gap-2 rounded-md border bg-card px-3 py-2 text-sm">
+                <div className="min-w-0">
+                  <div className="truncate font-medium">{r.patient ? `${r.patient.prenom} ${r.patient.nom}` : "—"}</div>
+                  <div className="truncate text-xs text-muted-foreground">
+                    N° {r.patient?.numero_dossier} · Exéaté le {formatDate(r.hospi_sortie)}
+                  </div>
+                </div>
+                <button
+                  onClick={() => { setRdvResetDecision(true); setRdvFor(r); }}
+                  className="inline-flex items-center gap-1 rounded-md border border-primary/40 bg-primary/5 px-2 py-1 text-xs text-primary hover:bg-primary/10"
+                >
+                  <CalendarClock className="h-3.5 w-3.5" /> Reprogrammer
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Compteurs par statut */}
       <div className="flex flex-wrap gap-2">
         <button onClick={() => setStatut("tous")} className={`rounded-full border px-3 py-1 text-xs ${statut === "tous" ? "bg-primary text-primary-foreground border-primary" : "bg-card"}`}>
