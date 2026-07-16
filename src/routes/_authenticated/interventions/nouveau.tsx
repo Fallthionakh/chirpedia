@@ -52,7 +52,7 @@ function Page() {
       // Pré-remplissage depuis la VPA validée la plus récente
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { data: vpa } = await (supabase.from("vpa_requests") as any)
-        .select("diagnostic,intervention_prevue,anesthesiste_nom,date_realisation_vpa,rdv_date")
+        .select("id,numero_vpa,diagnostic,intervention_prevue,anesthesiste_nom,type_anesthesie,date_realisation_vpa,date_validation_vpa,rdv_date")
         .eq("patient_id", patient.id)
         .eq("decision", "validee")
         .order("date_realisation_vpa", { ascending: false, nullsFirst: false })
@@ -67,6 +67,17 @@ function Page() {
         .limit(1)
         .maybeSingle();
       const { data } = await supabase.from("consultations").select("diagnostic_principal,examen_clinique").eq("patient_id", patient.id).order("date_consultation", { ascending: false }).limit(1).maybeSingle();
+      if (vpa?.id) {
+        setVpaInfo({
+          id: vpa.id,
+          numero_vpa: vpa.numero_vpa ?? null,
+          date_realisation_vpa: vpa.date_realisation_vpa ?? null,
+          date_validation_vpa: vpa.date_validation_vpa ?? null,
+          anesthesiste_nom: vpa.anesthesiste_nom ?? null,
+        });
+      } else {
+        setVpaInfo(null);
+      }
       setF((prev) => ({
         ...prev,
         type_intervention: prev.type_intervention || prog?.type_intervention || (vpa?.intervention_prevue ?? "").split(/\s*;\s*/)[0] || "",
@@ -74,6 +85,7 @@ function Page() {
         date_operatoire: prog?.date_prevue || prev.date_operatoire,
         diagnostic_preop: prev.diagnostic_preop || vpa?.diagnostic || data?.diagnostic_principal || "",
         anesthesiste: prev.anesthesiste || vpa?.anesthesiste_nom || "",
+        type_anesthesie: prev.type_anesthesie || vpa?.type_anesthesie || "",
         compte_rendu: prev.compte_rendu || (data?.examen_clinique ? `Examen clinique préopératoire :\n${data.examen_clinique}` : ""),
       }));
     })();
