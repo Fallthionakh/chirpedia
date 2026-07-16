@@ -320,21 +320,35 @@ function ProgrammeSection({ reload, onReload, onEdit }: { reload: number; onRelo
     const doc = new jsPDF({ orientation: "landscape" });
     doc.setFontSize(14); doc.text("Programme opératoire — CHIRPED", 14, 15);
     doc.setFontSize(10); doc.text(`Période : ${formatDate(debut)} → ${formatDate(fin)}${titreExtra ? ` — ${titreExtra}` : ""}`, 14, 22);
+    const bloodCount = which.filter((r) => bloodSet.has(r.patient_id)).length;
+    if (bloodCount > 0) {
+      doc.setFontSize(10); doc.setTextColor(200, 0, 0);
+      doc.text(`ALERTE SANG : ${bloodCount} patient(s) nécessitant des produits sanguins`, 14, 27);
+      doc.setTextColor(0, 0, 0);
+    }
     autoTable(doc, {
-      startY: 28,
-      head: [["Date", "Âge", "Prénom", "Nom", "Sang", "N° VPA", "Diagnostic", "Indication", "Observation"]],
+      startY: bloodCount > 0 ? 32 : 28,
+      head: [["Date", "Sang", "Âge", "Prénom", "Nom", "N° VPA", "Diagnostic", "Indication", "Observation"]],
       body: which.map((r) => [
         formatDate(r.date_prevue),
+        bloodSet.has(r.patient_id) ? "SANG" : "",
         ageDisplay(r.patient),
         r.patient?.prenom ?? "",
         r.patient?.nom ?? "",
-        bloodSet.has(r.patient_id) ? "⚠ SANG" : "",
         r.numero_vpa != null ? `N°${r.numero_vpa}${r.date_vpa ? ` ${formatDate(r.date_vpa)}` : ""}` : "",
         r.diagnostic ?? "",
         r.indication ?? "",
         r.commentaire ?? "",
       ]),
       styles: { fontSize: 9 }, headStyles: { fillColor: [30, 64, 175] },
+      didParseCell: (data) => {
+        if (data.section === "body" && data.column.index === 1 && data.cell.raw === "SANG") {
+          data.cell.styles.fillColor = [220, 38, 38];
+          data.cell.styles.textColor = [255, 255, 255];
+          data.cell.styles.fontStyle = "bold";
+          data.cell.styles.halign = "center";
+        }
+      },
     });
     doc.save(`programme_operatoire_${debut}_${fin}.pdf`);
   };
