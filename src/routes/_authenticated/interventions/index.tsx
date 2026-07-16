@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useIsSecretaire } from "@/hooks/use-role";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDate, ageDisplay } from "@/lib/medical";
-import { Plus, Scissors, Search, CalendarPlus, Download, Eye, Pencil, X, Check, Printer, UserPlus, Trash2 } from "lucide-react";
+import { Plus, Scissors, Search, CalendarPlus, Download, Eye, Pencil, X, Check, Printer, Trash2 } from "lucide-react";
 import { PatientPicker, type PickedPatient } from "@/components/PatientPicker";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { toast } from "sonner";
