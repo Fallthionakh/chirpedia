@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDate } from "@/lib/medical";
-import { BedDouble, Download, FileSpreadsheet, FileText, Plus, Search, Trash2, LogOut } from "lucide-react";
+import { BedDouble, Download, FileSpreadsheet, FileText, Plus, Search, Trash2, LogOut, Stethoscope } from "lucide-react";
 import { toast } from "sonner";
 import { downloadCsv } from "@/lib/csv-export";
 import { exportHospitalisationsPdf, exportHospitalisationsXlsx } from "@/lib/hospitalisations-export";
@@ -71,6 +71,24 @@ function List() {
   }, [allHospi, allBeds]);
 
   const [drill, setDrill] = useState<null | "en_cours" | "exeat" | "libres">(null);
+
+  // Décisions anesthésiste : patients à hospitaliser suite à VPA (sans hospitalisation active).
+  type VpaHosp = { id: string; patient_id: string; motif: string | null; diagnostic: string | null; date_validation_vpa: string | null; date_realisation_vpa: string | null; patient: { id: string; prenom: string; nom: string; numero_dossier: string } | null };
+  const [vpaHosp, setVpaHosp] = useState<VpaHosp[]>([]);
+  useEffect(() => {
+    (async () => {
+      const { data } = await supabase.from("vpa_requests")
+        .select("id,patient_id,motif,diagnostic,date_validation_vpa,date_realisation_vpa,patient:patients!inner(id,prenom,nom,numero_dossier)")
+        .eq("decision", "hospitaliser")
+        .is("deleted_at", null)
+        .order("date_realisation_vpa", { ascending: false })
+        .limit(50);
+      const openIds = new Set(allHospi.filter((r) => !r.date_sortie && r.hospitalization_status !== "cloturee").map((r) => r.patient?.id).filter(Boolean) as string[]);
+      const rows = ((data ?? []) as unknown as VpaHosp[]).filter((v) => v.patient && !openIds.has(v.patient.id));
+      setVpaHosp(rows);
+    })();
+  }, [reloadKey, allHospi]);
+
 
   useEffect(() => {
     setLoading(true);
@@ -162,7 +180,49 @@ function List() {
           <div>
             <div className="text-xs uppercase tracking-wide text-muted-foreground">Hospitalisations en cours</div>
             <div className="mt-1 text-3xl font-bold text-primary">{stats.enCours.length}</div>
+      </div>
+
+      {vpaHosp.length > 0 && (
+        <div className="overflow-hidden rounded-lg border border-indigo-200 bg-indigo-50/40 shadow-sm dark:border-indigo-900/50 dark:bg-indigo-950/20">
+          <div className="flex items-center justify-between border-b border-indigo-200/70 bg-indigo-100/60 px-4 py-2 dark:border-indigo-900/50 dark:bg-indigo-950/40">
+            <div className="flex items-center gap-2 text-sm font-semibold text-indigo-800 dark:text-indigo-200">
+              <Stethoscope className="h-4 w-4" />Décision anesthésiste — à hospitaliser
+            </div>
+            <span className="rounded-full bg-indigo-600 px-2 py-0.5 text-xs font-medium text-white">{vpaHosp.length}</span>
           </div>
+          <table className="w-full text-sm">
+            <thead className="text-left text-xs uppercase text-indigo-700/80 dark:text-indigo-300/80">
+              <tr><th className="px-4 py-2">Date VPA</th><th className="px-4 py-2">Patient</th><th className="px-4 py-2">Diagnostic</th><th className="px-4 py-2">Motif</th><th className="px-4 py-2 text-right">Action</th></tr>
+            </thead>
+            <tbody className="divide-y divide-indigo-200/60 dark:divide-indigo-900/40">
+              {vpaHosp.map((v) => (
+                <tr key={v.id} className="hover:bg-indigo-100/40 dark:hover:bg-indigo-950/40">
+                  <td className="px-4 py-2 whitespace-nowrap text-xs text-muted-foreground">{formatDate(v.date_validation_vpa ?? v.date_realisation_vpa)}</td>
+                  <td className="px-4 py-2">
+                    {v.patient ? <Link to="/patients/$id" params={{ id: v.patient.id }} className="font-medium text-primary hover:underline">{v.patient.prenom} {v.patient.nom}</Link> : "—"}
+                    {v.patient && <div className="text-xs font-mono text-muted-foreground">{v.patient.numero_dossier}</div>}
+                  </td>
+                  <td className="px-4 py-2 text-muted-foreground">{v.diagnostic ?? "—"}</td>
+                  <td className="px-4 py-2 text-muted-foreground">{v.motif ?? "—"}</td>
+                  <td className="px-4 py-2 text-right">
+                    {!isSecretaire && (
+                      <Link
+                        to="/hospitalisations/nouveau"
+                        search={{ patient_id: v.patient_id, diagnostic: v.diagnostic ?? "", motif: v.motif ?? "" }}
+                        title="Hospitaliser ce patient"
+                        className="inline-flex items-center gap-1 rounded-md bg-indigo-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-indigo-700"
+                      >
+                        <BedDouble className="h-3.5 w-3.5" />Hospitaliser
+                      </Link>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
           <BedDouble className="h-8 w-8 text-primary/70" strokeWidth={2.5} />
         </button>
         <button onClick={() => setDrill("exeat")} className="group flex items-center justify-between rounded-xl border bg-card p-4 text-left shadow-sm hover:border-emerald-400/50 hover:shadow-md transition">
