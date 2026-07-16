@@ -12,7 +12,7 @@ const DISPLAY: Record<string, { label: string; cls: string }> = {
 };
 
 function toDisplay(statut: string, hasRdv = true): keyof typeof DISPLAY {
-  if (statut === "validee" || statut === "non_validee" || statut === "reportee" || statut === "annulee") return statut;
+  if (statut === "validee" || statut === "non_validee" || statut === "reportee" || statut === "annulee" || statut === "hospitaliser") return statut;
   if (statut === "rdv_non_fixe" || !hasRdv) return "demande";
   return "en_attente";
 }
