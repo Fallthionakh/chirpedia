@@ -1,50 +1,44 @@
 ## Objectif
 
-Améliorer la liste des Visites pré-anesthésiques (VPA) pour mieux gérer les patients dont la décision est « À hospitaliser », suivre leur séjour, et permettre la reprogrammation de la VPA après leur sortie.
+Rendre plus lisible la colonne « Décision » de la liste VPA et gérer proprement le cycle hospitalisation → sortie → reprogrammation.
 
-## Changements demandés
+## Changements
 
-### 1. Étiquettes de décision réarrangées
-Dans la table VPA, la colonne « Décision » affiche actuellement la valeur brute (ex. `validee`, `non_validee`, `hospitaliser`). Elle sera remplacée par un badge court et lisible :
-- `validee` → « Apte »
-- `non_validee` → « Inapte »
-- `reportee` → « Reporté »
-- `hospitaliser` → « À hospitaliser »
+### 1. Colonne « Décision » — libellés courts et colorés
+Remplacer l'affichage brut (`validee`, `non_validee`, `hospitaliser`…) par un badge coloré compact :
+- `validee` → « Apte » (vert)
+- `non_validee` → « Inapte » (rose)
+- `reportee` → « Reporté » (jaune)
+- `hospitaliser` → « À hospitaliser » (**rouge**) tant qu'aucune hospitalisation active n'est liée
+- `hospitaliser` + hospitalisation active liée → « Hospitalisé » (**vert**), cliquable → ouvre `/hospitalisations/$id`
 - rien → « — »
 
-Le pastille « Statut » (colonne à côté) sera alignée sur les mêmes libellés pour éviter la redondance visuelle.
+La colonne « Statut » à côté reste inchangée (déjà des pastilles).
 
-### 2. Statut « À hospitaliser » dans la liste
-Ajout du statut `hospitaliser` dans le mapping `DISPLAY_STATUS` de `vpa/index.tsx` (indigo, libellé « À hospitaliser ») :
-- Apparaît comme filtre-pastille en haut (compteur).
-- Apparaît comme pastille dans la colonne Statut.
-- Inclus dans les exports Excel/PDF.
+### 2. Lien VPA ↔ hospitalisation
+Dans `reload()`, après avoir chargé les demandes VPA, faire une requête `hospitalisations` sur les `patient_id` concernés (colonnes `id, patient_id, date_sortie`), garder la plus récente par patient. Enrichir chaque ligne :
+- `hospi_id` : id de l'hospitalisation la plus récente
+- `hospi_active` : true si `date_sortie` est null
 
-### 3. Statut « Séjour » quand l'hospitalisation est effectuée
-Quand une hospitalisation active est liée au patient (via `hospitalisations.vpa_request_id` ou fallback `patient_id` avec `date_sortie IS NULL`), la ligne VPA affiche à la place d'« À hospitaliser » un badge violet « Séjour ». Cliquer sur la ligne (ou sur l'icône dédiée) ouvre le dossier d'hospitalisation `/hospitalisations/$id` au lieu du détail VPA.
+Le badge vert « Hospitalisé » n'est actif que si `decision = 'hospitaliser'` ET `hospi_active`.
 
-Implémentation : dans `reload()`, effectuer une seconde requête sur `hospitalisations` filtrée par `patient_id IN (...)` puis mapper `{ patient_id → { id, date_sortie } }` et enrichir chaque ligne avec `hospi_active` / `hospi_id`.
-
-### 4. Retirer les patients exéatés + reprogrammer la VPA
-Quand le patient est sorti (hospitalisation avec `date_sortie` non nulle et pas d'hospitalisation active ultérieure) ET que sa VPA est en statut `hospitaliser` :
-- La ligne est masquée par défaut de la liste (filtre implicite).
-- Une nouvelle section discrète « VPA à reprogrammer après séjour » apparaît sous l'agenda, listant ces patients avec un bouton « Reprogrammer VPA ». Ce bouton ouvre le `PickerDialog` (RDV) pré-rempli avec le patient et remet la VPA en statut `demande` / `en_attente` selon la fixation.
-
-Implémentation : côté requête, garder la ligne mais marquer `post_sejour = true`. Filtrer dans `filtered` (`if (r.post_sejour) return false`). Rendre le bloc « À reprogrammer » à part.
+### 3. Retrait après exéat + reprogrammation
+Quand la VPA est en `decision = 'hospitaliser'` et que l'hospitalisation liée a `date_sortie` non nulle (patient exéaté) :
+- La ligne est retirée de la liste principale (filtrée dans `filtered`).
+- Une nouvelle section discrète « VPA à reprogrammer après séjour » apparaît juste sous l'agenda, listant ces patients avec un bouton « Reprogrammer VPA ». Ce bouton ouvre le `RdvDialog` existant, et lors de la sauvegarde la décision est réinitialisée (`decision = null`, `motif = null`) pour que la ligne revienne dans le flux normal en statut « En attente ».
 
 ## Détails techniques
 
-- Fichier principal : `src/routes/_authenticated/vpa/index.tsx`
-  - Étendre `VpaRow` avec `hospi_id?: string | null`, `hospi_active?: boolean`, `post_sejour?: boolean`.
-  - Ajouter `DISPLAY_STATUS.hospitaliser` et `DISPLAY_STATUS.sejour`.
-  - Adapter `computeDisplayStatus` pour renvoyer `sejour` si hospi active, `hospitaliser` si décision = `hospitaliser` sans hospi.
-  - Adapter `onRowClick` : si `sejour` → `navigate({ to: "/hospitalisations/$id", params: { id: hospi_id } })`.
-  - Rendre les décisions en texte court via une map `DECISION_LABELS`.
-  - Ajouter la section « À reprogrammer après séjour » avec bouton ouvrant `setRdvFor(r)` (déjà existant).
-- Fichier secondaire : `src/routes/_authenticated/vpa/-components.tsx` — synchroniser les libellés `hospitaliser` / `sejour` si utilisés ailleurs.
-- Pas de migration SQL : on lit uniquement `hospitalisations` existant. Aucune colonne ajoutée.
+Fichier unique : `src/routes/_authenticated/vpa/index.tsx`
+- Étendre le type `VpaRow` avec `hospi_id`, `hospi_active`, `hospi_sortie` (optionnels, hydratés côté client).
+- Ajouter une map `DECISION_BADGE` (label + classes tailwind) et un composant `DecisionCell`.
+- Adapter `reload()` pour requêter `hospitalisations` en second et fusionner en mémoire.
+- Filtrer la liste : masquer les lignes `decision === 'hospitaliser' && hospi_id && !hospi_active` (patient exéaté).
+- Ajouter le bloc « À reprogrammer après séjour » sous `<VpaAgendaBlock>`.
+- Étendre `RdvDialog` avec un prop optionnel `resetDecision` : si vrai, l'update inclut `decision: null, motif: null, motif_categorie: null, nouvelle_date_proposee: null, statut: 'rdv_fixe'`.
+
+Aucune migration SQL nécessaire (on lit `hospitalisations` existant, on écrit sur des colonnes existantes).
 
 ## Hors périmètre
-- Aucun changement dans le module Hospitalisations.
-- Aucun changement dans les rôles ou permissions.
-- Aucune modification des exports au-delà du nouveau libellé.
+- Module Hospitalisations inchangé.
+- Colonne « Statut », exports, permissions inchangés.

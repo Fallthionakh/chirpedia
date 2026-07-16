@@ -2,7 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { ageDisplay, formatDate } from "@/lib/medical";
-import { HeartPulse, Search, Eye, Zap, CalendarClock, CalendarPlus, Save, X, FileSpreadsheet, FileText, Trash2, ChevronLeft, ChevronRight } from "lucide-react";
+import { HeartPulse, Search, Eye, Zap, CalendarClock, CalendarPlus, Save, X, FileSpreadsheet, FileText, Trash2, ChevronLeft, ChevronRight, BedDouble } from "lucide-react";
 import { toast } from "sonner";
 import { PatientPicker, type PickedPatient } from "@/components/PatientPicker";
 import { InterventionsMultiSelect, serializeInterventions } from "@/components/InterventionsMultiSelect";
@@ -33,7 +33,35 @@ type VpaRow = {
   deleted_at: string | null;
   deletion_reason: string | null;
   patient: { id: string; prenom: string; nom: string; numero_dossier: string; sexe: string | null; date_naissance: string | null } | null;
+  hospi_id?: string | null;
+  hospi_active?: boolean;
+  hospi_sortie?: string | null;
 };
+
+const DECISION_BADGE: Record<string, { label: string; cls: string }> = {
+  validee: { label: "Apte", cls: "bg-emerald-100 text-emerald-700 border-emerald-200" },
+  non_validee: { label: "Inapte", cls: "bg-rose-100 text-rose-700 border-rose-200" },
+  reportee: { label: "Reporté", cls: "bg-yellow-100 text-yellow-700 border-yellow-200" },
+  hospitaliser: { label: "À hospitaliser", cls: "bg-red-100 text-red-700 border-red-200" },
+  hospitalise: { label: "Hospitalisé", cls: "bg-emerald-600 text-white border-emerald-700" },
+};
+
+function DecisionCell({ r, onOpenHospi }: { r: VpaRow; onOpenHospi: (id: string) => void }) {
+  if (!r.decision) return <span className="text-muted-foreground">—</span>;
+  if (r.decision === "hospitaliser" && r.hospi_id && r.hospi_active) {
+    const b = DECISION_BADGE.hospitalise;
+    return (
+      <button
+        onClick={(e) => { e.stopPropagation(); onOpenHospi(r.hospi_id!); }}
+        title="Ouvrir le dossier d'hospitalisation"
+        className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-medium ${b.cls} hover:opacity-90`}
+      >{b.label}</button>
+    );
+  }
+  const b = DECISION_BADGE[r.decision];
+  if (!b) return <span>{r.decision}</span>;
+  return <span className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-medium ${b.cls}`}>{b.label}</span>;
+}
 
 // Mapping d'affichage des statuts pour la liste VPA
 const DISPLAY_STATUS: Record<string, { label: string; cls: string }> = {
@@ -135,6 +163,7 @@ function VpaList() {
   const [statut, setStatut] = useState<string>("tous");
   const [loading, setLoading] = useState(true);
   const [rdvFor, setRdvFor] = useState<VpaRow | null>(null);
+  const [rdvResetDecision, setRdvResetDecision] = useState(false);
   const [periode, setPeriode] = useState<PeriodKey>("tous");
   const today = new Date().toISOString().slice(0, 10);
   const [dateFrom, setDateFrom] = useState<string>(today);
@@ -150,7 +179,30 @@ function VpaList() {
     if (filtreSup === "actifs") req = req.is("deleted_at", null);
     else if (filtreSup === "supprimes") req = req.not("deleted_at", "is", null);
     const { data } = await req.order("created_at", { ascending: false });
-    setRows((data ?? []) as VpaRow[]);
+    const list = ((data ?? []) as VpaRow[]);
+    // Hydrate hospi info for patients decided "hospitaliser"
+    const pids = Array.from(new Set(list.filter((r) => r.decision === "hospitaliser" && r.patient?.id).map((r) => r.patient!.id)));
+    if (pids.length > 0) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { data: hs } = await (supabase.from("hospitalisations") as any)
+        .select("id,patient_id,date_entree,date_sortie")
+        .in("patient_id", pids)
+        .is("deleted_at", null)
+        .order("date_entree", { ascending: false });
+      const map = new Map<string, { id: string; date_sortie: string | null }>();
+      for (const h of (hs ?? []) as { id: string; patient_id: string; date_sortie: string | null }[]) {
+        if (!map.has(h.patient_id)) map.set(h.patient_id, { id: h.id, date_sortie: h.date_sortie });
+      }
+      for (const r of list) {
+        if (r.decision === "hospitaliser" && r.patient?.id && map.has(r.patient.id)) {
+          const h = map.get(r.patient.id)!;
+          r.hospi_id = h.id;
+          r.hospi_sortie = h.date_sortie;
+          r.hospi_active = !h.date_sortie;
+        }
+      }
+    }
+    setRows(list);
     setLoading(false);
   };
 
@@ -177,7 +229,15 @@ function VpaList() {
     return { from: dateFrom, to: dateTo };
   }, [periode, dateFrom, dateTo, today]);
 
+  // Patients exéatés (VPA "à hospitaliser" avec hospi terminée) — retirés de la liste principale
+  const aReprogrammer = useMemo(
+    () => enriched.filter((r) => !r.deleted_at && r.decision === "hospitaliser" && r.hospi_id && !r.hospi_active),
+    [enriched],
+  );
+
   const filtered = enriched.filter((r) => {
+    // Masquer les patients exéatés (à reprogrammer)
+    if (!r.deleted_at && r.decision === "hospitaliser" && r.hospi_id && !r.hospi_active) return false;
     if (statut !== "tous" && r.display !== statut) return false;
     if (periodBounds) {
       const ref = r.rdv_date ?? r.created_at.slice(0, 10);
@@ -256,6 +316,35 @@ function VpaList() {
         onOpen={(id) => openDemande(id)}
         onEditRdv={(r) => setRdvFor(r)}
       />
+
+      {/* VPA à reprogrammer après séjour */}
+      {aReprogrammer.length > 0 && (
+        <div className="rounded-md border border-amber-300 bg-amber-50 p-3">
+          <div className="mb-2 flex items-center gap-2 text-sm font-medium text-amber-900">
+            <BedDouble className="h-4 w-4" />
+            VPA à reprogrammer après séjour
+            <span className="rounded-full bg-amber-200 px-2 py-0.5 text-xs">{aReprogrammer.length}</span>
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {aReprogrammer.map((r) => (
+              <div key={r.id} className="flex items-center justify-between gap-2 rounded-md border bg-card px-3 py-2 text-sm">
+                <div className="min-w-0">
+                  <div className="truncate font-medium">{r.patient ? `${r.patient.prenom} ${r.patient.nom}` : "—"}</div>
+                  <div className="truncate text-xs text-muted-foreground">
+                    N° {r.patient?.numero_dossier} · Exéaté le {formatDate(r.hospi_sortie)}
+                  </div>
+                </div>
+                <button
+                  onClick={() => { setRdvResetDecision(true); setRdvFor(r); }}
+                  className="inline-flex items-center gap-1 rounded-md border border-primary/40 bg-primary/5 px-2 py-1 text-xs text-primary hover:bg-primary/10"
+                >
+                  <CalendarClock className="h-3.5 w-3.5" /> Reprogrammer
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Compteurs par statut */}
       <div className="flex flex-wrap gap-2">
@@ -340,7 +429,7 @@ function VpaList() {
                 <td className="px-3 py-2">{formatDate(r.created_at)}</td>
                 <td className="px-3 py-2">{r.rdv_date ? `${formatDate(r.rdv_date)}${r.rdv_heure ? " " + r.rdv_heure.slice(0,5) : ""}` : "—"}</td>
                 <td className="px-3 py-2">{r.anesthesiste_nom ?? "—"}</td>
-                <td className="px-3 py-2">{r.decision ?? "—"}</td>
+                <td className="px-3 py-2"><DecisionCell r={r} onOpenHospi={(id) => navigate({ to: "/hospitalisations/$id", params: { id } })} /></td>
                 <td className="px-3 py-2">
                   {isDeleted
                     ? <span className="inline-flex rounded-full bg-rose-500/15 px-2 py-0.5 text-xs font-medium text-rose-700" title={r.deletion_reason ?? ""}>Supprimé</span>
@@ -407,8 +496,9 @@ function VpaList() {
       {rdvFor && (
         <RdvDialog
           row={rdvFor}
-          onClose={() => setRdvFor(null)}
-          onSaved={async () => { setRdvFor(null); await reload(); }}
+          resetDecision={rdvResetDecision}
+          onClose={() => { setRdvFor(null); setRdvResetDecision(false); }}
+          onSaved={async () => { setRdvFor(null); setRdvResetDecision(false); await reload(); }}
         />
       )}
 
@@ -587,9 +677,9 @@ function PickerDialog({ sansRdv, existingActive, onClose, onPickExisting, onCrea
 }
 
 
-function RdvDialog({ row, onClose, onSaved }: { row: VpaRow; onClose: () => void; onSaved: () => void | Promise<void> }) {
-  const [date, setDate] = useState(row.rdv_date ?? "");
-  const [heure, setHeure] = useState(row.rdv_heure ?? "");
+function RdvDialog({ row, onClose, onSaved, resetDecision }: { row: VpaRow; onClose: () => void; onSaved: () => void | Promise<void>; resetDecision?: boolean }) {
+  const [date, setDate] = useState(resetDecision ? "" : (row.rdv_date ?? ""));
+  const [heure, setHeure] = useState(resetDecision ? "" : (row.rdv_heure ?? ""));
   const [lieu, setLieu] = useState(row.rdv_lieu ?? "");
   const [anes, setAnes] = useState(row.anesthesiste_nom ?? "");
   const [saving, setSaving] = useState(false);
@@ -609,11 +699,20 @@ function RdvDialog({ row, onClose, onSaved }: { row: VpaRow; onClose: () => void
       if (!ok) return;
     }
     setSaving(true);
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { error } = await (supabase.from("vpa_requests") as any).update({
+    const updatePayload: Record<string, unknown> = {
       rdv_date: date, rdv_heure: heure || null, rdv_lieu: lieu || null,
       anesthesiste_nom: anes.trim() || null, rdv_statut: "fixe",
-    }).eq("id", row.id);
+    };
+    if (resetDecision) {
+      updatePayload.decision = null;
+      updatePayload.motif = null;
+      updatePayload.motif_categorie = null;
+      updatePayload.nouvelle_date_proposee = null;
+      updatePayload.date_realisation_vpa = null;
+      updatePayload.statut = "rdv_fixe";
+    }
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { error } = await (supabase.from("vpa_requests") as any).update(updatePayload).eq("id", row.id);
     if (error) { setSaving(false); toast.error(error.message); return; }
     try {
       const { data: u } = await supabase.auth.getUser();
