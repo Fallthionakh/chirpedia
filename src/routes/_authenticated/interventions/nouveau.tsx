@@ -222,6 +222,23 @@ function Page() {
   );
 }
 
+const PLAN_LABELS: Record<string, string> = {
+  generale: "Générale", loco_regionale: "Loco-régionale", rachianesthesie: "Rachianesthésie",
+  peridurale: "Péridurale", sedation: "Sédation", mixte: "Mixte",
+  ag_iot: "AG+IOT", ag_ml: "AG+ML", ag_ms: "AG+MS",
+  ra: "RA", bloc_membre_superieur: "Bloc membre supérieur", bloc_membre_inferieur: "Bloc membre inférieur", bloc_parietaux: "Blocs pariétaux",
+};
+function labelOf(v: string): string { return PLAN_LABELS[v] ?? v.replace(/_/g, " "); }
+function composeTypeAnesthesie(types?: string[] | null, gen?: string[] | null, loco?: string[] | null): string {
+  const parts: string[] = [];
+  for (const t of types ?? []) {
+    if (t === "generale" && gen && gen.length) parts.push(`Générale (${gen.map(labelOf).join(", ")})`);
+    else if (t === "loco_regionale" && loco && loco.length) parts.push(`Loco-régionale (${loco.map(labelOf).join(", ")})`);
+    else parts.push(labelOf(t));
+  }
+  return parts.join(" + ");
+}
+
 function Input({ label, value, onChange, type = "text", className }: { label: string; value: string; onChange: (v: string) => void; type?: string; className?: string }) {
   return (<label className={`block ${className ?? ""}`}><span className="mb-1.5 block text-sm font-medium">{label}</span><input type={type} value={value} onChange={(e) => onChange(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>);
 }
