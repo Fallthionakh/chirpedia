@@ -435,6 +435,10 @@ function PickerDialog({ sansRdv, existingActive, onClose, onPickExisting, onCrea
   const [patient, setPatient] = useState<PickedPatient | null>(null);
   const [intervention, setIntervention] = useState("");
   const [urgence, setUrgence] = useState<"programme" | "urgent" | "urgence">("programme");
+  const [rdvDate, setRdvDate] = useState("");
+  const [rdvHeure, setRdvHeure] = useState("");
+  const [rdvLieu, setRdvLieu] = useState("");
+  const [anes, setAnes] = useState("");
   const [creating, setCreating] = useState(false);
 
   const existingForPatient = patient ? existingActive.find((r) => r.patient?.id === patient.id) : null;
@@ -442,19 +446,55 @@ function PickerDialog({ sansRdv, existingActive, onClose, onPickExisting, onCrea
   const createDemande = async () => {
     if (!patient) { toast.error("Sélectionnez un patient"); return; }
     if (existingForPatient) { toast.error("Une demande VPA active existe déjà pour ce patient"); return; }
+    // Si une date est saisie, on vérifie la capacité du jour (forçable)
+    if (rdvDate) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { count } = await (supabase.from("vpa_requests") as any)
+        .select("id", { count: "exact", head: true })
+        .eq("rdv_date", rdvDate)
+        .is("deleted_at", null)
+        .neq("statut", "annulee");
+      if ((count ?? 0) >= DAILY_CAP) {
+        const ok = window.confirm(`La capacité du ${rdvDate} est atteinte (${count}/${DAILY_CAP} RDV). Forcer l'ajout d'un rendez-vous supplémentaire ?`);
+        if (!ok) return;
+      }
+    }
     setCreating(true);
     const { data: u } = await supabase.auth.getUser();
+    const hasRdv = !!rdvDate;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { data, error } = await (supabase.from("vpa_requests") as any).insert({
       patient_id: patient.id,
       intervention_prevue: intervention.trim() || null,
       niveau_urgence: urgence,
       chirurgien_id: u.user?.id ?? null,
-      statut: "rdv_non_fixe",
-    }).select("id,statut,rdv_date,rdv_heure,rdv_lieu,rdv_statut,intervention_prevue,niveau_urgence,decision,anesthesiste_nom,created_at,date_realisation_vpa,patient:patients(id,prenom,nom,numero_dossier,sexe,date_naissance)").single();
+      statut: hasRdv ? "rdv_fixe" : "rdv_non_fixe",
+      rdv_date: rdvDate || null,
+      rdv_heure: rdvHeure || null,
+      rdv_lieu: rdvLieu.trim() || null,
+      rdv_statut: hasRdv ? "fixe" : null,
+      anesthesiste_nom: anes.trim() || null,
+    }).select("id,statut,rdv_date,rdv_heure,rdv_lieu,rdv_statut,intervention_prevue,niveau_urgence,decision,anesthesiste_nom,created_at,date_realisation_vpa,deleted_at,deletion_reason,patient:patients(id,prenom,nom,numero_dossier,sexe,date_naissance)").single();
+    if (error) { setCreating(false); toast.error(error.message); return; }
+    // Ajout au calendrier si RDV fixé
+    if (hasRdv) {
+      try {
+        const motif = `VPA${intervention.trim() ? " — " + intervention.trim() : ""}${rdvLieu.trim() ? " (" + rdvLieu.trim() + ")" : ""}`;
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        await (supabase.from("rendez_vous") as any).insert({
+          patient_id: patient.id,
+          date_rdv: rdvDate,
+          heure_rdv: rdvHeure || null,
+          type: "autre",
+          motif,
+          statut: "prevu",
+          commentaire: anes.trim() ? `Anesthésiste : ${anes.trim()}` : null,
+          created_by: u.user?.id,
+        });
+      } catch { /* non bloquant */ }
+    }
     setCreating(false);
-    if (error) { toast.error(error.message); return; }
-    toast.success("Demande VPA créée");
+    toast.success(hasRdv ? "Demande VPA créée et rendez-vous fixé" : "Demande VPA créée");
     await onCreated(data as VpaRow);
   };
 
@@ -489,8 +529,8 @@ function PickerDialog({ sansRdv, existingActive, onClose, onPickExisting, onCrea
         )}
 
         {tab === "new" && (
-          <div className="space-y-3">
-            <p className="text-xs text-muted-foreground">Créer une demande VPA + programmer immédiatement le rendez-vous.</p>
+          <div className="space-y-3 max-h-[70vh] overflow-y-auto pr-1">
+            <p className="text-xs text-muted-foreground">Créer une demande VPA. Renseignez date &amp; heure pour fixer immédiatement le rendez-vous, sinon laissez vide pour placer le patient en « Demande ».</p>
             <PatientPicker value={patient} onChange={setPatient} />
             {existingForPatient && (
               <div className="rounded-md border border-amber-300 bg-amber-50 p-2 text-xs text-amber-800">
@@ -510,10 +550,28 @@ function PickerDialog({ sansRdv, existingActive, onClose, onPickExisting, onCrea
                 <option value="urgence">Urgence</option>
               </select>
             </label>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block">
+                <span className="mb-1 block text-xs font-medium text-muted-foreground">Date du RDV (optionnel)</span>
+                <input type="date" value={rdvDate} onChange={(e) => setRdvDate(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+              </label>
+              <label className="block">
+                <span className="mb-1 block text-xs font-medium text-muted-foreground">Heure</span>
+                <input type="time" value={rdvHeure} onChange={(e) => setRdvHeure(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+              </label>
+              <label className="block sm:col-span-2">
+                <span className="mb-1 block text-xs font-medium text-muted-foreground">Lieu</span>
+                <input value={rdvLieu} onChange={(e) => setRdvLieu(e.target.value)} placeholder="Consultation anesthésie…" className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+              </label>
+              <label className="block sm:col-span-2">
+                <span className="mb-1 block text-xs font-medium text-muted-foreground">Médecin anesthésiste-réanimateur</span>
+                <input value={anes} onChange={(e) => setAnes(e.target.value)} placeholder="Dr. Nom Prénom" className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+              </label>
+            </div>
             <div className="flex justify-end gap-2 pt-2">
               <button onClick={onClose} className="rounded-md border bg-card px-3 py-2 text-sm hover:bg-accent">Annuler</button>
               <button onClick={createDemande} disabled={creating || !patient || !!existingForPatient} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground hover:bg-primary/90 disabled:opacity-60">
-                <Save className="h-4 w-4" /> Créer & fixer le RDV
+                <Save className="h-4 w-4" /> {rdvDate ? "Créer et fixer le RDV" : "Créer la demande"}
               </button>
             </div>
           </div>
@@ -522,6 +580,7 @@ function PickerDialog({ sansRdv, existingActive, onClose, onPickExisting, onCrea
     </div>
   );
 }
+
 
 function RdvDialog({ row, onClose, onSaved }: { row: VpaRow; onClose: () => void; onSaved: () => void | Promise<void> }) {
   const [date, setDate] = useState(row.rdv_date ?? "");
