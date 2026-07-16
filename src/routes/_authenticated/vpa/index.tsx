@@ -677,9 +677,9 @@ function PickerDialog({ sansRdv, existingActive, onClose, onPickExisting, onCrea
 }
 
 
-function RdvDialog({ row, onClose, onSaved }: { row: VpaRow; onClose: () => void; onSaved: () => void | Promise<void> }) {
-  const [date, setDate] = useState(row.rdv_date ?? "");
-  const [heure, setHeure] = useState(row.rdv_heure ?? "");
+function RdvDialog({ row, onClose, onSaved, resetDecision }: { row: VpaRow; onClose: () => void; onSaved: () => void | Promise<void>; resetDecision?: boolean }) {
+  const [date, setDate] = useState(resetDecision ? "" : (row.rdv_date ?? ""));
+  const [heure, setHeure] = useState(resetDecision ? "" : (row.rdv_heure ?? ""));
   const [lieu, setLieu] = useState(row.rdv_lieu ?? "");
   const [anes, setAnes] = useState(row.anesthesiste_nom ?? "");
   const [saving, setSaving] = useState(false);
@@ -699,11 +699,20 @@ function RdvDialog({ row, onClose, onSaved }: { row: VpaRow; onClose: () => void
       if (!ok) return;
     }
     setSaving(true);
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { error } = await (supabase.from("vpa_requests") as any).update({
+    const updatePayload: Record<string, unknown> = {
       rdv_date: date, rdv_heure: heure || null, rdv_lieu: lieu || null,
       anesthesiste_nom: anes.trim() || null, rdv_statut: "fixe",
-    }).eq("id", row.id);
+    };
+    if (resetDecision) {
+      updatePayload.decision = null;
+      updatePayload.motif = null;
+      updatePayload.motif_categorie = null;
+      updatePayload.nouvelle_date_proposee = null;
+      updatePayload.date_realisation_vpa = null;
+      updatePayload.statut = "rdv_fixe";
+    }
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { error } = await (supabase.from("vpa_requests") as any).update(updatePayload).eq("id", row.id);
     if (error) { setSaving(false); toast.error(error.message); return; }
     try {
       const { data: u } = await supabase.auth.getUser();
