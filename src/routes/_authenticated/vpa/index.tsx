@@ -228,7 +228,15 @@ function VpaList() {
     return { from: dateFrom, to: dateTo };
   }, [periode, dateFrom, dateTo, today]);
 
+  // Patients exéatés (VPA "à hospitaliser" avec hospi terminée) — retirés de la liste principale
+  const aReprogrammer = useMemo(
+    () => enriched.filter((r) => !r.deleted_at && r.decision === "hospitaliser" && r.hospi_id && !r.hospi_active),
+    [enriched],
+  );
+
   const filtered = enriched.filter((r) => {
+    // Masquer les patients exéatés (à reprogrammer)
+    if (!r.deleted_at && r.decision === "hospitaliser" && r.hospi_id && !r.hospi_active) return false;
     if (statut !== "tous" && r.display !== statut) return false;
     if (periodBounds) {
       const ref = r.rdv_date ?? r.created_at.slice(0, 10);
