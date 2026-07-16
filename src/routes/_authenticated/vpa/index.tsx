@@ -289,6 +289,22 @@ function VpaList() {
   const fixesJour = rdvsOfSelectedDay.length;
   const disponibleJour = Math.max(0, DAILY_CAP - fixesJour);
 
+  // Alertes RDV imminents (J-3, J-2, J-0) sur les demandes non décidées
+  const alertes = useMemo(() => {
+    const t0 = new Date(today + "T00:00:00").getTime();
+    const buckets: Record<0 | 2 | 3, (VpaRow & { display: string })[]> = { 0: [], 2: [], 3: [] };
+    enriched.forEach((r) => {
+      if (!r.rdv_date || r.deleted_at) return;
+      if (r.decision) return; // décision prise
+      if (r.statut === "annulee") return;
+      const d = new Date(r.rdv_date + "T00:00:00").getTime();
+      const days = Math.round((d - t0) / 86400000);
+      if (days === 0 || days === 2 || days === 3) buckets[days as 0 | 2 | 3].push(r);
+    });
+    return buckets;
+  }, [enriched, today]);
+  const totalAlertes = alertes[0].length + alertes[2].length + alertes[3].length;
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
