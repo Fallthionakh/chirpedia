@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useIsSecretaire } from "@/hooks/use-role";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDate, ageDisplay } from "@/lib/medical";
-import { Plus, Scissors, Search, CalendarPlus, Download, Eye, Pencil, X, Check, Printer, Trash2 } from "lucide-react";
+import { Plus, Scissors, Search, CalendarPlus, Download, Eye, Pencil, X, Check, Printer, Trash2, Droplet } from "lucide-react";
 import { PatientPicker, type PickedPatient } from "@/components/PatientPicker";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { toast } from "sonner";
@@ -242,6 +242,7 @@ function ProgrammeSection({ reload, onReload, onEdit }: { reload: number; onRelo
   const [statutF, setStatutF] = useState<string>("tous");
   const [filtreSup, setFiltreSup] = useState<"actifs" | "supprimes" | "tous">("actifs");
   const [rows, setRows] = useState<Prog[]>([]);
+  const [bloodSet, setBloodSet] = useState<Set<string>>(new Set());
   const [voir, setVoir] = useState<Prog | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const { ask: askDelete, dialog: deleteDialog } = useSoftDelete();
@@ -259,8 +260,21 @@ function ProgrammeSection({ reload, onReload, onEdit }: { reload: number; onRelo
       if (filtreSup === "actifs") req = req.is("deleted_at", null);
       if (filtreSup === "supprimes") req = req.not("deleted_at", "is", null);
       const { data } = await req;
-      setRows((data ?? []) as unknown as Prog[]);
+      const list = (data ?? []) as unknown as Prog[];
+      setRows(list);
       setSelected(new Set());
+      // Alerte produits sanguins (depuis VPA validée)
+      const pids = Array.from(new Set(list.map((r) => r.patient_id))).filter(Boolean);
+      if (pids.length) {
+        const { data: vpas } = await supabase
+          .from("vpa_requests")
+          .select("patient_id,besoin_produits_sanguins,decision")
+          .in("patient_id", pids)
+          .eq("besoin_produits_sanguins", true);
+        setBloodSet(new Set((vpas ?? []).map((v: { patient_id: string }) => v.patient_id)));
+      } else {
+        setBloodSet(new Set());
+      }
     })();
   }, [debut, fin, statutF, filtreSup, reload]);
 
@@ -308,12 +322,13 @@ function ProgrammeSection({ reload, onReload, onEdit }: { reload: number; onRelo
     doc.setFontSize(10); doc.text(`Période : ${formatDate(debut)} → ${formatDate(fin)}${titreExtra ? ` — ${titreExtra}` : ""}`, 14, 22);
     autoTable(doc, {
       startY: 28,
-      head: [["Date", "Âge", "Prénom", "Nom", "N° VPA", "Diagnostic", "Indication", "Observation"]],
+      head: [["Date", "Âge", "Prénom", "Nom", "Sang", "N° VPA", "Diagnostic", "Indication", "Observation"]],
       body: which.map((r) => [
         formatDate(r.date_prevue),
         ageDisplay(r.patient),
         r.patient?.prenom ?? "",
         r.patient?.nom ?? "",
+        bloodSet.has(r.patient_id) ? "⚠ SANG" : "",
         r.numero_vpa != null ? `N°${r.numero_vpa}${r.date_vpa ? ` ${formatDate(r.date_vpa)}` : ""}` : "",
         r.diagnostic ?? "",
         r.indication ?? "",
@@ -410,7 +425,7 @@ function ProgrammeSection({ reload, onReload, onEdit }: { reload: number; onRelo
                   <td className="px-2 py-3"><input type="checkbox" checked={selected.has(r.id)} onChange={() => toggleOne(r.id)} disabled={isDeleted} /></td>
                   <td className="px-3 py-3 whitespace-nowrap">{formatDate(r.date_prevue)}</td>
                   <td className="px-3 py-3 font-mono text-xs">{r.heure_prevue?.slice(0, 5) ?? "—"}</td>
-                  <td className="px-3 py-3">{r.patient ? (<>{isSecretaire || isDeleted ? (<span className="font-medium">{r.patient.prenom} {r.patient.nom}</span>) : (<Link to="/patients/$id" params={{ id: r.patient.id }} className="font-medium text-primary hover:underline">{r.patient.prenom} {r.patient.nom}</Link>)}{r.patient.ancien_numero_dossier && <div className="text-xs text-muted-foreground">ancien : {r.patient.ancien_numero_dossier}</div>}</>) : "—"}</td>
+                  <td className="px-3 py-3">{r.patient ? (<><div className="flex items-center gap-1.5">{isSecretaire || isDeleted ? (<span className="font-medium">{r.patient.prenom} {r.patient.nom}</span>) : (<Link to="/patients/$id" params={{ id: r.patient.id }} className="font-medium text-primary hover:underline">{r.patient.prenom} {r.patient.nom}</Link>)}{bloodSet.has(r.patient_id) && (<span title="Besoin de produits sanguins — ne pas oublier le sang" className="inline-flex animate-pulse items-center rounded-full bg-red-600/10 px-1.5 py-0.5 text-red-600"><Droplet className="h-3.5 w-3.5 fill-red-600" /></span>)}</div>{r.patient.ancien_numero_dossier && <div className="text-xs text-muted-foreground">ancien : {r.patient.ancien_numero_dossier}</div>}</>) : "—"}</td>
                   <td className="px-3 py-3 whitespace-nowrap">{ageDisplay(r.patient)}</td>
                   <td className="px-3 py-3 font-mono text-xs">{r.patient?.numero_dossier ?? "—"}</td>
                   <td className="px-3 py-3 max-w-[180px] truncate" title={r.diagnostic ?? ""}>{r.diagnostic ?? "—"}</td>
