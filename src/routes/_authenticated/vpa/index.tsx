@@ -2,7 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { ageDisplay, formatDate } from "@/lib/medical";
-import { HeartPulse, Search, Eye, Zap, CalendarClock, Save, X, FileSpreadsheet, FileText, Trash2 } from "lucide-react";
+import { HeartPulse, Search, Eye, Zap, CalendarClock, Save, X, FileSpreadsheet, FileText, Trash2, ChevronLeft, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 import { PatientPicker, type PickedPatient } from "@/components/PatientPicker";
 import { downloadCsv } from "@/lib/csv-export";
@@ -52,6 +52,8 @@ function computeDisplayStatus(r: VpaRow): keyof typeof DISPLAY_STATUS {
   return "en_attente";
 }
 
+
+const DAILY_CAP = 10;
 
 function StatutPill({ k }: { k: keyof typeof DISPLAY_STATUS }) {
   const s = DISPLAY_STATUS[k];
@@ -208,6 +210,22 @@ function VpaList() {
 
   const sansRdv = enriched.filter((r) => !r.deleted_at && !r.rdv_date && r.statut !== "annulee" && r.decision !== "validee");
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [agendaMonth, setAgendaMonth] = useState(() => { const d = new Date(); return { y: d.getFullYear(), m: d.getMonth() }; });
+  const [selectedDay, setSelectedDay] = useState<string | null>(today);
+
+  const rdvsByDay = useMemo(() => {
+    const m = new Map<string, (VpaRow & { display: string })[]>();
+    enriched.forEach((r) => {
+      if (!r.rdv_date || r.deleted_at || r.statut === "annulee") return;
+      const arr = m.get(r.rdv_date) ?? [];
+      arr.push(r); m.set(r.rdv_date, arr);
+    });
+    return m;
+  }, [enriched]);
+
+  const rdvsOfSelectedDay = selectedDay ? (rdvsByDay.get(selectedDay) ?? []) : [];
+  const fixesJour = rdvsOfSelectedDay.length;
+  const disponibleJour = Math.max(0, DAILY_CAP - fixesJour);
 
   return (
     <div className="space-y-4">
@@ -223,6 +241,19 @@ function VpaList() {
         </button>
       </div>
 
+      {/* Agenda VPA */}
+      <VpaAgendaBlock
+        month={agendaMonth}
+        setMonth={setAgendaMonth}
+        rdvsByDay={rdvsByDay}
+        selectedDay={selectedDay}
+        setSelectedDay={setSelectedDay}
+        rdvsOfSelectedDay={rdvsOfSelectedDay}
+        fixesJour={fixesJour}
+        disponibleJour={disponibleJour}
+        onOpen={(id) => openDemande(id)}
+        onEditRdv={(r) => setRdvFor(r)}
+      />
 
       {/* Compteurs par statut */}
       <div className="flex flex-wrap gap-2">
@@ -482,6 +513,18 @@ function RdvDialog({ row, onClose, onSaved }: { row: VpaRow; onClose: () => void
 
   const submit = async () => {
     if (!date) { toast.error("Date requise"); return; }
+    // Vérif capacité du jour (10 RDV max, forçable)
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { count } = await (supabase.from("vpa_requests") as any)
+      .select("id", { count: "exact", head: true })
+      .eq("rdv_date", date)
+      .is("deleted_at", null)
+      .neq("statut", "annulee")
+      .neq("id", row.id);
+    if ((count ?? 0) >= DAILY_CAP) {
+      const ok = window.confirm(`La capacité du ${date} est atteinte (${count}/${DAILY_CAP} RDV). Forcer l'ajout d'un rendez-vous supplémentaire ?`);
+      if (!ok) return;
+    }
     setSaving(true);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { error } = await (supabase.from("vpa_requests") as any).update({
@@ -548,3 +591,130 @@ function RdvDialog({ row, onClose, onSaved }: { row: VpaRow; onClose: () => void
     </div>
   );
 }
+
+const MOIS_LABEL = ["Janvier","Février","Mars","Avril","Mai","Juin","Juillet","Août","Septembre","Octobre","Novembre","Décembre"];
+const JOURS_LABEL = ["L","M","M","J","V","S","D"];
+
+function fmtIso(y: number, m: number, d: number) {
+  return `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+}
+
+function VpaAgendaBlock({
+  month, setMonth, rdvsByDay, selectedDay, setSelectedDay,
+  rdvsOfSelectedDay, fixesJour, disponibleJour, onOpen, onEditRdv,
+}: {
+  month: { y: number; m: number };
+  setMonth: (m: { y: number; m: number }) => void;
+  rdvsByDay: Map<string, (VpaRow & { display: string })[]>;
+  selectedDay: string | null;
+  setSelectedDay: (d: string) => void;
+  rdvsOfSelectedDay: (VpaRow & { display: string })[];
+  fixesJour: number;
+  disponibleJour: number;
+  onOpen: (id: string) => void;
+  onEditRdv: (r: VpaRow) => void;
+}) {
+  const first = new Date(month.y, month.m, 1);
+  const dow = (first.getDay() + 6) % 7; // lundi = 0
+  const daysInMonth = new Date(month.y, month.m + 1, 0).getDate();
+  const cells: (number | null)[] = [];
+  for (let i = 0; i < dow; i++) cells.push(null);
+  for (let d = 1; d <= daysInMonth; d++) cells.push(d);
+  while (cells.length % 7 !== 0) cells.push(null);
+
+  const prev = () => { const d = new Date(month.y, month.m - 1, 1); setMonth({ y: d.getFullYear(), m: d.getMonth() }); };
+  const next = () => { const d = new Date(month.y, month.m + 1, 1); setMonth({ y: d.getFullYear(), m: d.getMonth() }); };
+  const today = new Date().toISOString().slice(0, 10);
+
+  return (
+    <div className="grid gap-3 rounded-md border bg-card p-3 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div>
+        <div className="mb-2 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <button onClick={prev} className="rounded-md border bg-card p-1 hover:bg-accent"><ChevronLeft className="h-4 w-4" /></button>
+            <div className="text-sm font-semibold">{MOIS_LABEL[month.m]} {month.y}</div>
+            <button onClick={next} className="rounded-md border bg-card p-1 hover:bg-accent"><ChevronRight className="h-4 w-4" /></button>
+          </div>
+          <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
+            <span>Capacité/jour : <b className="text-foreground">{DAILY_CAP}</b></span>
+            <span className="text-emerald-700">Fixés : <b>{fixesJour}</b></span>
+            <span className={disponibleJour === 0 ? "text-rose-700" : disponibleJour <= 3 ? "text-amber-700" : "text-sky-700"}>
+              Disponibles : <b>{disponibleJour}</b>
+            </span>
+          </div>
+        </div>
+        <div className="grid grid-cols-7 gap-1 text-center text-[10px] uppercase text-muted-foreground">
+          {JOURS_LABEL.map((j, i) => <div key={i}>{j}</div>)}
+        </div>
+        <div className="mt-1 grid grid-cols-7 gap-1">
+          {cells.map((d, i) => {
+            if (d === null) return <div key={i} className="h-14 rounded-md bg-transparent" />;
+            const iso = fmtIso(month.y, month.m, d);
+            const count = rdvsByDay.get(iso)?.length ?? 0;
+            const isToday = iso === today;
+            const isSelected = iso === selectedDay;
+            const tone =
+              count === 0 ? "bg-card hover:bg-accent" :
+              count < DAILY_CAP * 0.7 ? "bg-sky-50 hover:bg-sky-100" :
+              count < DAILY_CAP ? "bg-amber-50 hover:bg-amber-100" :
+              "bg-rose-50 hover:bg-rose-100";
+            return (
+              <button
+                key={i}
+                onClick={() => setSelectedDay(iso)}
+                className={`relative h-14 rounded-md border p-1 text-left transition ${tone} ${isSelected ? "ring-2 ring-primary" : ""} ${isToday ? "border-primary/50" : ""}`}
+              >
+                <div className={`text-xs ${isToday ? "font-bold text-primary" : ""}`}>{d}</div>
+                {count > 0 && (
+                  <div className="absolute bottom-1 right-1 flex items-center gap-1">
+                    <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${count >= DAILY_CAP ? "bg-rose-600 text-white" : count >= DAILY_CAP * 0.7 ? "bg-amber-500 text-white" : "bg-emerald-600 text-white"}`}>
+                      {count}
+                    </span>
+                  </div>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="rounded-md border bg-background p-2">
+        <div className="mb-2 flex items-center justify-between border-b pb-2">
+          <div>
+            <div className="text-xs uppercase text-muted-foreground">Rendez-vous du</div>
+            <div className="text-sm font-semibold">{selectedDay ? formatDate(selectedDay) : "—"}</div>
+          </div>
+          <div className="text-right text-xs">
+            <div className="text-emerald-700">{fixesJour} fixé{fixesJour > 1 ? "s" : ""}</div>
+            <div className={disponibleJour === 0 ? "text-rose-700" : "text-sky-700"}>{disponibleJour} dispo.</div>
+          </div>
+        </div>
+        <div className="max-h-72 space-y-1 overflow-y-auto">
+          {rdvsOfSelectedDay.length === 0 && (
+            <div className="py-6 text-center text-xs text-muted-foreground">Aucun rendez-vous ce jour.</div>
+          )}
+          {rdvsOfSelectedDay
+            .slice()
+            .sort((a, b) => (a.rdv_heure ?? "").localeCompare(b.rdv_heure ?? ""))
+            .map((r) => (
+              <div key={r.id} className="flex items-center justify-between gap-2 rounded-md border bg-card px-2 py-1.5 text-xs">
+                <div className="min-w-0">
+                  <div className="truncate font-medium">
+                    {r.rdv_heure ? <span className="mr-2 font-mono text-primary">{r.rdv_heure.slice(0, 5)}</span> : null}
+                    {r.patient ? `${r.patient.prenom} ${r.patient.nom}` : "—"}
+                  </div>
+                  <div className="truncate text-muted-foreground">{r.intervention_prevue ?? "—"}</div>
+                </div>
+                <div className="flex shrink-0 gap-1">
+                  <StatutPill k={r.display as keyof typeof DISPLAY_STATUS} />
+                  <button onClick={() => onEditRdv(r)} title="Modifier RDV" className="rounded-md border bg-card px-1.5 py-1 hover:bg-accent"><CalendarClock className="h-3 w-3" /></button>
+                  <button onClick={() => onOpen(r.id)} title="Ouvrir" className="rounded-md border bg-card px-1.5 py-1 hover:bg-accent"><Eye className="h-3 w-3" /></button>
+                </div>
+              </div>
+            ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
