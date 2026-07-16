@@ -735,14 +735,12 @@ function FicheTab({ vpa, patient, canManage, saving, save }: { vpa: Vpa; patient
     if (!patient) return;
     const patch: Record<string, unknown> = {};
     // Antécédents patient
-    const { data: p } = await supabase.from("patients").select("atcd_medicaux,atcd_chirurgicaux,atcd_allergiques,atcd_medicamenteux,profession").eq("id", patient.id).maybeSingle();
+    const { data: p } = await supabase.from("patients").select("atcd_medicaux,atcd_chirurgicaux,atcd_allergiques,atcd_medicamenteux").eq("id", patient.id).maybeSingle();
     if (p) {
       if (!f.atcd_medicaux && p.atcd_medicaux) patch.atcd_medicaux = p.atcd_medicaux;
       if (!f.atcd_chirurgicaux && p.atcd_chirurgicaux) patch.atcd_chirurgicaux = p.atcd_chirurgicaux;
       if (!f.allergies_precision && p.atcd_allergiques) patch.allergies_precision = p.atcd_allergiques;
       if (!f.traitements_en_cours && p.atcd_medicamenteux) patch.traitements_en_cours = p.atcd_medicamenteux;
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      if (!f.profession && (p as any).profession) patch.profession = (p as any).profession;
     }
     // Dernière consultation → diagnostic
     const { data: c } = await supabase.from("consultations").select("diagnostic_principal,date_consultation").eq("patient_id", patient.id).is("deleted_at", null).order("date_consultation", { ascending: false }).limit(1).maybeSingle();
