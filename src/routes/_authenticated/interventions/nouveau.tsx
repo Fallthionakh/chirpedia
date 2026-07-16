@@ -52,7 +52,7 @@ function Page() {
       // Pré-remplissage depuis la VPA validée la plus récente
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { data: vpa } = await (supabase.from("vpa_requests") as any)
-        .select("id,numero_vpa,diagnostic,intervention_prevue,anesthesiste_nom,type_anesthesie,date_realisation_vpa,date_validation_vpa,rdv_date")
+        .select("id,numero_vpa,diagnostic,intervention_prevue,anesthesiste_nom,type_anesthesie,plan_types,plan_generale_details,plan_locoregionale_details,date_realisation_vpa,date_validation_vpa,rdv_date")
         .eq("patient_id", patient.id)
         .eq("decision", "validee")
         .order("date_realisation_vpa", { ascending: false, nullsFirst: false })
@@ -85,7 +85,7 @@ function Page() {
         date_operatoire: prog?.date_prevue || prev.date_operatoire,
         diagnostic_preop: prev.diagnostic_preop || vpa?.diagnostic || data?.diagnostic_principal || "",
         anesthesiste: prev.anesthesiste || vpa?.anesthesiste_nom || "",
-        type_anesthesie: prev.type_anesthesie || vpa?.type_anesthesie || "",
+        type_anesthesie: prev.type_anesthesie || vpa?.type_anesthesie || composeTypeAnesthesie(vpa?.plan_types, vpa?.plan_generale_details, vpa?.plan_locoregionale_details),
         compte_rendu: prev.compte_rendu || (data?.examen_clinique ? `Examen clinique préopératoire :\n${data.examen_clinique}` : ""),
       }));
     })();
@@ -220,6 +220,23 @@ function Page() {
       </div>
     </div>
   );
+}
+
+const PLAN_LABELS: Record<string, string> = {
+  generale: "Générale", loco_regionale: "Loco-régionale", rachianesthesie: "Rachianesthésie",
+  peridurale: "Péridurale", sedation: "Sédation", mixte: "Mixte",
+  ag_iot: "AG+IOT", ag_ml: "AG+ML", ag_ms: "AG+MS",
+  ra: "RA", bloc_membre_superieur: "Bloc membre supérieur", bloc_membre_inferieur: "Bloc membre inférieur", bloc_parietaux: "Blocs pariétaux",
+};
+function labelOf(v: string): string { return PLAN_LABELS[v] ?? v.replace(/_/g, " "); }
+function composeTypeAnesthesie(types?: string[] | null, gen?: string[] | null, loco?: string[] | null): string {
+  const parts: string[] = [];
+  for (const t of types ?? []) {
+    if (t === "generale" && gen && gen.length) parts.push(`Générale (${gen.map(labelOf).join(", ")})`);
+    else if (t === "loco_regionale" && loco && loco.length) parts.push(`Loco-régionale (${loco.map(labelOf).join(", ")})`);
+    else parts.push(labelOf(t));
+  }
+  return parts.join(" + ");
 }
 
 function Input({ label, value, onChange, type = "text", className }: { label: string; value: string; onChange: (v: string) => void; type?: string; className?: string }) {
