@@ -513,6 +513,18 @@ function RdvDialog({ row, onClose, onSaved }: { row: VpaRow; onClose: () => void
 
   const submit = async () => {
     if (!date) { toast.error("Date requise"); return; }
+    // Vérif capacité du jour (10 RDV max, forçable)
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { count } = await (supabase.from("vpa_requests") as any)
+      .select("id", { count: "exact", head: true })
+      .eq("rdv_date", date)
+      .is("deleted_at", null)
+      .neq("statut", "annulee")
+      .neq("id", row.id);
+    if ((count ?? 0) >= DAILY_CAP) {
+      const ok = window.confirm(`La capacité du ${date} est atteinte (${count}/${DAILY_CAP} RDV). Forcer l'ajout d'un rendez-vous supplémentaire ?`);
+      if (!ok) return;
+    }
     setSaving(true);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { error } = await (supabase.from("vpa_requests") as any).update({
