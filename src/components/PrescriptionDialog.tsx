@@ -226,7 +226,7 @@ export function PrescriptionDialog({
           prescription_id: pres?.id ?? null,
           patient_id: patientId,
           consultation_id: consultationId ?? null,
-          intervention_prevue: vpaInterventionPrevue.trim(),
+          intervention_prevue: serializeInterventions(vpaInterventions),
           chirurgien_id: u.user?.id ?? null,
           diagnostic: vpaDiagnostic.trim() || null,
           niveau_urgence: vpaUrgence,
