@@ -2,7 +2,9 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDate, ageDisplay } from "@/lib/medical";
-import { Save, FlaskConical, Stethoscope, ClipboardCheck, ListChecks, History as HistoryIcon, AlertTriangle, CheckCircle2, XCircle, FileText, Download, Printer, Plus, ClipboardList, BedDouble } from "lucide-react";
+import { Save, FlaskConical, Stethoscope, ClipboardCheck, ListChecks, History as HistoryIcon, AlertTriangle, CheckCircle2, XCircle, FileText, Download, Printer, Plus, ClipboardList, BedDouble, Pill, CalendarClock } from "lucide-react";
+import { TraitementVpaDialog } from "@/components/TraitementVpaDialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import { StatutBadge } from "./-components";
@@ -657,6 +659,8 @@ function DecisionTab({ vpa, canManage, saving, save, navigate }: { vpa: Vpa; can
   const [reco, setReco] = useState<string>(vpa.recommandations ?? "");
   const [newDate, setNewDate] = useState<string>(vpa.nouvelle_date_proposee ?? "");
   const [newHeure, setNewHeure] = useState<string>(vpa.rdv_heure ?? "");
+  const [traitOpen, setTraitOpen] = useState(false);
+  const [rdvOpen, setRdvOpen] = useState(false);
 
   const needsMotif = decision === "non_validee" || decision === "reportee" || decision === "hospitaliser";
   const needsCat = decision === "non_validee" || decision === "reportee";
@@ -726,7 +730,14 @@ function DecisionTab({ vpa, canManage, saving, save, navigate }: { vpa: Vpa; can
       </Field>
 
       {canManage && (
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
+          <button
+            type="button"
+            onClick={() => setTraitOpen(true)}
+            className="inline-flex items-center gap-2 rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent"
+          >
+            <Pill className="h-4 w-4" />Traitement
+          </button>
           <button onClick={submit} disabled={saving || !canSubmit} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground hover:bg-primary/90 disabled:opacity-50"><Save className="h-4 w-4" />Enregistrer la décision</button>
         </div>
       )}
@@ -741,13 +752,97 @@ function DecisionTab({ vpa, canManage, saving, save, navigate }: { vpa: Vpa; can
         </div>
       )}
 
+      {vpa.decision === "non_validee" && canManage && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-rose-200 bg-rose-50 p-3 text-sm">
+          <span><XCircle className="mr-1 inline h-4 w-4 text-rose-600" />Inapte — clôturez la demande ou fixez un nouveau RDV pour continuer la VPA.</span>
+          <div className="flex gap-2">
+            <button
+              onClick={async () => {
+                if (!confirm("Clôturer définitivement cette demande VPA ?")) return;
+                await save({ statut: "annulee" }, "Demande clôturée");
+                navigate({ to: "/vpa", search: {} as never });
+              }}
+              className="rounded-md border border-rose-300 bg-white px-3 py-1.5 text-xs text-rose-700 hover:bg-rose-100"
+            >
+              Clôturer la demande
+            </button>
+            <button
+              onClick={() => setRdvOpen(true)}
+              className="inline-flex items-center gap-1 rounded-md bg-rose-600 px-3 py-1.5 text-xs text-white hover:bg-rose-700"
+            >
+              <CalendarClock className="h-3.5 w-3.5" /> Fixer un nouveau RDV
+            </button>
+          </div>
+        </div>
+      )}
+
       {vpa.decision === "hospitaliser" && (
         <div className="flex items-center justify-between rounded-md border border-indigo-200 bg-indigo-50 p-3 text-sm">
           <span><BedDouble className="mr-1 inline h-4 w-4 text-indigo-600" />À hospitaliser — retrouvez ce patient en haut de la liste des hospitalisations.</span>
           <button onClick={() => navigate({ to: "/hospitalisations/nouveau", search: { patient_id: vpa.patient_id, diagnostic: vpa.diagnostic ?? "", motif: vpa.motif ?? "" } as never })} className="rounded-md bg-indigo-600 px-3 py-1.5 text-xs text-white hover:bg-indigo-700">Hospitaliser</button>
         </div>
       )}
+
+      <TraitementVpaDialog
+        open={traitOpen}
+        onClose={() => setTraitOpen(false)}
+        patientId={vpa.patient_id}
+        patientLabel={vpa.patient ? `${vpa.patient.prenom} ${vpa.patient.nom}` : undefined}
+      />
+
+      <ReprogrammerVpaDialog
+        open={rdvOpen}
+        onClose={() => setRdvOpen(false)}
+        onConfirm={async (d, h) => {
+          await save({
+            decision: null,
+            motif: null,
+            motif_categorie: null,
+            nouvelle_date_proposee: null,
+            date_realisation_vpa: null,
+            rdv_date: d,
+            rdv_heure: h || null,
+            rdv_statut: "fixe",
+          }, "Nouveau RDV VPA fixé");
+          setRdvOpen(false);
+        }}
+      />
     </div>
+  );
+}
+
+function ReprogrammerVpaDialog({ open, onClose, onConfirm }: { open: boolean; onClose: () => void; onConfirm: (date: string, heure: string) => Promise<void> | void }) {
+  const [date, setDate] = useState<string>(new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10));
+  const [heure, setHeure] = useState<string>("09:00");
+  const [busy, setBusy] = useState(false);
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Nouveau RDV pour poursuivre la VPA</DialogTitle>
+        </DialogHeader>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="block">
+            <span className="mb-1.5 block text-sm font-medium">Date</span>
+            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+          </label>
+          <label className="block">
+            <span className="mb-1.5 block text-sm font-medium">Heure</span>
+            <input type="time" value={heure} onChange={(e) => setHeure(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+          </label>
+        </div>
+        <DialogFooter>
+          <button onClick={onClose} className="rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent">Annuler</button>
+          <button
+            disabled={!date || busy}
+            onClick={async () => { setBusy(true); try { await onConfirm(date, heure); } finally { setBusy(false); } }}
+            className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60"
+          >
+            <CalendarClock className="h-4 w-4" />{busy ? "…" : "Fixer le RDV"}
+          </button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 

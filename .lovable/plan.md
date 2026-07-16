@@ -1,44 +1,59 @@
 ## Objectif
 
-Rendre plus lisible la colonne « Décision » de la liste VPA et gérer proprement le cycle hospitalisation → sortie → reprogrammation.
+1. Sur une VPA marquée **Inapte**, permettre à l'anesthésiste soit de **clôturer la demande**, soit de **fixer un nouveau RDV** pour poursuivre la VPA. Ajouter des **alertes J-3 / J-2 / jour J** pour les patients ayant un RDV VPA à venir.
+2. Ajouter un bouton **Traitement** dans l'onglet Décision de la VPA, qui ouvre la même interface (onglets « Exécuter / Prescrire ») que dans l'hospitalisation.
 
-## Changements
+---
 
-### 1. Colonne « Décision » — libellés courts et colorés
-Remplacer l'affichage brut (`validee`, `non_validee`, `hospitaliser`…) par un badge coloré compact :
-- `validee` → « Apte » (vert)
-- `non_validee` → « Inapte » (rose)
-- `reportee` → « Reporté » (jaune)
-- `hospitaliser` → « À hospitaliser » (**rouge**) tant qu'aucune hospitalisation active n'est liée
-- `hospitaliser` + hospitalisation active liée → « Hospitalisé » (**vert**), cliquable → ouvre `/hospitalisations/$id`
-- rien → « — »
+## 1. Inapte → clôturer ou reprogrammer
 
-La colonne « Statut » à côté reste inchangée (déjà des pastilles).
+Fichier : `src/routes/_authenticated/vpa/$id.tsx` (composant `DecisionTab`).
 
-### 2. Lien VPA ↔ hospitalisation
-Dans `reload()`, après avoir chargé les demandes VPA, faire une requête `hospitalisations` sur les `patient_id` concernés (colonnes `id, patient_id, date_sortie`), garder la plus récente par patient. Enrichir chaque ligne :
-- `hospi_id` : id de l'hospitalisation la plus récente
-- `hospi_active` : true si `date_sortie` est null
+Après enregistrement d'une décision **Inapte** (`vpa.decision === "non_validee"`), afficher un encart rose sous la zone d'actions avec deux boutons :
 
-Le badge vert « Hospitalisé » n'est actif que si `decision = 'hospitaliser'` ET `hospi_active`.
+- **Clôturer la demande** → `save({ statut: "annulee" }, "Demande clôturée")` puis retour à la liste VPA.
+- **Fixer un nouveau RDV pour poursuivre la VPA** → ouvre une petite modale (date + heure) qui applique :
+  ```
+  {
+    decision: null, motif: null, motif_categorie: null,
+    rdv_date, rdv_heure, rdv_statut: "fixe",
+    nouvelle_date_proposee: null,
+    date_realisation_vpa: null,
+  }
+  ```
+  Le trigger `vpa_compute_statut` remettra automatiquement `statut = 'rdv_fixe'`, et la ligne réintègre le flux normal.
 
-### 3. Retrait après exéat + reprogrammation
-Quand la VPA est en `decision = 'hospitaliser'` et que l'hospitalisation liée a `date_sortie` non nulle (patient exéaté) :
-- La ligne est retirée de la liste principale (filtrée dans `filtered`).
-- Une nouvelle section discrète « VPA à reprogrammer après séjour » apparaît juste sous l'agenda, listant ces patients avec un bouton « Reprogrammer VPA ». Ce bouton ouvre le `RdvDialog` existant, et lors de la sauvegarde la décision est réinitialisée (`decision = null`, `motif = null`) pour que la ligne revienne dans le flux normal en statut « En attente ».
+Aucune migration nécessaire (colonnes existantes).
+
+## 2. Alertes RDV VPA imminent (J-3, J-2, J-0)
+
+Fichier : `src/routes/_authenticated/vpa/index.tsx`.
+
+- Calculer `daysUntil = date(rdv_date) - aujourd'hui` pour toute ligne avec `rdv_date` non nul et sans décision finale (`statut` ∈ `rdv_fixe`, `en_attente`, `demande`).
+- Ajouter une **pastille d'alerte** dans la ligne :
+  - `daysUntil === 0` → pastille rouge « RDV aujourd'hui »
+  - `daysUntil === 2` → pastille orange « RDV dans 2 j »
+  - `daysUntil === 3` → pastille ambre « RDV dans 3 j »
+- Ajouter en haut de la page, au-dessus de l'agenda, un **bandeau récapitulatif** listant les patients concernés (`X RDV VPA à J-3, Y à J-2, Z aujourd'hui`), cliquable pour filtrer la liste sur ces échéances.
+
+Purement front — aucun changement SQL.
+
+## 3. Bouton Traitement dans la décision VPA
+
+Fichier : `src/routes/_authenticated/vpa/$id.tsx` (`DecisionTab`) + petit composant réutilisable.
+
+- Adapter `src/components/SurveillanceTraitements.tsx` pour rendre `hospitalisationId` optionnel : quand il est absent, la requête filtre uniquement sur `patient_id` (les traitements prescrits en contexte VPA sont enregistrés avec `hospitalisation_id = null`, ce que `TraitementPrescriptionForm` fait déjà).
+- Créer `src/components/TraitementVpaDialog.tsx`, jumeau de `TraitementHospitalisationDialog` : mêmes onglets **Exécuter** / **Prescrire**, mais sans `hospitalisationId`. Titre : « Traitements — {patient} (VPA) ».
+- Dans `DecisionTab`, ajouter un bouton **« Traitement »** (icône `Pill`) à côté de « Enregistrer la décision ». Clic → ouvre `TraitementVpaDialog`.
 
 ## Détails techniques
 
-Fichier unique : `src/routes/_authenticated/vpa/index.tsx`
-- Étendre le type `VpaRow` avec `hospi_id`, `hospi_active`, `hospi_sortie` (optionnels, hydratés côté client).
-- Ajouter une map `DECISION_BADGE` (label + classes tailwind) et un composant `DecisionCell`.
-- Adapter `reload()` pour requêter `hospitalisations` en second et fusionner en mémoire.
-- Filtrer la liste : masquer les lignes `decision === 'hospitaliser' && hospi_id && !hospi_active` (patient exéaté).
-- Ajouter le bloc « À reprogrammer après séjour » sous `<VpaAgendaBlock>`.
-- Étendre `RdvDialog` avec un prop optionnel `resetDecision` : si vrai, l'update inclut `decision: null, motif: null, motif_categorie: null, nouvelle_date_proposee: null, statut: 'rdv_fixe'`.
-
-Aucune migration SQL nécessaire (on lit `hospitalisations` existant, on écrit sur des colonnes existantes).
+- Type `Vpa` reste `any`, aucun changement de schéma.
+- La modale « Nouveau RDV » réutilise le même style compact que `RdvDialog` existant dans `vpa/index.tsx` mais reste locale au fichier `$id.tsx` pour éviter d'exporter un nouveau composant global.
+- Les couleurs des pastilles J-3 / J-2 / J-0 utilisent les tokens Tailwind (`amber-*`, `orange-*`, `rose-*`) déjà présents dans le module VPA.
+- Aucune nouvelle table, aucune nouvelle colonne, aucune migration.
 
 ## Hors périmètre
-- Module Hospitalisations inchangé.
-- Colonne « Statut », exports, permissions inchangés.
+
+- Notifications email/push : non demandées, on reste sur des alertes visuelles dans l'app.
+- Traitement lié directement à une VPA (colonne `vpa_id`) : les prescriptions restent rattachées au patient (`hospitalisation_id = null`), comme aujourd'hui pour les consultations.
