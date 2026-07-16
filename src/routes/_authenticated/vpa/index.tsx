@@ -467,7 +467,7 @@ function PickerDialog({ sansRdv, existingActive, onClose, onPickExisting, onCrea
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { data, error } = await (supabase.from("vpa_requests") as any).insert({
       patient_id: patient.id,
-      intervention_prevue: intervention.trim() || null,
+      intervention_prevue: serializeInterventions(interventions) || null,
       niveau_urgence: urgence,
       chirurgien_id: u.user?.id ?? null,
       statut: hasRdv ? "rdv_fixe" : "rdv_non_fixe",
