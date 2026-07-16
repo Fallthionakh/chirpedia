@@ -322,12 +322,13 @@ function ProgrammeSection({ reload, onReload, onEdit }: { reload: number; onRelo
     doc.setFontSize(10); doc.text(`Période : ${formatDate(debut)} → ${formatDate(fin)}${titreExtra ? ` — ${titreExtra}` : ""}`, 14, 22);
     autoTable(doc, {
       startY: 28,
-      head: [["Date", "Âge", "Prénom", "Nom", "N° VPA", "Diagnostic", "Indication", "Observation"]],
+      head: [["Date", "Âge", "Prénom", "Nom", "Sang", "N° VPA", "Diagnostic", "Indication", "Observation"]],
       body: which.map((r) => [
         formatDate(r.date_prevue),
         ageDisplay(r.patient),
         r.patient?.prenom ?? "",
         r.patient?.nom ?? "",
+        bloodSet.has(r.patient_id) ? "⚠ SANG" : "",
         r.numero_vpa != null ? `N°${r.numero_vpa}${r.date_vpa ? ` ${formatDate(r.date_vpa)}` : ""}` : "",
         r.diagnostic ?? "",
         r.indication ?? "",
