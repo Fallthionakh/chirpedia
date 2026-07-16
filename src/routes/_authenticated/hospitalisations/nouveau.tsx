@@ -58,6 +58,7 @@ function Page() {
       setPatient(h.patient as PickedPatient);
       setModifieLe(h.modifie_le ?? null);
       setF({
+        numero_dossier_hospitalisation: h.numero_dossier_hospitalisation ?? "",
         date_entree: h.date_entree ?? new Date().toISOString().slice(0, 10),
         service: h.service ?? "",
         lit: h.lit ?? "",
