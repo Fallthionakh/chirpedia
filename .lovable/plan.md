@@ -1,70 +1,49 @@
+## Objectif
 
-# Ajout du Plan anesthésique + Antibiothérapie + Chimiothérapie dans la Fiche VPA
+Transformer le champ **Intervention prévue \*** en sélecteur **multi-choix** avec possibilité d'**ajouter à la volée** une intervention inexistante (persistée dans `types_interventions`, comme aujourd'hui). Appliquer ce comportement partout où le champ apparaît lors d'une **nouvelle VPA**.
 
-## 1. Migration SQL — nouvelles colonnes `vpa_requests`
+## Emplacements ciblés
 
-**Plan anesthésique**
-- `plan_types` (text[]) — sélection principale : `generale`, `loco_regionale`, `rachianesthesie`, `peridurale`, `sedation`, `mixte`. Si `mixte` coché, on autorise plusieurs valeurs simultanément parmi les autres.
-- `plan_generale_details` (text[]) — sous-choix quand `generale` sélectionné : `AG+IOT`, `AG+ML`, `AG+MS` (multi).
-- `plan_locoregionale_details` (text[]) — sous-choix quand `loco_regionale` sélectionné : `RA`, `Bloc membre supérieur`, `Bloc membre inférieur`, `Blocs pariétaux`, … (multi, extensible).
-- `technique_ventilation` (text) — déjà pas présent, ajouter.
-- `monitoring_prevu` (text) — ajouter.
-- `premedication` (text) — ajouter.
-- `antibioprophylaxie` (text) — ajouter.
-- `antibiotherapie` (text) — ajouter (distinct de la prophylaxie).
-- `besoin_produits_sanguins` (boolean).
-- `reanimation_postop` (boolean).
-- `admission_soins_intensifs` (boolean).
+1. **`src/components/PrescriptionDialog.tsx`** — Nouvelle VPA depuis le dossier patient (le champ actuel avec « * »).
+2. **`src/routes/_authenticated/vpa/index.tsx`** — Dialogue « Créer un rendez-vous VPA » → onglet **Nouveau patient (sans demande)** (champ actuellement en saisie libre simple).
 
-**Antécédents**
-- `atcd_chimiotherapie` (text) — saisie libre.
+## Comportement
 
-**Tables de référence extensibles** (pour "possibilité d'ajouter dans la liste")
-- `vpa_plan_generale_options` (value text PK, label text) — seed : AG+IOT, AG+ML, AG+MS.
-- `vpa_plan_locoregionale_options` (value text PK, label text) — seed : RA, Bloc membre supérieur, Bloc membre inférieur, Blocs pariétaux.
-- GRANT SELECT/INSERT à `authenticated`, ALL à `service_role`. RLS ON + policies (select/insert par `authenticated`).
+- Champ de recherche + liste déroulante des `types_interventions` déjà connus.
+- Clic sur un item = ajout en **chip** au-dessus du champ.
+- Chips retirables via une croix.
+- Si la saisie ne correspond à aucun item existant → bouton **« + Ajouter "xxx" »** qui :
+  - insère la nouvelle valeur dans la table `types_interventions` ;
+  - l'ajoute automatiquement aux chips sélectionnés ;
+  - la rend disponible pour les prochaines demandes.
+- Champ requis : au moins **une** intervention sélectionnée pour soumettre.
 
-## 2. UI — onglet "Fiche VPA" (`src/routes/_authenticated/vpa/$id.tsx`)
+## Persistance
 
-Nouveau bloc **"Plan anesthésique"** (dernier bloc avant Décision), reproduisant la capture :
+- La colonne `vpa_requests.intervention_prevue` (TEXT) reste inchangée.
+- Les interventions sélectionnées sont stockées **jointes par « ; »** (`Cholécystectomie; Hernie inguinale`).
+- Format déjà consommé côté `interventions/nouveau.tsx` qui splitte sur `\s*;\s*` — aucune régression.
+- Affichage lecture seule (VPA détail, liste VPA, dossier patient, PDF) : la chaîne s'affiche telle quelle, séparateur `;` naturellement lisible.
 
-- Rangée de chips multi-select : Générale / Loco-régionale / Rachianesthésie / Péridurale / Sédation / Mixte.
-  - Règle : si "Mixte" coché → on autorise la sélection combinée. Sinon on peut aussi cocher plusieurs (permissif), mais les sous-blocs n'apparaissent que si le type parent est actif.
-- Si "Générale" active → sous-liste multi (chips) : AG+IOT, AG+ML, AG+MS + bouton "Ajouter" (dialog rapide, écrit dans `vpa_plan_generale_options`).
-- Si "Loco-régionale" active → sous-liste multi (chips) : RA, Bloc membre supérieur, Bloc membre inférieur, Blocs pariétaux + bouton "Ajouter".
-- Champs texte : Technique de ventilation, Monitoring prévu, Prémédication, Antibioprophylaxie, Antibiothérapie.
-- Cases à cocher : Besoin produits sanguins, Réanimation postop, Admission soins intensifs.
+## Composant
 
-Bloc **"Antécédents"** — ajouter le champ **Chimiothérapie** (textarea, saisie libre) à côté de Diabète/Asthme.
+Nouveau composant partagé **`src/components/InterventionsMultiSelect.tsx`** :
+- props `{ value: string[]; onChange: (v: string[]) => void }` ;
+- charge `types_interventions`, gère recherche/ajout, expose une API simple ;
+- utilisé dans les deux emplacements ci-dessus pour rester DRY.
 
-Composant réutilisable interne `ExtensibleChipsMulti` (liste + ajout à la volée via Supabase) pour les 2 sous-listes.
+Helpers :
+- `parseInterventions(text: string | null): string[]` (split `;`).
+- `serializeInterventions(list: string[]): string` (join `; `).
 
-## 3. Pré-remplissage depuis la dernière consultation
+## Non concerné
 
-Étendre la fonction `preRemplir` existante :
-- Lit la dernière `consultations` du patient.
-- Copie vers la fiche VPA (seulement si champ VPA vide, avec toast "Pré-rempli") :
-  - `atcd_medicaux`, `atcd_chirurgicaux`, `atcd_anesthesiques`, `atcd_transfusion`, `atcd_grossesse`, `atcd_phlebite`, `atcd_affection_renale`, `atcd_chimiotherapie` (nouveau), `traitements_en_cours`, `allergies`, `allergies_precision`, `diabete`, `asthme`.
-  - `diagnostic`, `service`.
-- Idem pour `hospitalisations` active → `service`, `date_entree_hospitalisation`.
-- Ajouter un bouton "Recharger depuis la dernière consultation" déjà présent : étendre pour couvrir les nouveaux champs.
-- Si la colonne `atcd_chimiotherapie` n'existe pas sur `consultations`, on la lit quand même via `select("*")` (le champ sera juste undefined et ignoré). Aucune migration côté `consultations`.
+- **Programme opératoire** (`type_intervention`) : déjà multi-choix selon l'historique — non modifié.
+- **Intervention réalisée** (`interventions/nouveau.tsx`, `type_intervention`) : reste mono-valeur (acte réellement effectué), simplement pré-rempli avec la 1ʳᵉ intervention prévue de la VPA (déjà en place).
+- Aucune migration SQL nécessaire.
 
-## 4. Export PDF (`src/lib/anesthesie-fiche-pdf.ts`)
+## Détails techniques
 
-Ajouter dans le PDF :
-- Section "Plan anesthésique" (tableau clé/valeur) : Types (joint), Détails AG, Détails LR, Technique ventilation, Monitoring, Prémédication, Antibioprophylaxie, Antibiothérapie, Besoin PSL (Oui/Non), Réa postop, Soins intensifs.
-- Ligne "Chimiothérapie" dans la section Antécédents.
-
-## 5. Fichiers touchés
-
-- Migration SQL (nouvelle) — colonnes `vpa_requests` + 2 tables de référence.
-- `src/routes/_authenticated/vpa/$id.tsx` — nouveau bloc UI, champ chimiothérapie, extension pré-remplissage.
-- `src/lib/anesthesie-fiche-pdf.ts` — nouvelles lignes PDF.
-- `src/lib/medical.ts` — constantes `PLAN_ANESTH_TYPES`, seeds AG/LR (fallback si tables vides).
-
-## Notes
-
-- Aucune modification des policies RLS existantes sur `vpa_requests` (les nouvelles colonnes héritent).
-- Les listes extensibles suivent le même patron que `MotifCategorieSelect` déjà en place.
-- Pré-remplissage : on n'écrase jamais une valeur déjà saisie par l'anesthésiste (merge non destructif).
+- Réutiliser le pattern existant dans `PrescriptionDialog.tsx` (fetch `types_interventions`, insertion, tri) mais en mode multi.
+- Chips : style `bg-primary/10 text-primary` cohérent avec `DiagnosticsPicker`.
+- Validation : bloquer soumission si `value.length === 0` avec toast « Sélectionnez au moins une intervention prévue ».
