@@ -105,12 +105,17 @@ export function SurveillanceTraitements({ patientId, hospitalisationId }: { pati
   };
 
   const load = useCallback(async () => {
-    const { data: trts } = await supabase
+    let q = supabase
       .from("traitements")
       .select("id")
       .eq("patient_id", patientId)
-      .is("deleted_at", null)
-      .or(`hospitalisation_id.eq.${hospitalisationId},hospitalisation_id.is.null`);
+      .is("deleted_at", null);
+    if (hospitalisationId) {
+      q = q.or(`hospitalisation_id.eq.${hospitalisationId},hospitalisation_id.is.null`);
+    } else {
+      q = q.is("hospitalisation_id", null);
+    }
+    const { data: trts } = await q;
     const ids = (trts ?? []).map((t: { id: string }) => t.id);
     if (ids.length === 0) { setItems([]); return; }
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
