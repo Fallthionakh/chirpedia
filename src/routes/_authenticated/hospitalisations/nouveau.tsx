@@ -104,7 +104,6 @@ function Page() {
   const doSave = async (motifModif?: string) => {
     if (saving) return;
     if (!patient) return toast.error("Sélectionnez un patient");
-    if (!f.numero_dossier_hospitalisation.trim()) return toast.error("Renseignez le n° de dossier d'hospitalisation");
     if (!f.lit || !f.lit.trim()) return toast.error("Veuillez choisir un lit avant d'enregistrer");
     if (!editing && activeHosp) return toast.error("Une hospitalisation est déjà en cours pour ce patient.");
     setSaving(true);
@@ -119,6 +118,7 @@ function Page() {
       const { data: u } = await supabase.auth.getUser();
       const payload = {
         ...f,
+        numero_dossier_hospitalisation: f.numero_dossier_hospitalisation.trim() || null,
         patient_id: patient.id,
       };
 
