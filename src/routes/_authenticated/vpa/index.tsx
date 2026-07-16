@@ -5,6 +5,8 @@ import { ageDisplay, formatDate } from "@/lib/medical";
 import { HeartPulse, Search, Eye, Zap, CalendarClock, CalendarPlus, Save, X, FileSpreadsheet, FileText, Trash2, ChevronLeft, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 import { PatientPicker, type PickedPatient } from "@/components/PatientPicker";
+import { InterventionsMultiSelect, serializeInterventions } from "@/components/InterventionsMultiSelect";
+
 import { downloadCsv } from "@/lib/csv-export";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
