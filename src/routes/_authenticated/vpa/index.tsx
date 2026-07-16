@@ -163,6 +163,7 @@ function VpaList() {
   const [statut, setStatut] = useState<string>("tous");
   const [loading, setLoading] = useState(true);
   const [rdvFor, setRdvFor] = useState<VpaRow | null>(null);
+  const [rdvResetDecision, setRdvResetDecision] = useState(false);
   const [periode, setPeriode] = useState<PeriodKey>("tous");
   const today = new Date().toISOString().slice(0, 10);
   const [dateFrom, setDateFrom] = useState<string>(today);
