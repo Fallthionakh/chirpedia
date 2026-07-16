@@ -429,7 +429,7 @@ function VpaList() {
                 <td className="px-3 py-2">{formatDate(r.created_at)}</td>
                 <td className="px-3 py-2">{r.rdv_date ? `${formatDate(r.rdv_date)}${r.rdv_heure ? " " + r.rdv_heure.slice(0,5) : ""}` : "—"}</td>
                 <td className="px-3 py-2">{r.anesthesiste_nom ?? "—"}</td>
-                <td className="px-3 py-2">{r.decision ?? "—"}</td>
+                <td className="px-3 py-2"><DecisionCell r={r} onOpenHospi={(id) => navigate({ to: "/hospitalisations/$id", params: { id } })} /></td>
                 <td className="px-3 py-2">
                   {isDeleted
                     ? <span className="inline-flex rounded-full bg-rose-500/15 px-2 py-0.5 text-xs font-medium text-rose-700" title={r.deletion_reason ?? ""}>Supprimé</span>
