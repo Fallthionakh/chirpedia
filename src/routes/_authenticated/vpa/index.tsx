@@ -333,6 +333,37 @@ function VpaList() {
         onEditRdv={(r) => setRdvFor(r)}
       />
 
+      {/* Alertes RDV VPA imminents (J-3 / J-2 / J-0) */}
+      {totalAlertes > 0 && (
+        <div className="rounded-md border border-rose-300 bg-rose-50 p-3">
+          <div className="mb-2 flex items-center gap-2 text-sm font-medium text-rose-900">
+            <AlertTriangle className="h-4 w-4" />
+            Alertes RDV VPA imminents
+            <span className="rounded-full bg-rose-200 px-2 py-0.5 text-xs">{totalAlertes}</span>
+          </div>
+          <div className="grid gap-2 sm:grid-cols-3">
+            {([[0, "Aujourd'hui", "bg-rose-100 border-rose-300 text-rose-800"], [2, "Dans 2 jours", "bg-orange-100 border-orange-300 text-orange-800"], [3, "Dans 3 jours", "bg-amber-100 border-amber-300 text-amber-800"]] as const).map(([k, label, cls]) => (
+              <div key={k} className={`rounded-md border ${cls} p-2`}>
+                <div className="mb-1 text-xs font-semibold">{label} <span className="opacity-75">({alertes[k].length})</span></div>
+                {alertes[k].length === 0 ? (
+                  <div className="text-xs opacity-70">—</div>
+                ) : (
+                  <ul className="space-y-1">
+                    {alertes[k].map((r) => (
+                      <li key={r.id}>
+                        <button onClick={() => openDemande(r.id)} className="w-full truncate rounded bg-white/60 px-2 py-1 text-left text-xs hover:bg-white">
+                          {r.patient ? `${r.patient.prenom} ${r.patient.nom}` : "—"} · {r.rdv_heure ? r.rdv_heure.slice(0, 5) : "—"}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* VPA à reprogrammer après séjour */}
       {aReprogrammer.length > 0 && (
         <div className="rounded-md border border-amber-300 bg-amber-50 p-3">
