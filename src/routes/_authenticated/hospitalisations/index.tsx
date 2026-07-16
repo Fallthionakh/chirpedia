@@ -133,6 +133,7 @@ function List() {
             type="button"
             disabled={items.length === 0}
             onClick={() => downloadCsv("hospitalisations", items, [
+              { header: "N° hosp.", value: (h) => h.numero_dossier_hospitalisation },
               { header: "Date d'entrée", value: (h) => h.date_entree },
               { header: "Date de sortie", value: (h) => h.date_sortie },
               { header: "Patient", value: (h) => h.patient ? `${h.patient.prenom} ${h.patient.nom}` : "" },
@@ -148,8 +149,10 @@ function List() {
             ])}
             className="inline-flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm font-medium hover:bg-accent disabled:opacity-50"
           >
-            <Download className="h-4 w-4" /> Exporter CSV
+            <Download className="h-4 w-4" /> CSV
           </button>
+          <button type="button" disabled={items.length === 0} onClick={() => exportHospitalisationsXlsx(items)} className="inline-flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm font-medium hover:bg-accent disabled:opacity-50"><FileSpreadsheet className="h-4 w-4" /> Excel</button>
+          <button type="button" disabled={items.length === 0} onClick={() => exportHospitalisationsPdf(items)} className="inline-flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm font-medium hover:bg-accent disabled:opacity-50"><FileText className="h-4 w-4" /> PDF</button>
           {!isSecretaire && <Link to="/hospitalisations/nouveau" className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Plus className="h-4 w-4" />Nouvelle hospitalisation</Link>}
         </div>
       </div>
