@@ -435,7 +435,7 @@ function PickerDialog({ sansRdv, existingActive, onClose, onPickExisting, onCrea
 }) {
   const [tab, setTab] = useState<"existing" | "new">("existing");
   const [patient, setPatient] = useState<PickedPatient | null>(null);
-  const [intervention, setIntervention] = useState("");
+  const [interventions, setInterventions] = useState<string[]>([]);
   const [urgence, setUrgence] = useState<"programme" | "urgent" | "urgence">("programme");
   const [rdvDate, setRdvDate] = useState("");
   const [rdvHeure, setRdvHeure] = useState("");
