@@ -85,7 +85,7 @@ function Page() {
         date_operatoire: prog?.date_prevue || prev.date_operatoire,
         diagnostic_preop: prev.diagnostic_preop || vpa?.diagnostic || data?.diagnostic_principal || "",
         anesthesiste: prev.anesthesiste || vpa?.anesthesiste_nom || "",
-        type_anesthesie: prev.type_anesthesie || vpa?.type_anesthesie || "",
+        type_anesthesie: prev.type_anesthesie || vpa?.type_anesthesie || composeTypeAnesthesie(vpa?.plan_types, vpa?.plan_generale_details, vpa?.plan_locoregionale_details),
         compte_rendu: prev.compte_rendu || (data?.examen_clinique ? `Examen clinique préopératoire :\n${data.examen_clinique}` : ""),
       }));
     })();
