@@ -95,7 +95,7 @@ function MotifCategorieSelect({ value, onChange, disabled }: { value: string; on
 
 function VpaDetail() {
   const { id } = Route.useParams();
-  const { tab } = Route.useSearch();
+  const { tab, from, patientId: fromPatientId } = Route.useSearch();
   const navigate = useNavigate();
   const { user } = useAuth();
   const { can } = useRoles(user?.id);
