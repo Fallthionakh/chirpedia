@@ -141,6 +141,14 @@ export const ETAT_GENERAL_TAGS = [
   "bon","moyen","médiocre","carence","amaigrissement","obésité",
   "collapsus","coma","fumeur","éthylique","femme enceinte","toxicomanie",
 ] as const;
+export const PLAN_ANESTH_TYPES: { value: string; label: string }[] = [
+  { value: "generale", label: "Générale" },
+  { value: "loco_regionale", label: "Loco-régionale" },
+  { value: "rachianesthesie", label: "Rachianesthésie" },
+  { value: "peridurale", label: "Péridurale" },
+  { value: "sedation", label: "Sédation" },
+  { value: "mixte", label: "Mixte" },
+];
 export const LAB_FIELDS: { key: string; label: string }[] = [
   { key: "lab_tp", label: "TP" },
   { key: "lab_tck", label: "TCK" },

@@ -10,7 +10,7 @@ import { useAuth, useRoles } from "@/hooks/use-auth";
 import { generateVpaSummaryPdf } from "@/lib/vpa-pdf";
 import { generateFicheAnesthesiePdf } from "@/lib/anesthesie-fiche-pdf";
 import { BackButton } from "@/components/BackButton";
-import { GROUPES_SANGUINS, ASA_VALUES, ETAT_GENERAL_TAGS, LAB_FIELDS } from "@/lib/medical";
+import { GROUPES_SANGUINS, ASA_VALUES, ETAT_GENERAL_TAGS, LAB_FIELDS, PLAN_ANESTH_TYPES } from "@/lib/medical";
 
 const TABS = ["demande", "exams", "vpa", "fiche", "resume", "decision"] as const;
 type TabKey = typeof TABS[number];
@@ -723,6 +723,63 @@ function DecisionTab({ vpa, canManage, saving, save, navigate }: { vpa: Vpa; can
 }
 
 // ---------- Fiche d'anesthésie (nouveaux champs) ----------
+type OptItem = { value: string; label: string };
+
+function ExtensibleChipsMulti({ table, disabled, values, onChange, seed }: {
+  table: "vpa_plan_generale_options" | "vpa_plan_locoregionale_options";
+  disabled?: boolean;
+  values: string[];
+  onChange: (v: string[]) => void;
+  seed: OptItem[];
+}) {
+  const [items, setItems] = useState<OptItem[]>(seed);
+  const [adding, setAdding] = useState(false);
+  const [label, setLabel] = useState("");
+  const load = useCallback(async () => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { data } = await (supabase.from(table) as any).select("value,label").order("label");
+    if (Array.isArray(data) && data.length) setItems(data as OptItem[]);
+  }, [table]);
+  useEffect(() => { load(); }, [load]);
+  const toggle = (v: string) => onChange(values.includes(v) ? values.filter((x) => x !== v) : [...values, v]);
+  const add = async () => {
+    const lbl = label.trim();
+    if (!lbl) return toast.error("Libellé requis");
+    const val = slugify(lbl);
+    if (!val) return toast.error("Libellé invalide");
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { error } = await (supabase.from(table) as any).insert({ value: val, label: lbl });
+    if (error) { toast.error(error.message); return; }
+    toast.success("Ajouté");
+    setLabel(""); setAdding(false);
+    await load();
+    onChange([...values, val]);
+  };
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap gap-1.5">
+        {items.map((o) => (
+          <button key={o.value} type="button" disabled={disabled} onClick={() => toggle(o.value)}
+            className={`rounded-full border px-2.5 py-0.5 text-xs ${values.includes(o.value) ? "bg-primary text-primary-foreground" : "bg-card"}`}>
+            {o.label}
+          </button>
+        ))}
+        {!disabled && (
+          <button type="button" onClick={() => setAdding((s) => !s)} className="inline-flex items-center gap-1 rounded-full border bg-card px-2 py-0.5 text-xs hover:bg-accent">
+            <Plus className="h-3 w-3" />Ajouter
+          </button>
+        )}
+      </div>
+      {adding && !disabled && (
+        <div className="flex gap-2">
+          <input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Nouveau libellé" className="flex-1 rounded-md border bg-background px-2 py-1 text-xs" />
+          <button type="button" onClick={add} className="rounded-md bg-primary px-2 py-1 text-xs text-primary-foreground">OK</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function FicheTab({ vpa, patient, canManage, saving, save }: { vpa: Vpa; patient: { id: string; prenom: string; nom: string; numero_dossier: string; sexe: string | null; date_naissance: string | null } | null; canManage: boolean; saving: boolean; save: (p: Partial<Vpa>, m?: string) => Promise<void> }) {
   const [f, setF] = useState<Vpa>(vpa);
   useEffect(() => { setF(vpa); }, [vpa]);
@@ -735,17 +792,49 @@ function FicheTab({ vpa, patient, canManage, saving, save }: { vpa: Vpa; patient
     if (!patient) return;
     const patch: Record<string, unknown> = {};
     // Antécédents patient
-    const { data: p } = await supabase.from("patients").select("atcd_medicaux,atcd_chirurgicaux,atcd_allergiques,atcd_medicamenteux").eq("id", patient.id).maybeSingle();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { data: p } = await (supabase.from("patients") as any).select("*").eq("id", patient.id).maybeSingle();
     if (p) {
-      if (!f.atcd_medicaux && p.atcd_medicaux) patch.atcd_medicaux = p.atcd_medicaux;
-      if (!f.atcd_chirurgicaux && p.atcd_chirurgicaux) patch.atcd_chirurgicaux = p.atcd_chirurgicaux;
-      if (!f.allergies_precision && p.atcd_allergiques) patch.allergies_precision = p.atcd_allergiques;
-      if (!f.traitements_en_cours && p.atcd_medicamenteux) patch.traitements_en_cours = p.atcd_medicamenteux;
+      const map: Array<[string, string]> = [
+        ["atcd_medicaux","atcd_medicaux"],
+        ["atcd_chirurgicaux","atcd_chirurgicaux"],
+        ["atcd_allergiques","allergies_precision"],
+        ["atcd_medicamenteux","traitements_en_cours"],
+        ["atcd_anesthesiques","atcd_anesthesiques"],
+        ["atcd_transfusion","atcd_transfusion"],
+        ["atcd_grossesse","atcd_grossesse"],
+        ["atcd_phlebite","atcd_phlebite"],
+        ["atcd_affection_renale","atcd_affection_renale"],
+        ["atcd_chimiotherapie","atcd_chimiotherapie"],
+      ];
+      for (const [src, dst] of map) {
+        if (!f[dst] && p[src]) patch[dst] = p[src];
+      }
     }
-    // Dernière consultation → diagnostic
-    const { data: c } = await supabase.from("consultations").select("diagnostic_principal,date_consultation").eq("patient_id", patient.id).is("deleted_at", null).order("date_consultation", { ascending: false }).limit(1).maybeSingle();
-    if (c?.diagnostic_principal && !f.diagnostic) patch.diagnostic = c.diagnostic_principal;
-    if (c?.diagnostic_principal && !f.diagnostic_intervention) patch.diagnostic_intervention = c.diagnostic_principal;
+    // Dernière consultation → diagnostic + antécédents éventuels
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { data: c } = await (supabase.from("consultations") as any).select("*").eq("patient_id", patient.id).is("deleted_at", null).order("date_consultation", { ascending: false }).limit(1).maybeSingle();
+    if (c) {
+      if (c.diagnostic_principal && !f.diagnostic) patch.diagnostic = c.diagnostic_principal;
+      if (c.diagnostic_principal && !f.diagnostic_intervention) patch.diagnostic_intervention = c.diagnostic_principal;
+      const map2: Array<[string, string]> = [
+        ["atcd_medicaux","atcd_medicaux"],
+        ["atcd_chirurgicaux","atcd_chirurgicaux"],
+        ["atcd_anesthesiques","atcd_anesthesiques"],
+        ["atcd_transfusion","atcd_transfusion"],
+        ["atcd_grossesse","atcd_grossesse"],
+        ["atcd_phlebite","atcd_phlebite"],
+        ["atcd_affection_renale","atcd_affection_renale"],
+        ["atcd_chimiotherapie","atcd_chimiotherapie"],
+        ["traitements_en_cours","traitements_en_cours"],
+        ["allergies_precision","allergies_precision"],
+      ];
+      for (const [src, dst] of map2) {
+        if (!patch[dst] && !f[dst] && c[src]) patch[dst] = c[src];
+      }
+      if (c.diabete === true && !f.diabete) patch.diabete = true;
+      if (c.asthme === true && !f.asthme) patch.asthme = true;
+    }
     // Hospitalisation en cours → service + date d'entrée
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { data: h } = await (supabase.from("hospitalisations") as any).select("service,date_entree,statut").eq("patient_id", patient.id).is("deleted_at", null).order("date_entree", { ascending: false }).limit(1).maybeSingle();
@@ -770,9 +859,22 @@ function FicheTab({ vpa, patient, canManage, saving, save }: { vpa: Vpa; patient
     atcd_grossesse: f.atcd_grossesse || null,
     atcd_phlebite: f.atcd_phlebite || null,
     atcd_affection_renale: f.atcd_affection_renale || null,
+    atcd_chimiotherapie: f.atcd_chimiotherapie || null,
     allergies_precision: f.allergies_precision || null,
     diabete: f.diabete, asthme: f.asthme, allergies: f.allergies,
     traitements_en_cours: f.traitements_en_cours,
+    // Plan anesthésique
+    plan_types: Array.isArray(f.plan_types) ? f.plan_types : [],
+    plan_generale_details: Array.isArray(f.plan_generale_details) ? f.plan_generale_details : [],
+    plan_locoregionale_details: Array.isArray(f.plan_locoregionale_details) ? f.plan_locoregionale_details : [],
+    technique_ventilation: f.technique_ventilation || null,
+    monitoring_prevu: f.monitoring_prevu || null,
+    premedication: f.premedication || null,
+    antibioprophylaxie: f.antibioprophylaxie || null,
+    antibiotherapie: f.antibiotherapie || null,
+    besoin_produits_sanguins: !!f.besoin_produits_sanguins,
+    reanimation_postop: !!f.reanimation_postop,
+    admission_soins_intensifs: !!f.admission_soins_intensifs,
     // Examen
     poids: f.poids, taille: f.taille, temperature: f.temperature,
     etat_general_tags: Array.isArray(f.etat_general_tags) ? f.etat_general_tags : null,
@@ -856,6 +958,7 @@ function FicheTab({ vpa, patient, canManage, saving, save }: { vpa: Vpa; patient
           <Field label="Allergies (préciser)"><textarea disabled={dis} value={f.allergies_precision ?? ""} onChange={(e) => upd("allergies_precision", e.target.value)} rows={2} className={cls} /></Field>
           <Field label="Phlébite"><textarea disabled={dis} value={f.atcd_phlebite ?? ""} onChange={(e) => upd("atcd_phlebite", e.target.value)} rows={2} className={cls} /></Field>
           <Field label="Affection rénale"><textarea disabled={dis} value={f.atcd_affection_renale ?? ""} onChange={(e) => upd("atcd_affection_renale", e.target.value)} rows={2} className={cls} /></Field>
+          <Field label="Chimiothérapie" className="sm:col-span-2"><textarea disabled={dis} value={f.atcd_chimiotherapie ?? ""} onChange={(e) => upd("atcd_chimiotherapie", e.target.value)} rows={2} className={cls} /></Field>
           <Field label="Traitement en cours" className="sm:col-span-2"><textarea disabled={dis} value={f.traitements_en_cours ?? ""} onChange={(e) => upd("traitements_en_cours", e.target.value)} rows={2} className={cls} /></Field>
         </div>
       </Section>
@@ -917,6 +1020,63 @@ function FicheTab({ vpa, patient, canManage, saving, save }: { vpa: Vpa; patient
           ))}
         </div>
       </Section>
+
+      <Section title="Plan anesthésique">
+        {(() => {
+          const planTypes: string[] = Array.isArray(f.plan_types) ? f.plan_types : [];
+          const togglePlan = (v: string) => upd("plan_types", planTypes.includes(v) ? planTypes.filter((x) => x !== v) : [...planTypes, v]);
+          const generaleDetails: string[] = Array.isArray(f.plan_generale_details) ? f.plan_generale_details : [];
+          const lrDetails: string[] = Array.isArray(f.plan_locoregionale_details) ? f.plan_locoregionale_details : [];
+          const showGen = planTypes.includes("generale") || planTypes.includes("mixte");
+          const showLr = planTypes.includes("loco_regionale") || planTypes.includes("mixte");
+          return (
+            <div className="space-y-4">
+              <Field label="Type d'anesthésie prévue">
+                <div className="flex flex-wrap gap-1.5">
+                  {PLAN_ANESTH_TYPES.map((t) => (
+                    <button key={t.value} type="button" disabled={dis} onClick={() => togglePlan(t.value)}
+                      className={`rounded-full border px-2.5 py-0.5 text-xs ${planTypes.includes(t.value) ? "bg-primary text-primary-foreground" : "bg-card"}`}>
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+              </Field>
+              {showGen && (
+                <Field label="Détails Anesthésie générale">
+                  <ExtensibleChipsMulti table="vpa_plan_generale_options" disabled={dis} values={generaleDetails}
+                    onChange={(v) => upd("plan_generale_details", v)}
+                    seed={[{ value: "AG+IOT", label: "AG+IOT" }, { value: "AG+ML", label: "AG+ML" }, { value: "AG+MS", label: "AG+MS" }]} />
+                </Field>
+              )}
+              {showLr && (
+                <Field label="Détails Loco-régionale">
+                  <ExtensibleChipsMulti table="vpa_plan_locoregionale_options" disabled={dis} values={lrDetails}
+                    onChange={(v) => upd("plan_locoregionale_details", v)}
+                    seed={[
+                      { value: "RA", label: "RA" },
+                      { value: "bloc_membre_superieur", label: "Bloc membre supérieur" },
+                      { value: "bloc_membre_inferieur", label: "Bloc membre inférieur" },
+                      { value: "blocs_parietaux", label: "Blocs pariétaux" },
+                    ]} />
+                </Field>
+              )}
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="Technique de ventilation"><input disabled={dis} value={f.technique_ventilation ?? ""} onChange={(e) => upd("technique_ventilation", e.target.value)} className={cls} /></Field>
+                <Field label="Monitoring prévu"><input disabled={dis} value={f.monitoring_prevu ?? ""} onChange={(e) => upd("monitoring_prevu", e.target.value)} className={cls} /></Field>
+                <Field label="Prémédication"><input disabled={dis} value={f.premedication ?? ""} onChange={(e) => upd("premedication", e.target.value)} className={cls} /></Field>
+                <Field label="Antibioprophylaxie"><input disabled={dis} value={f.antibioprophylaxie ?? ""} onChange={(e) => upd("antibioprophylaxie", e.target.value)} className={cls} /></Field>
+                <Field label="Antibiothérapie" className="sm:col-span-2"><input disabled={dis} value={f.antibiotherapie ?? ""} onChange={(e) => upd("antibiotherapie", e.target.value)} className={cls} /></Field>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <Field label="Besoin produits sanguins"><label className="flex items-center gap-2 text-xs"><input disabled={dis} type="checkbox" checked={!!f.besoin_produits_sanguins} onChange={(e) => upd("besoin_produits_sanguins", e.target.checked)} /> Oui</label></Field>
+                <Field label="Réanimation postop"><label className="flex items-center gap-2 text-xs"><input disabled={dis} type="checkbox" checked={!!f.reanimation_postop} onChange={(e) => upd("reanimation_postop", e.target.checked)} /> Oui</label></Field>
+                <Field label="Admission soins intensifs"><label className="flex items-center gap-2 text-xs"><input disabled={dis} type="checkbox" checked={!!f.admission_soins_intensifs} onChange={(e) => upd("admission_soins_intensifs", e.target.checked)} /> Oui</label></Field>
+              </div>
+            </div>
+          );
+        })()}
+      </Section>
+
 
       {canManage && (
         <div className="flex justify-end">

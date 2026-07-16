@@ -1756,6 +1756,42 @@ export type Database = {
         }
         Relationships: []
       }
+      vpa_plan_generale_options: {
+        Row: {
+          created_at: string
+          label: string
+          value: string
+        }
+        Insert: {
+          created_at?: string
+          label: string
+          value: string
+        }
+        Update: {
+          created_at?: string
+          label?: string
+          value?: string
+        }
+        Relationships: []
+      }
+      vpa_plan_locoregionale_options: {
+        Row: {
+          created_at: string
+          label: string
+          value: string
+        }
+        Insert: {
+          created_at?: string
+          label: string
+          value: string
+        }
+        Update: {
+          created_at?: string
+          label?: string
+          value?: string
+        }
+        Relationships: []
+      }
       vpa_requests: {
         Row: {
           admission_soins_intensifs: boolean | null
@@ -1764,6 +1800,7 @@ export type Database = {
           anesthesiste_id: string | null
           anesthesiste_nom: string | null
           antibioprophylaxie: string | null
+          antibiotherapie: string | null
           appareil_circulatoire: string | null
           appareil_digestif: string | null
           appareil_respiratoire: string | null
@@ -1772,6 +1809,7 @@ export type Database = {
           asthme: boolean | null
           atcd_affection_renale: string | null
           atcd_anesthesiques: string | null
+          atcd_chimiotherapie: string | null
           atcd_chirurgicaux: string | null
           atcd_grossesse: string | null
           atcd_medicaux: string | null
@@ -1845,6 +1883,7 @@ export type Database = {
           malle_observation: string | null
           mobilite_cervicale: string | null
           monitoring: string | null
+          monitoring_prevu: string | null
           motif: string | null
           motif_categorie: string | null
           muqueuses: string | null
@@ -1856,6 +1895,9 @@ export type Database = {
           observations_cliniques: string | null
           ouverture_buccale: string | null
           patient_id: string
+          plan_generale_details: string[] | null
+          plan_locoregionale_details: string[] | null
+          plan_types: string[] | null
           poids: number | null
           poids_demande: number | null
           pouls: number | null
@@ -1869,6 +1911,7 @@ export type Database = {
           rdv_heure: string | null
           rdv_lieu: string | null
           rdv_statut: string
+          reanimation_postop: boolean | null
           recommandations: string | null
           risque_anesthesique: string | null
           service: string | null
@@ -1894,6 +1937,7 @@ export type Database = {
           anesthesiste_id?: string | null
           anesthesiste_nom?: string | null
           antibioprophylaxie?: string | null
+          antibiotherapie?: string | null
           appareil_circulatoire?: string | null
           appareil_digestif?: string | null
           appareil_respiratoire?: string | null
@@ -1902,6 +1946,7 @@ export type Database = {
           asthme?: boolean | null
           atcd_affection_renale?: string | null
           atcd_anesthesiques?: string | null
+          atcd_chimiotherapie?: string | null
           atcd_chirurgicaux?: string | null
           atcd_grossesse?: string | null
           atcd_medicaux?: string | null
@@ -1975,6 +2020,7 @@ export type Database = {
           malle_observation?: string | null
           mobilite_cervicale?: string | null
           monitoring?: string | null
+          monitoring_prevu?: string | null
           motif?: string | null
           motif_categorie?: string | null
           muqueuses?: string | null
@@ -1986,6 +2032,9 @@ export type Database = {
           observations_cliniques?: string | null
           ouverture_buccale?: string | null
           patient_id: string
+          plan_generale_details?: string[] | null
+          plan_locoregionale_details?: string[] | null
+          plan_types?: string[] | null
           poids?: number | null
           poids_demande?: number | null
           pouls?: number | null
@@ -1999,6 +2048,7 @@ export type Database = {
           rdv_heure?: string | null
           rdv_lieu?: string | null
           rdv_statut?: string
+          reanimation_postop?: boolean | null
           recommandations?: string | null
           risque_anesthesique?: string | null
           service?: string | null
@@ -2024,6 +2074,7 @@ export type Database = {
           anesthesiste_id?: string | null
           anesthesiste_nom?: string | null
           antibioprophylaxie?: string | null
+          antibiotherapie?: string | null
           appareil_circulatoire?: string | null
           appareil_digestif?: string | null
           appareil_respiratoire?: string | null
@@ -2032,6 +2083,7 @@ export type Database = {
           asthme?: boolean | null
           atcd_affection_renale?: string | null
           atcd_anesthesiques?: string | null
+          atcd_chimiotherapie?: string | null
           atcd_chirurgicaux?: string | null
           atcd_grossesse?: string | null
           atcd_medicaux?: string | null
@@ -2105,6 +2157,7 @@ export type Database = {
           malle_observation?: string | null
           mobilite_cervicale?: string | null
           monitoring?: string | null
+          monitoring_prevu?: string | null
           motif?: string | null
           motif_categorie?: string | null
           muqueuses?: string | null
@@ -2116,6 +2169,9 @@ export type Database = {
           observations_cliniques?: string | null
           ouverture_buccale?: string | null
           patient_id?: string
+          plan_generale_details?: string[] | null
+          plan_locoregionale_details?: string[] | null
+          plan_types?: string[] | null
           poids?: number | null
           poids_demande?: number | null
           pouls?: number | null
@@ -2129,6 +2185,7 @@ export type Database = {
           rdv_heure?: string | null
           rdv_lieu?: string | null
           rdv_statut?: string
+          reanimation_postop?: boolean | null
           recommandations?: string | null
           risque_anesthesique?: string | null
           service?: string | null

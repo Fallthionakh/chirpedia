@@ -1,83 +1,70 @@
 
-# Refonte VPA — Fiche d'anesthésie complète + Export PDF
+# Ajout du Plan anesthésique + Antibiothérapie + Chimiothérapie dans la Fiche VPA
 
-## 1. Migration SQL — nouveaux champs `vpa_requests`
+## 1. Migration SQL — nouvelles colonnes `vpa_requests`
 
-Ajout des colonnes manquantes (les autres existent déjà) :
+**Plan anesthésique**
+- `plan_types` (text[]) — sélection principale : `generale`, `loco_regionale`, `rachianesthesie`, `peridurale`, `sedation`, `mixte`. Si `mixte` coché, on autorise plusieurs valeurs simultanément parmi les autres.
+- `plan_generale_details` (text[]) — sous-choix quand `generale` sélectionné : `AG+IOT`, `AG+ML`, `AG+MS` (multi).
+- `plan_locoregionale_details` (text[]) — sous-choix quand `loco_regionale` sélectionné : `RA`, `Bloc membre supérieur`, `Bloc membre inférieur`, `Blocs pariétaux`, … (multi, extensible).
+- `technique_ventilation` (text) — déjà pas présent, ajouter.
+- `monitoring_prevu` (text) — ajouter.
+- `premedication` (text) — ajouter.
+- `antibioprophylaxie` (text) — ajouter.
+- `antibiotherapie` (text) — ajouter (distinct de la prophylaxie).
+- `besoin_produits_sanguins` (boolean).
+- `reanimation_postop` (boolean).
+- `admission_soins_intensifs` (boolean).
 
-**Identité / contexte**
-- `date_fiche` (date, défaut `CURRENT_DATE`)
-- `profession` (text) — saisie libre
-- `service` (text) — pré-rempli depuis la dernière consultation/hospitalisation
-- `date_entree_hospitalisation` (date) — si hospitalisé
-- `diagnostic_intervention` (text) — remplace/complète `intervention_prevue`, liste déroulante des diagnostics
-- `urgence` (boolean) — oui/non
+**Antécédents**
+- `atcd_chimiotherapie` (text) — saisie libre.
 
-**Antécédents étendus**
-- `atcd_transfusion` (text)
-- `atcd_grossesse` (text)
-- `atcd_phlebite` (text)
-- `atcd_affection_renale` (text)
-- `allergies_precision` (text)
+**Tables de référence extensibles** (pour "possibilité d'ajouter dans la liste")
+- `vpa_plan_generale_options` (value text PK, label text) — seed : AG+IOT, AG+ML, AG+MS.
+- `vpa_plan_locoregionale_options` (value text PK, label text) — seed : RA, Bloc membre supérieur, Bloc membre inférieur, Blocs pariétaux.
+- GRANT SELECT/INSERT à `authenticated`, ALL à `service_role`. RLS ON + policies (select/insert par `authenticated`).
 
-**Examen — état général** (extension de `etat_general`)
-- On garde `etat_general` (text) et on transforme le champ en multi-sélection côté UI, stocké en tableau via nouvelle colonne `etat_general_tags` (text[]) : bon, moyen, médiocre, carence, amaigrissement, obésité, collapsus, coma, fumeur, éthylique, femme enceinte, toxicomanie.
+## 2. UI — onglet "Fiche VPA" (`src/routes/_authenticated/vpa/$id.tsx`)
 
-**Examen — appareils** (nouvelles colonnes text)
-- `muqueuses`, `pouls` (int), `appareil_respiratoire`, `appareil_circulatoire`, `veines`, `appareil_digestif`, `bouche`, `malle` (Mallampati déjà présent en int → on garde ; ajout `malle_observation` text si besoin), `appareil_urinaire`, `dents`, `prothese`, `endocrines`, `colonne_vertebrale`, `systeme_nerveux`, `psychisme`, `groupe_sanguin` (text — valeurs A+/A-/B+/B-/AB+/AB-/O+/O-)
+Nouveau bloc **"Plan anesthésique"** (dernier bloc avant Décision), reproduisant la capture :
 
-**ASA** — déjà présent en text ('I'..'V') ; on étend le CHECK à 'VI' :
-```sql
-ALTER TABLE public.vpa_requests DROP CONSTRAINT vpa_requests_asa_check;
-ALTER TABLE public.vpa_requests ADD CONSTRAINT vpa_requests_asa_check
-  CHECK (asa IS NULL OR asa IN ('I','II','III','IV','V','VI'));
-```
+- Rangée de chips multi-select : Générale / Loco-régionale / Rachianesthésie / Péridurale / Sédation / Mixte.
+  - Règle : si "Mixte" coché → on autorise la sélection combinée. Sinon on peut aussi cocher plusieurs (permissif), mais les sous-blocs n'apparaissent que si le type parent est actif.
+- Si "Générale" active → sous-liste multi (chips) : AG+IOT, AG+ML, AG+MS + bouton "Ajouter" (dialog rapide, écrit dans `vpa_plan_generale_options`).
+- Si "Loco-régionale" active → sous-liste multi (chips) : RA, Bloc membre supérieur, Bloc membre inférieur, Blocs pariétaux + bouton "Ajouter".
+- Champs texte : Technique de ventilation, Monitoring prévu, Prémédication, Antibioprophylaxie, Antibiothérapie.
+- Cases à cocher : Besoin produits sanguins, Réanimation postop, Admission soins intensifs.
 
-**Examens de laboratoire** — 22 colonnes text (résultat libre) :
-`lab_tp, lab_tck, lab_fibrinogene, lab_plaquettes, lab_test_emmel, lab_k, lab_uree, lab_glycemie, lab_hematocrite, lab_protides, lab_creatinine, lab_na, lab_sucre, lab_gr, lab_gb, lab_hb, lab_vgm, lab_urine, lab_albumine, lab_cl, lab_scanner, lab_rx_poumons`
+Bloc **"Antécédents"** — ajouter le champ **Chimiothérapie** (textarea, saisie libre) à côté de Diabète/Asthme.
 
-Toutes nullable, aucun changement de policy nécessaire (RLS et GRANT déjà en place sur la table).
+Composant réutilisable interne `ExtensibleChipsMulti` (liste + ajout à la volée via Supabase) pour les 2 sous-listes.
 
-## 2. UI — refonte de l'onglet "Fiche VPA" dans `src/routes/_authenticated/vpa/$id.tsx`
+## 3. Pré-remplissage depuis la dernière consultation
 
-Découpage en accordéons :
+Étendre la fonction `preRemplir` existante :
+- Lit la dernière `consultations` du patient.
+- Copie vers la fiche VPA (seulement si champ VPA vide, avec toast "Pré-rempli") :
+  - `atcd_medicaux`, `atcd_chirurgicaux`, `atcd_anesthesiques`, `atcd_transfusion`, `atcd_grossesse`, `atcd_phlebite`, `atcd_affection_renale`, `atcd_chimiotherapie` (nouveau), `traitements_en_cours`, `allergies`, `allergies_precision`, `diabete`, `asthme`.
+  - `diagnostic`, `service`.
+- Idem pour `hospitalisations` active → `service`, `date_entree_hospitalisation`.
+- Ajouter un bouton "Recharger depuis la dernière consultation" déjà présent : étendre pour couvrir les nouveaux champs.
+- Si la colonne `atcd_chimiotherapie` n'existe pas sur `consultations`, on la lit quand même via `select("*")` (le champ sera juste undefined et ignoré). Aucune migration côté `consultations`.
 
-1. **En-tête** : N° VPA (auto, lecture seule) + champ libre `numero_vpa_libre` optionnel, Date fiche, Médecin anesthésiste (préselectionné depuis session), Nom/Prénom/Âge/Sexe (readonly patient), Service, Date d'entrée (si hosp.), Diagnostic (readonly, depuis consultation), Profession, Diagnostic d'intervention (`<select>` alimenté par `pathologies`/derniers diagnostics du patient), Urgence (Oui/Non).
-2. **Antécédents** : cases + textareas pré-remplies depuis la dernière consultation (`atcd_medicaux`, `atcd_chirurgicaux`, `atcd_anesthesiques`, transfusion, grossesse, diabète, asthme, allergie (préciser), phlébite, affection rénale, traitement en cours). Bouton "Recharger depuis la dernière consultation".
-3. **Examen clinique** : Poids, Taille, Température, État général (multi-select chips), ASA (1..6), Muqueuses, Appareil respiratoire, Pouls, TA diastolique, TA systolique, Appareil circulatoire, Veines, Appareil digestif, Bouche, Mallampati, Appareil urinaire, Dents, Prothèse, Endocrines, Colonne vertébrale, Système nerveux, Psychisme, Groupe sanguin (`<select>` AB0 × Rh).
-4. **Examens de laboratoire** : grille de 22 champs texte (TP, TCK, fibrinogène, plaquettes, test emmel, K, urée, glycémie, hématocrite, protides, créatinine, Na, sucre, GR, GB, Hb, VGM, urine, albumine, Cl, scanner, Rx poumons).
-5. **Décision** (inchangé) — Apte / Inapte / Reporté / Annulé + motif.
+## 4. Export PDF (`src/lib/anesthesie-fiche-pdf.ts`)
 
-Chargement initial :
-- lit la dernière `consultations` du patient (`.order('date_consultation', desc).limit(1)`) et pré-remplit antécédents, diagnostic, service.
-- lit dernière `hospitalisations` non clôturée pour `service` + `date_entree_hospitalisation`.
+Ajouter dans le PDF :
+- Section "Plan anesthésique" (tableau clé/valeur) : Types (joint), Détails AG, Détails LR, Technique ventilation, Monitoring, Prémédication, Antibioprophylaxie, Antibiothérapie, Besoin PSL (Oui/Non), Réa postop, Soins intensifs.
+- Ligne "Chimiothérapie" dans la section Antécédents.
 
-## 3. Export PDF — Fiche d'anesthésie
+## 5. Fichiers touchés
 
-Nouveau fichier `src/lib/anesthesie-fiche-pdf.ts` basé sur jsPDF + jspdf-autotable :
-- En-tête institution + titre "FICHE D'ANESTHÉSIE" + N° VPA + date.
-- Bloc identité patient (tableau 2 colonnes).
-- Bloc Antécédents (tableau clé/valeur).
-- Bloc Examen clinique (tableau).
-- Bloc Biologie & imagerie (tableau 4 colonnes : paramètre / résultat / paramètre / résultat).
-- Bloc Conclusion / Décision / ASA / Groupe sanguin en cartouche.
-- Pied de page : signature anesthésiste + date.
+- Migration SQL (nouvelle) — colonnes `vpa_requests` + 2 tables de référence.
+- `src/routes/_authenticated/vpa/$id.tsx` — nouveau bloc UI, champ chimiothérapie, extension pré-remplissage.
+- `src/lib/anesthesie-fiche-pdf.ts` — nouvelles lignes PDF.
+- `src/lib/medical.ts` — constantes `PLAN_ANESTH_TYPES`, seeds AG/LR (fallback si tables vides).
 
-Bouton "Fiche d'anesthésie (PDF)" ajouté à côté du bouton "Résumé VPA (PDF)" existant dans `$id.tsx`.
+## Notes
 
-## 4. Fichiers touchés
-
-- `supabase migration` (nouvelles colonnes + CHECK ASA)
-- `src/routes/_authenticated/vpa/$id.tsx` — refonte du formulaire fiche
-- `src/lib/vpa-pdf.ts` — inchangé (résumé conservé)
-- `src/lib/anesthesie-fiche-pdf.ts` — NEW
-- éventuellement `src/lib/medical.ts` pour les constantes (`GROUPES_SANGUINS`, `ETAT_GENERAL_TAGS`, `ASA_VALUES`)
-
-## Notes techniques
-
-- Le trigger `vpa_assign_numero_on_validation` continue de fournir `numero_vpa` à la validation ; le champ libre est juste additif.
-- Les champs cliniques déjà présents (mallampati, asa, ta_*, poids, taille, temperature, atcd_*) sont réutilisés — pas de duplication.
-- `etat_general` reste (texte libre) pour rétro-compat ; l'UI privilégie `etat_general_tags` (nouveau).
-- Aucune modif RLS : les policies actuelles couvrent les nouvelles colonnes.
-
-Souhaitez-vous que je procède ?
+- Aucune modification des policies RLS existantes sur `vpa_requests` (les nouvelles colonnes héritent).
+- Les listes extensibles suivent le même patron que `MotifCategorieSelect` déjà en place.
+- Pré-remplissage : on n'écrase jamais une valeur déjà saisie par l'anesthésiste (merge non destructif).
