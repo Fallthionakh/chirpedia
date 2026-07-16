@@ -208,13 +208,14 @@ function List() {
             <tr><th className="px-4 py-3">N° hosp.</th><th className="px-4 py-3">Entrée</th><th className="px-4 py-3">Sortie</th><th className="px-4 py-3">Patient</th><th className="px-4 py-3">Salle</th><th className="px-4 py-3">Lit</th><th className="px-4 py-3">Diagnostic d'entrée</th><th className="px-4 py-3">Statut</th><th className="px-4 py-3 text-right">Actions</th></tr>
           </thead>
           <tbody className="divide-y">
-            {loading && <tr><td colSpan={8} className="p-8 text-center text-muted-foreground">Chargement…</td></tr>}
-            {!loading && items.length === 0 && <tr><td colSpan={8} className="p-10 text-center text-muted-foreground"><BedDouble className="mx-auto mb-2 h-6 w-6" />Aucune hospitalisation.</td></tr>}
+            {loading && <tr><td colSpan={9} className="p-8 text-center text-muted-foreground">Chargement…</td></tr>}
+            {!loading && items.length === 0 && <tr><td colSpan={9} className="p-10 text-center text-muted-foreground"><BedDouble className="mx-auto mb-2 h-6 w-6" />Aucune hospitalisation.</td></tr>}
             {items.map((h) => {
               const b = badgeFor(h);
               const isDeleted = !!h.deleted_at;
               return (
               <tr key={h.id} className={`hover:bg-accent/40 ${isDeleted ? "opacity-60" : ""}`}>
+                <td className="px-4 py-3 whitespace-nowrap font-mono text-xs">{h.numero_dossier_hospitalisation ?? "—"}</td>
                 <td className="px-4 py-3 whitespace-nowrap">{isDeleted ? formatDate(h.date_entree) : <Link to="/hospitalisations/$id" params={{ id: h.id }} className="text-primary hover:underline">{formatDate(h.date_entree)}</Link>}</td>
                 <td className="px-4 py-3 whitespace-nowrap">{h.date_sortie ? formatDate(h.date_sortie) : <span className="text-success">En cours</span>}</td>
                 <td className="px-4 py-3">
