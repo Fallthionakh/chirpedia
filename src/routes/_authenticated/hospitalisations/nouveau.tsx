@@ -35,7 +35,7 @@ function Page() {
       setHospitalizedIds(((data ?? []) as { patient_id: string | null }[]).map((h) => h.patient_id).filter((x): x is string => !!x));
     })();
   }, []);
-  const [f, setF] = useState({ date_entree: new Date().toISOString().slice(0, 10), service: "", lit: "", motif: "", diagnostic_entree: "", observations: "" });
+  const [f, setF] = useState({ numero_dossier_hospitalisation: "", date_entree: new Date().toISOString().slice(0, 10), service: "", lit: "", motif: "", diagnostic_entree: "", observations: "" });
   const [saving, setSaving] = useState(false);
   const [savedId, setSavedId] = useState<string | null>(search.hospitalisation_id ?? null);
   const [modifieLe, setModifieLe] = useState<string | null>(null);
@@ -58,6 +58,7 @@ function Page() {
       setPatient(h.patient as PickedPatient);
       setModifieLe(h.modifie_le ?? null);
       setF({
+        numero_dossier_hospitalisation: h.numero_dossier_hospitalisation ?? "",
         date_entree: h.date_entree ?? new Date().toISOString().slice(0, 10),
         service: h.service ?? "",
         lit: h.lit ?? "",
@@ -99,9 +100,33 @@ function Page() {
     })();
   }, [patient, editing]);
 
+  // Auto-suggestion du n° de dossier d'hospitalisation (HOSP-AAAA-####)
+  useEffect(() => {
+    if (editing) return;
+    if (f.numero_dossier_hospitalisation) return;
+    (async () => {
+      const year = new Date().getFullYear();
+      const prefix = `HOSP-${year}-`;
+      const { data } = await supabase
+        .from("hospitalisations")
+        .select("numero_dossier_hospitalisation")
+        .ilike("numero_dossier_hospitalisation", `${prefix}%`)
+        .order("numero_dossier_hospitalisation", { ascending: false })
+        .limit(1);
+      let next = 1;
+      const last = (data ?? [])[0]?.numero_dossier_hospitalisation as string | undefined;
+      if (last) {
+        const m = last.match(/-(\d+)$/);
+        if (m) next = parseInt(m[1], 10) + 1;
+      }
+      setF((prev) => prev.numero_dossier_hospitalisation ? prev : ({ ...prev, numero_dossier_hospitalisation: `${prefix}${String(next).padStart(4, "0")}` }));
+    })();
+  }, [editing, f.numero_dossier_hospitalisation]);
+
   const doSave = async (motifModif?: string) => {
     if (saving) return;
     if (!patient) return toast.error("Sélectionnez un patient");
+    if (!f.numero_dossier_hospitalisation.trim()) return toast.error("Renseignez le n° de dossier d'hospitalisation");
     if (!f.lit || !f.lit.trim()) return toast.error("Veuillez choisir un lit avant d'enregistrer");
     if (!editing && activeHosp) return toast.error("Une hospitalisation est déjà en cours pour ce patient.");
     setSaving(true);
@@ -138,6 +163,7 @@ function Page() {
       const code = (e as any)?.code as string | undefined;
       if (code === "23505" || /duplicate key|unique/i.test(msg)) {
         if (/per_bed/i.test(msg)) toast.error("Ce lit est déjà occupé par un autre patient.");
+        else if (/numero_dossier_hospitalisation/i.test(msg)) toast.error("Ce n° de dossier d'hospitalisation existe déjà.");
         else toast.error("Une hospitalisation est déjà en cours pour ce patient.");
       } else {
         toast.error(msg || "Erreur");
@@ -187,8 +213,9 @@ function Page() {
       <div className="rounded-lg border bg-card p-5 shadow-sm">
         {patient && <p className="mb-3 text-xs text-muted-foreground">Champs pré-remplis depuis la dernière consultation (modifiables).</p>}
         <div className="grid gap-4 md:grid-cols-2">
+          <Input label="N° dossier hospitalisation *" value={f.numero_dossier_hospitalisation} onChange={(v) => setF({ ...f, numero_dossier_hospitalisation: v })} />
           <Input label="Date d'entrée *" type="date" value={f.date_entree} onChange={(v) => setF({ ...f, date_entree: v })} />
-          <Input label="Motif" value={f.motif} onChange={(v) => setF({ ...f, motif: v })} />
+          <Input label="Motif" value={f.motif} onChange={(v) => setF({ ...f, motif: v })} className="md:col-span-2" />
           <label className="block md:col-span-2"><span className="mb-1.5 block text-sm font-medium">Lit attribué *</span><BedPicker service={f.service} value={f.lit} onChange={(v) => setF({ ...f, lit: v })} onServiceChange={(s) => setF((prev) => ({ ...prev, service: s }))} excludeHospitalisationId={editing ? search.hospitalisation_id : undefined} /></label>
           <label className="block md:col-span-2"><span className="mb-1.5 block text-sm font-medium">Service</span><input value={f.service} disabled readOnly placeholder="Se remplit automatiquement selon le lit choisi" className="w-full cursor-not-allowed rounded-md border bg-muted px-3 py-2 text-sm text-muted-foreground" /></label>
           <div className="md:col-span-2 space-y-1.5">

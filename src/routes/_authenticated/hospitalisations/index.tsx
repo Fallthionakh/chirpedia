@@ -2,9 +2,10 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDate } from "@/lib/medical";
-import { BedDouble, Download, Plus, Search, Trash2, LogOut } from "lucide-react";
+import { BedDouble, Download, FileSpreadsheet, FileText, Plus, Search, Trash2, LogOut } from "lucide-react";
 import { toast } from "sonner";
 import { downloadCsv } from "@/lib/csv-export";
+import { exportHospitalisationsPdf, exportHospitalisationsXlsx } from "@/lib/hospitalisations-export";
 import { useIsSecretaire } from "@/hooks/use-role";
 import { useSoftDelete } from "@/components/DeleteReasonDialog";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -14,7 +15,7 @@ export const Route = createFileRoute("/_authenticated/hospitalisations/")({
   component: List,
 });
 
-type Row = { id: string; date_entree: string; date_sortie: string | null; service: string | null; lit: string | null; diagnostic_entree: string | null; hospitalization_status: string | null; discharge_reason: string | null; modifie_le: string | null; deleted_at: string | null; deletion_reason: string | null; patient: { id: string; prenom: string; nom: string; numero_dossier: string; ancien_numero_dossier: string | null; telephone_parent: string | null } | null; isDoublon?: boolean };
+type Row = { id: string; numero_dossier_hospitalisation: string | null; date_entree: string; date_sortie: string | null; service: string | null; lit: string | null; diagnostic_entree: string | null; hospitalization_status: string | null; discharge_reason: string | null; modifie_le: string | null; deleted_at: string | null; deletion_reason: string | null; patient: { id: string; prenom: string; nom: string; numero_dossier: string; ancien_numero_dossier: string | null; telephone_parent: string | null } | null; isDoublon?: boolean };
 
 function badgeFor(h: Row) {
   if (h.hospitalization_status === "cloturee") {
@@ -75,7 +76,7 @@ function List() {
     setLoading(true);
     const t = setTimeout(async () => {
       let req = supabase.from("hospitalisations")
-        .select("id,date_entree,date_sortie,service,lit,diagnostic_entree,hospitalization_status,discharge_reason,modifie_le,deleted_at,deletion_reason,patient:patients!inner(id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent)")
+        .select("id,numero_dossier_hospitalisation,date_entree,date_sortie,service,lit,diagnostic_entree,hospitalization_status,discharge_reason,modifie_le,deleted_at,deletion_reason,patient:patients!inner(id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent)")
         .not("lit", "is", null)
         .neq("lit", "")
         .order("date_entree", { ascending: false })
@@ -132,6 +133,7 @@ function List() {
             type="button"
             disabled={items.length === 0}
             onClick={() => downloadCsv("hospitalisations", items, [
+              { header: "N° hosp.", value: (h) => h.numero_dossier_hospitalisation },
               { header: "Date d'entrée", value: (h) => h.date_entree },
               { header: "Date de sortie", value: (h) => h.date_sortie },
               { header: "Patient", value: (h) => h.patient ? `${h.patient.prenom} ${h.patient.nom}` : "" },
@@ -147,8 +149,10 @@ function List() {
             ])}
             className="inline-flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm font-medium hover:bg-accent disabled:opacity-50"
           >
-            <Download className="h-4 w-4" /> Exporter CSV
+            <Download className="h-4 w-4" /> CSV
           </button>
+          <button type="button" disabled={items.length === 0} onClick={() => exportHospitalisationsXlsx(items)} className="inline-flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm font-medium hover:bg-accent disabled:opacity-50"><FileSpreadsheet className="h-4 w-4" /> Excel</button>
+          <button type="button" disabled={items.length === 0} onClick={() => exportHospitalisationsPdf(items)} className="inline-flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm font-medium hover:bg-accent disabled:opacity-50"><FileText className="h-4 w-4" /> PDF</button>
           {!isSecretaire && <Link to="/hospitalisations/nouveau" className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Plus className="h-4 w-4" />Nouvelle hospitalisation</Link>}
         </div>
       </div>
@@ -201,16 +205,17 @@ function List() {
       <div className="overflow-hidden rounded-lg border bg-card shadow-sm">
         <table className="w-full text-sm">
           <thead className="bg-secondary/60 text-left text-xs uppercase text-muted-foreground">
-            <tr><th className="px-4 py-3">Entrée</th><th className="px-4 py-3">Sortie</th><th className="px-4 py-3">Patient</th><th className="px-4 py-3">Salle</th><th className="px-4 py-3">Lit</th><th className="px-4 py-3">Diagnostic d'entrée</th><th className="px-4 py-3">Statut</th><th className="px-4 py-3 text-right">Actions</th></tr>
+            <tr><th className="px-4 py-3">N° hosp.</th><th className="px-4 py-3">Entrée</th><th className="px-4 py-3">Sortie</th><th className="px-4 py-3">Patient</th><th className="px-4 py-3">Salle</th><th className="px-4 py-3">Lit</th><th className="px-4 py-3">Diagnostic d'entrée</th><th className="px-4 py-3">Statut</th><th className="px-4 py-3 text-right">Actions</th></tr>
           </thead>
           <tbody className="divide-y">
-            {loading && <tr><td colSpan={8} className="p-8 text-center text-muted-foreground">Chargement…</td></tr>}
-            {!loading && items.length === 0 && <tr><td colSpan={8} className="p-10 text-center text-muted-foreground"><BedDouble className="mx-auto mb-2 h-6 w-6" />Aucune hospitalisation.</td></tr>}
+            {loading && <tr><td colSpan={9} className="p-8 text-center text-muted-foreground">Chargement…</td></tr>}
+            {!loading && items.length === 0 && <tr><td colSpan={9} className="p-10 text-center text-muted-foreground"><BedDouble className="mx-auto mb-2 h-6 w-6" />Aucune hospitalisation.</td></tr>}
             {items.map((h) => {
               const b = badgeFor(h);
               const isDeleted = !!h.deleted_at;
               return (
               <tr key={h.id} className={`hover:bg-accent/40 ${isDeleted ? "opacity-60" : ""}`}>
+                <td className="px-4 py-3 whitespace-nowrap font-mono text-xs">{h.numero_dossier_hospitalisation ?? "—"}</td>
                 <td className="px-4 py-3 whitespace-nowrap">{isDeleted ? formatDate(h.date_entree) : <Link to="/hospitalisations/$id" params={{ id: h.id }} className="text-primary hover:underline">{formatDate(h.date_entree)}</Link>}</td>
                 <td className="px-4 py-3 whitespace-nowrap">{h.date_sortie ? formatDate(h.date_sortie) : <span className="text-success">En cours</span>}</td>
                 <td className="px-4 py-3">

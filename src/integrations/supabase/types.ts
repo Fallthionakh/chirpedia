@@ -510,6 +510,7 @@ export type Database = {
           modifie_par: string | null
           motif: string | null
           motif_modification: string | null
+          numero_dossier_hospitalisation: string | null
           observations: string | null
           patient_id: string
           service: string | null
@@ -540,6 +541,7 @@ export type Database = {
           modifie_par?: string | null
           motif?: string | null
           motif_modification?: string | null
+          numero_dossier_hospitalisation?: string | null
           observations?: string | null
           patient_id: string
           service?: string | null
@@ -570,6 +572,7 @@ export type Database = {
           modifie_par?: string | null
           motif?: string | null
           motif_modification?: string | null
+          numero_dossier_hospitalisation?: string | null
           observations?: string | null
           patient_id?: string
           service?: string | null
