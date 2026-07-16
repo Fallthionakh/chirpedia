@@ -15,7 +15,7 @@ export const Route = createFileRoute("/_authenticated/hospitalisations/")({
   component: List,
 });
 
-type Row = { id: string; date_entree: string; date_sortie: string | null; service: string | null; lit: string | null; diagnostic_entree: string | null; hospitalization_status: string | null; discharge_reason: string | null; modifie_le: string | null; deleted_at: string | null; deletion_reason: string | null; patient: { id: string; prenom: string; nom: string; numero_dossier: string; ancien_numero_dossier: string | null; telephone_parent: string | null } | null; isDoublon?: boolean };
+type Row = { id: string; numero_dossier_hospitalisation: string | null; date_entree: string; date_sortie: string | null; service: string | null; lit: string | null; diagnostic_entree: string | null; hospitalization_status: string | null; discharge_reason: string | null; modifie_le: string | null; deleted_at: string | null; deletion_reason: string | null; patient: { id: string; prenom: string; nom: string; numero_dossier: string; ancien_numero_dossier: string | null; telephone_parent: string | null } | null; isDoublon?: boolean };
 
 function badgeFor(h: Row) {
   if (h.hospitalization_status === "cloturee") {
