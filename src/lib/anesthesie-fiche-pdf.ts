@@ -1,0 +1,151 @@
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
+import { LAB_FIELDS } from "@/lib/medical";
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Any = any;
+
+function fmt(d?: string | null) {
+  if (!d) return "—";
+  try { return new Date(d).toLocaleDateString("fr-FR"); } catch { return d; }
+}
+function calcAge(dn?: string | null) {
+  if (!dn) return "—";
+  const d = new Date(dn); const now = new Date();
+  let a = now.getFullYear() - d.getFullYear();
+  const m = now.getMonth() - d.getMonth();
+  if (m < 0 || (m === 0 && now.getDate() < d.getDate())) a--;
+  if (a < 2) {
+    const mois = (now.getFullYear() - d.getFullYear()) * 12 + (now.getMonth() - d.getMonth());
+    return `${mois} mois`;
+  }
+  return `${a} ans`;
+}
+const v = (x: unknown) => (x === null || x === undefined || x === "" ? "—" : String(x));
+const yn = (x: unknown) => (x === true ? "Oui" : x === false ? "Non" : "—");
+
+export function generateFicheAnesthesiePdf(vpa: Any, patient: Any): jsPDF {
+  const doc = new jsPDF();
+  const W = doc.internal.pageSize.getWidth();
+
+  // En-tête
+  doc.setFontSize(11); doc.setFont("helvetica", "bold");
+  doc.text("CHIRPED — Service de Chirurgie Pédiatrique", 14, 14);
+  doc.setFontSize(14);
+  doc.text("FICHE D'ANESTHÉSIE", W / 2, 22, { align: "center" });
+  doc.setFontSize(9); doc.setFont("helvetica", "normal");
+  const num = vpa.numero_vpa ? `N° ${vpa.numero_vpa}` : "N° —";
+  const numLibre = vpa.numero_vpa_libre ? `  ·  Réf. ${vpa.numero_vpa_libre}` : "";
+  doc.text(`${num}${numLibre}   ·   Date : ${fmt(vpa.date_fiche || vpa.date_realisation_vpa)}`, W / 2, 28, { align: "center" });
+
+  // Identité
+  autoTable(doc, {
+    startY: 34,
+    theme: "grid",
+    styles: { fontSize: 9, cellPadding: 2 },
+    headStyles: { fillColor: [30, 64, 175], textColor: 255 },
+    head: [["Identité du patient", "", "", ""]],
+    body: [
+      ["N° dossier", v(patient?.numero_dossier), "Sexe", v(patient?.sexe)],
+      ["Nom & prénom", `${v(patient?.prenom)} ${v(patient?.nom)}`, "Âge", calcAge(patient?.date_naissance)],
+      ["Profession", v(vpa.profession), "Service", v(vpa.service)],
+      ["Date d'entrée", vpa.date_entree_hospitalisation ? fmt(vpa.date_entree_hospitalisation) : "—", "Urgence", yn(vpa.urgence)],
+      ["Diagnostic", v(vpa.diagnostic), "Diagnostic d'intervention", v(vpa.diagnostic_intervention || vpa.intervention_prevue)],
+      ["Médecin anesthésiste", v(vpa.anesthesiste_nom), "", ""],
+    ],
+  });
+
+  // Antécédents
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const y1 = (doc as any).lastAutoTable.finalY + 4;
+  autoTable(doc, {
+    startY: y1,
+    theme: "grid",
+    styles: { fontSize: 9, cellPadding: 2 },
+    headStyles: { fillColor: [30, 64, 175], textColor: 255 },
+    head: [["Antécédents", ""]],
+    body: [
+      ["Médicaux", v(vpa.atcd_medicaux)],
+      ["Chirurgicaux", v(vpa.atcd_chirurgicaux)],
+      ["Anesthésiques", v(vpa.atcd_anesthesiques)],
+      ["Transfusion", v(vpa.atcd_transfusion)],
+      ["Grossesse", v(vpa.atcd_grossesse)],
+      ["Diabète", yn(vpa.diabete)],
+      ["Asthme", yn(vpa.asthme)],
+      ["Allergie", `${yn(vpa.allergies ? true : false)}${vpa.allergies_precision ? " — " + vpa.allergies_precision : (vpa.allergies ? " — " + vpa.allergies : "")}`],
+      ["Phlébite", v(vpa.atcd_phlebite)],
+      ["Affection rénale", v(vpa.atcd_affection_renale)],
+      ["Traitement en cours", v(vpa.traitements_en_cours)],
+    ],
+  });
+
+  // Examen clinique
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const y2 = (doc as any).lastAutoTable.finalY + 4;
+  const tags = Array.isArray(vpa.etat_general_tags) && vpa.etat_general_tags.length > 0 ? vpa.etat_general_tags.join(", ") : v(vpa.etat_general);
+  autoTable(doc, {
+    startY: y2,
+    theme: "grid",
+    styles: { fontSize: 9, cellPadding: 2 },
+    headStyles: { fillColor: [30, 64, 175], textColor: 255 },
+    head: [["Examen clinique", "", "", ""]],
+    body: [
+      ["Poids (kg)", v(vpa.poids), "Taille (cm)", v(vpa.taille)],
+      ["Température (°C)", v(vpa.temperature), "ASA", v(vpa.asa)],
+      ["État général", tags, "Groupe sanguin", v(vpa.groupe_sanguin)],
+      ["Muqueuses", v(vpa.muqueuses), "Pouls", v(vpa.pouls)],
+      ["TA systolique", v(vpa.ta_systolique), "TA diastolique", v(vpa.ta_diastolique)],
+      ["Appareil respiratoire", v(vpa.appareil_respiratoire), "Appareil circulatoire", v(vpa.appareil_circulatoire)],
+      ["Veines", v(vpa.veines), "Appareil digestif", v(vpa.appareil_digestif)],
+      ["Bouche", v(vpa.bouche), "Mallampati", v(vpa.mallampati)],
+      ["Appareil urinaire", v(vpa.appareil_urinaire), "Dents", v(vpa.dents)],
+      ["Prothèse", v(vpa.prothese), "Endocrines", v(vpa.endocrines)],
+      ["Colonne vertébrale", v(vpa.colonne_vertebrale), "Système nerveux", v(vpa.systeme_nerveux)],
+      ["Psychisme", v(vpa.psychisme), "", ""],
+    ],
+  });
+
+  // Biologie / imagerie (2 colonnes de paires)
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const y3 = (doc as any).lastAutoTable.finalY + 4;
+  const rows: Array<[string, string, string, string]> = [];
+  for (let i = 0; i < LAB_FIELDS.length; i += 2) {
+    const a = LAB_FIELDS[i];
+    const b = LAB_FIELDS[i + 1];
+    rows.push([a.label, v(vpa[a.key]), b ? b.label : "", b ? v(vpa[b.key]) : ""]);
+  }
+  autoTable(doc, {
+    startY: y3,
+    theme: "grid",
+    styles: { fontSize: 9, cellPadding: 2 },
+    headStyles: { fillColor: [30, 64, 175], textColor: 255 },
+    head: [["Examens de laboratoire & imagerie", "", "", ""]],
+    body: rows,
+  });
+
+  // Conclusion
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const y4 = (doc as any).lastAutoTable.finalY + 4;
+  autoTable(doc, {
+    startY: y4,
+    theme: "grid",
+    styles: { fontSize: 9, cellPadding: 2 },
+    headStyles: { fillColor: [30, 64, 175], textColor: 255 },
+    head: [["Conclusion", ""]],
+    body: [
+      ["Décision", v(vpa.decision)],
+      ["Motif", v(vpa.motif)],
+      ["Recommandations", v(vpa.recommandations)],
+    ],
+  });
+
+  // Signature
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const y5 = (doc as any).lastAutoTable.finalY + 12;
+  doc.setFontSize(9);
+  doc.text(`Fait le ${fmt(vpa.date_fiche || new Date().toISOString().slice(0, 10))}`, 14, y5);
+  doc.text("Signature du médecin anesthésiste :", W - 90, y5);
+  doc.line(W - 90, y5 + 12, W - 14, y5 + 12);
+
+  return doc;
+}

@@ -1760,23 +1760,36 @@ export type Database = {
         Row: {
           admission_soins_intensifs: boolean | null
           allergies: string | null
+          allergies_precision: string | null
           anesthesiste_id: string | null
           anesthesiste_nom: string | null
           antibioprophylaxie: string | null
+          appareil_circulatoire: string | null
+          appareil_digestif: string | null
+          appareil_respiratoire: string | null
+          appareil_urinaire: string | null
           asa: string | null
           asthme: boolean | null
+          atcd_affection_renale: string | null
           atcd_anesthesiques: string | null
           atcd_chirurgicaux: string | null
+          atcd_grossesse: string | null
           atcd_medicaux: string | null
+          atcd_phlebite: string | null
+          atcd_transfusion: string | null
           autres_pathologies: string | null
           besoin_produits_sanguins: boolean | null
           besoin_reanimation_postop: boolean | null
+          bouche: string | null
           cardiopathie: boolean | null
           chirurgien_id: string | null
+          colonne_vertebrale: string | null
           consultation_id: string | null
           consulte_par_chirurgien_le: string | null
           created_at: string
           created_by: string | null
+          date_entree_hospitalisation: string | null
+          date_fiche: string | null
           date_intervention_souhaitee: string | null
           date_realisation_vpa: string | null
           date_validation_vpa: string | null
@@ -1785,38 +1798,72 @@ export type Database = {
           deleted_by: string | null
           deletion_reason: string | null
           dentition: string | null
+          dents: string | null
           diabete: boolean | null
           diagnostic: string | null
+          diagnostic_intervention: string | null
           drepanocytose: boolean | null
+          endocrines: string | null
           epilepsie: boolean | null
           etat_general: string | null
+          etat_general_tags: string[] | null
           exam_cardio: string | null
           exam_neuro: string | null
           exam_respi: string | null
           frequence_cardiaque: number | null
           frequence_respiratoire: number | null
+          groupe_sanguin: string | null
           heure_dernier_liquide: string | null
           heure_dernier_solide: string | null
           id: string
           intervention_prevue: string | null
           intubation_difficile: boolean | null
           jeune_conforme: boolean | null
+          lab_albumine: string | null
+          lab_cl: string | null
+          lab_creatinine: string | null
+          lab_fibrinogene: string | null
+          lab_gb: string | null
+          lab_glycemie: string | null
+          lab_gr: string | null
+          lab_hb: string | null
+          lab_hematocrite: string | null
+          lab_k: string | null
+          lab_na: string | null
+          lab_plaquettes: string | null
+          lab_protides: string | null
+          lab_rx_poumons: string | null
+          lab_scanner: string | null
+          lab_sucre: string | null
+          lab_tck: string | null
+          lab_test_emmel: string | null
+          lab_tp: string | null
+          lab_uree: string | null
+          lab_urine: string | null
+          lab_vgm: string | null
           mallampati: number | null
+          malle_observation: string | null
           mobilite_cervicale: string | null
           monitoring: string | null
           motif: string | null
           motif_categorie: string | null
+          muqueuses: string | null
           niveau_urgence: string | null
           nouvelle_date_proposee: string | null
           numero_vpa: number | null
+          numero_vpa_libre: string | null
           observations_chirurgien: string | null
           observations_cliniques: string | null
           ouverture_buccale: string | null
           patient_id: string
           poids: number | null
           poids_demande: number | null
+          pouls: number | null
           premedication: string | null
           prescription_id: string | null
+          profession: string | null
+          prothese: string | null
+          psychisme: string | null
           rdv_consignes: string | null
           rdv_date: string | null
           rdv_heure: string | null
@@ -1824,8 +1871,10 @@ export type Database = {
           rdv_statut: string
           recommandations: string | null
           risque_anesthesique: string | null
+          service: string | null
           spo2: number | null
           statut: string
+          systeme_nerveux: string | null
           ta_diastolique: number | null
           ta_systolique: number | null
           taille: number | null
@@ -1834,28 +1883,43 @@ export type Database = {
           traitements_en_cours: string | null
           type_anesthesie: string[] | null
           updated_at: string
+          urgence: boolean | null
+          veines: string | null
           voies_aeriennes_observation: string | null
         }
         Insert: {
           admission_soins_intensifs?: boolean | null
           allergies?: string | null
+          allergies_precision?: string | null
           anesthesiste_id?: string | null
           anesthesiste_nom?: string | null
           antibioprophylaxie?: string | null
+          appareil_circulatoire?: string | null
+          appareil_digestif?: string | null
+          appareil_respiratoire?: string | null
+          appareil_urinaire?: string | null
           asa?: string | null
           asthme?: boolean | null
+          atcd_affection_renale?: string | null
           atcd_anesthesiques?: string | null
           atcd_chirurgicaux?: string | null
+          atcd_grossesse?: string | null
           atcd_medicaux?: string | null
+          atcd_phlebite?: string | null
+          atcd_transfusion?: string | null
           autres_pathologies?: string | null
           besoin_produits_sanguins?: boolean | null
           besoin_reanimation_postop?: boolean | null
+          bouche?: string | null
           cardiopathie?: boolean | null
           chirurgien_id?: string | null
+          colonne_vertebrale?: string | null
           consultation_id?: string | null
           consulte_par_chirurgien_le?: string | null
           created_at?: string
           created_by?: string | null
+          date_entree_hospitalisation?: string | null
+          date_fiche?: string | null
           date_intervention_souhaitee?: string | null
           date_realisation_vpa?: string | null
           date_validation_vpa?: string | null
@@ -1864,38 +1928,72 @@ export type Database = {
           deleted_by?: string | null
           deletion_reason?: string | null
           dentition?: string | null
+          dents?: string | null
           diabete?: boolean | null
           diagnostic?: string | null
+          diagnostic_intervention?: string | null
           drepanocytose?: boolean | null
+          endocrines?: string | null
           epilepsie?: boolean | null
           etat_general?: string | null
+          etat_general_tags?: string[] | null
           exam_cardio?: string | null
           exam_neuro?: string | null
           exam_respi?: string | null
           frequence_cardiaque?: number | null
           frequence_respiratoire?: number | null
+          groupe_sanguin?: string | null
           heure_dernier_liquide?: string | null
           heure_dernier_solide?: string | null
           id?: string
           intervention_prevue?: string | null
           intubation_difficile?: boolean | null
           jeune_conforme?: boolean | null
+          lab_albumine?: string | null
+          lab_cl?: string | null
+          lab_creatinine?: string | null
+          lab_fibrinogene?: string | null
+          lab_gb?: string | null
+          lab_glycemie?: string | null
+          lab_gr?: string | null
+          lab_hb?: string | null
+          lab_hematocrite?: string | null
+          lab_k?: string | null
+          lab_na?: string | null
+          lab_plaquettes?: string | null
+          lab_protides?: string | null
+          lab_rx_poumons?: string | null
+          lab_scanner?: string | null
+          lab_sucre?: string | null
+          lab_tck?: string | null
+          lab_test_emmel?: string | null
+          lab_tp?: string | null
+          lab_uree?: string | null
+          lab_urine?: string | null
+          lab_vgm?: string | null
           mallampati?: number | null
+          malle_observation?: string | null
           mobilite_cervicale?: string | null
           monitoring?: string | null
           motif?: string | null
           motif_categorie?: string | null
+          muqueuses?: string | null
           niveau_urgence?: string | null
           nouvelle_date_proposee?: string | null
           numero_vpa?: number | null
+          numero_vpa_libre?: string | null
           observations_chirurgien?: string | null
           observations_cliniques?: string | null
           ouverture_buccale?: string | null
           patient_id: string
           poids?: number | null
           poids_demande?: number | null
+          pouls?: number | null
           premedication?: string | null
           prescription_id?: string | null
+          profession?: string | null
+          prothese?: string | null
+          psychisme?: string | null
           rdv_consignes?: string | null
           rdv_date?: string | null
           rdv_heure?: string | null
@@ -1903,8 +2001,10 @@ export type Database = {
           rdv_statut?: string
           recommandations?: string | null
           risque_anesthesique?: string | null
+          service?: string | null
           spo2?: number | null
           statut?: string
+          systeme_nerveux?: string | null
           ta_diastolique?: number | null
           ta_systolique?: number | null
           taille?: number | null
@@ -1913,28 +2013,43 @@ export type Database = {
           traitements_en_cours?: string | null
           type_anesthesie?: string[] | null
           updated_at?: string
+          urgence?: boolean | null
+          veines?: string | null
           voies_aeriennes_observation?: string | null
         }
         Update: {
           admission_soins_intensifs?: boolean | null
           allergies?: string | null
+          allergies_precision?: string | null
           anesthesiste_id?: string | null
           anesthesiste_nom?: string | null
           antibioprophylaxie?: string | null
+          appareil_circulatoire?: string | null
+          appareil_digestif?: string | null
+          appareil_respiratoire?: string | null
+          appareil_urinaire?: string | null
           asa?: string | null
           asthme?: boolean | null
+          atcd_affection_renale?: string | null
           atcd_anesthesiques?: string | null
           atcd_chirurgicaux?: string | null
+          atcd_grossesse?: string | null
           atcd_medicaux?: string | null
+          atcd_phlebite?: string | null
+          atcd_transfusion?: string | null
           autres_pathologies?: string | null
           besoin_produits_sanguins?: boolean | null
           besoin_reanimation_postop?: boolean | null
+          bouche?: string | null
           cardiopathie?: boolean | null
           chirurgien_id?: string | null
+          colonne_vertebrale?: string | null
           consultation_id?: string | null
           consulte_par_chirurgien_le?: string | null
           created_at?: string
           created_by?: string | null
+          date_entree_hospitalisation?: string | null
+          date_fiche?: string | null
           date_intervention_souhaitee?: string | null
           date_realisation_vpa?: string | null
           date_validation_vpa?: string | null
@@ -1943,38 +2058,72 @@ export type Database = {
           deleted_by?: string | null
           deletion_reason?: string | null
           dentition?: string | null
+          dents?: string | null
           diabete?: boolean | null
           diagnostic?: string | null
+          diagnostic_intervention?: string | null
           drepanocytose?: boolean | null
+          endocrines?: string | null
           epilepsie?: boolean | null
           etat_general?: string | null
+          etat_general_tags?: string[] | null
           exam_cardio?: string | null
           exam_neuro?: string | null
           exam_respi?: string | null
           frequence_cardiaque?: number | null
           frequence_respiratoire?: number | null
+          groupe_sanguin?: string | null
           heure_dernier_liquide?: string | null
           heure_dernier_solide?: string | null
           id?: string
           intervention_prevue?: string | null
           intubation_difficile?: boolean | null
           jeune_conforme?: boolean | null
+          lab_albumine?: string | null
+          lab_cl?: string | null
+          lab_creatinine?: string | null
+          lab_fibrinogene?: string | null
+          lab_gb?: string | null
+          lab_glycemie?: string | null
+          lab_gr?: string | null
+          lab_hb?: string | null
+          lab_hematocrite?: string | null
+          lab_k?: string | null
+          lab_na?: string | null
+          lab_plaquettes?: string | null
+          lab_protides?: string | null
+          lab_rx_poumons?: string | null
+          lab_scanner?: string | null
+          lab_sucre?: string | null
+          lab_tck?: string | null
+          lab_test_emmel?: string | null
+          lab_tp?: string | null
+          lab_uree?: string | null
+          lab_urine?: string | null
+          lab_vgm?: string | null
           mallampati?: number | null
+          malle_observation?: string | null
           mobilite_cervicale?: string | null
           monitoring?: string | null
           motif?: string | null
           motif_categorie?: string | null
+          muqueuses?: string | null
           niveau_urgence?: string | null
           nouvelle_date_proposee?: string | null
           numero_vpa?: number | null
+          numero_vpa_libre?: string | null
           observations_chirurgien?: string | null
           observations_cliniques?: string | null
           ouverture_buccale?: string | null
           patient_id?: string
           poids?: number | null
           poids_demande?: number | null
+          pouls?: number | null
           premedication?: string | null
           prescription_id?: string | null
+          profession?: string | null
+          prothese?: string | null
+          psychisme?: string | null
           rdv_consignes?: string | null
           rdv_date?: string | null
           rdv_heure?: string | null
@@ -1982,8 +2131,10 @@ export type Database = {
           rdv_statut?: string
           recommandations?: string | null
           risque_anesthesique?: string | null
+          service?: string | null
           spo2?: number | null
           statut?: string
+          systeme_nerveux?: string | null
           ta_diastolique?: number | null
           ta_systolique?: number | null
           taille?: number | null
@@ -1992,6 +2143,8 @@ export type Database = {
           traitements_en_cours?: string | null
           type_anesthesie?: string[] | null
           updated_at?: string
+          urgence?: boolean | null
+          veines?: string | null
           voies_aeriennes_observation?: string | null
         }
         Relationships: [

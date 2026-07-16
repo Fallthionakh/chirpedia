@@ -2,15 +2,17 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDate, ageDisplay } from "@/lib/medical";
-import { Save, FlaskConical, Stethoscope, ClipboardCheck, ListChecks, History as HistoryIcon, AlertTriangle, CheckCircle2, XCircle, FileText, Download, Printer, Plus } from "lucide-react";
+import { Save, FlaskConical, Stethoscope, ClipboardCheck, ListChecks, History as HistoryIcon, AlertTriangle, CheckCircle2, XCircle, FileText, Download, Printer, Plus, ClipboardList } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import { StatutBadge } from "./-components";
 import { useAuth, useRoles } from "@/hooks/use-auth";
 import { generateVpaSummaryPdf } from "@/lib/vpa-pdf";
+import { generateFicheAnesthesiePdf } from "@/lib/anesthesie-fiche-pdf";
 import { BackButton } from "@/components/BackButton";
+import { GROUPES_SANGUINS, ASA_VALUES, ETAT_GENERAL_TAGS, LAB_FIELDS } from "@/lib/medical";
 
-const TABS = ["demande", "exams", "vpa", "resume", "decision"] as const;
+const TABS = ["demande", "exams", "vpa", "fiche", "resume", "decision"] as const;
 type TabKey = typeof TABS[number];
 
 export const Route = createFileRoute("/_authenticated/vpa/$id")({
@@ -193,10 +195,11 @@ function VpaDetail() {
       </div>
 
       <Tabs defaultValue={tab ?? "demande"} className="w-full">
-        <TabsList className="grid w-full grid-cols-5">
+        <TabsList className="grid w-full grid-cols-6">
           <TabsTrigger value="demande"><ClipboardCheck className="mr-1 h-3.5 w-3.5" />Demande</TabsTrigger>
           <TabsTrigger value="exams"><FlaskConical className="mr-1 h-3.5 w-3.5" />Examens</TabsTrigger>
-          <TabsTrigger value="vpa"><Stethoscope className="mr-1 h-3.5 w-3.5" />Réalisation VPA</TabsTrigger>
+          <TabsTrigger value="vpa"><Stethoscope className="mr-1 h-3.5 w-3.5" />Réalisation</TabsTrigger>
+          <TabsTrigger value="fiche"><ClipboardList className="mr-1 h-3.5 w-3.5" />Fiche</TabsTrigger>
           <TabsTrigger value="resume"><FileText className="mr-1 h-3.5 w-3.5" />Résumé</TabsTrigger>
           <TabsTrigger value="decision"><CheckCircle2 className="mr-1 h-3.5 w-3.5" />Décision</TabsTrigger>
         </TabsList>
@@ -204,6 +207,7 @@ function VpaDetail() {
         <TabsContent value="demande"><DemandeTab vpa={vpa} patient={patient} /></TabsContent>
         <TabsContent value="exams"><ExamsTab items={items} canExams={canExams} saveItem={saveItem} reload={load} /></TabsContent>
         <TabsContent value="vpa"><RealisationTab vpa={vpa} canManage={canManage} saving={saving} save={save} /></TabsContent>
+        <TabsContent value="fiche"><FicheTab vpa={vpa} patient={patient} canManage={canManage} saving={saving} save={save} /></TabsContent>
         <TabsContent value="resume"><ResumeTab vpa={vpa} patient={patient} items={items} canManage={canManage} saving={saving} save={save} /></TabsContent>
         <TabsContent value="decision"><DecisionTab vpa={vpa} canManage={canManage} saving={saving} save={save} navigate={navigate} /></TabsContent>
       </Tabs>
@@ -712,6 +716,211 @@ function DecisionTab({ vpa, canManage, saving, save, navigate }: { vpa: Vpa; can
             await save({ consulte_par_chirurgien_le: new Date().toISOString() }, "Programmation lancée");
             navigate({ to: "/interventions", search: { tab: "programme", q: "", debut: "", fin: "", statut: "tous", type: "", chir: "", evo: "tous", openProgrammer: 1, patientId: vpa.patient_id, vpaId: vpa.id, diagnostic: vpa.diagnostic ?? "", indication: vpa.intervention_prevue ?? "" } as never });
           }} className="rounded-md bg-emerald-600 px-3 py-1.5 text-xs text-white hover:bg-emerald-700">Programmer l'intervention</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ---------- Fiche d'anesthésie (nouveaux champs) ----------
+function FicheTab({ vpa, patient, canManage, saving, save }: { vpa: Vpa; patient: { id: string; prenom: string; nom: string; numero_dossier: string; sexe: string | null; date_naissance: string | null } | null; canManage: boolean; saving: boolean; save: (p: Partial<Vpa>, m?: string) => Promise<void> }) {
+  const [f, setF] = useState<Vpa>(vpa);
+  useEffect(() => { setF(vpa); }, [vpa]);
+  const upd = (k: string, v: unknown) => setF((s: Vpa) => ({ ...s, [k]: v }));
+  const cls = "w-full rounded-md border bg-background px-3 py-2 text-sm";
+  const dis = !canManage;
+
+  // Pré-remplir depuis la dernière consultation + hospitalisation active + antécédents patient
+  const prefill = async () => {
+    if (!patient) return;
+    const patch: Record<string, unknown> = {};
+    // Antécédents patient
+    const { data: p } = await supabase.from("patients").select("atcd_medicaux,atcd_chirurgicaux,atcd_allergiques,atcd_medicamenteux").eq("id", patient.id).maybeSingle();
+    if (p) {
+      if (!f.atcd_medicaux && p.atcd_medicaux) patch.atcd_medicaux = p.atcd_medicaux;
+      if (!f.atcd_chirurgicaux && p.atcd_chirurgicaux) patch.atcd_chirurgicaux = p.atcd_chirurgicaux;
+      if (!f.allergies_precision && p.atcd_allergiques) patch.allergies_precision = p.atcd_allergiques;
+      if (!f.traitements_en_cours && p.atcd_medicamenteux) patch.traitements_en_cours = p.atcd_medicamenteux;
+    }
+    // Dernière consultation → diagnostic
+    const { data: c } = await supabase.from("consultations").select("diagnostic_principal,date_consultation").eq("patient_id", patient.id).is("deleted_at", null).order("date_consultation", { ascending: false }).limit(1).maybeSingle();
+    if (c?.diagnostic_principal && !f.diagnostic) patch.diagnostic = c.diagnostic_principal;
+    if (c?.diagnostic_principal && !f.diagnostic_intervention) patch.diagnostic_intervention = c.diagnostic_principal;
+    // Hospitalisation en cours → service + date d'entrée
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { data: h } = await (supabase.from("hospitalisations") as any).select("service,date_entree,statut").eq("patient_id", patient.id).is("deleted_at", null).order("date_entree", { ascending: false }).limit(1).maybeSingle();
+    if (h?.service && !f.service) patch.service = h.service;
+    if (h?.date_entree && !f.date_entree_hospitalisation) patch.date_entree_hospitalisation = h.date_entree;
+    if (Object.keys(patch).length === 0) { toast.info("Rien à pré-remplir."); return; }
+    setF((s: Vpa) => ({ ...s, ...patch }));
+    toast.success("Champs pré-remplis (non enregistrés)");
+  };
+
+  const submit = () => save({
+    date_fiche: f.date_fiche || new Date().toISOString().slice(0, 10),
+    numero_vpa_libre: f.numero_vpa_libre || null,
+    profession: f.profession || null,
+    service: f.service || null,
+    date_entree_hospitalisation: f.date_entree_hospitalisation || null,
+    diagnostic_intervention: f.diagnostic_intervention || null,
+    urgence: typeof f.urgence === "boolean" ? f.urgence : null,
+    // Antécédents étendus
+    atcd_medicaux: f.atcd_medicaux, atcd_chirurgicaux: f.atcd_chirurgicaux, atcd_anesthesiques: f.atcd_anesthesiques,
+    atcd_transfusion: f.atcd_transfusion || null,
+    atcd_grossesse: f.atcd_grossesse || null,
+    atcd_phlebite: f.atcd_phlebite || null,
+    atcd_affection_renale: f.atcd_affection_renale || null,
+    allergies_precision: f.allergies_precision || null,
+    diabete: f.diabete, asthme: f.asthme, allergies: f.allergies,
+    traitements_en_cours: f.traitements_en_cours,
+    // Examen
+    poids: f.poids, taille: f.taille, temperature: f.temperature,
+    etat_general_tags: Array.isArray(f.etat_general_tags) ? f.etat_general_tags : null,
+    asa: f.asa || null,
+    muqueuses: f.muqueuses || null,
+    pouls: f.pouls ?? null,
+    ta_systolique: f.ta_systolique ?? null, ta_diastolique: f.ta_diastolique ?? null,
+    appareil_respiratoire: f.appareil_respiratoire || null,
+    appareil_circulatoire: f.appareil_circulatoire || null,
+    veines: f.veines || null,
+    appareil_digestif: f.appareil_digestif || null,
+    bouche: f.bouche || null,
+    mallampati: f.mallampati ?? null,
+    appareil_urinaire: f.appareil_urinaire || null,
+    dents: f.dents || null,
+    prothese: f.prothese || null,
+    endocrines: f.endocrines || null,
+    colonne_vertebrale: f.colonne_vertebrale || null,
+    systeme_nerveux: f.systeme_nerveux || null,
+    psychisme: f.psychisme || null,
+    groupe_sanguin: f.groupe_sanguin || null,
+    // Laboratoire
+    ...Object.fromEntries(LAB_FIELDS.map((L) => [L.key, (f[L.key] as string | null) || null])),
+  }, "Fiche d'anesthésie enregistrée");
+
+  const telecharger = () => {
+    const doc = generateFicheAnesthesiePdf(f, patient);
+    const nom = patient ? `${patient.nom}_${patient.prenom}` : "vpa";
+    doc.save(`Fiche_anesthesie_${nom}_${new Date().toISOString().slice(0, 10)}.pdf`);
+  };
+  const imprimer = () => {
+    const doc = generateFicheAnesthesiePdf(f, patient);
+    doc.autoPrint();
+    window.open(doc.output("bloburl"), "_blank");
+  };
+
+  const tags: string[] = Array.isArray(f.etat_general_tags) ? f.etat_general_tags : [];
+  const toggleTag = (t: string) => upd("etat_general_tags", tags.includes(t) ? tags.filter((x) => x !== t) : [...tags, t]);
+
+  return (
+    <div className="space-y-4 rounded-md border bg-card p-4">
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        {canManage && <button onClick={prefill} className="inline-flex items-center gap-1 rounded-md border bg-card px-3 py-1.5 text-xs hover:bg-accent">Pré-remplir</button>}
+        <button onClick={telecharger} className="inline-flex items-center gap-1 rounded-md border bg-card px-3 py-1.5 text-xs hover:bg-accent"><Download className="h-3.5 w-3.5" />Fiche PDF</button>
+        <button onClick={imprimer} className="inline-flex items-center gap-1 rounded-md border bg-card px-3 py-1.5 text-xs hover:bg-accent"><Printer className="h-3.5 w-3.5" />Imprimer</button>
+        {canManage && <button onClick={submit} disabled={saving} className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-1.5 text-xs text-primary-foreground hover:bg-primary/90 disabled:opacity-60"><Save className="h-3.5 w-3.5" />Enregistrer</button>}
+      </div>
+
+      <Section title="Identité & contexte">
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Field label="N° VPA (auto)"><ReadOnly value={f.numero_vpa ?? "—"} /></Field>
+          <Field label="N° VPA (libre)"><input disabled={dis} value={f.numero_vpa_libre ?? ""} onChange={(e) => upd("numero_vpa_libre", e.target.value)} className={cls} /></Field>
+          <Field label="Date de la fiche"><input disabled={dis} type="date" value={f.date_fiche ?? ""} onChange={(e) => upd("date_fiche", e.target.value)} className={cls} /></Field>
+          <Field label="Médecin anesthésiste"><input disabled={dis} value={f.anesthesiste_nom ?? ""} onChange={(e) => upd("anesthesiste_nom", e.target.value)} className={cls} /></Field>
+          <Field label="Patient"><ReadOnly value={patient ? `${patient.prenom} ${patient.nom}` : "—"} /></Field>
+          <Field label="Sexe / Âge"><ReadOnly value={`${patient?.sexe ?? "—"} · ${ageDisplay({ date_naissance: patient?.date_naissance ?? null })}`} /></Field>
+          <Field label="Service"><input disabled={dis} value={f.service ?? ""} onChange={(e) => upd("service", e.target.value)} className={cls} /></Field>
+          <Field label="Date d'entrée"><input disabled={dis} type="date" value={f.date_entree_hospitalisation ?? ""} onChange={(e) => upd("date_entree_hospitalisation", e.target.value)} className={cls} /></Field>
+          <Field label="Urgence">
+            <select disabled={dis} value={f.urgence === null || f.urgence === undefined ? "" : String(f.urgence)} onChange={(e) => upd("urgence", e.target.value === "" ? null : e.target.value === "true")} className={cls}>
+              <option value="">—</option><option value="true">Oui</option><option value="false">Non</option>
+            </select>
+          </Field>
+          <Field label="Profession"><input disabled={dis} value={f.profession ?? ""} onChange={(e) => upd("profession", e.target.value)} className={cls} /></Field>
+          <Field label="Diagnostic" className="sm:col-span-2"><input disabled={dis} value={f.diagnostic ?? ""} onChange={(e) => upd("diagnostic", e.target.value)} className={cls} /></Field>
+          <Field label="Diagnostic d'intervention" className="sm:col-span-3"><input disabled={dis} value={f.diagnostic_intervention ?? ""} onChange={(e) => upd("diagnostic_intervention", e.target.value)} className={cls} /></Field>
+        </div>
+      </Section>
+
+      <Section title="Antécédents">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Médicaux"><textarea disabled={dis} value={f.atcd_medicaux ?? ""} onChange={(e) => upd("atcd_medicaux", e.target.value)} rows={2} className={cls} /></Field>
+          <Field label="Chirurgicaux"><textarea disabled={dis} value={f.atcd_chirurgicaux ?? ""} onChange={(e) => upd("atcd_chirurgicaux", e.target.value)} rows={2} className={cls} /></Field>
+          <Field label="Anesthésiques"><textarea disabled={dis} value={f.atcd_anesthesiques ?? ""} onChange={(e) => upd("atcd_anesthesiques", e.target.value)} rows={2} className={cls} /></Field>
+          <Field label="Transfusion"><textarea disabled={dis} value={f.atcd_transfusion ?? ""} onChange={(e) => upd("atcd_transfusion", e.target.value)} rows={2} className={cls} /></Field>
+          <Field label="Grossesse"><textarea disabled={dis} value={f.atcd_grossesse ?? ""} onChange={(e) => upd("atcd_grossesse", e.target.value)} rows={2} className={cls} /></Field>
+          <div className="grid grid-cols-2 gap-2">
+            <Field label="Diabète"><label className="flex items-center gap-2 text-xs"><input disabled={dis} type="checkbox" checked={!!f.diabete} onChange={(e) => upd("diabete", e.target.checked)} /> Oui</label></Field>
+            <Field label="Asthme"><label className="flex items-center gap-2 text-xs"><input disabled={dis} type="checkbox" checked={!!f.asthme} onChange={(e) => upd("asthme", e.target.checked)} /> Oui</label></Field>
+          </div>
+          <Field label="Allergies (préciser)"><textarea disabled={dis} value={f.allergies_precision ?? ""} onChange={(e) => upd("allergies_precision", e.target.value)} rows={2} className={cls} /></Field>
+          <Field label="Phlébite"><textarea disabled={dis} value={f.atcd_phlebite ?? ""} onChange={(e) => upd("atcd_phlebite", e.target.value)} rows={2} className={cls} /></Field>
+          <Field label="Affection rénale"><textarea disabled={dis} value={f.atcd_affection_renale ?? ""} onChange={(e) => upd("atcd_affection_renale", e.target.value)} rows={2} className={cls} /></Field>
+          <Field label="Traitement en cours" className="sm:col-span-2"><textarea disabled={dis} value={f.traitements_en_cours ?? ""} onChange={(e) => upd("traitements_en_cours", e.target.value)} rows={2} className={cls} /></Field>
+        </div>
+      </Section>
+
+      <Section title="Examen clinique">
+        <div className="grid gap-3 sm:grid-cols-4">
+          <Field label="Poids (kg)"><input disabled={dis} type="number" step="0.1" value={f.poids ?? ""} onChange={(e) => upd("poids", e.target.value ? Number(e.target.value) : null)} className={cls} /></Field>
+          <Field label="Taille (cm)"><input disabled={dis} type="number" step="0.1" value={f.taille ?? ""} onChange={(e) => upd("taille", e.target.value ? Number(e.target.value) : null)} className={cls} /></Field>
+          <Field label="Température (°C)"><input disabled={dis} type="number" step="0.1" value={f.temperature ?? ""} onChange={(e) => upd("temperature", e.target.value ? Number(e.target.value) : null)} className={cls} /></Field>
+          <Field label="ASA">
+            <select disabled={dis} value={f.asa ?? ""} onChange={(e) => upd("asa", e.target.value || null)} className={cls}>
+              <option value="">—</option>{ASA_VALUES.map((v) => <option key={v} value={v}>{v}</option>)}
+            </select>
+          </Field>
+        </div>
+        <Field label="État général">
+          <div className="flex flex-wrap gap-1.5">
+            {ETAT_GENERAL_TAGS.map((t) => (
+              <button key={t} type="button" disabled={dis} onClick={() => toggleTag(t)} className={`rounded-full border px-2.5 py-0.5 text-xs capitalize ${tags.includes(t) ? "bg-primary text-primary-foreground" : "bg-card"}`}>{t}</button>
+            ))}
+          </div>
+        </Field>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Field label="Muqueuses"><input disabled={dis} value={f.muqueuses ?? ""} onChange={(e) => upd("muqueuses", e.target.value)} className={cls} /></Field>
+          <Field label="Pouls (bpm)"><input disabled={dis} type="number" value={f.pouls ?? ""} onChange={(e) => upd("pouls", e.target.value ? Number(e.target.value) : null)} className={cls} /></Field>
+          <Field label="Groupe sanguin">
+            <select disabled={dis} value={f.groupe_sanguin ?? ""} onChange={(e) => upd("groupe_sanguin", e.target.value || null)} className={cls}>
+              <option value="">—</option>{GROUPES_SANGUINS.map((v) => <option key={v} value={v}>{v}</option>)}
+            </select>
+          </Field>
+          <Field label="TA systolique"><input disabled={dis} type="number" value={f.ta_systolique ?? ""} onChange={(e) => upd("ta_systolique", e.target.value ? Number(e.target.value) : null)} className={cls} /></Field>
+          <Field label="TA diastolique"><input disabled={dis} type="number" value={f.ta_diastolique ?? ""} onChange={(e) => upd("ta_diastolique", e.target.value ? Number(e.target.value) : null)} className={cls} /></Field>
+          <Field label="Mallampati">
+            <select disabled={dis} value={f.mallampati ?? ""} onChange={(e) => upd("mallampati", e.target.value ? Number(e.target.value) : null)} className={cls}>
+              <option value="">—</option><option value="1">I</option><option value="2">II</option><option value="3">III</option><option value="4">IV</option>
+            </select>
+          </Field>
+          <Field label="Appareil respiratoire"><input disabled={dis} value={f.appareil_respiratoire ?? ""} onChange={(e) => upd("appareil_respiratoire", e.target.value)} className={cls} /></Field>
+          <Field label="Appareil circulatoire"><input disabled={dis} value={f.appareil_circulatoire ?? ""} onChange={(e) => upd("appareil_circulatoire", e.target.value)} className={cls} /></Field>
+          <Field label="Veines"><input disabled={dis} value={f.veines ?? ""} onChange={(e) => upd("veines", e.target.value)} className={cls} /></Field>
+          <Field label="Appareil digestif"><input disabled={dis} value={f.appareil_digestif ?? ""} onChange={(e) => upd("appareil_digestif", e.target.value)} className={cls} /></Field>
+          <Field label="Bouche"><input disabled={dis} value={f.bouche ?? ""} onChange={(e) => upd("bouche", e.target.value)} className={cls} /></Field>
+          <Field label="Appareil urinaire"><input disabled={dis} value={f.appareil_urinaire ?? ""} onChange={(e) => upd("appareil_urinaire", e.target.value)} className={cls} /></Field>
+          <Field label="Dents"><input disabled={dis} value={f.dents ?? ""} onChange={(e) => upd("dents", e.target.value)} className={cls} /></Field>
+          <Field label="Prothèse"><input disabled={dis} value={f.prothese ?? ""} onChange={(e) => upd("prothese", e.target.value)} className={cls} /></Field>
+          <Field label="Endocrines"><input disabled={dis} value={f.endocrines ?? ""} onChange={(e) => upd("endocrines", e.target.value)} className={cls} /></Field>
+          <Field label="Colonne vertébrale"><input disabled={dis} value={f.colonne_vertebrale ?? ""} onChange={(e) => upd("colonne_vertebrale", e.target.value)} className={cls} /></Field>
+          <Field label="Système nerveux"><input disabled={dis} value={f.systeme_nerveux ?? ""} onChange={(e) => upd("systeme_nerveux", e.target.value)} className={cls} /></Field>
+          <Field label="Psychisme"><input disabled={dis} value={f.psychisme ?? ""} onChange={(e) => upd("psychisme", e.target.value)} className={cls} /></Field>
+        </div>
+      </Section>
+
+      <Section title="Examens de laboratoire & imagerie">
+        <div className="grid gap-3 sm:grid-cols-4">
+          {LAB_FIELDS.map((L) => (
+            <Field key={L.key} label={L.label}>
+              <input disabled={dis} value={(f[L.key] as string | null) ?? ""} onChange={(e) => upd(L.key, e.target.value)} className={cls} />
+            </Field>
+          ))}
+        </div>
+      </Section>
+
+      {canManage && (
+        <div className="flex justify-end">
+          <button onClick={submit} disabled={saving} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground hover:bg-primary/90 disabled:opacity-60"><Save className="h-4 w-4" />Enregistrer la fiche</button>
         </div>
       )}
     </div>

@@ -135,6 +135,37 @@ export const DEVENIRS = [
   { value: "perdu_de_vue", label: "Perdu de vue" },
 ] as const;
 
+export const GROUPES_SANGUINS = ["A+","A-","B+","B-","AB+","AB-","O+","O-","inconnu"] as const;
+export const ASA_VALUES = ["I","II","III","IV","V","VI"] as const;
+export const ETAT_GENERAL_TAGS = [
+  "bon","moyen","médiocre","carence","amaigrissement","obésité",
+  "collapsus","coma","fumeur","éthylique","femme enceinte","toxicomanie",
+] as const;
+export const LAB_FIELDS: { key: string; label: string }[] = [
+  { key: "lab_tp", label: "TP" },
+  { key: "lab_tck", label: "TCK" },
+  { key: "lab_fibrinogene", label: "Fibrinogène" },
+  { key: "lab_plaquettes", label: "Plaquettes" },
+  { key: "lab_test_emmel", label: "Test d'Emmel" },
+  { key: "lab_k", label: "K⁺" },
+  { key: "lab_uree", label: "Urée" },
+  { key: "lab_glycemie", label: "Glycémie" },
+  { key: "lab_hematocrite", label: "Hématocrite" },
+  { key: "lab_protides", label: "Protides" },
+  { key: "lab_creatinine", label: "Créatinine" },
+  { key: "lab_na", label: "Na⁺" },
+  { key: "lab_sucre", label: "Sucre" },
+  { key: "lab_gr", label: "GR" },
+  { key: "lab_gb", label: "GB" },
+  { key: "lab_hb", label: "Hb" },
+  { key: "lab_vgm", label: "VGM" },
+  { key: "lab_urine", label: "Urine" },
+  { key: "lab_albumine", label: "Albumine" },
+  { key: "lab_cl", label: "Cl⁻" },
+  { key: "lab_scanner", label: "Scanner" },
+  { key: "lab_rx_poumons", label: "Rx poumons" },
+];
+
 export const ROLES = [
   { value: "administrateur", label: "Administrateur" },
   { value: "chirurgien", label: "Chirurgien" },

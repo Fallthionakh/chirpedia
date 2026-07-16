@@ -1,0 +1,61 @@
+
+ALTER TABLE public.vpa_requests
+  ADD COLUMN IF NOT EXISTS date_fiche date DEFAULT CURRENT_DATE,
+  ADD COLUMN IF NOT EXISTS numero_vpa_libre text,
+  ADD COLUMN IF NOT EXISTS profession text,
+  ADD COLUMN IF NOT EXISTS service text,
+  ADD COLUMN IF NOT EXISTS date_entree_hospitalisation date,
+  ADD COLUMN IF NOT EXISTS diagnostic_intervention text,
+  ADD COLUMN IF NOT EXISTS urgence boolean,
+  ADD COLUMN IF NOT EXISTS atcd_transfusion text,
+  ADD COLUMN IF NOT EXISTS atcd_grossesse text,
+  ADD COLUMN IF NOT EXISTS atcd_phlebite text,
+  ADD COLUMN IF NOT EXISTS atcd_affection_renale text,
+  ADD COLUMN IF NOT EXISTS allergies_precision text,
+  ADD COLUMN IF NOT EXISTS etat_general_tags text[],
+  ADD COLUMN IF NOT EXISTS muqueuses text,
+  ADD COLUMN IF NOT EXISTS pouls integer,
+  ADD COLUMN IF NOT EXISTS appareil_respiratoire text,
+  ADD COLUMN IF NOT EXISTS appareil_circulatoire text,
+  ADD COLUMN IF NOT EXISTS veines text,
+  ADD COLUMN IF NOT EXISTS appareil_digestif text,
+  ADD COLUMN IF NOT EXISTS bouche text,
+  ADD COLUMN IF NOT EXISTS malle_observation text,
+  ADD COLUMN IF NOT EXISTS appareil_urinaire text,
+  ADD COLUMN IF NOT EXISTS dents text,
+  ADD COLUMN IF NOT EXISTS prothese text,
+  ADD COLUMN IF NOT EXISTS endocrines text,
+  ADD COLUMN IF NOT EXISTS colonne_vertebrale text,
+  ADD COLUMN IF NOT EXISTS systeme_nerveux text,
+  ADD COLUMN IF NOT EXISTS psychisme text,
+  ADD COLUMN IF NOT EXISTS groupe_sanguin text,
+  ADD COLUMN IF NOT EXISTS lab_tp text,
+  ADD COLUMN IF NOT EXISTS lab_tck text,
+  ADD COLUMN IF NOT EXISTS lab_fibrinogene text,
+  ADD COLUMN IF NOT EXISTS lab_plaquettes text,
+  ADD COLUMN IF NOT EXISTS lab_test_emmel text,
+  ADD COLUMN IF NOT EXISTS lab_k text,
+  ADD COLUMN IF NOT EXISTS lab_uree text,
+  ADD COLUMN IF NOT EXISTS lab_glycemie text,
+  ADD COLUMN IF NOT EXISTS lab_hematocrite text,
+  ADD COLUMN IF NOT EXISTS lab_protides text,
+  ADD COLUMN IF NOT EXISTS lab_creatinine text,
+  ADD COLUMN IF NOT EXISTS lab_na text,
+  ADD COLUMN IF NOT EXISTS lab_sucre text,
+  ADD COLUMN IF NOT EXISTS lab_gr text,
+  ADD COLUMN IF NOT EXISTS lab_gb text,
+  ADD COLUMN IF NOT EXISTS lab_hb text,
+  ADD COLUMN IF NOT EXISTS lab_vgm text,
+  ADD COLUMN IF NOT EXISTS lab_urine text,
+  ADD COLUMN IF NOT EXISTS lab_albumine text,
+  ADD COLUMN IF NOT EXISTS lab_cl text,
+  ADD COLUMN IF NOT EXISTS lab_scanner text,
+  ADD COLUMN IF NOT EXISTS lab_rx_poumons text;
+
+ALTER TABLE public.vpa_requests DROP CONSTRAINT IF EXISTS vpa_requests_asa_check;
+ALTER TABLE public.vpa_requests ADD CONSTRAINT vpa_requests_asa_check
+  CHECK (asa IS NULL OR asa IN ('I','II','III','IV','V','VI'));
+
+ALTER TABLE public.vpa_requests DROP CONSTRAINT IF EXISTS vpa_requests_groupe_sanguin_check;
+ALTER TABLE public.vpa_requests ADD CONSTRAINT vpa_requests_groupe_sanguin_check
+  CHECK (groupe_sanguin IS NULL OR groupe_sanguin IN ('A+','A-','B+','B-','AB+','AB-','O+','O-','inconnu'));
