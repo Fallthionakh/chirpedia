@@ -75,6 +75,7 @@ export function generateFicheAnesthesiePdf(vpa: Any, patient: Any): jsPDF {
       ["Allergie", `${yn(vpa.allergies ? true : false)}${vpa.allergies_precision ? " — " + vpa.allergies_precision : (vpa.allergies ? " — " + vpa.allergies : "")}`],
       ["Phlébite", v(vpa.atcd_phlebite)],
       ["Affection rénale", v(vpa.atcd_affection_renale)],
+      ["Chimiothérapie", v(vpa.atcd_chimiotherapie)],
       ["Traitement en cours", v(vpa.traitements_en_cours)],
     ],
   });
