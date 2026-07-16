@@ -100,9 +100,33 @@ function Page() {
     })();
   }, [patient, editing]);
 
+  // Auto-suggestion du n° de dossier d'hospitalisation (HOSP-AAAA-####)
+  useEffect(() => {
+    if (editing) return;
+    if (f.numero_dossier_hospitalisation) return;
+    (async () => {
+      const year = new Date().getFullYear();
+      const prefix = `HOSP-${year}-`;
+      const { data } = await supabase
+        .from("hospitalisations")
+        .select("numero_dossier_hospitalisation")
+        .ilike("numero_dossier_hospitalisation", `${prefix}%`)
+        .order("numero_dossier_hospitalisation", { ascending: false })
+        .limit(1);
+      let next = 1;
+      const last = (data ?? [])[0]?.numero_dossier_hospitalisation as string | undefined;
+      if (last) {
+        const m = last.match(/-(\d+)$/);
+        if (m) next = parseInt(m[1], 10) + 1;
+      }
+      setF((prev) => prev.numero_dossier_hospitalisation ? prev : ({ ...prev, numero_dossier_hospitalisation: `${prefix}${String(next).padStart(4, "0")}` }));
+    })();
+  }, [editing, f.numero_dossier_hospitalisation]);
+
   const doSave = async (motifModif?: string) => {
     if (saving) return;
     if (!patient) return toast.error("Sélectionnez un patient");
+    if (!f.numero_dossier_hospitalisation.trim()) return toast.error("Renseignez le n° de dossier d'hospitalisation");
     if (!f.lit || !f.lit.trim()) return toast.error("Veuillez choisir un lit avant d'enregistrer");
     if (!editing && activeHosp) return toast.error("Une hospitalisation est déjà en cours pour ce patient.");
     setSaving(true);
