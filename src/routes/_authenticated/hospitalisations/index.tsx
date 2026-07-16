@@ -72,6 +72,24 @@ function List() {
 
   const [drill, setDrill] = useState<null | "en_cours" | "exeat" | "libres">(null);
 
+  // Décisions anesthésiste : patients à hospitaliser suite à VPA (sans hospitalisation active).
+  type VpaHosp = { id: string; patient_id: string; motif: string | null; diagnostic: string | null; date_validation_vpa: string | null; date_realisation_vpa: string | null; patient: { id: string; prenom: string; nom: string; numero_dossier: string } | null };
+  const [vpaHosp, setVpaHosp] = useState<VpaHosp[]>([]);
+  useEffect(() => {
+    (async () => {
+      const { data } = await supabase.from("vpa_requests")
+        .select("id,patient_id,motif,diagnostic,date_validation_vpa,date_realisation_vpa,patient:patients!inner(id,prenom,nom,numero_dossier)")
+        .eq("decision", "hospitaliser")
+        .is("deleted_at", null)
+        .order("date_realisation_vpa", { ascending: false })
+        .limit(50);
+      const openIds = new Set(allHospi.filter((r) => !r.date_sortie && r.hospitalization_status !== "cloturee").map((r) => r.patient?.id).filter(Boolean) as string[]);
+      const rows = ((data ?? []) as unknown as VpaHosp[]).filter((v) => v.patient && !openIds.has(v.patient.id));
+      setVpaHosp(rows);
+    })();
+  }, [reloadKey, allHospi]);
+
+
   useEffect(() => {
     setLoading(true);
     const t = setTimeout(async () => {
