@@ -659,6 +659,8 @@ function DecisionTab({ vpa, canManage, saving, save, navigate }: { vpa: Vpa; can
   const [reco, setReco] = useState<string>(vpa.recommandations ?? "");
   const [newDate, setNewDate] = useState<string>(vpa.nouvelle_date_proposee ?? "");
   const [newHeure, setNewHeure] = useState<string>(vpa.rdv_heure ?? "");
+  const [traitOpen, setTraitOpen] = useState(false);
+  const [rdvOpen, setRdvOpen] = useState(false);
 
   const needsMotif = decision === "non_validee" || decision === "reportee" || decision === "hospitaliser";
   const needsCat = decision === "non_validee" || decision === "reportee";
