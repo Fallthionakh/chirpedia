@@ -56,7 +56,7 @@ type Patient = {
   devenir: string | null; devenir_date: string | null; devenir_commentaire: string | null;
 };
 
-type Tab = "infos" | "consultations" | "hospitalisations" | "vpa" | "programme" | "interventions" | "examens" | "prescriptions";
+type Tab = "infos" | "consultations" | "hospitalisations" | "vpa" | "programme" | "interventions" | "examens" | "prescriptions" | "documents";
 
 const EXAMEN_TYPES = [
   { value: "radiographie", label: "Radiographie" },
