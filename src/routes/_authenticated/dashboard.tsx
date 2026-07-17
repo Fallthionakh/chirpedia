@@ -230,11 +230,11 @@ function Dashboard() {
             <button onClick={() => naviguer(1)} className="rounded-md border p-1 hover:bg-accent"><ChevronRight className="h-3.5 w-3.5" /></button>
           </div>
         </div>
-        <div className="p-3">
+        <div className="p-2">
           {vue === "mois" && (
             <>
-              <div className="grid grid-cols-7 gap-1 text-center text-xs font-semibold text-muted-foreground">
-                {JOURS_FR.map((j) => <div key={j} className="py-1">{j}</div>)}
+              <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-semibold text-muted-foreground">
+                {JOURS_FR.map((j) => <div key={j} className="py-0.5">{j}</div>)}
               </div>
               <div className="grid grid-cols-7 gap-1">
                 {grille.map((d) => {
@@ -245,12 +245,12 @@ function Dashboard() {
                   const restant = Math.max(0, LIMITE_RDV_JOUR - n);
                   const couleurRestant = n > LIMITE_RDV_JOUR ? "bg-red-500 text-white" : n >= 21 ? "bg-yellow-500 text-black" : "bg-blue-500 text-white";
                   return (
-                    <button key={key} onClick={() => setDateSel(key)} className={`relative min-h-[64px] rounded-md border p-1.5 text-left transition hover:border-primary ${horsMois ? "bg-muted/30 text-muted-foreground" : "bg-background"} ${auj ? "ring-2 ring-primary" : ""}`}>
-                      <div className="text-base font-semibold leading-none">{d.getDate()}</div>
+                    <button key={key} onClick={() => setDateSel(key)} className={`relative min-h-[44px] rounded-md border p-1 text-left transition hover:border-primary ${horsMois ? "bg-muted/30 text-muted-foreground" : "bg-background"} ${auj ? "ring-2 ring-primary" : ""}`}>
+                      <div className="text-sm font-semibold leading-none">{d.getDate()}</div>
                       {!horsMois && (
                         <div className="absolute bottom-1 left-1 right-1 flex items-center justify-between gap-1">
-                          <span className="rounded bg-emerald-500 px-1.5 text-sm font-bold text-white" title={`${n} RDV fixés`}>{n}</span>
-                          <span className={`rounded px-1.5 text-sm font-bold ${couleurRestant}`} title={n > LIMITE_RDV_JOUR ? "Limite dépassée" : `${restant} places restantes`}>{n > LIMITE_RDV_JOUR ? `+${n - LIMITE_RDV_JOUR}` : restant}</span>
+                          <span className="rounded bg-emerald-500 px-1 text-[11px] font-bold text-white" title={`${n} RDV fixés`}>{n}</span>
+                          <span className={`rounded px-1 text-[11px] font-bold ${couleurRestant}`} title={n > LIMITE_RDV_JOUR ? "Limite dépassée" : `${restant} places restantes`}>{n > LIMITE_RDV_JOUR ? `+${n - LIMITE_RDV_JOUR}` : restant}</span>
                         </div>
                       )}
                     </button>
