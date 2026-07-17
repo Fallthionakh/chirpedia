@@ -61,6 +61,31 @@ export function normalizeDiag(s: string | null | undefined): string {
   return (s ?? "").trim().toUpperCase().replace(/\s+/g, " ") || "(non précisé)";
 }
 
+export type PathoGroupeIndex = {
+  pathoToGroupe: Map<string, string | null>; // normalized nom -> groupe_id
+  groupesById: Map<string, string>; // groupe_id -> nom
+};
+
+export function buildPathoGroupeIndex(
+  pathologies: { nom: string; groupe_id: string | null }[],
+  groupes: { id: string; nom: string }[],
+): PathoGroupeIndex {
+  const pathoToGroupe = new Map<string, string | null>();
+  for (const p of pathologies) pathoToGroupe.set(normalizeDiag(p.nom), p.groupe_id);
+  const groupesById = new Map<string, string>();
+  for (const g of groupes) groupesById.set(g.id, g.nom);
+  return { pathoToGroupe, groupesById };
+}
+
+export function resolveGroupeName(diag: string | null | undefined, idx: PathoGroupeIndex): string {
+  const key = normalizeDiag(diag);
+  if (!idx.pathoToGroupe.has(key)) return "(non groupé)";
+  const gid = idx.pathoToGroupe.get(key);
+  if (!gid) return "(sans groupe)";
+  return idx.groupesById.get(gid) ?? "(sans groupe)";
+}
+
+
 export function joursEntre(d1: string, d2: string | null): number {
   const a = new Date(d1);
   const b = d2 ? new Date(d2) : new Date();
