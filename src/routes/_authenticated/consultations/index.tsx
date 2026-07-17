@@ -71,16 +71,16 @@ function ConsultationsList() {
       const { data } = await req;
       if (cancelled) return;
       let list = (data ?? []) as unknown as Row[];
-      const tokens = tokenize(q);
-      if (tokens.length) {
+      const term = q.trim().toLowerCase();
+      if (term) {
         list = list.filter((c) => {
           const p = c.patient;
-          return matchesAllTokens([
-            p?.prenom, p?.nom, p?.numero_dossier, p?.ancien_numero_dossier, p?.telephone_parent,
-            c.motif, c.diagnostic_principal, c.statut,
-          ], tokens);
+          return [p?.prenom, p?.nom, p?.numero_dossier, p?.ancien_numero_dossier, p?.telephone_parent, c.motif, c.diagnostic_principal, c.statut]
+            .filter(Boolean)
+            .some((v) => String(v).toLowerCase().includes(term));
         });
       }
+
 
       // Doublons (peu coûteux) + statut brut → affichage immédiat
       const activeByPatient = new Map<string, number>();
