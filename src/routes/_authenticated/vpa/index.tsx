@@ -70,11 +70,15 @@ const DISPLAY_STATUS: Record<string, { label: string; cls: string }> = {
   validee: { label: "Apte", cls: "bg-emerald-100 text-emerald-700" },
   non_validee: { label: "Inapte", cls: "bg-rose-100 text-rose-700" },
   reportee: { label: "Reporté", cls: "bg-yellow-100 text-yellow-700" },
+  hospitaliser: { label: "À hospitaliser", cls: "bg-indigo-100 text-indigo-700" },
+  hospitalise: { label: "Hospitalisé", cls: "bg-emerald-600 text-white" },
   annulee: { label: "Annulé", cls: "bg-zinc-200 text-zinc-700" },
 };
 
 function computeDisplayStatus(r: VpaRow): keyof typeof DISPLAY_STATUS {
   if (r.statut === "annulee") return "annulee";
+  if (r.decision === "hospitaliser" && r.hospi_id && r.hospi_active) return "hospitalise";
+  if (r.decision === "hospitaliser") return "hospitaliser";
   if (r.decision === "validee") return "validee";
   if (r.decision === "non_validee") return "non_validee";
   if (r.decision === "reportee") return "reportee";
