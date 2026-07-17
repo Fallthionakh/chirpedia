@@ -1,43 +1,36 @@
 ## Objectif
-Ajouter, dans les rapports **Consultations** et **Hospitalisations**, une vue agrégée **par groupe de pathologie**, en complément de la vue actuelle par pathologie/diagnostic.
+
+Lorsqu'on ajoute une nouvelle pathologie via le picker de diagnostics (principal / secondaire), obliger l'utilisateur à lui rattacher un **groupe de pathologie** (choix dans la liste existante) ou permettre la **création d'un nouveau groupe** à la volée.
 
 ## UX
-Sur chaque page de rapport (`/rapports/consultations` et `/rapports/hospitalisations`), ajouter un sélecteur en haut :
 
-- **Regroupement** : `Par pathologie` (défaut, comportement actuel) · `Par groupe de pathologie`
+Dans `DiagnosticsPicker` (utilisé pour Diagnostic principal et Diagnostic(s) secondaire(s)), quand l'utilisateur clique sur « Ajouter "xxx" » (nouveau nom absent de la liste), au lieu d'insérer directement la pathologie sans groupe, on ouvre une petite **modale de confirmation** :
 
-Le reste de l'interface (filtres de dates, tableau, cellules cliquables → `PatientsCellDialog`, export CSV) reste identique. Seule la colonne « Affection » change de contenu (nom de la pathologie vs nom du groupe) et les lignes sont regroupées en conséquence.
+- Titre : « Ajouter la pathologie "xxx" »
+- Champ **Groupe** : une liste déroulante (`<select>`) alimentée par `groupes_diagnostiques`, avec :
+  - option par défaut « — Choisir un groupe — »
+  - toutes les entrées existantes triées par nom
+  - option finale « ➕ Nouveau groupe… »
+- Si l'utilisateur choisit « Nouveau groupe… », un champ texte apparaît sous le select pour saisir le nom du nouveau groupe.
+- Boutons : « Annuler » / « Ajouter » (désactivé tant qu'un groupe (existant ou nouveau) n'est pas fourni).
 
-Lorsque le mode « Par groupe » est actif :
-- Le libellé de la première colonne devient « Groupe de pathologie ».
-- Les diagnostics dont le libellé ne correspond à aucune pathologie connue sont agrégés dans `(non groupé)`.
-- Les pathologies existantes mais sans `groupe_id` sont agrégées dans `(sans groupe)`.
-- Le nom du CSV exporté devient `rapport-consultations-par-groupe_<from>_<to>.csv` (idem hospitalisations).
+À la validation :
+1. Si nouveau groupe saisi → `insert` dans `groupes_diagnostiques`, on récupère l'`id`.
+2. `insert` dans `pathologies` avec `nom` et `groupe_id`.
+3. La pathologie est ajoutée à la sélection courante, le state local `pathos` et `groupes` du picker est mis à jour, la liste déroulante se ferme.
+4. Toast « Pathologie ajoutée au groupe X ».
 
-## Résolution diagnostic → groupe
-Les colonnes `consultations.diagnostic_principal` et `hospitalisations.diagnostic_entree` sont du texte libre. Pour rattacher un diagnostic à un groupe, on construit côté client un index :
+Le rattachement à un groupe devient **obligatoire** à la création (pour alimenter proprement les rapports groupés). Les pathologies existantes sans groupe ne sont pas impactées ; seules les nouvelles créations passent par cette modale.
 
-1. Charger `pathologies(id, nom, groupe_id)` et `groupes_diagnostiques(id, nom)`.
-2. Construire `Map<normalize(nom_pathologie), groupe_id | null>`.
-3. Pour chaque ligne, `normalizeDiag(diagnostic)` → lookup dans la Map → `groupe_id` → nom du groupe (ou `(sans groupe)` / `(non groupé)`).
+## Fichier à modifier
 
-`normalizeDiag` est déjà exporté par `src/lib/rapports.ts`. On ajoute un utilitaire `resolveGroupeName(diag, pathoIndex, groupesById)` dans ce même fichier pour éviter de dupliquer la logique entre les deux rapports.
-
-## Fichiers à modifier
-
-- `src/lib/rapports.ts`
-  - Ajouter `buildPathoGroupeIndex()` et `resolveGroupeName()` (helpers pour mapper un diagnostic texte vers un nom de groupe).
-
-- `src/routes/_authenticated/rapports/consultations.tsx`
-  - Ajouter l'état `groupBy: 'pathologie' | 'groupe'` (défaut `pathologie`).
-  - Étendre `fetchRapport(from, to, groupBy)` : quand `groupBy === 'groupe'`, remplacer la clé d'agrégation `normalizeDiag(...)` par `resolveGroupeName(...)` en utilisant l'index chargé en parallèle des consultations.
-  - Ajouter la clé `groupBy` à `queryKey` pour bien invalider le cache.
-  - Adapter l'en-tête de colonne (« Affection / Consultation » → « Groupe de pathologie ») et le nom de fichier CSV selon le mode.
-
-- `src/routes/_authenticated/rapports/hospitalisations.tsx`
-  - Mêmes changements que ci-dessus, appliqués à la logique existante d'agrégation par `diagnostic_entree`.
+- `src/components/DiagnosticsPicker.tsx`
+  - Remplacer la fonction `addNew` par l'ouverture d'un `Dialog` local (composant `AddPathologieDialog` interne au fichier).
+  - Le dialog gère : chargement/rafraîchissement des groupes, sélection ou création d'un groupe, insertion enchaînée (groupe puis pathologie), gestion d'erreur (nom déjà existant → récupération de l'existant, cas déjà couvert).
+  - Après succès : `setPathos([...s, data])`, `setGroupes` (si nouveau groupe), `onChange([...value, data])`, fermeture du dialog et du dropdown.
 
 ## Hors périmètre
-- Aucune modification de schéma : on garde les colonnes texte existantes.
-- Pas de sous-total « groupe » dans la vue « Par pathologie » (mode unique à la fois via le sélecteur).
-- Pas de changement des cellules cliquables ni de la structure des exports (colonnes identiques).
+
+- Pas de changement sur `PathologieCombobox` (saisie texte libre, non concerné).
+- Pas de modification du schéma SQL ni de nouvelle contrainte NOT NULL sur `pathologies.groupe_id` (les anciennes lignes restent tolérées).
+- Pas de changement des rapports (déjà capables de rattacher via `resolvePathoGroupe`).
