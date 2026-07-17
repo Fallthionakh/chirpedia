@@ -84,7 +84,7 @@ async function fetchRapport(from: string, to: string, groupBy: GroupBy): Promise
 
   const map = new Map<string, Row>();
   for (const c of rows) {
-    const diag = normalizeDiag(c.diagnostic_principal);
+    const diag = idx ? resolveGroupeName(c.diagnostic_principal, idx) : normalizeDiag(c.diagnostic_principal);
     let r = map.get(diag);
     if (!r) {
       r = { diag, M: 0, F: 0, age: { ...EMPTY_TRANCHES }, nouv: { ...EMPTY_TRANCHES }, totNouv: 0, anciens: 0, deces: 0, total: 0, patients: {} };
