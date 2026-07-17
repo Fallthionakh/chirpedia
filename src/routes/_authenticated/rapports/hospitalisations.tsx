@@ -228,7 +228,7 @@ function RapportHospi() {
           <table className="w-full border-collapse text-xs">
             <thead>
               <tr className="bg-muted/60 text-muted-foreground">
-                <th rowSpan={2} className="sticky left-0 z-10 border bg-muted/60 px-3 py-2 text-left">Affection</th>
+                <th rowSpan={2} className="sticky left-0 z-10 border bg-muted/60 px-3 py-2 text-left">{groupBy === "groupe" ? "Groupe de pathologie" : "Affection"}</th>
                 <th colSpan={2} className="border px-2 py-1">Sexe</th>
                 <th colSpan={TRANCHES_CONS.length} className="border px-2 py-1">Âge</th>
                 <th rowSpan={2} className="border px-2 py-1">Mldes hospi</th>
