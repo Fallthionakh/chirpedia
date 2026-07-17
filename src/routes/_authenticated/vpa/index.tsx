@@ -411,10 +411,13 @@ function VpaList() {
       </div>
 
       <div className="flex flex-wrap items-center gap-2 rounded-md border bg-card p-3">
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher patient, n° dossier, intervention…" className="w-72 rounded-md border bg-background pl-8 pr-3 py-2 text-sm" />
-        </div>
+        <SearchField
+          value={q}
+          onSubmit={setQ}
+          placeholder="Rechercher patient, n° dossier, intervention… (Entrée pour valider)"
+          containerClassName="relative w-72"
+        />
+
         <div className="flex flex-wrap items-center gap-1 ml-auto">
           <span className="text-xs text-muted-foreground mr-1">Période :</span>
           {([
