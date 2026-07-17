@@ -176,7 +176,9 @@ function RapportHospi() {
       ["TOM", (indicateurs.tom * 100).toFixed(2) + " %"],
       ["% Décès", (indicateurs.pctDC * 100).toFixed(2) + " %"],
     ];
-    downloadCSV(`rapport-hospitalisations_${from}_${to}.csv`, [header, ...body, tot, [], ...ind]);
+    const suffix = groupBy === "groupe" ? "par-groupe" : "par-pathologie";
+    downloadCSV(`rapport-hospitalisations-${suffix}_${from}_${to}.csv`, [header, ...body, tot, [], ...ind]);
+
   }
 
   return (
