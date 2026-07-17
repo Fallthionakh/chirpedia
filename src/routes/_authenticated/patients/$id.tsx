@@ -20,6 +20,7 @@ import { RendezVousDialog } from "@/components/RendezVousDialog";
 import { PrescriptionDialog } from "@/components/PrescriptionDialog";
 import { useIsSecretaire } from "@/hooks/use-role";
 import { CalendarPlus } from "lucide-react";
+import DocumentsTab from "@/components/patient/DocumentsTab";
 
 function diffJours(a?: string | null, b?: string | null) {
   if (!a || !b) return null;
