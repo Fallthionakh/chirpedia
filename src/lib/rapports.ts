@@ -78,11 +78,35 @@ export function buildPathoGroupeIndex(
 }
 
 export function resolveGroupeName(diag: string | null | undefined, idx: PathoGroupeIndex): string {
+  return resolvePathoGroupe(diag, idx).groupe;
+}
+
+/**
+ * Résout un diagnostic (texte libre) vers la pathologie de référence et son groupe.
+ * - correspondance exacte (normalisée) en priorité
+ * - sinon, correspondance souple par inclusion sur le nom de la pathologie
+ *   (la plus longue gagne), afin de rattacher les diagnostics libres au
+ *   groupe défini dans la gestion des pathologies.
+ */
+export function resolvePathoGroupe(
+  diag: string | null | undefined,
+  idx: PathoGroupeIndex,
+): { patho: string; groupe: string } {
   const key = normalizeDiag(diag);
-  if (!idx.pathoToGroupe.has(key)) return "(non groupé)";
-  const gid = idx.pathoToGroupe.get(key);
-  if (!gid) return "(sans groupe)";
-  return idx.groupesById.get(gid) ?? "(sans groupe)";
+  const nameForGid = (gid: string | null | undefined) =>
+    gid ? (idx.groupesById.get(gid) ?? "(sans groupe)") : "(sans groupe)";
+  if (idx.pathoToGroupe.has(key)) {
+    return { patho: key, groupe: nameForGid(idx.pathoToGroupe.get(key)) };
+  }
+  let best: { patho: string; len: number; gid: string | null | undefined } | null = null;
+  for (const [name, gid] of idx.pathoToGroupe.entries()) {
+    if (!name || name.length < 4) continue;
+    if (key.includes(name) || name.includes(key)) {
+      if (!best || name.length > best.len) best = { patho: name, len: name.length, gid };
+    }
+  }
+  if (best) return { patho: best.patho, groupe: nameForGid(best.gid) };
+  return { patho: key, groupe: "(sans groupe)" };
 }
 
 
