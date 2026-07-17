@@ -241,10 +241,12 @@ function List() {
         </button>
       </div>
 
-      <div className="relative">
-        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Recherche multicritère : patient, n° dossier, téléphone, service, lit, diagnostic, statut…" className="w-full rounded-md border bg-card py-2.5 pl-9 pr-3 text-sm" />
-      </div>
+      <SearchField
+        value={q}
+        onSubmit={setQ}
+        placeholder="Recherche multicritère : patient, n° dossier, téléphone, service, lit, diagnostic, statut… (Entrée pour valider)"
+      />
+
       <div className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-3">
         <label className="block"><span className="mb-1 block text-xs font-medium">Statut</span>
           <select value={statut} onChange={(e) => setStatut(e.target.value as typeof statut)} className="rounded-md border bg-background px-3 py-2 text-sm">
