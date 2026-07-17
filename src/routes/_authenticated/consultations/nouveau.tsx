@@ -291,7 +291,10 @@ function Page() {
           </div>
           <Textarea label="Plaintes et symptômes" value={f.plaintes} onChange={(v) => setF({ ...f, plaintes: v })} className="md:col-span-2" />
           <Textarea label="Examen clinique" value={f.examen_clinique} onChange={(v) => setF({ ...f, examen_clinique: v })} className="md:col-span-2" />
-          <div className="md:col-span-2"><DiagnosticsPicker label="Diagnostic principal" value={principal} onChange={setPrincipal} /></div>
+          <div className="md:col-span-2">
+            <DiagnosticsPicker label="Diagnostic principal *" value={principal} onChange={setPrincipal} />
+            {principal.length === 0 && <p className="mt-1 text-xs font-medium text-destructive">Le diagnostic principal est obligatoire.</p>}
+          </div>
           <div className="md:col-span-2"><DiagnosticsPicker label="Diagnostic(s) secondaire(s)" value={secondaire} onChange={setSecondaire} /></div>
           <Textarea label="Conduite à tenir" value={f.conduite_a_tenir} onChange={(v) => setF({ ...f, conduite_a_tenir: v })} className="md:col-span-2" />
           <label className="block md:col-span-2">
