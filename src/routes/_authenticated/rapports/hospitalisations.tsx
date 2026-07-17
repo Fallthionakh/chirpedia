@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, Fragment } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -11,16 +11,12 @@ import {
   TRANCHES_CONS,
   EMPTY_TRANCHES,
   trancheAtDate,
-  normalizeDiag,
   joursEntre,
   downloadCSV,
   buildPathoGroupeIndex,
-  resolveGroupeName,
+  resolvePathoGroupe,
   type TrancheCons,
 } from "@/lib/rapports";
-
-type GroupBy = "pathologie" | "groupe";
-
 
 export const Route = createFileRoute("/_authenticated/rapports/hospitalisations")({
   component: RapportHospi,
@@ -38,6 +34,18 @@ type Row = {
   patients: Record<string, CellPatient[]>;
 };
 
+type GroupData = { name: string; total: Row; children: Row[] };
+
+function emptyRow(diag: string): Row {
+  return {
+    diag, M: 0, F: 0,
+    age: { ...EMPTY_TRANCHES },
+    mldes: 0, journees: 0,
+    deces: { ...EMPTY_TRANCHES }, totDC: 0,
+    patients: {},
+  };
+}
+
 function firstOfMonth() {
   const d = new Date();
   return new Date(d.getFullYear(), d.getMonth(), 1).toISOString().slice(0, 10);
@@ -51,13 +59,12 @@ function RapportHospi() {
   const [to, setTo] = useState(today());
   const [lits, setLits] = useState<number>(30);
   const [loading, setLoading] = useState(false);
-  const [rows, setRows] = useState<Row[]>([]);
-  const [groupBy, setGroupBy] = useState<GroupBy>("pathologie");
+  const [groupsData, setGroupsData] = useState<GroupData[]>([]);
 
-  useEffect(() => { void load(); /* eslint-disable-next-line */ }, [from, to, groupBy]);
+  useEffect(() => { void load(); /* eslint-disable-next-line */ }, [from, to]);
 
   async function load() {
-    if (!from || !to) { setRows([]); return; }
+    if (!from || !to) { setGroupsData([]); return; }
     setLoading(true);
     try {
       const [hospiRes, pathosRes, groupesRes] = await Promise.all([
@@ -67,33 +74,17 @@ function RapportHospi() {
           .gte("date_entree", from)
           .lte("date_entree", to)
           .order("date_entree", { ascending: true }),
-        groupBy === "groupe" ? supabase.from("pathologies").select("nom, groupe_id") : Promise.resolve({ data: [] as any[] }),
-        groupBy === "groupe" ? supabase.from("groupes_diagnostiques").select("id, nom") : Promise.resolve({ data: [] as any[] }),
+        supabase.from("pathologies").select("nom, groupe_id"),
+        supabase.from("groupes_diagnostiques").select("id, nom"),
       ]);
       if (hospiRes.error) throw hospiRes.error;
-      const idx = groupBy === "groupe" ? buildPathoGroupeIndex((pathosRes.data ?? []) as any[], (groupesRes.data ?? []) as any[]) : null;
+      const idx = buildPathoGroupeIndex((pathosRes.data ?? []) as any[], (groupesRes.data ?? []) as any[]);
 
-      const map = new Map<string, Row>();
-      for (const h of (hospiRes.data ?? []) as any[]) {
-        const src = h.diagnostic_sortie || h.diagnostic_entree;
-        const diag = idx ? resolveGroupeName(src, idx) : normalizeDiag(src);
+      const groups = new Map<string, { total: Row; children: Map<string, Row> }>();
 
-        let existing = map.get(diag);
-        if (!existing) {
-          existing = {
-            diag, M: 0, F: 0,
-            age: { ...EMPTY_TRANCHES },
-            mldes: 0, journees: 0,
-            deces: { ...EMPTY_TRANCHES },
-            totDC: 0,
-            patients: {},
-          };
-          map.set(diag, existing);
-        }
-        const r: Row = existing;
-        const p = h.patients;
-        const cp: CellPatient | null = p ? { id: p.id, prenom: p.prenom, nom: p.nom, numero_dossier: p.numero_dossier, date: h.date_entree } : null;
+      const accum = (r: Row, h: any, cp: CellPatient | null) => {
         const push = (key: string) => { if (!cp) return; (r.patients[key] ||= []).push(cp); };
+        const p = h.patients;
         const sx = p?.sexe;
         if (sx === "M" || sx === "masculin") { r.M++; push("M"); }
         else if (sx === "F" || sx === "feminin") { r.F++; push("F"); }
@@ -105,31 +96,50 @@ function RapportHospi() {
           r.deces[tr]++; push(`deces:${tr}`);
           r.totDC++; push("totDC");
         }
+      };
+
+      for (const h of (hospiRes.data ?? []) as any[]) {
+        const src = h.diagnostic_sortie || h.diagnostic_entree;
+        const { patho, groupe } = resolvePathoGroupe(src, idx);
+        let g = groups.get(groupe);
+        if (!g) { g = { total: emptyRow(groupe), children: new Map() }; groups.set(groupe, g); }
+        let child = g.children.get(patho);
+        if (!child) { child = emptyRow(patho); g.children.set(patho, child); }
+        const p = h.patients;
+        const cp: CellPatient | null = p ? { id: p.id, prenom: p.prenom, nom: p.nom, numero_dossier: p.numero_dossier, date: h.date_entree } : null;
+        accum(child, h, cp);
+        accum(g.total, h, cp);
       }
-      setRows(Array.from(map.values()).sort((a, b) => a.diag.localeCompare(b.diag)));
+
+      const arr: GroupData[] = Array.from(groups.entries()).map(([name, g]) => ({
+        name,
+        total: g.total,
+        children: Array.from(g.children.values()).sort((a, b) => a.diag.localeCompare(b.diag)),
+      }));
+      arr.sort((a, b) => {
+        if (a.name === "(sans groupe)") return 1;
+        if (b.name === "(sans groupe)") return -1;
+        return a.name.localeCompare(b.name);
+      });
+      setGroupsData(arr);
     } catch (e) {
       console.error("Rapport hospitalisations — échec de chargement:", e);
-      setRows([]);
+      setGroupsData([]);
     } finally {
       setLoading(false);
     }
   }
 
   const totals = useMemo(() => {
-    const t: Row = {
-      diag: "TOTAL", M: 0, F: 0,
-      age: { ...EMPTY_TRANCHES },
-      mldes: 0, journees: 0,
-      deces: { ...EMPTY_TRANCHES }, totDC: 0,
-      patients: {},
-    };
-    for (const r of rows) {
+    const t = emptyRow("TOTAL");
+    for (const g of groupsData) {
+      const r = g.total;
       t.M += r.M; t.F += r.F; t.mldes += r.mldes; t.journees += r.journees; t.totDC += r.totDC;
       TRANCHES_CONS.forEach((x) => { t.age[x.key] += r.age[x.key]; t.deces[x.key] += r.deces[x.key]; });
       for (const [k, v] of Object.entries(r.patients)) (t.patients[k] ||= []).push(...v);
     }
     return t;
-  }, [rows]);
+  }, [groupsData]);
 
   const [cell, setCell] = useState<{ title: string; patients: CellPatient[] } | null>(null);
   const openCell = (diag: string, key: string, list: CellPatient[] | undefined) => {
@@ -149,20 +159,32 @@ function RapportHospi() {
 
   function exportCSV() {
     const header = [
-      "Affection",
+      "Groupe / Affection",
       "Sexe M", "Sexe F",
       ...TRANCHES_CONS.map((t) => "Age " + t.label),
       "Mldes hospi", "Journées hosp",
       ...TRANCHES_CONS.map((t) => "Décès " + t.label),
       "Total DC",
     ];
-    const body = rows.map((r) => [
-      r.diag, r.M, r.F,
-      ...TRANCHES_CONS.map((t) => r.age[t.key]),
-      r.mldes, r.journees,
-      ...TRANCHES_CONS.map((t) => r.deces[t.key]),
-      r.totDC,
-    ]);
+    const body: (string | number)[][] = [];
+    for (const g of groupsData) {
+      body.push([
+        `▸ ${g.name}`, g.total.M, g.total.F,
+        ...TRANCHES_CONS.map((t) => g.total.age[t.key]),
+        g.total.mldes, g.total.journees,
+        ...TRANCHES_CONS.map((t) => g.total.deces[t.key]),
+        g.total.totDC,
+      ]);
+      for (const r of g.children) {
+        body.push([
+          `    ${r.diag}`, r.M, r.F,
+          ...TRANCHES_CONS.map((t) => r.age[t.key]),
+          r.mldes, r.journees,
+          ...TRANCHES_CONS.map((t) => r.deces[t.key]),
+          r.totDC,
+        ]);
+      }
+    }
     const tot = [
       totals.diag, totals.M, totals.F,
       ...TRANCHES_CONS.map((t) => totals.age[t.key]),
@@ -176,32 +198,24 @@ function RapportHospi() {
       ["TOM", (indicateurs.tom * 100).toFixed(2) + " %"],
       ["% Décès", (indicateurs.pctDC * 100).toFixed(2) + " %"],
     ];
-    const suffix = groupBy === "groupe" ? "par-groupe" : "par-pathologie";
-    downloadCSV(`rapport-hospitalisations-${suffix}_${from}_${to}.csv`, [header, ...body, tot, [], ...ind]);
-
+    downloadCSV(`rapport-hospitalisations_${from}_${to}.csv`, [header, ...body, tot, [], ...ind]);
   }
+
+  const colSpan = 3 + TRANCHES_CONS.length + 2 + TRANCHES_CONS.length + 1;
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Rapport des hospitalisations</h1>
-          <p className="text-sm text-muted-foreground">Affections, sexe, âge, journées d'hospitalisation et décès.</p>
+          <p className="text-sm text-muted-foreground">Répartition par groupe de pathologie puis par affection.</p>
         </div>
         <div className="flex flex-wrap items-end gap-3">
-          <div>
-            <Label className="text-xs">Regroupement</Label>
-            <select value={groupBy} onChange={(e) => setGroupBy(e.target.value as GroupBy)} className="h-9 rounded-md border bg-background px-2 text-sm">
-              <option value="pathologie">Par pathologie</option>
-              <option value="groupe">Par groupe de pathologie</option>
-            </select>
-          </div>
           <div><Label htmlFor="from" className="text-xs">Du</Label><Input id="from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="h-9" /></div>
           <div><Label htmlFor="to" className="text-xs">Au</Label><Input id="to" type="date" value={to} onChange={(e) => setTo(e.target.value)} className="h-9" /></div>
           <div><Label htmlFor="lits" className="text-xs">Lits</Label><Input id="lits" type="number" min={1} value={lits} onChange={(e) => setLits(Number(e.target.value) || 0)} className="h-9 w-20" /></div>
           <Button variant="outline" size="sm" onClick={exportCSV}><Download className="mr-1 h-4 w-4" /> CSV</Button>
         </div>
-
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -228,7 +242,7 @@ function RapportHospi() {
           <table className="w-full border-collapse text-xs">
             <thead>
               <tr className="bg-muted/60 text-muted-foreground">
-                <th rowSpan={2} className="sticky left-0 z-10 border bg-muted/60 px-3 py-2 text-left">{groupBy === "groupe" ? "Groupe de pathologie" : "Affection"}</th>
+                <th rowSpan={2} className="sticky left-0 z-10 border bg-muted/60 px-3 py-2 text-left">Groupe / Affection</th>
                 <th colSpan={2} className="border px-2 py-1">Sexe</th>
                 <th colSpan={TRANCHES_CONS.length} className="border px-2 py-1">Âge</th>
                 <th rowSpan={2} className="border px-2 py-1">Mldes hospi</th>
@@ -244,30 +258,53 @@ function RapportHospi() {
               </tr>
             </thead>
             <tbody>
-              {loading && (<tr><td colSpan={20} className="px-3 py-6 text-center text-muted-foreground">Chargement…</td></tr>)}
-              {!loading && rows.length === 0 && (<tr><td colSpan={20} className="px-3 py-6 text-center text-muted-foreground">Aucune hospitalisation sur la période.</td></tr>)}
-              {rows.map((r) => {
-                const Cell = ({ k, val, className = "" }: { k: string; val: number; className?: string }) => (
-                  <td className={`border px-2 py-1 text-center ${className}`}>
+              {loading && (<tr><td colSpan={colSpan} className="px-3 py-6 text-center text-muted-foreground">Chargement…</td></tr>)}
+              {!loading && groupsData.length === 0 && (<tr><td colSpan={colSpan} className="px-3 py-6 text-center text-muted-foreground">Aucune hospitalisation sur la période.</td></tr>)}
+              {groupsData.map((g) => {
+                const GCell = ({ k, val }: { k: string; val: number }) => (
+                  <td className="border px-2 py-1 text-center">
                     {val ? (
-                      <button type="button" className="w-full text-primary underline-offset-2 hover:underline" onClick={() => openCell(r.diag, k, r.patients[k])}>{val}</button>
+                      <button type="button" className="w-full text-primary underline-offset-2 hover:underline" onClick={() => openCell(g.name, k, g.total.patients[k])}>{val}</button>
                     ) : ""}
                   </td>
                 );
                 return (
-                  <tr key={r.diag} className="hover:bg-muted/30">
-                    <td className="sticky left-0 z-10 border bg-card px-3 py-1.5 text-left font-medium">{r.diag}</td>
-                    <Cell k="M" val={r.M} />
-                    <Cell k="F" val={r.F} />
-                    {TRANCHES_CONS.map((t) => <Cell key={"a"+t.key} k={`age:${t.key}`} val={r.age[t.key]} />)}
-                    <Cell k="mldes" val={r.mldes} className="font-medium" />
-                    <td className="border px-2 py-1 text-center">{r.journees || ""}</td>
-                    {TRANCHES_CONS.map((t) => <Cell key={"d"+t.key} k={`deces:${t.key}`} val={r.deces[t.key]} />)}
-                    <Cell k="totDC" val={r.totDC} className="font-semibold" />
-                  </tr>
+                  <Fragment key={g.name}>
+                    <tr className="bg-primary/5">
+                      <td className="sticky left-0 z-10 border bg-primary/5 px-3 py-1.5 text-left text-[13px] font-semibold uppercase tracking-wide text-primary">{g.name}</td>
+                      <GCell k="M" val={g.total.M} />
+                      <GCell k="F" val={g.total.F} />
+                      {TRANCHES_CONS.map((t) => <GCell key={"a"+t.key} k={`age:${t.key}`} val={g.total.age[t.key]} />)}
+                      <GCell k="mldes" val={g.total.mldes} />
+                      <td className="border px-2 py-1 text-center">{g.total.journees || ""}</td>
+                      {TRANCHES_CONS.map((t) => <GCell key={"d"+t.key} k={`deces:${t.key}`} val={g.total.deces[t.key]} />)}
+                      <GCell k="totDC" val={g.total.totDC} />
+                    </tr>
+                    {g.children.map((r) => {
+                      const Cell = ({ k, val, className = "" }: { k: string; val: number; className?: string }) => (
+                        <td className={`border px-2 py-1 text-center ${className}`}>
+                          {val ? (
+                            <button type="button" className="w-full text-primary underline-offset-2 hover:underline" onClick={() => openCell(r.diag, k, r.patients[k])}>{val}</button>
+                          ) : ""}
+                        </td>
+                      );
+                      return (
+                        <tr key={g.name + "|" + r.diag} className="hover:bg-muted/30">
+                          <td className="sticky left-0 z-10 border bg-card px-3 py-1.5 pl-8 text-left">{r.diag}</td>
+                          <Cell k="M" val={r.M} />
+                          <Cell k="F" val={r.F} />
+                          {TRANCHES_CONS.map((t) => <Cell key={"a"+t.key} k={`age:${t.key}`} val={r.age[t.key]} />)}
+                          <Cell k="mldes" val={r.mldes} className="font-medium" />
+                          <td className="border px-2 py-1 text-center">{r.journees || ""}</td>
+                          {TRANCHES_CONS.map((t) => <Cell key={"d"+t.key} k={`deces:${t.key}`} val={r.deces[t.key]} />)}
+                          <Cell k="totDC" val={r.totDC} className="font-semibold" />
+                        </tr>
+                      );
+                    })}
+                  </Fragment>
                 );
               })}
-              {rows.length > 0 && (
+              {groupsData.length > 0 && (
                 <tr className="bg-primary/10 font-semibold">
                   <td className="sticky left-0 z-10 border bg-primary/10 px-3 py-2 text-left">TOTAL</td>
                   <td className="border px-2 py-1 text-center"><button type="button" className="w-full text-primary hover:underline" onClick={() => openCell("TOTAL", "M", totals.patients.M)}>{totals.M}</button></td>

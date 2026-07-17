@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useMemo, useState, Fragment } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -14,10 +14,9 @@ import {
   EMPTY_TRANCHES,
   trancheAtDate,
   trancheNouvAtDate,
-  normalizeDiag,
   downloadCSV,
   buildPathoGroupeIndex,
-  resolveGroupeName,
+  resolvePathoGroupe,
   type TrancheCons,
   type TrancheNouv,
 } from "@/lib/rapports";
@@ -25,9 +24,6 @@ import {
 export const Route = createFileRoute("/_authenticated/rapports/consultations")({
   component: RapportConsultations,
 });
-
-type GroupBy = "pathologie" | "groupe";
-
 
 type Row = {
   diag: string;
@@ -42,6 +38,19 @@ type Row = {
   patients: Record<string, CellPatient[]>;
 };
 
+type GroupData = { name: string; total: Row; children: Row[] };
+
+function emptyRow(diag: string): Row {
+  return {
+    diag,
+    M: 0, F: 0,
+    age: { ...EMPTY_TRANCHES },
+    nouv: { ...EMPTY_TRANCHES },
+    totNouv: 0, anciens: 0, deces: 0, total: 0,
+    patients: {},
+  };
+}
+
 function firstOfMonth() {
   const d = new Date();
   return new Date(d.getFullYear(), d.getMonth(), 1).toISOString().slice(0, 10);
@@ -50,7 +59,7 @@ function today() {
   return new Date().toISOString().slice(0, 10);
 }
 
-async function fetchRapport(from: string, to: string, groupBy: GroupBy): Promise<Row[]> {
+async function fetchRapport(from: string, to: string): Promise<GroupData[]> {
   const [consRes, pathosRes, groupesRes] = await Promise.all([
     supabase
       .from("consultations")
@@ -58,11 +67,10 @@ async function fetchRapport(from: string, to: string, groupBy: GroupBy): Promise
       .gte("date_consultation", from)
       .lte("date_consultation", to)
       .order("date_consultation", { ascending: true }),
-    groupBy === "groupe" ? supabase.from("pathologies").select("nom, groupe_id") : Promise.resolve({ data: [] as any[] }),
-    groupBy === "groupe" ? supabase.from("groupes_diagnostiques").select("id, nom") : Promise.resolve({ data: [] as any[] }),
+    supabase.from("pathologies").select("nom, groupe_id"),
+    supabase.from("groupes_diagnostiques").select("id, nom"),
   ]);
-  const idx = groupBy === "groupe" ? buildPathoGroupeIndex((pathosRes.data ?? []) as any[], (groupesRes.data ?? []) as any[]) : null;
-
+  const idx = buildPathoGroupeIndex((pathosRes.data ?? []) as any[], (groupesRes.data ?? []) as any[]);
   const rows = (consRes.data ?? []) as any[];
 
   const patientIds = Array.from(new Set(rows.map((c) => c.patient_id)));
@@ -75,73 +83,74 @@ async function fetchRapport(from: string, to: string, groupBy: GroupBy): Promise
       .lt("date_consultation", from);
     for (const p of prior ?? []) priorPatients.add((p as any).patient_id);
   }
-
   const firstInPeriod = new Map<string, string>();
   for (const c of rows) {
     if (priorPatients.has(c.patient_id)) continue;
     if (!firstInPeriod.has(c.patient_id)) firstInPeriod.set(c.patient_id, c.date_consultation);
   }
 
-  const map = new Map<string, Row>();
-  for (const c of rows) {
-    const diag = idx ? resolveGroupeName(c.diagnostic_principal, idx) : normalizeDiag(c.diagnostic_principal);
-    let r = map.get(diag);
-    if (!r) {
-      r = { diag, M: 0, F: 0, age: { ...EMPTY_TRANCHES }, nouv: { ...EMPTY_TRANCHES }, totNouv: 0, anciens: 0, deces: 0, total: 0, patients: {} };
-      map.set(diag, r);
+  const groups = new Map<string, { total: Row; children: Map<string, Row> }>();
+  const accum = (r: Row, c: any, isNew: boolean, cp: CellPatient | null) => {
+    const push = (key: string) => { if (!cp) return; (r.patients[key] ||= []).push(cp); };
+    const p = c.patients;
+    const sx = p?.sexe;
+    if (sx === "M" || sx === "masculin") { r.M++; push("M"); }
+    else if (sx === "F" || sx === "feminin") { r.F++; push("F"); }
+    const tr = trancheAtDate(p?.date_naissance, c.date_consultation, p?.tranche_age);
+    r.age[tr]++; push(`age:${tr}`);
+    if (isNew) {
+      r.totNouv++; push("totNouv");
+      const tn = trancheNouvAtDate(p?.date_naissance, c.date_consultation, p?.tranche_age);
+      r.nouv[tn]++; push(`nouv:${tn}`);
+    } else {
+      r.anciens++; push("anciens");
     }
-    const row: Row = r;
+    if (c.statut === "arrive_decede") { r.deces++; push("deces"); }
+    r.total++; push("total");
+  };
+
+  for (const c of rows) {
+    const { patho, groupe } = resolvePathoGroupe(c.diagnostic_principal, idx);
+    let g = groups.get(groupe);
+    if (!g) { g = { total: emptyRow(groupe), children: new Map() }; groups.set(groupe, g); }
+    let child = g.children.get(patho);
+    if (!child) { child = emptyRow(patho); g.children.set(patho, child); }
     const p = c.patients;
     const cp: CellPatient | null = p ? { id: p.id, prenom: p.prenom, nom: p.nom, numero_dossier: p.numero_dossier, date: c.date_consultation } : null;
-    const push = (key: string) => { if (!cp) return; (row.patients[key] ||= []).push(cp); };
-    const sx = p?.sexe;
-    if (sx === "M" || sx === "masculin") { row.M++; push("M"); }
-    else if (sx === "F" || sx === "feminin") { row.F++; push("F"); }
-    const tr = trancheAtDate(p?.date_naissance, c.date_consultation, p?.tranche_age);
-    row.age[tr]++; push(`age:${tr}`);
     const isNew = !priorPatients.has(c.patient_id) && firstInPeriod.get(c.patient_id) === c.date_consultation;
-    if (isNew) {
-      row.totNouv++; push("totNouv");
-      const tn = trancheNouvAtDate(p?.date_naissance, c.date_consultation, p?.tranche_age);
-      row.nouv[tn]++; push(`nouv:${tn}`);
-    } else {
-      row.anciens++; push("anciens");
-    }
-    if (c.statut === "arrive_decede") { row.deces++; push("deces"); }
-    row.total++; push("total");
+    accum(child, c, isNew, cp);
+    accum(g.total, c, isNew, cp);
   }
-  return Array.from(map.values()).sort((a, b) => a.diag.localeCompare(b.diag));
+
+  const arr: GroupData[] = Array.from(groups.entries()).map(([name, g]) => ({
+    name,
+    total: g.total,
+    children: Array.from(g.children.values()).sort((a, b) => a.diag.localeCompare(b.diag)),
+  }));
+  arr.sort((a, b) => {
+    if (a.name === "(sans groupe)") return 1;
+    if (b.name === "(sans groupe)") return -1;
+    return a.name.localeCompare(b.name);
+  });
+  return arr;
 }
 
 function RapportConsultations() {
   const [from, setFrom] = useState(firstOfMonth());
   const [to, setTo] = useState(today());
-  const [groupBy, setGroupBy] = useState<GroupBy>("pathologie");
 
-  const { data: rows = [], isFetching: loading } = useQuery({
-    queryKey: ["rapport-consultations", from, to, groupBy],
-    queryFn: () => fetchRapport(from, to, groupBy),
+  const { data: groupsData = [], isFetching: loading } = useQuery({
+    queryKey: ["rapport-consultations", from, to],
+    queryFn: () => fetchRapport(from, to),
     enabled: !!from && !!to,
     staleTime: 60_000,
     placeholderData: (prev) => prev,
   });
 
-
-
   const totals = useMemo(() => {
-    const t: Row = {
-      diag: "TOTAL",
-      M: 0,
-      F: 0,
-      age: { ...EMPTY_TRANCHES },
-      nouv: { ...EMPTY_TRANCHES },
-      totNouv: 0,
-      anciens: 0,
-      deces: 0,
-      total: 0,
-      patients: {},
-    };
-    for (const r of rows) {
+    const t = emptyRow("TOTAL");
+    for (const g of groupsData) {
+      const r = g.total;
       t.M += r.M; t.F += r.F;
       TRANCHES_CONS.forEach((x) => (t.age[x.key] += r.age[x.key]));
       TRANCHES_NOUV.forEach((x) => (t.nouv[x.key] += r.nouv[x.key]));
@@ -149,7 +158,7 @@ function RapportConsultations() {
       for (const [k, v] of Object.entries(r.patients)) (t.patients[k] ||= []).push(...v);
     }
     return t;
-  }, [rows]);
+  }, [groupsData]);
 
   const [cell, setCell] = useState<{ title: string; patients: CellPatient[] } | null>(null);
   const openCell = (diag: string, key: string, list: CellPatient[] | undefined) => {
@@ -159,44 +168,48 @@ function RapportConsultations() {
 
   function exportCSV() {
     const header = [
-      "Affection / Consultation",
+      "Groupe / Affection",
       "Sexe M", "Sexe F",
       ...TRANCHES_CONS.map((t) => "Age " + t.label),
       ...TRANCHES_NOUV.map((t) => "Nouv " + t.label),
       "Total nouveaux", "Anciens malades", "Décès", "Total consultations",
     ];
-    const body = rows.map((r) => [
-      r.diag, r.M, r.F,
-      ...TRANCHES_CONS.map((t) => r.age[t.key]),
-      ...TRANCHES_NOUV.map((t) => r.nouv[t.key]),
-      r.totNouv, r.anciens, r.deces, r.total,
-    ]);
+    const body: (string | number)[][] = [];
+    for (const g of groupsData) {
+      body.push([
+        `▸ ${g.name}`, g.total.M, g.total.F,
+        ...TRANCHES_CONS.map((t) => g.total.age[t.key]),
+        ...TRANCHES_NOUV.map((t) => g.total.nouv[t.key]),
+        g.total.totNouv, g.total.anciens, g.total.deces, g.total.total,
+      ]);
+      for (const r of g.children) {
+        body.push([
+          `    ${r.diag}`, r.M, r.F,
+          ...TRANCHES_CONS.map((t) => r.age[t.key]),
+          ...TRANCHES_NOUV.map((t) => r.nouv[t.key]),
+          r.totNouv, r.anciens, r.deces, r.total,
+        ]);
+      }
+    }
     const tot = [
       totals.diag, totals.M, totals.F,
       ...TRANCHES_CONS.map((t) => totals.age[t.key]),
       ...TRANCHES_NOUV.map((t) => totals.nouv[t.key]),
       totals.totNouv, totals.anciens, totals.deces, totals.total,
     ];
-    const suffix = groupBy === "groupe" ? "par-groupe" : "par-pathologie";
-    downloadCSV(`rapport-consultations-${suffix}_${from}_${to}.csv`, [header, ...body, tot]);
-
+    downloadCSV(`rapport-consultations_${from}_${to}.csv`, [header, ...body, tot]);
   }
+
+  const colSpan = 3 + TRANCHES_CONS.length + TRANCHES_NOUV.length + 4;
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Rapport des consultations</h1>
-          <p className="text-sm text-muted-foreground">Répartition par affection, sexe, âge et statut (nouveau / ancien).</p>
+          <p className="text-sm text-muted-foreground">Répartition par groupe de pathologie puis par affection.</p>
         </div>
         <div className="flex flex-wrap items-end gap-3">
-          <div>
-            <Label className="text-xs">Regroupement</Label>
-            <select value={groupBy} onChange={(e) => setGroupBy(e.target.value as GroupBy)} className="h-9 rounded-md border bg-background px-2 text-sm">
-              <option value="pathologie">Par pathologie</option>
-              <option value="groupe">Par groupe de pathologie</option>
-            </select>
-          </div>
           <div>
             <Label htmlFor="from" className="text-xs">Du</Label>
             <Input id="from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="h-9" />
@@ -207,7 +220,6 @@ function RapportConsultations() {
           </div>
           <Button variant="outline" size="sm" onClick={exportCSV}><Download className="mr-1 h-4 w-4" /> CSV</Button>
         </div>
-
       </div>
 
       <Card>
@@ -219,7 +231,7 @@ function RapportConsultations() {
           <table className="w-full border-collapse text-xs">
             <thead>
               <tr className="bg-muted/60 text-muted-foreground">
-                <th rowSpan={2} className="sticky left-0 z-10 border bg-muted/60 px-3 py-2 text-left">{groupBy === "groupe" ? "Groupe de pathologie" : "Affection / Consultation"}</th>
+                <th rowSpan={2} className="sticky left-0 z-10 border bg-muted/60 px-3 py-2 text-left">Groupe / Affection</th>
                 <th colSpan={2} className="border px-2 py-1">Sexe</th>
                 <th colSpan={TRANCHES_CONS.length} className="border px-2 py-1">Âge</th>
                 <th colSpan={TRANCHES_NOUV.length} className="border px-2 py-1">Nouveaux malades</th>
@@ -236,31 +248,55 @@ function RapportConsultations() {
               </tr>
             </thead>
             <tbody>
-              {loading && (<tr><td colSpan={20} className="px-3 py-6 text-center text-muted-foreground">Chargement…</td></tr>)}
-              {!loading && rows.length === 0 && (<tr><td colSpan={20} className="px-3 py-6 text-center text-muted-foreground">Aucune consultation sur la période.</td></tr>)}
-              {rows.map((r) => {
-                const Cell = ({ k, val, className = "" }: { k: string; val: number; className?: string }) => (
-                  <td className={`border px-2 py-1 text-center ${className}`}>
+              {loading && (<tr><td colSpan={colSpan} className="px-3 py-6 text-center text-muted-foreground">Chargement…</td></tr>)}
+              {!loading && groupsData.length === 0 && (<tr><td colSpan={colSpan} className="px-3 py-6 text-center text-muted-foreground">Aucune consultation sur la période.</td></tr>)}
+              {groupsData.map((g) => {
+                const GCell = ({ k, val }: { k: string; val: number }) => (
+                  <td className="border px-2 py-1 text-center">
                     {val ? (
-                      <button type="button" className="w-full text-primary underline-offset-2 hover:underline" onClick={() => openCell(r.diag, k, r.patients[k])}>{val}</button>
+                      <button type="button" className="w-full text-primary underline-offset-2 hover:underline" onClick={() => openCell(g.name, k, g.total.patients[k])}>{val}</button>
                     ) : ""}
                   </td>
                 );
                 return (
-                  <tr key={r.diag} className="hover:bg-muted/30">
-                    <td className="sticky left-0 z-10 border bg-card px-3 py-1.5 text-left font-medium">{r.diag}</td>
-                    <Cell k="M" val={r.M} />
-                    <Cell k="F" val={r.F} />
-                    {TRANCHES_CONS.map((t) => <Cell key={t.key} k={`age:${t.key}`} val={r.age[t.key]} />)}
-                    {TRANCHES_NOUV.map((t) => <Cell key={t.key} k={`nouv:${t.key}`} val={r.nouv[t.key]} />)}
-                    <Cell k="totNouv" val={r.totNouv} className="font-medium" />
-                    <Cell k="anciens" val={r.anciens} />
-                    <Cell k="deces" val={r.deces} />
-                    <Cell k="total" val={r.total} className="font-semibold" />
-                  </tr>
+                  <Fragment key={g.name}>
+                    <tr className="bg-primary/5">
+                      <td className="sticky left-0 z-10 border bg-primary/5 px-3 py-1.5 text-left text-[13px] font-semibold uppercase tracking-wide text-primary">{g.name}</td>
+                      <GCell k="M" val={g.total.M} />
+                      <GCell k="F" val={g.total.F} />
+                      {TRANCHES_CONS.map((t) => <GCell key={t.key} k={`age:${t.key}`} val={g.total.age[t.key]} />)}
+                      {TRANCHES_NOUV.map((t) => <GCell key={t.key} k={`nouv:${t.key}`} val={g.total.nouv[t.key]} />)}
+                      <GCell k="totNouv" val={g.total.totNouv} />
+                      <GCell k="anciens" val={g.total.anciens} />
+                      <GCell k="deces" val={g.total.deces} />
+                      <GCell k="total" val={g.total.total} />
+                    </tr>
+                    {g.children.map((r) => {
+                      const Cell = ({ k, val, className = "" }: { k: string; val: number; className?: string }) => (
+                        <td className={`border px-2 py-1 text-center ${className}`}>
+                          {val ? (
+                            <button type="button" className="w-full text-primary underline-offset-2 hover:underline" onClick={() => openCell(r.diag, k, r.patients[k])}>{val}</button>
+                          ) : ""}
+                        </td>
+                      );
+                      return (
+                        <tr key={g.name + "|" + r.diag} className="hover:bg-muted/30">
+                          <td className="sticky left-0 z-10 border bg-card px-3 py-1.5 pl-8 text-left">{r.diag}</td>
+                          <Cell k="M" val={r.M} />
+                          <Cell k="F" val={r.F} />
+                          {TRANCHES_CONS.map((t) => <Cell key={t.key} k={`age:${t.key}`} val={r.age[t.key]} />)}
+                          {TRANCHES_NOUV.map((t) => <Cell key={t.key} k={`nouv:${t.key}`} val={r.nouv[t.key]} />)}
+                          <Cell k="totNouv" val={r.totNouv} className="font-medium" />
+                          <Cell k="anciens" val={r.anciens} />
+                          <Cell k="deces" val={r.deces} />
+                          <Cell k="total" val={r.total} className="font-semibold" />
+                        </tr>
+                      );
+                    })}
+                  </Fragment>
                 );
               })}
-              {rows.length > 0 && (
+              {groupsData.length > 0 && (
                 <tr className="bg-primary/10 font-semibold">
                   <td className="sticky left-0 z-10 border bg-primary/10 px-3 py-2 text-left">TOTAL</td>
                   <td className="border px-2 py-1 text-center"><button type="button" className="w-full text-primary hover:underline" onClick={() => openCell("TOTAL", "M", totals.patients.M)}>{totals.M}</button></td>
