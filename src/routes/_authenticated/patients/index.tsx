@@ -1,11 +1,12 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { Download, Eye, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { Download, Eye, Pencil, Plus, Trash2 } from "lucide-react";
 import { ageDisplay, formatDate, TRANCHES_AGE } from "@/lib/medical";
 import { useAuth, useRoles } from "@/hooks/use-auth";
 import { useSoftDeleteCtx } from "@/components/DeleteReasonDialog";
 import { downloadCsv } from "@/lib/csv-export";
+import { SearchField } from "@/components/SearchField";
 
 export const Route = createFileRoute("/_authenticated/patients/")({
   head: () => ({ meta: [{ title: "Patients — CHIRPED" }] }),
@@ -112,15 +113,12 @@ function PatientsList() {
         </div>
       </div>
 
-      <div className="relative">
-        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <input
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder="Recherche multicritère : nom, prénom, n° dossier, téléphone, adresse, contact, antécédents…"
-          className="w-full rounded-md border bg-card py-2.5 pl-9 pr-3 text-sm outline-none focus:border-ring focus:ring-2 focus:ring-ring"
-        />
-      </div>
+      <SearchField
+        value={q}
+        onSubmit={setQ}
+        placeholder="Recherche multicritère : nom, prénom, n° dossier, téléphone, adresse, contact, antécédents… (Entrée pour valider)"
+      />
+
 
       <div className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-3">
         <label className="block"><span className="mb-1 block text-xs font-medium">Sexe</span>

@@ -2,12 +2,12 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDate } from "@/lib/medical";
-import { CheckCircle2, Download, Loader2, Pencil, Plus, Search, Stethoscope, Trash2, X } from "lucide-react";
+import { CheckCircle2, Download, Loader2, Pencil, Plus, Stethoscope, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { downloadCsv } from "@/lib/csv-export";
-import { matchesAllTokens, tokenize } from "@/lib/search";
 import { useIsSecretaire } from "@/hooks/use-role";
 import { useSoftDelete } from "@/components/DeleteReasonDialog";
+import { SearchField } from "@/components/SearchField";
 
 export const Route = createFileRoute("/_authenticated/consultations/")({
   head: () => ({ meta: [{ title: "Consultations — CHIRPED" }] }),
@@ -71,16 +71,16 @@ function ConsultationsList() {
       const { data } = await req;
       if (cancelled) return;
       let list = (data ?? []) as unknown as Row[];
-      const tokens = tokenize(q);
-      if (tokens.length) {
+      const term = q.trim().toLowerCase();
+      if (term) {
         list = list.filter((c) => {
           const p = c.patient;
-          return matchesAllTokens([
-            p?.prenom, p?.nom, p?.numero_dossier, p?.ancien_numero_dossier, p?.telephone_parent,
-            c.motif, c.diagnostic_principal, c.statut,
-          ], tokens);
+          return [p?.prenom, p?.nom, p?.numero_dossier, p?.ancien_numero_dossier, p?.telephone_parent, c.motif, c.diagnostic_principal, c.statut]
+            .filter(Boolean)
+            .some((v) => String(v).toLowerCase().includes(term));
         });
       }
+
 
       // Doublons (peu coûteux) + statut brut → affichage immédiat
       const activeByPatient = new Map<string, number>();
@@ -255,10 +255,13 @@ function ConsultationsList() {
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
-        <div className="relative flex-1 min-w-[260px]">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Recherche multicritère : patient, n° dossier, téléphone, motif, diagnostic, statut…" className="w-full rounded-md border bg-card py-2.5 pl-9 pr-3 text-sm" />
-        </div>
+        <SearchField
+          value={q}
+          onSubmit={setQ}
+          placeholder="Recherche multicritère : patient, n° dossier, téléphone, motif, diagnostic, statut… (Entrée pour valider)"
+          containerClassName="relative flex-1 min-w-[260px]"
+        />
+
         <div className="flex items-center gap-1 rounded-md border bg-card p-1 text-xs">
           {([["tous", "Tous"], ["en_cours", "En cours"], ["termine", "Terminées"]] as const).map(([v, l]) => (
             <button key={v} onClick={() => setFiltreStatut(v)} className={`rounded px-3 py-1.5 font-medium transition ${filtreStatut === v ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent"}`}>{l}</button>

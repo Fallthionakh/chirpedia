@@ -3,7 +3,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useIsSecretaire } from "@/hooks/use-role";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDate, ageDisplay } from "@/lib/medical";
-import { Plus, Scissors, Search, CalendarPlus, Download, Eye, Pencil, X, Check, Printer, Trash2, Droplet } from "lucide-react";
+import { Plus, Scissors, CalendarPlus, Download, Eye, Pencil, X, Check, Printer, Trash2, Droplet } from "lucide-react";
+import { SearchField } from "@/components/SearchField";
 import { PatientPicker, type PickedPatient } from "@/components/PatientPicker";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { toast } from "sonner";
@@ -145,10 +146,12 @@ function List() {
         <ProgrammeSection reload={reload} onReload={() => setReload((x) => x + 1)} onEdit={(p) => { setProgEdit(p); setProgDialog(true); }} />
       ) : (
         <>
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher patient (nom, prénom, n° dossier, téléphone)…" className="w-full rounded-md border bg-card py-2.5 pl-9 pr-3 text-sm" />
-          </div>
+          <SearchField
+            value={q}
+            onSubmit={setQ}
+            placeholder="Rechercher patient (nom, prénom, n° dossier, téléphone)… (Entrée pour valider)"
+          />
+
           <div className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-3">
             <label className="block"><span className="mb-1 block text-xs font-medium">Du</span><input type="date" value={debut} onChange={(e) => setDebut(e.target.value)} className="rounded-md border bg-background px-3 py-2 text-sm" /></label>
             <label className="block"><span className="mb-1 block text-xs font-medium">Au</span><input type="date" value={fin} onChange={(e) => setFin(e.target.value)} className="rounded-md border bg-background px-3 py-2 text-sm" /></label>

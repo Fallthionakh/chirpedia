@@ -1,7 +1,8 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { Users, Stethoscope, BedDouble, Scissors, ChevronLeft, ChevronRight, Plus, X, CalendarPlus, Download, UserPlus, Printer, Ticket, Search } from "lucide-react";
+import { Users, Stethoscope, BedDouble, Scissors, ChevronLeft, ChevronRight, Plus, X, CalendarPlus, Download, UserPlus, Printer, Ticket } from "lucide-react";
+import { SearchField } from "@/components/SearchField";
 import { formatDate } from "@/lib/medical";
 import { ymd, moisGrille, MOIS_FR, JOURS_FR } from "@/lib/agenda";
 import { PatientPicker, type PickedPatient } from "@/components/PatientPicker";
@@ -848,10 +849,14 @@ function ListeRendezVous({ rdvsMois, annee, mois, onChange }: { rdvsMois: Rdv[];
               <input type="date" value={intervalleFin} onChange={(e) => setIntervalleFin(e.target.value)} className="rounded-md border bg-background px-2 py-1" />
             </div>
           )}
-          <div className="relative">
-            <Search className="absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher…" className="rounded-md border bg-background pl-7 pr-2 py-1 text-xs w-48" />
-          </div>
+          <SearchField
+            value={q}
+            onSubmit={setQ}
+            placeholder="Rechercher… (Entrée)"
+            containerClassName="relative"
+            className="w-48 rounded-md border bg-background pl-7 pr-7 py-1 text-xs outline-none"
+          />
+
         </div>
       </div>
 

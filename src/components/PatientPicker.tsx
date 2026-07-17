@@ -17,6 +17,7 @@ function patientMeta(p: PickedPatient): string {
 
 export function PatientPicker({ value, onChange, label = "Patient *", excludeIds, includeIds }: { value: PickedPatient | null; onChange: (p: PickedPatient | null) => void; label?: string; excludeIds?: string[]; includeIds?: string[] }) {
   const [q, setQ] = useState("");
+  const [submitted, setSubmitted] = useState("");
   const [items, setItems] = useState<PickedPatient[]>([]);
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -24,8 +25,8 @@ export function PatientPicker({ value, onChange, label = "Patient *", excludeIds
   useEffect(() => {
     if (value) return;
     if (includeIds && includeIds.length === 0) { setItems([]); return; }
-    const t = setTimeout(async () => {
-      const term = q.trim();
+    (async () => {
+      const term = submitted.trim();
       let req = supabase.from("patients").select("id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent,sexe,date_naissance,tranche_age").order("date_enregistrement", { ascending: false }).limit(50);
       if (includeIds && includeIds.length) req = req.in("id", includeIds);
       if (term) {
@@ -35,9 +36,9 @@ export function PatientPicker({ value, onChange, label = "Patient *", excludeIds
       const { data } = await req;
       const list = (data ?? []) as PickedPatient[];
       setItems(excludeIds && excludeIds.length ? list.filter((p) => !excludeIds.includes(p.id)) : list);
-    }, 200);
-    return () => clearTimeout(t);
-  }, [q, value, excludeIds, includeIds]);
+    })();
+  }, [submitted, value, excludeIds, includeIds]);
+
 
   useEffect(() => {
     const onDoc = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
@@ -60,20 +61,33 @@ export function PatientPicker({ value, onChange, label = "Patient *", excludeIds
       ) : (
         <div className="rounded-md border bg-background">
           <div className="relative flex items-center">
-            <Search className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-muted-foreground" />
+            <button
+              type="button"
+              onClick={() => { setSubmitted(q.trim()); setOpen(true); }}
+              aria-label="Lancer la recherche"
+              className="absolute left-2 rounded p-0.5 text-muted-foreground hover:text-foreground"
+            >
+              <Search className="h-3.5 w-3.5" />
+            </button>
             <input
               value={q}
-              onChange={(e) => { setQ(e.target.value); setOpen(true); }}
+              onChange={(e) => setQ(e.target.value)}
               onFocus={() => setOpen(true)}
-              placeholder="Nom, prénom, n° dossier, téléphone…"
+              onKeyDown={(e) => {
+                if (e.key === "Enter") { e.preventDefault(); setSubmitted(q.trim()); setOpen(true); }
+                else if (e.key === "Escape") { e.preventDefault(); setQ(""); setSubmitted(""); }
+              }}
+              onBlur={() => { if (q.trim() !== submitted) setSubmitted(q.trim()); }}
+              placeholder="Nom, prénom, n° dossier, téléphone… (Entrée pour valider)"
               className="w-full bg-transparent py-2 pl-8 pr-3 text-sm outline-none"
             />
           </div>
+
           {open && (
             <div className="max-h-72 overflow-y-auto border-t">
               {items.length === 0 && <div className="px-3 py-2 text-sm text-muted-foreground">Aucun patient.</div>}
               {items.map((p) => (
-                <button type="button" key={p.id} onClick={() => { onChange(p); setOpen(false); setQ(""); }} className="flex w-full items-center justify-between px-3 py-2 text-left hover:bg-accent">
+                <button type="button" key={p.id} onClick={() => { onChange(p); setOpen(false); setQ(""); setSubmitted(""); }} className="flex w-full items-center justify-between px-3 py-2 text-left hover:bg-accent">
                   <div>
                     <div className="text-sm font-medium">{p.prenom} {p.nom}</div>
                     <div className="text-xs text-muted-foreground">N° {p.numero_dossier}{p.ancien_numero_dossier ? ` · ancien ${p.ancien_numero_dossier}` : ""}</div>
