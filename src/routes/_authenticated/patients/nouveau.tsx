@@ -36,8 +36,9 @@ function NouveauPatient() {
   const [createdId, setCreatedId] = useState<string | null>(null);
   const [rdvCreated, setRdvCreated] = useState(false);
   const [ageMode, setAgeMode] = useState<"ddn" | "tranche" | "num">("ddn");
-  const [ageNum, setAgeNum] = useState<string>(""); // "1".."15" ou "inconnu"
-  const [ageUnit, setAgeUnit] = useState<"mois" | "ans">("ans");
+  const [ageAns, setAgeAns] = useState<string>("");
+  const [ageMois, setAgeMois] = useState<string>("");
+  const [ageInconnu, setAgeInconnu] = useState<boolean>(false);
   const [form, setForm] = useState({
     ancien_numero_dossier: "",
     prenom: "",
@@ -60,10 +61,22 @@ function NouveauPatient() {
     atcd_familiaux_autres: "",
   });
 
-  // Tranche calculée depuis âge numérique
+  // Tranche calculée
   const trancheCalculee = ageMode === "num"
-    ? (ageNum === "inconnu" ? "inconnu" : (ageNum ? trancheFromAgeUnit(Number(ageNum), ageUnit) : null))
-    : null;
+    ? (ageInconnu
+        ? "inconnu"
+        : ((ageAns || ageMois)
+            ? trancheFromAgeUnit((Number(ageAns) || 0) * 12 + (Number(ageMois) || 0), "mois")
+            : null))
+    : ageMode === "ddn"
+      ? (form.date_naissance
+          ? trancheFromAgeUnit(
+              Math.max(0, Math.floor((Date.now() - new Date(form.date_naissance).getTime()) / (1000 * 60 * 60 * 24 * 30.4375))),
+              "mois",
+            )
+          : null)
+      : null;
+
 
   const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => setForm((f) => ({ ...f, [k]: v }));
 
@@ -128,8 +141,9 @@ function NouveauPatient() {
     try {
       if (ageMode === "ddn" && !form.date_naissance) { toast.error("Date de naissance requise"); setSaving(false); return; }
       if (ageMode === "tranche" && !form.tranche_age) { toast.error("Tranche d'âge requise"); setSaving(false); return; }
-      if (ageMode === "num" && !ageNum) { toast.error("Âge requis"); setSaving(false); return; }
-      if (ageMode === "num" && ageNum !== "inconnu" && !trancheCalculee) { toast.error("Âge hors limites pédiatrie"); setSaving(false); return; }
+      if (ageMode === "num" && !ageInconnu && !ageAns && !ageMois) { toast.error("Âge requis"); setSaving(false); return; }
+      if (ageMode === "num" && !ageInconnu && !trancheCalculee) { toast.error("Âge hors limites pédiatrie"); setSaving(false); return; }
+
       const tranche_final = ageMode === "tranche" ? form.tranche_age : ageMode === "num" ? (trancheCalculee ?? null) : null;
       const { data: userRes } = await supabase.auth.getUser();
       const payload = {
@@ -311,16 +325,38 @@ function NouveauPatient() {
                 <label className="flex items-center gap-1.5"><input type="radio" name="ageMode" checked={ageMode === "tranche"} onChange={() => setAgeMode("tranche")} />Tranche d'âge</label>
               </div>
               {ageMode === "ddn" && (
-                <F label="Date de naissance *" type="date" value={form.date_naissance} onChange={(v) => set("date_naissance", v)} required />
-              )}
-              {ageMode === "num" && (
                 <div className="grid gap-3 md:grid-cols-3">
-                  <Select label="Valeur *" value={ageNum} onChange={setAgeNum} options={[{ value: "", label: "—" }, ...Array.from({ length: 15 }, (_, i) => ({ value: String(i + 1), label: String(i + 1) })), { value: "inconnu", label: "Inconnu" }]} />
-                  <Select label="Unité" value={ageUnit} onChange={(v) => setAgeUnit(v as "mois" | "ans")} options={[{ value: "ans", label: "Ans" }, { value: "mois", label: "Mois" }]} />
+                  <F label="Date de naissance *" type="date" value={form.date_naissance} onChange={(v) => set("date_naissance", v)} required />
                   <label className="block">
                     <span className="mb-1.5 block text-sm font-medium">Tranche d'âge</span>
-                    <input value={trancheCalculee ? (TRANCHES_AGE.find((t) => t.value === trancheCalculee)?.label ?? "") : (ageNum === "inconnu" ? "Inconnu" : "")} readOnly className="w-full rounded-md border bg-muted px-3 py-2 text-sm text-muted-foreground" />
+                    <input value={trancheCalculee ? (TRANCHES_AGE.find((t) => t.value === trancheCalculee)?.label ?? "") : ""} readOnly className="w-full rounded-md border bg-muted px-3 py-2 text-sm text-muted-foreground" />
                   </label>
+                  <label className="block">
+                    <span className="mb-1.5 block text-sm font-medium">Type</span>
+                    <input value={typeFromTranche(trancheCalculee) ?? ""} readOnly className="w-full rounded-md border bg-muted px-3 py-2 text-sm text-muted-foreground" />
+                  </label>
+                </div>
+              )}
+              {ageMode === "num" && (
+                <div className="space-y-3">
+                  <label className="flex items-center gap-2 text-sm">
+                    <input type="checkbox" checked={ageInconnu} onChange={(e) => { setAgeInconnu(e.target.checked); if (e.target.checked) { setAgeAns(""); setAgeMois(""); } }} />
+                    Âge inconnu
+                  </label>
+                  {!ageInconnu && (
+                    <div className="grid gap-3 md:grid-cols-4">
+                      <Select label="Années *" value={ageAns} onChange={setAgeAns} options={[{ value: "", label: "—" }, ...Array.from({ length: 16 }, (_, i) => ({ value: String(i), label: String(i) }))]} />
+                      <Select label="Mois" value={ageMois} onChange={setAgeMois} options={[{ value: "", label: "—" }, ...Array.from({ length: 12 }, (_, i) => ({ value: String(i), label: String(i) }))]} />
+                      <label className="block">
+                        <span className="mb-1.5 block text-sm font-medium">Tranche d'âge</span>
+                        <input value={trancheCalculee ? (TRANCHES_AGE.find((t) => t.value === trancheCalculee)?.label ?? "") : ""} readOnly className="w-full rounded-md border bg-muted px-3 py-2 text-sm text-muted-foreground" />
+                      </label>
+                      <label className="block">
+                        <span className="mb-1.5 block text-sm font-medium">Type</span>
+                        <input value={typeFromTranche(trancheCalculee) ?? ""} readOnly className="w-full rounded-md border bg-muted px-3 py-2 text-sm text-muted-foreground" />
+                      </label>
+                    </div>
+                  )}
                 </div>
               )}
               {ageMode === "tranche" && (
@@ -342,22 +378,7 @@ function NouveauPatient() {
           </Grid>
         </Section>
 
-        <Section title="Antécédents personnels">
-          <Grid>
-            <TA label="Médicaux" value={form.atcd_medicaux} onChange={(v) => set("atcd_medicaux", v)} />
-            <TA label="Chirurgicaux" value={form.atcd_chirurgicaux} onChange={(v) => set("atcd_chirurgicaux", v)} />
-            <TA label="Allergiques" value={form.atcd_allergiques} onChange={(v) => set("atcd_allergiques", v)} />
-            <TA label="Médicamenteux" value={form.atcd_medicamenteux} onChange={(v) => set("atcd_medicamenteux", v)} />
-          </Grid>
-        </Section>
 
-        <Section title="Antécédents familiaux">
-          <Grid>
-            <TA label="Malformations" value={form.atcd_familiaux_malformations} onChange={(v) => set("atcd_familiaux_malformations", v)} />
-            <TA label="Pathologies héréditaires" value={form.atcd_familiaux_hereditaires} onChange={(v) => set("atcd_familiaux_hereditaires", v)} />
-            <TA label="Autres" value={form.atcd_familiaux_autres} onChange={(v) => set("atcd_familiaux_autres", v)} className="md:col-span-2" />
-          </Grid>
-        </Section>
 
         <div className="flex justify-end gap-3">
           <Link to="/patients" className="rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent">Annuler</Link>
