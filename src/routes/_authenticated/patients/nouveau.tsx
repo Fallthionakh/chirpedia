@@ -36,8 +36,9 @@ function NouveauPatient() {
   const [createdId, setCreatedId] = useState<string | null>(null);
   const [rdvCreated, setRdvCreated] = useState(false);
   const [ageMode, setAgeMode] = useState<"ddn" | "tranche" | "num">("ddn");
-  const [ageNum, setAgeNum] = useState<string>(""); // "1".."15" ou "inconnu"
-  const [ageUnit, setAgeUnit] = useState<"mois" | "ans">("ans");
+  const [ageAns, setAgeAns] = useState<string>("");
+  const [ageMois, setAgeMois] = useState<string>("");
+  const [ageInconnu, setAgeInconnu] = useState<boolean>(false);
   const [form, setForm] = useState({
     ancien_numero_dossier: "",
     prenom: "",
@@ -60,10 +61,22 @@ function NouveauPatient() {
     atcd_familiaux_autres: "",
   });
 
-  // Tranche calculée depuis âge numérique
+  // Tranche calculée
   const trancheCalculee = ageMode === "num"
-    ? (ageNum === "inconnu" ? "inconnu" : (ageNum ? trancheFromAgeUnit(Number(ageNum), ageUnit) : null))
-    : null;
+    ? (ageInconnu
+        ? "inconnu"
+        : ((ageAns || ageMois)
+            ? trancheFromAgeUnit((Number(ageAns) || 0) * 12 + (Number(ageMois) || 0), "mois")
+            : null))
+    : ageMode === "ddn"
+      ? (form.date_naissance
+          ? trancheFromAgeUnit(
+              Math.max(0, Math.floor((Date.now() - new Date(form.date_naissance).getTime()) / (1000 * 60 * 60 * 24 * 30.4375))),
+              "mois",
+            )
+          : null)
+      : null;
+
 
   const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => setForm((f) => ({ ...f, [k]: v }));
 
