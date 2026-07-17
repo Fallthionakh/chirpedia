@@ -16,6 +16,8 @@ import {
   trancheNouvAtDate,
   normalizeDiag,
   downloadCSV,
+  buildPathoGroupeIndex,
+  resolveGroupeName,
   type TrancheCons,
   type TrancheNouv,
 } from "@/lib/rapports";
@@ -23,6 +25,9 @@ import {
 export const Route = createFileRoute("/_authenticated/rapports/consultations")({
   component: RapportConsultations,
 });
+
+type GroupBy = "pathologie" | "groupe";
+
 
 type Row = {
   diag: string;
