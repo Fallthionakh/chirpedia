@@ -565,7 +565,15 @@ function ProgrammerDialog({ initial, prefill, onClose, onSaved }: { initial: Pro
 
   // Auto-remplissage depuis la VPA validée la plus récente lorsqu'un patient est choisi
   useEffect(() => {
-    if (!patient || initial) return;
+    if (initial) return;
+    // Réinitialiser les champs dépendants du patient à chaque changement
+    setDiagnostic("");
+    setType("");
+    setNumeroVpa("");
+    setDateVpa("");
+    setResponsableVpa("");
+    setPrefilled({ numero: false, date: false, responsable: false, diagnostic: false });
+    if (!patient) return;
     (async () => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { data } = await (supabase.from("vpa_requests") as any)
@@ -577,21 +585,22 @@ function ProgrammerDialog({ initial, prefill, onClose, onSaved }: { initial: Pro
         .limit(1)
         .maybeSingle();
       const marks = { numero: false, date: false, responsable: false, diagnostic: false };
+      let diagSet = "";
       if (data) {
         const diag = data.diagnostic ?? "";
-        if (diag) { setDiagnostic((v) => v || diag); marks.diagnostic = true; }
+        if (diag) { setDiagnostic(diag); diagSet = diag; marks.diagnostic = true; }
         const interv = splitTypes(String(data.intervention_prevue ?? ""));
-        if (interv.length) setType((v) => v || interv.join(", "));
+        if (interv.length) setType(interv.join(", "));
         const resp = data.anesthesiste_nom ?? "";
-        if (resp) { setResponsableVpa((v) => v || resp); marks.responsable = true; }
+        if (resp) { setResponsableVpa(resp); marks.responsable = true; }
         const dvpa = data.date_validation_vpa || data.date_realisation_vpa || data.rdv_date || "";
-        if (dvpa) { setDateVpa((v) => v || dvpa); marks.date = true; }
+        if (dvpa) { setDateVpa(dvpa); marks.date = true; }
         const num = data.numero_vpa != null ? String(data.numero_vpa) : "";
-        if (num) { setNumeroVpa((v) => v || num); marks.numero = true; }
+        if (num) { setNumeroVpa(num); marks.numero = true; }
       }
 
       // Fallback : dernière consultation si diagnostic toujours vide
-      if (!marks.diagnostic) {
+      if (!diagSet) {
         const { data: lastC } = await supabase
           .from("consultations")
           .select("diagnostic_principal")
@@ -602,7 +611,7 @@ function ProgrammerDialog({ initial, prefill, onClose, onSaved }: { initial: Pro
           .limit(1)
           .maybeSingle();
         if (lastC?.diagnostic_principal) {
-          setDiagnostic((v) => v || lastC.diagnostic_principal || "");
+          setDiagnostic(lastC.diagnostic_principal || "");
         }
       }
       setPrefilled(marks);

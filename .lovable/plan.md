@@ -1,41 +1,22 @@
-## Objectif
+## Problème
 
-Dans `src/routes/_authenticated/patients/nouveau.tsx`, améliorer le bloc « Âge * » et supprimer deux sections d'antécédents.
+Dans le dialogue **Programmer une intervention** (`src/routes/_authenticated/interventions/index.tsx`, composant `ProgrammerDialog`), quand on change de patient dans le sélecteur, les champs pré-remplis depuis la VPA (Diagnostic, Type d'intervention, N° VPA, Date VPA, Responsable VPA) **ne sont pas mis à jour** : ils gardent les valeurs du patient précédent.
 
-## Modifications
+Cause : l'effet de pré-remplissage utilise `setXxx((v) => v || newVal)` — il n'écrase jamais une valeur déjà présente. Résultat : après un premier patient, tout changement laisse les anciennes infos.
 
-### 1. Mode « Date de naissance »
-Actuellement : seul le champ date est affiché.
-Ajouter deux champs en lecture seule à côté :
-- **Tranche d'âge** — calculée depuis `form.date_naissance` (via `trancheAge()` déjà exporté par `@/lib/medical`).
-- **Type** — dérivé de cette tranche via `typeFromTranche()` (équivalent à `typeAgeFor({date_naissance})`).
+## Correctif (uniquement en mode création, pas en édition d'une programmation existante)
 
-Layout : passer en `grid md:grid-cols-3` (DDN | Tranche | Type).
+Dans `ProgrammerDialog` :
 
-### 2. Mode « Âge (valeur) »
-Actuellement : un seul champ « Valeur » + « Unité » (ans OU mois) + tranche calculée.
-Refonte pour permettre « 2 ans 6 mois » :
-- Remplacer le couple Valeur/Unité par deux champs séparés : **Années** (0–15) et **Mois** (0–11), + option « Inconnu » via une case ou l'entrée "inconnu" dans Années.
-- Convertir en mois totaux (`ans*12 + mois`) puis appeler `trancheFromAgeUnit(totalMois, "mois")` pour calculer la tranche.
-- Ajouter le champ **Type** en lecture seule (via `typeFromTranche(tranche)`).
+1. **Réinitialiser les champs dépendants du patient dès que `patient` change** (avant le fetch VPA) :
+   - Vider `diagnostic`, `type`, `numeroVpa`, `dateVpa`, `responsableVpa`, et `prefilled`.
+   - Si `patient` devient `null` (bouton ✕ / annulation de sélection), s'arrêter là — les champs restent vides prêts pour le prochain choix.
 
-Layout : `grid md:grid-cols-4` (Années | Mois | Tranche | Type).
+2. **Remplacer `setXxx((v) => v || val)` par une affectation directe** dans l'effet d'auto-remplissage VPA + fallback consultation, pour que chaque nouveau patient impose ses propres valeurs.
 
-Validation : au moins une des deux valeurs > 0, ou mode « Inconnu ». Persistance en base inchangée (seule `tranche_age` est stockée — DDN reste `null` dans ce mode).
+3. Conserver le garde `if (initial) return;` : en édition d'une programmation existante, on ne veut pas écraser ce que l'utilisateur a saisi.
 
-### 3. Mode « Tranche d'âge »
-Déjà OK (Tranche + Type). Aucun changement.
+Aucun changement d'UI, de schéma, ou de logique métier au-delà de ce comportement de synchronisation.
 
-### 4. Suppression
-Retirer entièrement les deux `<Section>` :
-- « Antécédents personnels » (lignes 345–352)
-- « Antécédents familiaux » (lignes 354–360)
-
-Conserver les champs `atcd_*` dans le state avec valeur `""` pour éviter tout impact sur l'insert (les colonnes existent en base et resteront vides). Aucune migration SQL.
-
-## Détails techniques
-
-- Fichier unique modifié : `src/routes/_authenticated/patients/nouveau.tsx`.
-- Nouveaux états locaux : `ageAns` (string), `ageMois` (string) — remplacent `ageNum`/`ageUnit` pour le mode « num ».
-- `trancheCalculee` recalculé : `ageMode === "num" ? (isInconnu ? "inconnu" : trancheFromAgeUnit(ans*12 + mois, "mois")) : ...`.
-- Pas de changement de schéma ni des composants d'affichage patients.
+### Fichier touché
+- `src/routes/_authenticated/interventions/index.tsx` (composant `ProgrammerDialog`, ~lignes 566–610)
