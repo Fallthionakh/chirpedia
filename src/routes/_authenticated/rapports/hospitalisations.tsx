@@ -14,8 +14,13 @@ import {
   normalizeDiag,
   joursEntre,
   downloadCSV,
+  buildPathoGroupeIndex,
+  resolveGroupeName,
   type TrancheCons,
 } from "@/lib/rapports";
+
+type GroupBy = "pathologie" | "groupe";
+
 
 export const Route = createFileRoute("/_authenticated/rapports/hospitalisations")({
   component: RapportHospi,
@@ -47,24 +52,32 @@ function RapportHospi() {
   const [lits, setLits] = useState<number>(30);
   const [loading, setLoading] = useState(false);
   const [rows, setRows] = useState<Row[]>([]);
+  const [groupBy, setGroupBy] = useState<GroupBy>("pathologie");
 
-  useEffect(() => { void load(); /* eslint-disable-next-line */ }, [from, to]);
+  useEffect(() => { void load(); /* eslint-disable-next-line */ }, [from, to, groupBy]);
 
   async function load() {
     if (!from || !to) { setRows([]); return; }
     setLoading(true);
     try {
-      const { data: hospi, error } = await supabase
-        .from("hospitalisations")
-        .select("id, date_entree, date_sortie, diagnostic_sortie, diagnostic_entree, discharge_reason, patient_id, patients(id, prenom, nom, numero_dossier, date_naissance, sexe, tranche_age)")
-        .gte("date_entree", from)
-        .lte("date_entree", to)
-        .order("date_entree", { ascending: true });
-      if (error) throw error;
+      const [hospiRes, pathosRes, groupesRes] = await Promise.all([
+        supabase
+          .from("hospitalisations")
+          .select("id, date_entree, date_sortie, diagnostic_sortie, diagnostic_entree, discharge_reason, patient_id, patients(id, prenom, nom, numero_dossier, date_naissance, sexe, tranche_age)")
+          .gte("date_entree", from)
+          .lte("date_entree", to)
+          .order("date_entree", { ascending: true }),
+        groupBy === "groupe" ? supabase.from("pathologies").select("nom, groupe_id") : Promise.resolve({ data: [] as any[] }),
+        groupBy === "groupe" ? supabase.from("groupes_diagnostiques").select("id, nom") : Promise.resolve({ data: [] as any[] }),
+      ]);
+      if (hospiRes.error) throw hospiRes.error;
+      const idx = groupBy === "groupe" ? buildPathoGroupeIndex((pathosRes.data ?? []) as any[], (groupesRes.data ?? []) as any[]) : null;
 
       const map = new Map<string, Row>();
-      for (const h of (hospi ?? []) as any[]) {
-        const diag = normalizeDiag(h.diagnostic_sortie || h.diagnostic_entree);
+      for (const h of (hospiRes.data ?? []) as any[]) {
+        const src = h.diagnostic_sortie || h.diagnostic_entree;
+        const diag = idx ? resolveGroupeName(src, idx) : normalizeDiag(src);
+
         let existing = map.get(diag);
         if (!existing) {
           existing = {
@@ -163,7 +176,9 @@ function RapportHospi() {
       ["TOM", (indicateurs.tom * 100).toFixed(2) + " %"],
       ["% Décès", (indicateurs.pctDC * 100).toFixed(2) + " %"],
     ];
-    downloadCSV(`rapport-hospitalisations_${from}_${to}.csv`, [header, ...body, tot, [], ...ind]);
+    const suffix = groupBy === "groupe" ? "par-groupe" : "par-pathologie";
+    downloadCSV(`rapport-hospitalisations-${suffix}_${from}_${to}.csv`, [header, ...body, tot, [], ...ind]);
+
   }
 
   return (
@@ -174,11 +189,19 @@ function RapportHospi() {
           <p className="text-sm text-muted-foreground">Affections, sexe, âge, journées d'hospitalisation et décès.</p>
         </div>
         <div className="flex flex-wrap items-end gap-3">
+          <div>
+            <Label className="text-xs">Regroupement</Label>
+            <select value={groupBy} onChange={(e) => setGroupBy(e.target.value as GroupBy)} className="h-9 rounded-md border bg-background px-2 text-sm">
+              <option value="pathologie">Par pathologie</option>
+              <option value="groupe">Par groupe de pathologie</option>
+            </select>
+          </div>
           <div><Label htmlFor="from" className="text-xs">Du</Label><Input id="from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="h-9" /></div>
           <div><Label htmlFor="to" className="text-xs">Au</Label><Input id="to" type="date" value={to} onChange={(e) => setTo(e.target.value)} className="h-9" /></div>
           <div><Label htmlFor="lits" className="text-xs">Lits</Label><Input id="lits" type="number" min={1} value={lits} onChange={(e) => setLits(Number(e.target.value) || 0)} className="h-9 w-20" /></div>
           <Button variant="outline" size="sm" onClick={exportCSV}><Download className="mr-1 h-4 w-4" /> CSV</Button>
         </div>
+
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -205,7 +228,7 @@ function RapportHospi() {
           <table className="w-full border-collapse text-xs">
             <thead>
               <tr className="bg-muted/60 text-muted-foreground">
-                <th rowSpan={2} className="sticky left-0 z-10 border bg-muted/60 px-3 py-2 text-left">Affection</th>
+                <th rowSpan={2} className="sticky left-0 z-10 border bg-muted/60 px-3 py-2 text-left">{groupBy === "groupe" ? "Groupe de pathologie" : "Affection"}</th>
                 <th colSpan={2} className="border px-2 py-1">Sexe</th>
                 <th colSpan={TRANCHES_CONS.length} className="border px-2 py-1">Âge</th>
                 <th rowSpan={2} className="border px-2 py-1">Mldes hospi</th>

@@ -16,6 +16,8 @@ import {
   trancheNouvAtDate,
   normalizeDiag,
   downloadCSV,
+  buildPathoGroupeIndex,
+  resolveGroupeName,
   type TrancheCons,
   type TrancheNouv,
 } from "@/lib/rapports";
@@ -23,6 +25,9 @@ import {
 export const Route = createFileRoute("/_authenticated/rapports/consultations")({
   component: RapportConsultations,
 });
+
+type GroupBy = "pathologie" | "groupe";
+
 
 type Row = {
   diag: string;
@@ -45,16 +50,21 @@ function today() {
   return new Date().toISOString().slice(0, 10);
 }
 
-async function fetchRapport(from: string, to: string): Promise<Row[]> {
-  // 1 seule requête ciblée grâce aux nouveaux index
-  const { data: cons } = await supabase
-    .from("consultations")
-    .select("date_consultation, diagnostic_principal, patient_id, statut, patients!inner(id, prenom, nom, numero_dossier, date_naissance, sexe, tranche_age)")
-    .gte("date_consultation", from)
-    .lte("date_consultation", to)
-    .order("date_consultation", { ascending: true });
+async function fetchRapport(from: string, to: string, groupBy: GroupBy): Promise<Row[]> {
+  const [consRes, pathosRes, groupesRes] = await Promise.all([
+    supabase
+      .from("consultations")
+      .select("date_consultation, diagnostic_principal, patient_id, statut, patients!inner(id, prenom, nom, numero_dossier, date_naissance, sexe, tranche_age)")
+      .gte("date_consultation", from)
+      .lte("date_consultation", to)
+      .order("date_consultation", { ascending: true }),
+    groupBy === "groupe" ? supabase.from("pathologies").select("nom, groupe_id") : Promise.resolve({ data: [] as any[] }),
+    groupBy === "groupe" ? supabase.from("groupes_diagnostiques").select("id, nom") : Promise.resolve({ data: [] as any[] }),
+  ]);
+  const idx = groupBy === "groupe" ? buildPathoGroupeIndex((pathosRes.data ?? []) as any[], (groupesRes.data ?? []) as any[]) : null;
 
-  const rows = (cons ?? []) as any[];
+  const rows = (consRes.data ?? []) as any[];
+
   const patientIds = Array.from(new Set(rows.map((c) => c.patient_id)));
   const priorPatients = new Set<string>();
   if (patientIds.length > 0) {
@@ -74,7 +84,7 @@ async function fetchRapport(from: string, to: string): Promise<Row[]> {
 
   const map = new Map<string, Row>();
   for (const c of rows) {
-    const diag = normalizeDiag(c.diagnostic_principal);
+    const diag = idx ? resolveGroupeName(c.diagnostic_principal, idx) : normalizeDiag(c.diagnostic_principal);
     let r = map.get(diag);
     if (!r) {
       r = { diag, M: 0, F: 0, age: { ...EMPTY_TRANCHES }, nouv: { ...EMPTY_TRANCHES }, totNouv: 0, anciens: 0, deces: 0, total: 0, patients: {} };
@@ -106,14 +116,16 @@ async function fetchRapport(from: string, to: string): Promise<Row[]> {
 function RapportConsultations() {
   const [from, setFrom] = useState(firstOfMonth());
   const [to, setTo] = useState(today());
+  const [groupBy, setGroupBy] = useState<GroupBy>("pathologie");
 
   const { data: rows = [], isFetching: loading } = useQuery({
-    queryKey: ["rapport-consultations", from, to],
-    queryFn: () => fetchRapport(from, to),
+    queryKey: ["rapport-consultations", from, to, groupBy],
+    queryFn: () => fetchRapport(from, to, groupBy),
     enabled: !!from && !!to,
     staleTime: 60_000,
     placeholderData: (prev) => prev,
   });
+
 
 
   const totals = useMemo(() => {
@@ -165,7 +177,9 @@ function RapportConsultations() {
       ...TRANCHES_NOUV.map((t) => totals.nouv[t.key]),
       totals.totNouv, totals.anciens, totals.deces, totals.total,
     ];
-    downloadCSV(`rapport-consultations_${from}_${to}.csv`, [header, ...body, tot]);
+    const suffix = groupBy === "groupe" ? "par-groupe" : "par-pathologie";
+    downloadCSV(`rapport-consultations-${suffix}_${from}_${to}.csv`, [header, ...body, tot]);
+
   }
 
   return (
@@ -177,6 +191,13 @@ function RapportConsultations() {
         </div>
         <div className="flex flex-wrap items-end gap-3">
           <div>
+            <Label className="text-xs">Regroupement</Label>
+            <select value={groupBy} onChange={(e) => setGroupBy(e.target.value as GroupBy)} className="h-9 rounded-md border bg-background px-2 text-sm">
+              <option value="pathologie">Par pathologie</option>
+              <option value="groupe">Par groupe de pathologie</option>
+            </select>
+          </div>
+          <div>
             <Label htmlFor="from" className="text-xs">Du</Label>
             <Input id="from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="h-9" />
           </div>
@@ -186,6 +207,7 @@ function RapportConsultations() {
           </div>
           <Button variant="outline" size="sm" onClick={exportCSV}><Download className="mr-1 h-4 w-4" /> CSV</Button>
         </div>
+
       </div>
 
       <Card>
@@ -197,7 +219,7 @@ function RapportConsultations() {
           <table className="w-full border-collapse text-xs">
             <thead>
               <tr className="bg-muted/60 text-muted-foreground">
-                <th rowSpan={2} className="sticky left-0 z-10 border bg-muted/60 px-3 py-2 text-left">Affection / Consultation</th>
+                <th rowSpan={2} className="sticky left-0 z-10 border bg-muted/60 px-3 py-2 text-left">{groupBy === "groupe" ? "Groupe de pathologie" : "Affection / Consultation"}</th>
                 <th colSpan={2} className="border px-2 py-1">Sexe</th>
                 <th colSpan={TRANCHES_CONS.length} className="border px-2 py-1">Âge</th>
                 <th colSpan={TRANCHES_NOUV.length} className="border px-2 py-1">Nouveaux malades</th>
