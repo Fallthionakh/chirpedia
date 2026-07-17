@@ -189,11 +189,19 @@ function RapportHospi() {
           <p className="text-sm text-muted-foreground">Affections, sexe, âge, journées d'hospitalisation et décès.</p>
         </div>
         <div className="flex flex-wrap items-end gap-3">
+          <div>
+            <Label className="text-xs">Regroupement</Label>
+            <select value={groupBy} onChange={(e) => setGroupBy(e.target.value as GroupBy)} className="h-9 rounded-md border bg-background px-2 text-sm">
+              <option value="pathologie">Par pathologie</option>
+              <option value="groupe">Par groupe de pathologie</option>
+            </select>
+          </div>
           <div><Label htmlFor="from" className="text-xs">Du</Label><Input id="from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="h-9" /></div>
           <div><Label htmlFor="to" className="text-xs">Au</Label><Input id="to" type="date" value={to} onChange={(e) => setTo(e.target.value)} className="h-9" /></div>
           <div><Label htmlFor="lits" className="text-xs">Lits</Label><Input id="lits" type="number" min={1} value={lits} onChange={(e) => setLits(Number(e.target.value) || 0)} className="h-9 w-20" /></div>
           <Button variant="outline" size="sm" onClick={exportCSV}><Download className="mr-1 h-4 w-4" /> CSV</Button>
         </div>
+
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
