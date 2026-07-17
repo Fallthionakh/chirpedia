@@ -16,6 +16,7 @@ type Patient = { id: string; numero_dossier: string; ancien_numero_dossier: stri
 
 function PatientsList() {
   const [patients, setPatients] = useState<Patient[]>([]);
+  const [totalGlobal, setTotalGlobal] = useState<number | null>(null);
   const [q, setQ] = useState("");
   const [sexe, setSexe] = useState<"tous" | "M" | "F" | "I">("tous");
   const [tranche, setTranche] = useState<string>("toutes");
@@ -27,6 +28,13 @@ function PatientsList() {
   const { user } = useAuth();
   const { isAdmin } = useRoles(user?.id);
   const ask = useSoftDeleteCtx();
+
+  useEffect(() => {
+    (async () => {
+      const { count } = await supabase.from("patients").select("id", { count: "exact", head: true });
+      setTotalGlobal(count ?? 0);
+    })();
+  }, [reloadKey]);
 
   useEffect(() => {
     setLoading(true);
@@ -56,15 +64,26 @@ function PatientsList() {
   }, [q, sexe, tranche, debut, fin, reloadKey]);
 
 
-  const resetFiltres = () => { setSexe("tous"); setTranche("toutes"); setDebut(""); setFin(""); };
-  const hasFiltres = sexe !== "tous" || tranche !== "toutes" || !!debut || !!fin;
+  const resetFiltres = () => { setSexe("tous"); setTranche("toutes"); setDebut(""); setFin(""); setQ(""); };
+  const hasFiltres = sexe !== "tous" || tranche !== "toutes" || !!debut || !!fin || !!q.trim();
 
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
+        <div className="space-y-1">
           <h1 className="text-2xl font-semibold tracking-tight">Patients</h1>
-          <p className="text-sm text-muted-foreground">{patients.length} patient{patients.length > 1 ? "s" : ""}.</p>
+          <div className="flex flex-wrap items-center gap-2">
+            {hasFiltres ? (
+              <>
+                <span className="inline-flex items-center rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-sm font-semibold text-primary">
+                  {patients.length} résultat{patients.length > 1 ? "s" : ""} · filtre actif
+                </span>
+                <span className="text-sm text-muted-foreground">sur {totalGlobal ?? "…"} patient{(totalGlobal ?? 0) > 1 ? "s" : ""} au total</span>
+              </>
+            ) : (
+              <p className="text-sm text-muted-foreground">{patients.length} patient{patients.length > 1 ? "s" : ""}.</p>
+            )}
+          </div>
         </div>
         <div className="flex items-center gap-2">
           <button
