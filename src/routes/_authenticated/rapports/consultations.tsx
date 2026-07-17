@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -44,88 +45,76 @@ function today() {
   return new Date().toISOString().slice(0, 10);
 }
 
+async function fetchRapport(from: string, to: string): Promise<Row[]> {
+  // 1 seule requête ciblée grâce aux nouveaux index
+  const { data: cons } = await supabase
+    .from("consultations")
+    .select("date_consultation, diagnostic_principal, patient_id, statut, patients!inner(id, prenom, nom, numero_dossier, date_naissance, sexe, tranche_age)")
+    .gte("date_consultation", from)
+    .lte("date_consultation", to)
+    .order("date_consultation", { ascending: true });
+
+  const rows = (cons ?? []) as any[];
+  const patientIds = Array.from(new Set(rows.map((c) => c.patient_id)));
+  const priorPatients = new Set<string>();
+  if (patientIds.length > 0) {
+    const { data: prior } = await supabase
+      .from("consultations")
+      .select("patient_id")
+      .in("patient_id", patientIds)
+      .lt("date_consultation", from);
+    for (const p of prior ?? []) priorPatients.add((p as any).patient_id);
+  }
+
+  const firstInPeriod = new Map<string, string>();
+  for (const c of rows) {
+    if (priorPatients.has(c.patient_id)) continue;
+    if (!firstInPeriod.has(c.patient_id)) firstInPeriod.set(c.patient_id, c.date_consultation);
+  }
+
+  const map = new Map<string, Row>();
+  for (const c of rows) {
+    const diag = normalizeDiag(c.diagnostic_principal);
+    let r = map.get(diag);
+    if (!r) {
+      r = { diag, M: 0, F: 0, age: { ...EMPTY_TRANCHES }, nouv: { ...EMPTY_TRANCHES }, totNouv: 0, anciens: 0, deces: 0, total: 0, patients: {} };
+      map.set(diag, r);
+    }
+    const row: Row = r;
+    const p = c.patients;
+    const cp: CellPatient | null = p ? { id: p.id, prenom: p.prenom, nom: p.nom, numero_dossier: p.numero_dossier, date: c.date_consultation } : null;
+    const push = (key: string) => { if (!cp) return; (row.patients[key] ||= []).push(cp); };
+    const sx = p?.sexe;
+    if (sx === "M" || sx === "masculin") { row.M++; push("M"); }
+    else if (sx === "F" || sx === "feminin") { row.F++; push("F"); }
+    const tr = trancheAtDate(p?.date_naissance, c.date_consultation, p?.tranche_age);
+    row.age[tr]++; push(`age:${tr}`);
+    const isNew = !priorPatients.has(c.patient_id) && firstInPeriod.get(c.patient_id) === c.date_consultation;
+    if (isNew) {
+      row.totNouv++; push("totNouv");
+      const tn = trancheNouvAtDate(p?.date_naissance, c.date_consultation, p?.tranche_age);
+      row.nouv[tn]++; push(`nouv:${tn}`);
+    } else {
+      row.anciens++; push("anciens");
+    }
+    if (c.statut === "arrive_decede") { row.deces++; push("deces"); }
+    row.total++; push("total");
+  }
+  return Array.from(map.values()).sort((a, b) => a.diag.localeCompare(b.diag));
+}
+
 function RapportConsultations() {
   const [from, setFrom] = useState(firstOfMonth());
   const [to, setTo] = useState(today());
-  const [loading, setLoading] = useState(false);
-  const [rows, setRows] = useState<Row[]>([]);
 
-  useEffect(() => {
-    let cancelled = false;
-    void load(() => cancelled);
-    return () => { cancelled = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [from, to]);
+  const { data: rows = [], isFetching: loading } = useQuery({
+    queryKey: ["rapport-consultations", from, to],
+    queryFn: () => fetchRapport(from, to),
+    enabled: !!from && !!to,
+    staleTime: 60_000,
+    placeholderData: (prev) => prev,
+  });
 
-  async function load(isCancelled: () => boolean = () => false) {
-    if (!from || !to) { setLoading(false); return; }
-    setLoading(true);
-    try {
-      const { data: cons } = await supabase
-        .from("consultations")
-        .select("date_consultation, diagnostic_principal, patient_id, statut, patients!inner(id, prenom, nom, numero_dossier, date_naissance, sexe, tranche_age)")
-        .gte("date_consultation", from)
-        .lte("date_consultation", to)
-        .order("date_consultation", { ascending: true });
-      if (isCancelled()) return;
-
-      const patientIds = Array.from(new Set((cons ?? []).map((c: any) => c.patient_id)));
-
-      // Ne charger QUE les patients ayant déjà une consultation avant "from" (=> anciens).
-      // Bien plus léger que de récupérer tout l'historique.
-      const priorPatients = new Set<string>();
-      for (let i = 0; i < patientIds.length; i += 500) {
-        const chunk = patientIds.slice(i, i + 500);
-        const { data: prior } = await supabase
-          .from("consultations")
-          .select("patient_id")
-          .in("patient_id", chunk)
-          .lt("date_consultation", from);
-        if (isCancelled()) return;
-        for (const p of prior ?? []) priorPatients.add((p as any).patient_id);
-      }
-
-      // 1ère consultation dans la période pour les patients sans antécédent
-      const firstInPeriod = new Map<string, string>();
-      for (const c of (cons ?? []) as any[]) {
-        if (priorPatients.has(c.patient_id)) continue;
-        if (!firstInPeriod.has(c.patient_id)) firstInPeriod.set(c.patient_id, c.date_consultation);
-      }
-
-      const map = new Map<string, Row>();
-      for (const c of (cons ?? []) as any[]) {
-        const diag = normalizeDiag(c.diagnostic_principal);
-        let r = map.get(diag);
-        if (!r) {
-          r = { diag, M: 0, F: 0, age: { ...EMPTY_TRANCHES }, nouv: { ...EMPTY_TRANCHES }, totNouv: 0, anciens: 0, deces: 0, total: 0, patients: {} };
-          map.set(diag, r);
-        }
-        const row: Row = r;
-        const p = c.patients;
-        const cp: CellPatient | null = p ? { id: p.id, prenom: p.prenom, nom: p.nom, numero_dossier: p.numero_dossier, date: c.date_consultation } : null;
-        const push = (key: string) => { if (!cp) return; (row.patients[key] ||= []).push(cp); };
-        const sx = p?.sexe;
-        if (sx === "M" || sx === "masculin") { row.M++; push("M"); }
-        else if (sx === "F" || sx === "feminin") { row.F++; push("F"); }
-        const tr = trancheAtDate(p?.date_naissance, c.date_consultation, p?.tranche_age);
-        row.age[tr]++; push(`age:${tr}`);
-        const isNew = !priorPatients.has(c.patient_id) && firstInPeriod.get(c.patient_id) === c.date_consultation;
-        if (isNew) {
-          row.totNouv++; push("totNouv");
-          const tn = trancheNouvAtDate(p?.date_naissance, c.date_consultation, p?.tranche_age);
-          row.nouv[tn]++; push(`nouv:${tn}`);
-        } else {
-          row.anciens++; push("anciens");
-        }
-        if (c.statut === "arrive_decede") { row.deces++; push("deces"); }
-        row.total++; push("total");
-      }
-      if (isCancelled()) return;
-      setRows(Array.from(map.values()).sort((a, b) => a.diag.localeCompare(b.diag)));
-    } finally {
-      if (!isCancelled()) setLoading(false);
-    }
-  }
 
   const totals = useMemo(() => {
     const t: Row = {
