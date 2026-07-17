@@ -14,8 +14,13 @@ import {
   normalizeDiag,
   joursEntre,
   downloadCSV,
+  buildPathoGroupeIndex,
+  resolveGroupeName,
   type TrancheCons,
 } from "@/lib/rapports";
+
+type GroupBy = "pathologie" | "groupe";
+
 
 export const Route = createFileRoute("/_authenticated/rapports/hospitalisations")({
   component: RapportHospi,
