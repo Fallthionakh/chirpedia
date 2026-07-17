@@ -1,40 +1,49 @@
+
 ## Objectif
-Enrichir la page **Nouvelle intervention** (`src/routes/_authenticated/interventions/nouveau.tsx`) avec le contexte VPA et permettre l'ajout de pièces jointes.
+Enrichir le tableau de bord avec des statistiques temporelles, ajouter un compteur filtré dans la liste des patients, et retravailler l'agenda (taille, typographie, vues jour/semaine/mois).
 
-## Modifications
+## 1. Tableau de bord (`src/routes/_authenticated/dashboard.tsx`)
 
-### 1. Pré-remplissage depuis la VPA validée
-Dans le `useEffect` qui charge la dernière VPA validée du patient, étendre la sélection à `numero_vpa, date_realisation_vpa, anesthesiste_nom, type_anesthesie` et pré-remplir :
-- `type_anesthesie` ← `vpa.type_anesthesie` (modifiable)
-- `anesthesiste` ← `vpa.anesthesiste_nom` (déjà fait, conservé, modifiable)
+Ajouter une carte "Activité d'enregistrement" :
+- **Premier enregistrement** : `MIN(date_enregistrement)` sur `patients`.
+- **Dernier enregistrement** : `MAX(date_enregistrement)` sur `patients`.
+- **Moyennes** calculées côté client à partir du total patients et de l'intervalle entre première et dernière date :
+  - par jour = total / nb_jours
+  - par semaine = moyenne_jour × 7
+  - par mois = moyenne_jour × 30.44
+  - par année = moyenne_jour × 365.25
+- Affichage en 4 tuiles compactes avec typographie renforcée (chiffres en `text-2xl font-semibold`).
 
-Stocker aussi `numero_vpa`, `date_realisation_vpa`, `vpa_id` dans un state local `vpaInfo` pour l'affichage.
+## 2. Liste des patients (`src/routes/_authenticated/patients/index.tsx`)
 
-### 2. Bandeau "Contexte VPA"
-Sous la sélection patient, afficher une carte compacte quand `vpaInfo` existe :
-- **N° VPA** (cliquable, en `text-primary underline`) → `Link to="/vpa/$id" params={{ id: vpaInfo.id }} search={{ from: "intervention-nouveau", patientId }}`
-- **Date VPA** formatée
-- **Anesthésiste VPA**
+- Détecter si un filtre est actif (sexe, tranche d'âge, intervalle de dates, recherche).
+- Afficher un badge en haut de la liste : `X patient(s) correspondant(s)` (dynamique selon le résultat filtré) et `sur Y au total`.
+- Si aucun filtre : afficher uniquement le total.
+- Badge stylisé (`rounded-full border bg-primary/10 text-primary px-3 py-1 text-sm font-medium`).
 
-### 3. Bouton "Retour à Nouvelle intervention" dans la fiche VPA
-Dans `src/routes/_authenticated/vpa/$id.tsx` :
-- Ajouter validation search `{ from?: string, patientId?: string }`
-- Si `search.from === "intervention-nouveau"`, afficher en haut un bouton `Retour à la nouvelle intervention` → `navigate({ to: "/interventions/nouveau", search: { patient_id: search.patientId } })`
+## 3. Agenda (`src/routes/_authenticated/dashboard.tsx` — bloc agenda)
 
-### 4. Pièces jointes (documents, photos)
-Sous le champ « Compte rendu opératoire », ajouter une zone d'upload :
-- Utilise le bucket Storage existant `intervention-files` (déjà utilisé ailleurs — à vérifier ; sinon créer via `supabase--storage_create_bucket` privé).
-- Composant local `InterventionFilesUploader` :
-  - À la création : buffer local (`File[]`) tant que l'intervention n'est pas enregistrée.
-  - Après `insert` de l'intervention (obtention de `inserted.id`), boucler : upload dans `intervention-files/{patient_id}/{intervention_id}/{uuid}-{filename}` puis `insert` dans `public.intervention_files`.
-  - Aperçu des images (miniature) et lien pour les PDF/autres.
-  - Bouton retirer avant enregistrement.
+### Dimensions
+- Réduire la hauteur des cellules (mois : `min-h-[64px]` au lieu de `min-h-[92px]`).
+- Réduire la largeur maximale du bloc agenda (`max-w-3xl` en desktop).
 
-### 5. Détails techniques
-- Types : étendre la requête VPA (déjà via `as any`) pour inclure les nouveaux champs.
-- Aucune migration nécessaire (colonnes et table `intervention_files` existent).
-- Vérifier l'existence du bucket ; à défaut créer bucket privé `intervention-files` avec policies RLS (owner-only via `auth.uid()`).
-- `BackButton` déjà utilisé pour retour standard ; le bouton dédié VPA→Intervention est distinct (préserve les données saisies via `search.patient_id`).
+### Typographie
+- **Numéro de jour** : `text-base font-semibold` (au lieu de `text-xs`).
+- **Nombre de RDV attendu** et **nombre de RDV fixé** : `text-sm font-bold` avec code couleur conservé.
+- Légende compacte au-dessus.
 
-## Limite connue
-Les fichiers sélectionnés avant enregistrement restent en mémoire ; si l'utilisateur quitte la page sans sauvegarder, ils sont perdus (comportement attendu).
+### Vues Jour / Semaine / Mois
+- Ajouter un sélecteur segmenté `Jour | Semaine | Mois` (state local `agendaView`).
+- **Mois** : grille actuelle (6×7).
+- **Semaine** : ligne de 7 jours (lundi → dimanche) contenant la date sélectionnée, avec compteurs attendu/fixé plus grands.
+- **Jour** : carte unique avec date choisie, liste inline des RDV du jour (heure + patient) et compteurs.
+- Navigation `<` `>` adaptée : recule/avance d'un jour, d'une semaine, ou d'un mois selon la vue.
+
+## Détails techniques
+- Requêtes Supabase groupées via `useQuery` existant : ajouter un `queryKey: ["patients-activity"]` retournant `min/max/count`.
+- Vue semaine/jour : filtrer les RDV déjà chargés (`rendez_vous` du mois) par plage locale — pas de nouvelle requête.
+- Aucune migration nécessaire.
+
+## Hors périmètre
+- Pas de modification des données ni des politiques RLS.
+- Pas de refonte visuelle globale du dashboard.
