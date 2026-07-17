@@ -59,6 +59,11 @@ export const listAppUsers = createServerFn({ method: "GET" })
       const rs = roles?.filter((x) => x.user_id === u.id).map((x) => x.role as AppRole) ?? [];
       const s = lastByUser.get(u.id);
       const online = !!s && !s.logout_at && (now - new Date(s.last_seen_at).getTime()) < 2 * 60_000;
+      // Durée : session terminée => valeur enregistrée ; session en cours => last_seen - login
+      let seconds: number | null = s?.duration_seconds ?? p?.last_session_seconds ?? null;
+      if (s && !s.logout_at && s.login_at && s.last_seen_at) {
+        seconds = Math.max(0, Math.floor((new Date(s.last_seen_at).getTime() - new Date(s.login_at).getTime()) / 1000));
+      }
       return {
         id: u.id,
         email: u.email,
@@ -68,10 +73,11 @@ export const listAppUsers = createServerFn({ method: "GET" })
         roles: rs,
         is_active: p?.is_active ?? true,
         last_login_at: s?.login_at ?? p?.last_login_at ?? null,
-        last_session_seconds: s?.duration_seconds ?? p?.last_session_seconds ?? null,
+        last_session_seconds: seconds,
         online,
       };
     });
+
   });
 
 export const createAppUser = createServerFn({ method: "POST" })
