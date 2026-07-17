@@ -100,10 +100,13 @@ function LitsPage() {
       </div>
 
       <div className="flex flex-wrap gap-3">
-        <div className="relative flex-1 min-w-[240px]">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher (lit, chambre, patient, n° dossier)…" className="w-full rounded-md border bg-card py-2.5 pl-9 pr-3 text-sm" />
-        </div>
+        <SearchField
+          value={q}
+          onSubmit={setQ}
+          placeholder="Rechercher (lit, chambre, patient, n° dossier)… (Entrée pour valider)"
+          containerClassName="relative flex-1 min-w-[240px]"
+        />
+
         <select value={serviceFilter} onChange={(e) => setServiceFilter(e.target.value)} className="rounded-md border bg-card px-3 py-2 text-sm">
           <option value="">Tous services</option>
           {services.map((s) => <option key={s} value={s}>{s}</option>)}
