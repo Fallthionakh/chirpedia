@@ -116,14 +116,16 @@ async function fetchRapport(from: string, to: string, groupBy: GroupBy): Promise
 function RapportConsultations() {
   const [from, setFrom] = useState(firstOfMonth());
   const [to, setTo] = useState(today());
+  const [groupBy, setGroupBy] = useState<GroupBy>("pathologie");
 
   const { data: rows = [], isFetching: loading } = useQuery({
-    queryKey: ["rapport-consultations", from, to],
-    queryFn: () => fetchRapport(from, to),
+    queryKey: ["rapport-consultations", from, to, groupBy],
+    queryFn: () => fetchRapport(from, to, groupBy),
     enabled: !!from && !!to,
     staleTime: 60_000,
     placeholderData: (prev) => prev,
   });
+
 
 
   const totals = useMemo(() => {
