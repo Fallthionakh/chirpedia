@@ -245,7 +245,7 @@ function Dashboard() {
                   const restant = Math.max(0, LIMITE_RDV_JOUR - n);
                   const couleurRestant = n > LIMITE_RDV_JOUR ? "bg-red-500 text-white" : n >= 21 ? "bg-yellow-500 text-black" : "bg-blue-500 text-white";
                   return (
-                    <button key={key} onClick={() => setDateSel(key)} className={`relative min-h-[44px] rounded-md border p-1 text-left transition hover:border-primary ${horsMois ? "bg-muted/30 text-muted-foreground" : "bg-background"} ${auj ? "ring-2 ring-primary" : ""}`}>
+                    <button key={key} onClick={() => setDateSel(key)} className={`relative min-h-[50px] rounded-md border p-1 text-left transition hover:border-primary ${horsMois ? "bg-muted/30 text-muted-foreground" : "bg-background"} ${auj ? "ring-2 ring-primary" : ""}`}>
                       <div className="text-sm font-semibold leading-none">{d.getDate()}</div>
                       {!horsMois && (
                         <div className="absolute bottom-1 left-1 right-1 flex items-center justify-between gap-1">
