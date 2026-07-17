@@ -1,22 +1,69 @@
-## Problème
 
-Dans le dialogue **Programmer une intervention** (`src/routes/_authenticated/interventions/index.tsx`, composant `ProgrammerDialog`), quand on change de patient dans le sélecteur, les champs pré-remplis depuis la VPA (Diagnostic, Type d'intervention, N° VPA, Date VPA, Responsable VPA) **ne sont pas mis à jour** : ils gardent les valeurs du patient précédent.
+## Objectif
+Ajouter au dossier patient un nouvel onglet **Documents** permettant de téléverser des PDF et photos, avec typologie (laboratoire, imagerie, ECG, EEG, EMG, échographie, radiographie, document simple, image, autres) et classement automatique par rubrique.
 
-Cause : l'effet de pré-remplissage utilise `setXxx((v) => v || newVal)` — il n'écrase jamais une valeur déjà présente. Résultat : après un premier patient, tout changement laisse les anciennes infos.
+## Backend
 
-## Correctif (uniquement en mode création, pas en édition d'une programmation existante)
+### 1. Bucket de stockage
+- Créer un bucket privé `patient-documents` (via `supabase--storage_create_bucket`).
+- Politiques RLS sur `storage.objects` : SELECT/INSERT/UPDATE/DELETE réservés aux utilisateurs `authenticated` (soft-delete via table).
 
-Dans `ProgrammerDialog` :
+### 2. Table `patient_documents`
+Colonnes :
+- `id uuid pk default gen_random_uuid()`
+- `patient_id uuid references patients on delete cascade`
+- `type text not null` — valeur libre (laboratoire, imagerie, ECG, EEG, EMG, échographie, radiographie, document simple, image, autres, ou type ajouté par l'utilisateur)
+- `categorie text not null` — dérivée du type : `imagerie` (imagerie/écho/radio/ECG/EEG/EMG), `laboratoire`, `document`, `image`
+- `titre text` (nom lisible), `description text`
+- `storage_path text not null`, `mime_type text`, `taille bigint`
+- `created_by uuid`, `created_at timestamptz default now()`
+- `deleted_at timestamptz`, `deleted_by uuid`, `motif_suppression text` (soft delete cohérent avec le reste de l'app)
 
-1. **Réinitialiser les champs dépendants du patient dès que `patient` change** (avant le fetch VPA) :
-   - Vider `diagnostic`, `type`, `numeroVpa`, `dateVpa`, `responsableVpa`, et `prefilled`.
-   - Si `patient` devient `null` (bouton ✕ / annulation de sélection), s'arrêter là — les champs restent vides prêts pour le prochain choix.
+GRANT + RLS classiques (`authenticated` full CRUD, `service_role` all).
 
-2. **Remplacer `setXxx((v) => v || val)` par une affectation directe** dans l'effet d'auto-remplissage VPA + fallback consultation, pour que chaque nouveau patient impose ses propres valeurs.
+### 3. Table `patient_document_types` (types dynamiques)
+Réutilisable pour l'ajout à la volée depuis l'UI (comme motifs VPA / interventions).
+- `id`, `libelle unique`, `categorie` (imagerie/laboratoire/document/image), `created_at`.
+- Seed avec les valeurs de base (Laboratoire, Imagerie, ECG, EEG, EMG, Échographie, Radiographie, Document simple, Image, Autres).
 
-3. Conserver le garde `if (initial) return;` : en édition d'une programmation existante, on ne veut pas écraser ce que l'utilisateur a saisi.
+## Frontend
 
-Aucun changement d'UI, de schéma, ou de logique métier au-delà de ce comportement de synchronisation.
+### 1. Onglet Documents
+Dans `src/routes/_authenticated/patients/$id.tsx` :
+- Ajouter `["documents", \`Documents (${counts.d})\`]` dans la barre d'onglets (entre Examens et Prescriptions).
+- Ajouter le compteur `d` dans `counts` (query sur `patient_documents` non supprimés).
+- Rendu `<DocumentsTab patientId={id} />`.
 
-### Fichier touché
-- `src/routes/_authenticated/interventions/index.tsx` (composant `ProgrammerDialog`, ~lignes 566–610)
+### 2. Composant `DocumentsTab` (nouveau fichier `src/components/patient/DocumentsTab.tsx`)
+- **Header** : bouton « Ajouter un document » ouvrant un dialog.
+- **Dialog d'ajout** :
+  - Sélecteur **Type** (combobox avec ajout dynamique — même pattern que `MotifCategorieSelect`).
+  - Champ fichier (`accept="application/pdf,image/*"`), aperçu miniature si image.
+  - Champ titre optionnel + description.
+  - Bouton « Ajouter » : upload dans le bucket sous `patients/{patient_id}/{uuid}-{filename}`, puis insert dans `patient_documents` avec `categorie` calculée côté client à partir du type.
+- **Affichage groupé** : quatre sections repliables triées :
+  1. **Imagerie** (imagerie, écho, radio, ECG, EEG, EMG)
+  2. **Laboratoire**
+  3. **Documents**
+  4. **Images**
+  Chaque carte affiche icône (PDF ou vignette image via signed URL), titre, type, date, taille. Actions : Ouvrir (signed URL nouvelle onglet), Télécharger, Supprimer (soft delete via `useSoftDelete`).
+
+### 3. Mapping type → catégorie
+Fonction utilitaire :
+```
+imagerie: Imagerie, Échographie, Radiographie, ECG, EEG, EMG
+laboratoire: Laboratoire
+image: Image
+document: Document simple, Autres, + tout type custom sans catégorie explicite
+```
+Pour les types custom, la catégorie est choisie dans le formulaire d'ajout de type.
+
+## Fichiers touchés
+- `supabase/migrations/*_patient_documents.sql` (bucket policies + tables + grants + seed types)
+- `src/components/patient/DocumentsTab.tsx` (nouveau)
+- `src/components/patient/DocumentTypeSelect.tsx` (nouveau, combobox + ajout)
+- `src/routes/_authenticated/patients/$id.tsx` (ajout onglet + compteur)
+
+## Notes
+- Utilisation du hook existant `useSoftDelete` pour la corbeille.
+- Aucune modification du reste du dossier patient.

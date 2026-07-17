@@ -863,6 +863,86 @@ export type Database = {
           },
         ]
       }
+      patient_document_types: {
+        Row: {
+          categorie: string
+          created_at: string
+          id: string
+          libelle: string
+        }
+        Insert: {
+          categorie: string
+          created_at?: string
+          id?: string
+          libelle: string
+        }
+        Update: {
+          categorie?: string
+          created_at?: string
+          id?: string
+          libelle?: string
+        }
+        Relationships: []
+      }
+      patient_documents: {
+        Row: {
+          categorie: string
+          created_at: string
+          created_by: string | null
+          deleted_at: string | null
+          deleted_by: string | null
+          deletion_reason: string | null
+          description: string | null
+          id: string
+          mime_type: string | null
+          patient_id: string
+          storage_path: string
+          taille: number | null
+          titre: string | null
+          type: string
+        }
+        Insert: {
+          categorie: string
+          created_at?: string
+          created_by?: string | null
+          deleted_at?: string | null
+          deleted_by?: string | null
+          deletion_reason?: string | null
+          description?: string | null
+          id?: string
+          mime_type?: string | null
+          patient_id: string
+          storage_path: string
+          taille?: number | null
+          titre?: string | null
+          type: string
+        }
+        Update: {
+          categorie?: string
+          created_at?: string
+          created_by?: string | null
+          deleted_at?: string | null
+          deleted_by?: string | null
+          deletion_reason?: string | null
+          description?: string | null
+          id?: string
+          mime_type?: string | null
+          patient_id?: string
+          storage_path?: string
+          taille?: number | null
+          titre?: string | null
+          type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "patient_documents_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       patients: {
         Row: {
           adresse: string | null

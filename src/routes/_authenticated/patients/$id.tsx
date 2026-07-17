@@ -20,6 +20,7 @@ import { RendezVousDialog } from "@/components/RendezVousDialog";
 import { PrescriptionDialog } from "@/components/PrescriptionDialog";
 import { useIsSecretaire } from "@/hooks/use-role";
 import { CalendarPlus } from "lucide-react";
+import DocumentsTab from "@/components/patient/DocumentsTab";
 
 function diffJours(a?: string | null, b?: string | null) {
   if (!a || !b) return null;
@@ -33,7 +34,7 @@ function joursLabel(n: number | null) {
 
 
 const patientSearch = z.object({
-  tab: fallback(z.enum(["infos", "consultations", "hospitalisations", "vpa", "programme", "interventions", "examens", "prescriptions"]), "infos").default("infos"),
+  tab: fallback(z.enum(["infos", "consultations", "hospitalisations", "vpa", "programme", "interventions", "examens", "prescriptions", "documents"]), "infos").default("infos"),
   intervention_id: fallback(z.string().optional(), undefined).optional(),
   back: fallback(z.string().optional(), undefined).optional(),
 });
@@ -56,7 +57,7 @@ type Patient = {
   devenir: string | null; devenir_date: string | null; devenir_commentaire: string | null;
 };
 
-type Tab = "infos" | "consultations" | "hospitalisations" | "vpa" | "programme" | "interventions" | "examens" | "prescriptions";
+type Tab = "infos" | "consultations" | "hospitalisations" | "vpa" | "programme" | "interventions" | "examens" | "prescriptions" | "documents";
 
 const EXAMEN_TYPES = [
   { value: "radiographie", label: "Radiographie" },
@@ -78,12 +79,12 @@ function PatientDetail() {
   const [patient, setPatient] = useState<Patient | null>(null);
   const tab: Tab = search.tab;
   const setTab = (t: Tab) => navigate({ to: "/patients/$id", params: { id }, search: (s: typeof search) => ({ ...s, tab: t, intervention_id: t === "interventions" ? s.intervention_id : undefined }) });
-  const [counts, setCounts] = useState({ c: 0, h: 0, v: 0, p: 0, i: 0, e: 0 });
+  const [counts, setCounts] = useState({ c: 0, h: 0, v: 0, p: 0, i: 0, e: 0, d: 0 });
 
   const reload = useCallback(async () => {
     const { data } = await supabase.from("patients").select("*").eq("id", id).single();
     setPatient(data as Patient | null);
-    const [c, h, v, p, i, e, pr] = await Promise.all([
+    const [c, h, v, p, i, e, pr, dq] = await Promise.all([
       supabase.from("consultations").select("id", { count: "exact", head: true }).eq("patient_id", id).is("deleted_at", null),
       supabase.from("hospitalisations").select("id", { count: "exact", head: true }).eq("patient_id", id).is("deleted_at", null),
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -92,8 +93,10 @@ function PatientDetail() {
       supabase.from("interventions").select("id", { count: "exact", head: true }).eq("patient_id", id),
       supabase.from("examens").select("id", { count: "exact", head: true }).eq("patient_id", id).is("deleted_at", null),
       supabase.from("prescriptions").select("id", { count: "exact", head: true }).eq("patient_id", id).neq("type", "vpa").is("deleted_at", null),
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (supabase.from("patient_documents") as any).select("id", { count: "exact", head: true }).eq("patient_id", id).is("deleted_at", null),
     ]);
-    setCounts({ c: c.count ?? 0, h: h.count ?? 0, v: v.count ?? 0, p: p.count ?? 0, i: i.count ?? 0, e: (e.count ?? 0) + (pr.count ?? 0) });
+    setCounts({ c: c.count ?? 0, h: h.count ?? 0, v: v.count ?? 0, p: p.count ?? 0, i: i.count ?? 0, e: (e.count ?? 0) + (pr.count ?? 0), d: dq.count ?? 0 });
   }, [id]);
 
   useEffect(() => { reload(); }, [reload]);
@@ -179,6 +182,7 @@ function PatientDetail() {
           ["programme", `Programme opératoire (${counts.p})`],
           ["interventions", `Interventions (${counts.i})`],
           ["examens", `Examens (${counts.e})`],
+          ["documents", `Documents (${counts.d})`],
           ["prescriptions", "Prescriptions spécialisées"],
         ] as [Tab, string][]).map(([t, label]) => (
           <button key={t} onClick={() => setTab(t)} className={`whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-medium transition ${tab === t ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>{label}</button>
@@ -192,6 +196,7 @@ function PatientDetail() {
       {tab === "programme" && <ProgrammeTab patientId={id} onChange={reload} />}
       {tab === "interventions" && <InterventionsTab patientId={id} onChange={reload} initialInterventionId={search.intervention_id} />}
       {tab === "examens" && <ExamensTab patientId={id} onChange={reload} />}
+      {tab === "documents" && <DocumentsTab patientId={id} onChange={reload} />}
       {tab === "prescriptions" && <SpecialtyPrescriptionsTab patientId={id} patientLabel={`${patient.prenom} ${patient.nom}`} />}
     </div>
   );
