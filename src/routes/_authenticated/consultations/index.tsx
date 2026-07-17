@@ -2,12 +2,12 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDate } from "@/lib/medical";
-import { CheckCircle2, Download, Loader2, Pencil, Plus, Search, Stethoscope, Trash2, X } from "lucide-react";
+import { CheckCircle2, Download, Loader2, Pencil, Plus, Stethoscope, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { downloadCsv } from "@/lib/csv-export";
-import { matchesAllTokens, tokenize } from "@/lib/search";
 import { useIsSecretaire } from "@/hooks/use-role";
 import { useSoftDelete } from "@/components/DeleteReasonDialog";
+import { SearchField } from "@/components/SearchField";
 
 export const Route = createFileRoute("/_authenticated/consultations/")({
   head: () => ({ meta: [{ title: "Consultations — CHIRPED" }] }),
