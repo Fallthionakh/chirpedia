@@ -210,31 +210,31 @@ function Dashboard() {
         </div>
       </div>
 
-      <div className="mx-auto w-full max-w-3xl rounded-lg border bg-card shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
-          <div className="flex items-center gap-3">
-            <h2 className="font-semibold">Agenda</h2>
-            <span className="text-sm text-muted-foreground">{titreAgenda}</span>
-            <span className="text-xs text-muted-foreground">· Limite {LIMITE_RDV_JOUR}/j</span>
+      <div className="w-full rounded-lg border bg-card shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <h2 className="shrink-0 font-semibold text-sm">Agenda</h2>
+            <span className="truncate text-sm text-muted-foreground">{titreAgenda}</span>
+            <span className="shrink-0 text-[11px] text-muted-foreground">· Limite {LIMITE_RDV_JOUR}/j</span>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex rounded-md border bg-background p-0.5 text-xs">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex rounded-md border bg-background p-0.5 text-[11px]">
               {(["jour", "semaine", "mois"] as AgendaView[]).map((v) => (
-                <button key={v} onClick={() => setVue(v)} className={`rounded px-2.5 py-1 capitalize transition ${vue === v ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}>{v}</button>
+                <button key={v} onClick={() => setVue(v)} className={`rounded px-2 py-0.5 capitalize transition ${vue === v ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}>{v}</button>
               ))}
             </div>
-            <button onClick={() => setDateSel(ymd(new Date()))} className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90"><Plus className="h-3.5 w-3.5" />Nouveau</button>
-            <button onClick={() => setImprGroup(true)} className="inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs hover:bg-accent"><Ticket className="h-3.5 w-3.5" />Impr.</button>
-            <button onClick={() => naviguer(-1)} className="rounded-md border p-1.5 hover:bg-accent"><ChevronLeft className="h-4 w-4" /></button>
-            <button onClick={allerAujourdhui} className="rounded-md border px-2.5 py-1.5 text-xs hover:bg-accent">Aujourd'hui</button>
-            <button onClick={() => naviguer(1)} className="rounded-md border p-1.5 hover:bg-accent"><ChevronRight className="h-4 w-4" /></button>
+            <button onClick={() => setDateSel(ymd(new Date()))} className="inline-flex items-center gap-1 rounded-md bg-primary px-2 py-1 text-[11px] font-medium text-primary-foreground hover:bg-primary/90"><Plus className="h-3 w-3" />Nouveau</button>
+            <button onClick={() => setImprGroup(true)} className="inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] hover:bg-accent"><Ticket className="h-3 w-3" />Impr.</button>
+            <button onClick={() => naviguer(-1)} className="rounded-md border p-1 hover:bg-accent"><ChevronLeft className="h-3.5 w-3.5" /></button>
+            <button onClick={allerAujourdhui} className="rounded-md border px-2 py-1 text-[11px] hover:bg-accent">Aujourd'hui</button>
+            <button onClick={() => naviguer(1)} className="rounded-md border p-1 hover:bg-accent"><ChevronRight className="h-3.5 w-3.5" /></button>
           </div>
         </div>
-        <div className="p-3">
+        <div className="p-2">
           {vue === "mois" && (
             <>
-              <div className="grid grid-cols-7 gap-1 text-center text-xs font-semibold text-muted-foreground">
-                {JOURS_FR.map((j) => <div key={j} className="py-1">{j}</div>)}
+              <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-semibold text-muted-foreground">
+                {JOURS_FR.map((j) => <div key={j} className="py-0.5">{j}</div>)}
               </div>
               <div className="grid grid-cols-7 gap-1">
                 {grille.map((d) => {
@@ -245,12 +245,12 @@ function Dashboard() {
                   const restant = Math.max(0, LIMITE_RDV_JOUR - n);
                   const couleurRestant = n > LIMITE_RDV_JOUR ? "bg-red-500 text-white" : n >= 21 ? "bg-yellow-500 text-black" : "bg-blue-500 text-white";
                   return (
-                    <button key={key} onClick={() => setDateSel(key)} className={`relative min-h-[64px] rounded-md border p-1.5 text-left transition hover:border-primary ${horsMois ? "bg-muted/30 text-muted-foreground" : "bg-background"} ${auj ? "ring-2 ring-primary" : ""}`}>
-                      <div className="text-base font-semibold leading-none">{d.getDate()}</div>
+                    <button key={key} onClick={() => setDateSel(key)} className={`relative min-h-[50px] rounded-md border p-1 text-left transition hover:border-primary ${horsMois ? "bg-muted/30 text-muted-foreground" : "bg-background"} ${auj ? "ring-2 ring-primary" : ""}`}>
+                      <div className="text-sm font-semibold leading-none">{d.getDate()}</div>
                       {!horsMois && (
                         <div className="absolute bottom-1 left-1 right-1 flex items-center justify-between gap-1">
-                          <span className="rounded bg-emerald-500 px-1.5 text-sm font-bold text-white" title={`${n} RDV fixés`}>{n}</span>
-                          <span className={`rounded px-1.5 text-sm font-bold ${couleurRestant}`} title={n > LIMITE_RDV_JOUR ? "Limite dépassée" : `${restant} places restantes`}>{n > LIMITE_RDV_JOUR ? `+${n - LIMITE_RDV_JOUR}` : restant}</span>
+                          <span className="rounded bg-emerald-500 px-1 text-[11px] font-bold text-white" title={`${n} RDV fixés`}>{n}</span>
+                          <span className={`rounded px-1 text-[11px] font-bold ${couleurRestant}`} title={n > LIMITE_RDV_JOUR ? "Limite dépassée" : `${restant} places restantes`}>{n > LIMITE_RDV_JOUR ? `+${n - LIMITE_RDV_JOUR}` : restant}</span>
                         </div>
                       )}
                     </button>
@@ -261,7 +261,7 @@ function Dashboard() {
           )}
 
           {vue === "semaine" && (
-            <div className="grid grid-cols-7 gap-2">
+            <div className="grid grid-cols-7 gap-1.5">
               {joursSemaine.map((d, i) => {
                 const key = ymd(d);
                 const auj = ymd(new Date()) === key;
@@ -269,13 +269,13 @@ function Dashboard() {
                 const restant = Math.max(0, LIMITE_RDV_JOUR - n);
                 const couleurRestant = n > LIMITE_RDV_JOUR ? "bg-red-500 text-white" : n >= 21 ? "bg-yellow-500 text-black" : "bg-blue-500 text-white";
                 return (
-                  <button key={key} onClick={() => setDateSel(key)} className={`flex min-h-[120px] flex-col items-stretch rounded-md border p-2 text-left transition hover:border-primary ${auj ? "ring-2 ring-primary" : "bg-background"}`}>
-                    <div className="text-[11px] font-semibold uppercase text-muted-foreground">{JOURS_FR[i]}</div>
-                    <div className="text-2xl font-bold leading-tight">{d.getDate()}</div>
+                  <button key={key} onClick={() => setDateSel(key)} className={`flex min-h-[80px] flex-col items-stretch rounded-md border p-1.5 text-left transition hover:border-primary ${auj ? "ring-2 ring-primary" : "bg-background"}`}>
+                    <div className="text-[10px] font-semibold uppercase text-muted-foreground">{JOURS_FR[i]}</div>
+                    <div className="text-xl font-bold leading-tight">{d.getDate()}</div>
                     <div className="text-[10px] text-muted-foreground">{MOIS_FR[d.getMonth()].slice(0, 3)}</div>
-                    <div className="mt-auto flex items-center justify-between gap-1 pt-2">
-                      <span className="rounded bg-emerald-500 px-2 py-0.5 text-sm font-bold text-white">{n}</span>
-                      <span className={`rounded px-2 py-0.5 text-sm font-bold ${couleurRestant}`}>{n > LIMITE_RDV_JOUR ? `+${n - LIMITE_RDV_JOUR}` : restant}</span>
+                    <div className="mt-auto flex items-center justify-between gap-1 pt-1">
+                      <span className="rounded bg-emerald-500 px-1.5 py-0.5 text-[11px] font-bold text-white">{n}</span>
+                      <span className={`rounded px-1.5 py-0.5 text-[11px] font-bold ${couleurRestant}`}>{n > LIMITE_RDV_JOUR ? `+${n - LIMITE_RDV_JOUR}` : restant}</span>
                     </div>
                   </button>
                 );
@@ -290,32 +290,32 @@ function Dashboard() {
             const rdvs = rdvMois.filter((r) => r.date_rdv === key && r.statut !== "annule");
             const couleurRestant = n > LIMITE_RDV_JOUR ? "bg-red-500 text-white" : n >= 21 ? "bg-yellow-500 text-black" : "bg-blue-500 text-white";
             return (
-              <div className="space-y-3">
-                <div className="flex items-center justify-between rounded-md border bg-background p-4">
+              <div className="space-y-2">
+                <div className="flex items-center justify-between rounded-md border bg-background p-3">
                   <div>
-                    <div className="text-xs font-semibold uppercase text-muted-foreground">{formatDate(key)}</div>
-                    <div className="mt-1 text-3xl font-bold">{new Date(key).getDate()} {MOIS_FR[new Date(key).getMonth()]}</div>
+                    <div className="text-[11px] font-semibold uppercase text-muted-foreground">{formatDate(key)}</div>
+                    <div className="mt-0.5 text-2xl font-bold">{new Date(key).getDate()} {MOIS_FR[new Date(key).getMonth()]}</div>
                   </div>
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-2">
                     <div className="text-center">
                       <div className="text-[10px] font-semibold uppercase text-muted-foreground">Fixés</div>
-                      <div className="rounded bg-emerald-500 px-3 py-1 text-lg font-bold text-white">{n}</div>
+                      <div className="rounded bg-emerald-500 px-2 py-0.5 text-sm font-bold text-white">{n}</div>
                     </div>
                     <div className="text-center">
                       <div className="text-[10px] font-semibold uppercase text-muted-foreground">Restant</div>
-                      <div className={`rounded px-3 py-1 text-lg font-bold ${couleurRestant}`}>{n > LIMITE_RDV_JOUR ? `+${n - LIMITE_RDV_JOUR}` : restant}</div>
+                      <div className={`rounded px-2 py-0.5 text-sm font-bold ${couleurRestant}`}>{n > LIMITE_RDV_JOUR ? `+${n - LIMITE_RDV_JOUR}` : restant}</div>
                     </div>
                   </div>
                 </div>
-                <div className="space-y-1.5">
+                <div className="space-y-1">
                   {rdvs.length === 0 && (
-                    <button onClick={() => setDateSel(key)} className="w-full rounded-md border border-dashed py-6 text-sm text-muted-foreground hover:bg-accent">Aucun rendez-vous — ajouter</button>
+                    <button onClick={() => setDateSel(key)} className="w-full rounded-md border border-dashed py-4 text-sm text-muted-foreground hover:bg-accent">Aucun rendez-vous — ajouter</button>
                   )}
                   {rdvs.map((r) => (
-                    <button key={r.id} onClick={() => setDateSel(key)} className="flex w-full items-center gap-3 rounded-md border bg-background px-3 py-2 text-left text-sm hover:border-primary">
-                      <span className="rounded bg-secondary px-2 py-0.5 font-mono text-xs">{r.heure_rdv?.slice(0, 5) ?? "—"}</span>
+                    <button key={r.id} onClick={() => setDateSel(key)} className="flex w-full items-center gap-2 rounded-md border bg-background px-2.5 py-1.5 text-left text-sm hover:border-primary">
+                      <span className="rounded bg-secondary px-1.5 py-0.5 font-mono text-[11px]">{r.heure_rdv?.slice(0, 5) ?? "—"}</span>
                       <span className="flex-1 truncate font-medium">{r.patient ? `${r.patient.prenom} ${r.patient.nom}` : "—"}</span>
-                      <span className="text-xs text-muted-foreground">{r.type}</span>
+                      <span className="text-[11px] text-muted-foreground">{r.type}</span>
                     </button>
                   ))}
                 </div>
@@ -323,11 +323,11 @@ function Dashboard() {
             );
           })()}
 
-          <div className="mt-3 flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground">
-            <span className="inline-flex items-center gap-1"><span className="h-2 w-3 rounded bg-emerald-500" />Fixés</span>
-            <span className="inline-flex items-center gap-1"><span className="h-2 w-3 rounded bg-blue-500" />Restant (0-20)</span>
-            <span className="inline-flex items-center gap-1"><span className="h-2 w-3 rounded bg-yellow-500" />Restant (21-30)</span>
-            <span className="inline-flex items-center gap-1"><span className="h-2 w-3 rounded bg-red-500" />Dépassement</span>
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-[10px] text-muted-foreground">
+            <span className="inline-flex items-center gap-1"><span className="h-2 w-2.5 rounded bg-emerald-500" />Fixés</span>
+            <span className="inline-flex items-center gap-1"><span className="h-2 w-2.5 rounded bg-blue-500" />Restant (0-20)</span>
+            <span className="inline-flex items-center gap-1"><span className="h-2 w-2.5 rounded bg-yellow-500" />Restant (21-30)</span>
+            <span className="inline-flex items-center gap-1"><span className="h-2 w-2.5 rounded bg-red-500" />Dépassement</span>
           </div>
         </div>
       </div>
