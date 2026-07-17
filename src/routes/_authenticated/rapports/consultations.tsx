@@ -50,16 +50,21 @@ function today() {
   return new Date().toISOString().slice(0, 10);
 }
 
-async function fetchRapport(from: string, to: string): Promise<Row[]> {
-  // 1 seule requête ciblée grâce aux nouveaux index
-  const { data: cons } = await supabase
-    .from("consultations")
-    .select("date_consultation, diagnostic_principal, patient_id, statut, patients!inner(id, prenom, nom, numero_dossier, date_naissance, sexe, tranche_age)")
-    .gte("date_consultation", from)
-    .lte("date_consultation", to)
-    .order("date_consultation", { ascending: true });
+async function fetchRapport(from: string, to: string, groupBy: GroupBy): Promise<Row[]> {
+  const [consRes, pathosRes, groupesRes] = await Promise.all([
+    supabase
+      .from("consultations")
+      .select("date_consultation, diagnostic_principal, patient_id, statut, patients!inner(id, prenom, nom, numero_dossier, date_naissance, sexe, tranche_age)")
+      .gte("date_consultation", from)
+      .lte("date_consultation", to)
+      .order("date_consultation", { ascending: true }),
+    groupBy === "groupe" ? supabase.from("pathologies").select("nom, groupe_id") : Promise.resolve({ data: [] as any[] }),
+    groupBy === "groupe" ? supabase.from("groupes_diagnostiques").select("id, nom") : Promise.resolve({ data: [] as any[] }),
+  ]);
+  const idx = groupBy === "groupe" ? buildPathoGroupeIndex((pathosRes.data ?? []) as any[], (groupesRes.data ?? []) as any[]) : null;
 
-  const rows = (cons ?? []) as any[];
+  const rows = (consRes.data ?? []) as any[];
+
   const patientIds = Array.from(new Set(rows.map((c) => c.patient_id)));
   const priorPatients = new Set<string>();
   if (patientIds.length > 0) {
