@@ -1,69 +1,43 @@
-
 ## Objectif
-Ajouter au dossier patient un nouvel onglet **Documents** permettant de téléverser des PDF et photos, avec typologie (laboratoire, imagerie, ECG, EEG, EMG, échographie, radiographie, document simple, image, autres) et classement automatique par rubrique.
+Ajouter, dans les rapports **Consultations** et **Hospitalisations**, une vue agrégée **par groupe de pathologie**, en complément de la vue actuelle par pathologie/diagnostic.
 
-## Backend
+## UX
+Sur chaque page de rapport (`/rapports/consultations` et `/rapports/hospitalisations`), ajouter un sélecteur en haut :
 
-### 1. Bucket de stockage
-- Créer un bucket privé `patient-documents` (via `supabase--storage_create_bucket`).
-- Politiques RLS sur `storage.objects` : SELECT/INSERT/UPDATE/DELETE réservés aux utilisateurs `authenticated` (soft-delete via table).
+- **Regroupement** : `Par pathologie` (défaut, comportement actuel) · `Par groupe de pathologie`
 
-### 2. Table `patient_documents`
-Colonnes :
-- `id uuid pk default gen_random_uuid()`
-- `patient_id uuid references patients on delete cascade`
-- `type text not null` — valeur libre (laboratoire, imagerie, ECG, EEG, EMG, échographie, radiographie, document simple, image, autres, ou type ajouté par l'utilisateur)
-- `categorie text not null` — dérivée du type : `imagerie` (imagerie/écho/radio/ECG/EEG/EMG), `laboratoire`, `document`, `image`
-- `titre text` (nom lisible), `description text`
-- `storage_path text not null`, `mime_type text`, `taille bigint`
-- `created_by uuid`, `created_at timestamptz default now()`
-- `deleted_at timestamptz`, `deleted_by uuid`, `motif_suppression text` (soft delete cohérent avec le reste de l'app)
+Le reste de l'interface (filtres de dates, tableau, cellules cliquables → `PatientsCellDialog`, export CSV) reste identique. Seule la colonne « Affection » change de contenu (nom de la pathologie vs nom du groupe) et les lignes sont regroupées en conséquence.
 
-GRANT + RLS classiques (`authenticated` full CRUD, `service_role` all).
+Lorsque le mode « Par groupe » est actif :
+- Le libellé de la première colonne devient « Groupe de pathologie ».
+- Les diagnostics dont le libellé ne correspond à aucune pathologie connue sont agrégés dans `(non groupé)`.
+- Les pathologies existantes mais sans `groupe_id` sont agrégées dans `(sans groupe)`.
+- Le nom du CSV exporté devient `rapport-consultations-par-groupe_<from>_<to>.csv` (idem hospitalisations).
 
-### 3. Table `patient_document_types` (types dynamiques)
-Réutilisable pour l'ajout à la volée depuis l'UI (comme motifs VPA / interventions).
-- `id`, `libelle unique`, `categorie` (imagerie/laboratoire/document/image), `created_at`.
-- Seed avec les valeurs de base (Laboratoire, Imagerie, ECG, EEG, EMG, Échographie, Radiographie, Document simple, Image, Autres).
+## Résolution diagnostic → groupe
+Les colonnes `consultations.diagnostic_principal` et `hospitalisations.diagnostic_entree` sont du texte libre. Pour rattacher un diagnostic à un groupe, on construit côté client un index :
 
-## Frontend
+1. Charger `pathologies(id, nom, groupe_id)` et `groupes_diagnostiques(id, nom)`.
+2. Construire `Map<normalize(nom_pathologie), groupe_id | null>`.
+3. Pour chaque ligne, `normalizeDiag(diagnostic)` → lookup dans la Map → `groupe_id` → nom du groupe (ou `(sans groupe)` / `(non groupé)`).
 
-### 1. Onglet Documents
-Dans `src/routes/_authenticated/patients/$id.tsx` :
-- Ajouter `["documents", \`Documents (${counts.d})\`]` dans la barre d'onglets (entre Examens et Prescriptions).
-- Ajouter le compteur `d` dans `counts` (query sur `patient_documents` non supprimés).
-- Rendu `<DocumentsTab patientId={id} />`.
+`normalizeDiag` est déjà exporté par `src/lib/rapports.ts`. On ajoute un utilitaire `resolveGroupeName(diag, pathoIndex, groupesById)` dans ce même fichier pour éviter de dupliquer la logique entre les deux rapports.
 
-### 2. Composant `DocumentsTab` (nouveau fichier `src/components/patient/DocumentsTab.tsx`)
-- **Header** : bouton « Ajouter un document » ouvrant un dialog.
-- **Dialog d'ajout** :
-  - Sélecteur **Type** (combobox avec ajout dynamique — même pattern que `MotifCategorieSelect`).
-  - Champ fichier (`accept="application/pdf,image/*"`), aperçu miniature si image.
-  - Champ titre optionnel + description.
-  - Bouton « Ajouter » : upload dans le bucket sous `patients/{patient_id}/{uuid}-{filename}`, puis insert dans `patient_documents` avec `categorie` calculée côté client à partir du type.
-- **Affichage groupé** : quatre sections repliables triées :
-  1. **Imagerie** (imagerie, écho, radio, ECG, EEG, EMG)
-  2. **Laboratoire**
-  3. **Documents**
-  4. **Images**
-  Chaque carte affiche icône (PDF ou vignette image via signed URL), titre, type, date, taille. Actions : Ouvrir (signed URL nouvelle onglet), Télécharger, Supprimer (soft delete via `useSoftDelete`).
+## Fichiers à modifier
 
-### 3. Mapping type → catégorie
-Fonction utilitaire :
-```
-imagerie: Imagerie, Échographie, Radiographie, ECG, EEG, EMG
-laboratoire: Laboratoire
-image: Image
-document: Document simple, Autres, + tout type custom sans catégorie explicite
-```
-Pour les types custom, la catégorie est choisie dans le formulaire d'ajout de type.
+- `src/lib/rapports.ts`
+  - Ajouter `buildPathoGroupeIndex()` et `resolveGroupeName()` (helpers pour mapper un diagnostic texte vers un nom de groupe).
 
-## Fichiers touchés
-- `supabase/migrations/*_patient_documents.sql` (bucket policies + tables + grants + seed types)
-- `src/components/patient/DocumentsTab.tsx` (nouveau)
-- `src/components/patient/DocumentTypeSelect.tsx` (nouveau, combobox + ajout)
-- `src/routes/_authenticated/patients/$id.tsx` (ajout onglet + compteur)
+- `src/routes/_authenticated/rapports/consultations.tsx`
+  - Ajouter l'état `groupBy: 'pathologie' | 'groupe'` (défaut `pathologie`).
+  - Étendre `fetchRapport(from, to, groupBy)` : quand `groupBy === 'groupe'`, remplacer la clé d'agrégation `normalizeDiag(...)` par `resolveGroupeName(...)` en utilisant l'index chargé en parallèle des consultations.
+  - Ajouter la clé `groupBy` à `queryKey` pour bien invalider le cache.
+  - Adapter l'en-tête de colonne (« Affection / Consultation » → « Groupe de pathologie ») et le nom de fichier CSV selon le mode.
 
-## Notes
-- Utilisation du hook existant `useSoftDelete` pour la corbeille.
-- Aucune modification du reste du dossier patient.
+- `src/routes/_authenticated/rapports/hospitalisations.tsx`
+  - Mêmes changements que ci-dessus, appliqués à la logique existante d'agrégation par `diagnostic_entree`.
+
+## Hors périmètre
+- Aucune modification de schéma : on garde les colonnes texte existantes.
+- Pas de sous-total « groupe » dans la vue « Par pathologie » (mode unique à la fois via le sélecteur).
+- Pas de changement des cellules cliquables ni de la structure des exports (colonnes identiques).
