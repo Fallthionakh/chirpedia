@@ -52,24 +52,32 @@ function RapportHospi() {
   const [lits, setLits] = useState<number>(30);
   const [loading, setLoading] = useState(false);
   const [rows, setRows] = useState<Row[]>([]);
+  const [groupBy, setGroupBy] = useState<GroupBy>("pathologie");
 
-  useEffect(() => { void load(); /* eslint-disable-next-line */ }, [from, to]);
+  useEffect(() => { void load(); /* eslint-disable-next-line */ }, [from, to, groupBy]);
 
   async function load() {
     if (!from || !to) { setRows([]); return; }
     setLoading(true);
     try {
-      const { data: hospi, error } = await supabase
-        .from("hospitalisations")
-        .select("id, date_entree, date_sortie, diagnostic_sortie, diagnostic_entree, discharge_reason, patient_id, patients(id, prenom, nom, numero_dossier, date_naissance, sexe, tranche_age)")
-        .gte("date_entree", from)
-        .lte("date_entree", to)
-        .order("date_entree", { ascending: true });
-      if (error) throw error;
+      const [hospiRes, pathosRes, groupesRes] = await Promise.all([
+        supabase
+          .from("hospitalisations")
+          .select("id, date_entree, date_sortie, diagnostic_sortie, diagnostic_entree, discharge_reason, patient_id, patients(id, prenom, nom, numero_dossier, date_naissance, sexe, tranche_age)")
+          .gte("date_entree", from)
+          .lte("date_entree", to)
+          .order("date_entree", { ascending: true }),
+        groupBy === "groupe" ? supabase.from("pathologies").select("nom, groupe_id") : Promise.resolve({ data: [] as any[] }),
+        groupBy === "groupe" ? supabase.from("groupes_diagnostiques").select("id, nom") : Promise.resolve({ data: [] as any[] }),
+      ]);
+      if (hospiRes.error) throw hospiRes.error;
+      const idx = groupBy === "groupe" ? buildPathoGroupeIndex((pathosRes.data ?? []) as any[], (groupesRes.data ?? []) as any[]) : null;
 
       const map = new Map<string, Row>();
-      for (const h of (hospi ?? []) as any[]) {
-        const diag = normalizeDiag(h.diagnostic_sortie || h.diagnostic_entree);
+      for (const h of (hospiRes.data ?? []) as any[]) {
+        const src = h.diagnostic_sortie || h.diagnostic_entree;
+        const diag = idx ? resolveGroupeName(src, idx) : normalizeDiag(src);
+
         let existing = map.get(diag);
         if (!existing) {
           existing = {
