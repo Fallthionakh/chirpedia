@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDate, ageDisplay } from "@/lib/medical";
@@ -107,7 +107,8 @@ function VpaDetail() {
   const [patient, setPatient] = useState<{ id: string; prenom: string; nom: string; numero_dossier: string; sexe: string | null; date_naissance: string | null } | null>(null);
   const [items, setItems] = useState<ExamItem[]>([]);
   const [history, setHistory] = useState<Hist[]>([]);
-  
+  const [activeHospi, setActiveHospi] = useState<{ id: string; date_entree: string; service: string | null; lit: string | null } | null>(null);
+
   const [saving, setSaving] = useState(false);
 
   const load = useCallback(async () => {
@@ -135,6 +136,18 @@ function VpaDetail() {
       Object.assign(v, patch);
     }
     setVpa(v);
+
+    // Hospitalisation active liée au patient (pour afficher un lien persistant)
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { data: hosp } = await (supabase.from("hospitalisations") as any)
+      .select("id,date_entree,service,lit")
+      .eq("patient_id", v.patient_id)
+      .is("date_sortie", null)
+      .neq("hospitalization_status", "cloturee")
+      .order("date_entree", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    setActiveHospi((hosp ?? null) as { id: string; date_entree: string; service: string | null; lit: string | null } | null);
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { data: it } = await (supabase.from("vpa_exam_items") as any).select("*").eq("vpa_id", id).order("created_at");
@@ -199,8 +212,14 @@ function VpaDetail() {
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          <StatutBadge statut={vpa.statut} />
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {vpa.decision === "hospitaliser" && activeHospi ? (
+            <Link to="/hospitalisations/$id" params={{ id: activeHospi.id }} className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2.5 py-0.5 text-xs font-medium text-white hover:bg-emerald-700" title={`Hospitalisé depuis le ${formatDate(activeHospi.date_entree)}${activeHospi.service ? ` — ${activeHospi.service}` : ""}${activeHospi.lit ? ` / Lit ${activeHospi.lit}` : ""}`}>
+              <BedDouble className="h-3 w-3" /> Hospitalisé
+            </Link>
+          ) : (
+            <StatutBadge statut={vpa.statut} />
+          )}
           {canManage && vpa.statut !== "annulee" && vpa.decision !== "validee" && (
             <button onClick={annuler} className="rounded-md border bg-card px-3 py-1.5 text-xs hover:bg-destructive/10 hover:text-destructive">Annuler la demande</button>
           )}
@@ -222,7 +241,7 @@ function VpaDetail() {
         <TabsContent value="vpa"><RealisationTab vpa={vpa} canManage={canManage} saving={saving} save={save} /></TabsContent>
         <TabsContent value="fiche"><FicheTab vpa={vpa} patient={patient} canManage={canManage} saving={saving} save={save} /></TabsContent>
         <TabsContent value="resume"><ResumeTab vpa={vpa} patient={patient} items={items} canManage={canManage} saving={saving} save={save} /></TabsContent>
-        <TabsContent value="decision"><DecisionTab vpa={vpa} canManage={canManage} saving={saving} save={save} navigate={navigate} /></TabsContent>
+        <TabsContent value="decision"><DecisionTab vpa={vpa} canManage={canManage} saving={saving} save={save} navigate={navigate} activeHospi={activeHospi} /></TabsContent>
       </Tabs>
 
       <section className="rounded-md border bg-card">
@@ -663,7 +682,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-function DecisionTab({ vpa, canManage, saving, save, navigate }: { vpa: Vpa; canManage: boolean; saving: boolean; save: (p: Partial<Vpa>, m?: string) => Promise<void>; navigate: ReturnType<typeof useNavigate> }) {
+function DecisionTab({ vpa, canManage, saving, save, navigate, activeHospi }: { vpa: Vpa; canManage: boolean; saving: boolean; save: (p: Partial<Vpa>, m?: string) => Promise<void>; navigate: ReturnType<typeof useNavigate>; activeHospi: { id: string; date_entree: string; service: string | null; lit: string | null } | null }) {
   const [decision, setDecision] = useState<string>(vpa.decision ?? "");
   const [motifCat, setMotifCat] = useState<string>(vpa.motif_categorie ?? "");
   const [motif, setMotif] = useState<string>(vpa.motif ?? "");
@@ -787,7 +806,19 @@ function DecisionTab({ vpa, canManage, saving, save, navigate }: { vpa: Vpa; can
         </div>
       )}
 
-      {vpa.decision === "hospitaliser" && (
+      {vpa.decision === "hospitaliser" && activeHospi && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm">
+          <span>
+            <BedDouble className="mr-1 inline h-4 w-4 text-emerald-600" />
+            Hospitalisé depuis le <b>{formatDate(activeHospi.date_entree)}</b>
+            {activeHospi.service && <> — {activeHospi.service}</>}
+            {activeHospi.lit && <> / Lit {activeHospi.lit}</>}
+          </span>
+          <Link to="/hospitalisations/$id" params={{ id: activeHospi.id }} className="rounded-md bg-emerald-600 px-3 py-1.5 text-xs text-white hover:bg-emerald-700">Ouvrir l'hospitalisation</Link>
+        </div>
+      )}
+
+      {vpa.decision === "hospitaliser" && !activeHospi && (
         <div className="flex items-center justify-between rounded-md border border-indigo-200 bg-indigo-50 p-3 text-sm">
           <span><BedDouble className="mr-1 inline h-4 w-4 text-indigo-600" />À hospitaliser — retrouvez ce patient en haut de la liste des hospitalisations.</span>
           <button onClick={() => navigate({ to: "/hospitalisations/nouveau", search: { patient_id: vpa.patient_id, diagnostic: vpa.diagnostic ?? "", motif: vpa.motif ?? "" } as never })} className="rounded-md bg-indigo-600 px-3 py-1.5 text-xs text-white hover:bg-indigo-700">Hospitaliser</button>
