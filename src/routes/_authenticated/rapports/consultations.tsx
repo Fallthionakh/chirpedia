@@ -177,7 +177,9 @@ function RapportConsultations() {
       ...TRANCHES_NOUV.map((t) => totals.nouv[t.key]),
       totals.totNouv, totals.anciens, totals.deces, totals.total,
     ];
-    downloadCSV(`rapport-consultations_${from}_${to}.csv`, [header, ...body, tot]);
+    const suffix = groupBy === "groupe" ? "par-groupe" : "par-pathologie";
+    downloadCSV(`rapport-consultations-${suffix}_${from}_${to}.csv`, [header, ...body, tot]);
+
   }
 
   return (
