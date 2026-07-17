@@ -210,24 +210,24 @@ function Dashboard() {
         </div>
       </div>
 
-      <div className="mx-auto w-full max-w-3xl rounded-lg border bg-card shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
-          <div className="flex items-center gap-3">
-            <h2 className="font-semibold">Agenda</h2>
-            <span className="text-sm text-muted-foreground">{titreAgenda}</span>
-            <span className="text-xs text-muted-foreground">· Limite {LIMITE_RDV_JOUR}/j</span>
+      <div className="w-full rounded-lg border bg-card shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <h2 className="shrink-0 font-semibold text-sm">Agenda</h2>
+            <span className="truncate text-sm text-muted-foreground">{titreAgenda}</span>
+            <span className="shrink-0 text-[11px] text-muted-foreground">· Limite {LIMITE_RDV_JOUR}/j</span>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex rounded-md border bg-background p-0.5 text-xs">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex rounded-md border bg-background p-0.5 text-[11px]">
               {(["jour", "semaine", "mois"] as AgendaView[]).map((v) => (
-                <button key={v} onClick={() => setVue(v)} className={`rounded px-2.5 py-1 capitalize transition ${vue === v ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}>{v}</button>
+                <button key={v} onClick={() => setVue(v)} className={`rounded px-2 py-0.5 capitalize transition ${vue === v ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}>{v}</button>
               ))}
             </div>
-            <button onClick={() => setDateSel(ymd(new Date()))} className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90"><Plus className="h-3.5 w-3.5" />Nouveau</button>
-            <button onClick={() => setImprGroup(true)} className="inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs hover:bg-accent"><Ticket className="h-3.5 w-3.5" />Impr.</button>
-            <button onClick={() => naviguer(-1)} className="rounded-md border p-1.5 hover:bg-accent"><ChevronLeft className="h-4 w-4" /></button>
-            <button onClick={allerAujourdhui} className="rounded-md border px-2.5 py-1.5 text-xs hover:bg-accent">Aujourd'hui</button>
-            <button onClick={() => naviguer(1)} className="rounded-md border p-1.5 hover:bg-accent"><ChevronRight className="h-4 w-4" /></button>
+            <button onClick={() => setDateSel(ymd(new Date()))} className="inline-flex items-center gap-1 rounded-md bg-primary px-2 py-1 text-[11px] font-medium text-primary-foreground hover:bg-primary/90"><Plus className="h-3 w-3" />Nouveau</button>
+            <button onClick={() => setImprGroup(true)} className="inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] hover:bg-accent"><Ticket className="h-3 w-3" />Impr.</button>
+            <button onClick={() => naviguer(-1)} className="rounded-md border p-1 hover:bg-accent"><ChevronLeft className="h-3.5 w-3.5" /></button>
+            <button onClick={allerAujourdhui} className="rounded-md border px-2 py-1 text-[11px] hover:bg-accent">Aujourd'hui</button>
+            <button onClick={() => naviguer(1)} className="rounded-md border p-1 hover:bg-accent"><ChevronRight className="h-3.5 w-3.5" /></button>
           </div>
         </div>
         <div className="p-3">
