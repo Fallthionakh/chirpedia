@@ -290,32 +290,32 @@ function Dashboard() {
             const rdvs = rdvMois.filter((r) => r.date_rdv === key && r.statut !== "annule");
             const couleurRestant = n > LIMITE_RDV_JOUR ? "bg-red-500 text-white" : n >= 21 ? "bg-yellow-500 text-black" : "bg-blue-500 text-white";
             return (
-              <div className="space-y-3">
-                <div className="flex items-center justify-between rounded-md border bg-background p-4">
+              <div className="space-y-2">
+                <div className="flex items-center justify-between rounded-md border bg-background p-3">
                   <div>
-                    <div className="text-xs font-semibold uppercase text-muted-foreground">{formatDate(key)}</div>
-                    <div className="mt-1 text-3xl font-bold">{new Date(key).getDate()} {MOIS_FR[new Date(key).getMonth()]}</div>
+                    <div className="text-[11px] font-semibold uppercase text-muted-foreground">{formatDate(key)}</div>
+                    <div className="mt-0.5 text-2xl font-bold">{new Date(key).getDate()} {MOIS_FR[new Date(key).getMonth()]}</div>
                   </div>
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-2">
                     <div className="text-center">
                       <div className="text-[10px] font-semibold uppercase text-muted-foreground">Fixés</div>
-                      <div className="rounded bg-emerald-500 px-3 py-1 text-lg font-bold text-white">{n}</div>
+                      <div className="rounded bg-emerald-500 px-2 py-0.5 text-sm font-bold text-white">{n}</div>
                     </div>
                     <div className="text-center">
                       <div className="text-[10px] font-semibold uppercase text-muted-foreground">Restant</div>
-                      <div className={`rounded px-3 py-1 text-lg font-bold ${couleurRestant}`}>{n > LIMITE_RDV_JOUR ? `+${n - LIMITE_RDV_JOUR}` : restant}</div>
+                      <div className={`rounded px-2 py-0.5 text-sm font-bold ${couleurRestant}`}>{n > LIMITE_RDV_JOUR ? `+${n - LIMITE_RDV_JOUR}` : restant}</div>
                     </div>
                   </div>
                 </div>
-                <div className="space-y-1.5">
+                <div className="space-y-1">
                   {rdvs.length === 0 && (
-                    <button onClick={() => setDateSel(key)} className="w-full rounded-md border border-dashed py-6 text-sm text-muted-foreground hover:bg-accent">Aucun rendez-vous — ajouter</button>
+                    <button onClick={() => setDateSel(key)} className="w-full rounded-md border border-dashed py-4 text-sm text-muted-foreground hover:bg-accent">Aucun rendez-vous — ajouter</button>
                   )}
                   {rdvs.map((r) => (
-                    <button key={r.id} onClick={() => setDateSel(key)} className="flex w-full items-center gap-3 rounded-md border bg-background px-3 py-2 text-left text-sm hover:border-primary">
-                      <span className="rounded bg-secondary px-2 py-0.5 font-mono text-xs">{r.heure_rdv?.slice(0, 5) ?? "—"}</span>
+                    <button key={r.id} onClick={() => setDateSel(key)} className="flex w-full items-center gap-2 rounded-md border bg-background px-2.5 py-1.5 text-left text-sm hover:border-primary">
+                      <span className="rounded bg-secondary px-1.5 py-0.5 font-mono text-[11px]">{r.heure_rdv?.slice(0, 5) ?? "—"}</span>
                       <span className="flex-1 truncate font-medium">{r.patient ? `${r.patient.prenom} ${r.patient.nom}` : "—"}</span>
-                      <span className="text-xs text-muted-foreground">{r.type}</span>
+                      <span className="text-[11px] text-muted-foreground">{r.type}</span>
                     </button>
                   ))}
                 </div>
@@ -323,11 +323,11 @@ function Dashboard() {
             );
           })()}
 
-          <div className="mt-3 flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground">
-            <span className="inline-flex items-center gap-1"><span className="h-2 w-3 rounded bg-emerald-500" />Fixés</span>
-            <span className="inline-flex items-center gap-1"><span className="h-2 w-3 rounded bg-blue-500" />Restant (0-20)</span>
-            <span className="inline-flex items-center gap-1"><span className="h-2 w-3 rounded bg-yellow-500" />Restant (21-30)</span>
-            <span className="inline-flex items-center gap-1"><span className="h-2 w-3 rounded bg-red-500" />Dépassement</span>
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-[10px] text-muted-foreground">
+            <span className="inline-flex items-center gap-1"><span className="h-2 w-2.5 rounded bg-emerald-500" />Fixés</span>
+            <span className="inline-flex items-center gap-1"><span className="h-2 w-2.5 rounded bg-blue-500" />Restant (0-20)</span>
+            <span className="inline-flex items-center gap-1"><span className="h-2 w-2.5 rounded bg-yellow-500" />Restant (21-30)</span>
+            <span className="inline-flex items-center gap-1"><span className="h-2 w-2.5 rounded bg-red-500" />Dépassement</span>
           </div>
         </div>
       </div>
