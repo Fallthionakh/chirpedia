@@ -61,15 +61,28 @@ export function PatientPicker({ value, onChange, label = "Patient *", excludeIds
       ) : (
         <div className="rounded-md border bg-background">
           <div className="relative flex items-center">
-            <Search className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-muted-foreground" />
+            <button
+              type="button"
+              onClick={() => { setSubmitted(q.trim()); setOpen(true); }}
+              aria-label="Lancer la recherche"
+              className="absolute left-2 rounded p-0.5 text-muted-foreground hover:text-foreground"
+            >
+              <Search className="h-3.5 w-3.5" />
+            </button>
             <input
               value={q}
-              onChange={(e) => { setQ(e.target.value); setOpen(true); }}
+              onChange={(e) => setQ(e.target.value)}
               onFocus={() => setOpen(true)}
-              placeholder="Nom, prénom, n° dossier, téléphone…"
+              onKeyDown={(e) => {
+                if (e.key === "Enter") { e.preventDefault(); setSubmitted(q.trim()); setOpen(true); }
+                else if (e.key === "Escape") { e.preventDefault(); setQ(""); setSubmitted(""); }
+              }}
+              onBlur={() => { if (q.trim() !== submitted) setSubmitted(q.trim()); }}
+              placeholder="Nom, prénom, n° dossier, téléphone… (Entrée pour valider)"
               className="w-full bg-transparent py-2 pl-8 pr-3 text-sm outline-none"
             />
           </div>
+
           {open && (
             <div className="max-h-72 overflow-y-auto border-t">
               {items.length === 0 && <div className="px-3 py-2 text-sm text-muted-foreground">Aucun patient.</div>}
