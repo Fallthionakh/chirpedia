@@ -141,8 +141,9 @@ function NouveauPatient() {
     try {
       if (ageMode === "ddn" && !form.date_naissance) { toast.error("Date de naissance requise"); setSaving(false); return; }
       if (ageMode === "tranche" && !form.tranche_age) { toast.error("Tranche d'âge requise"); setSaving(false); return; }
-      if (ageMode === "num" && !ageNum) { toast.error("Âge requis"); setSaving(false); return; }
-      if (ageMode === "num" && ageNum !== "inconnu" && !trancheCalculee) { toast.error("Âge hors limites pédiatrie"); setSaving(false); return; }
+      if (ageMode === "num" && !ageInconnu && !ageAns && !ageMois) { toast.error("Âge requis"); setSaving(false); return; }
+      if (ageMode === "num" && !ageInconnu && !trancheCalculee) { toast.error("Âge hors limites pédiatrie"); setSaving(false); return; }
+
       const tranche_final = ageMode === "tranche" ? form.tranche_age : ageMode === "num" ? (trancheCalculee ?? null) : null;
       const { data: userRes } = await supabase.auth.getUser();
       const payload = {
