@@ -261,7 +261,7 @@ function Dashboard() {
           )}
 
           {vue === "semaine" && (
-            <div className="grid grid-cols-7 gap-2">
+            <div className="grid grid-cols-7 gap-1.5">
               {joursSemaine.map((d, i) => {
                 const key = ymd(d);
                 const auj = ymd(new Date()) === key;
@@ -269,13 +269,13 @@ function Dashboard() {
                 const restant = Math.max(0, LIMITE_RDV_JOUR - n);
                 const couleurRestant = n > LIMITE_RDV_JOUR ? "bg-red-500 text-white" : n >= 21 ? "bg-yellow-500 text-black" : "bg-blue-500 text-white";
                 return (
-                  <button key={key} onClick={() => setDateSel(key)} className={`flex min-h-[120px] flex-col items-stretch rounded-md border p-2 text-left transition hover:border-primary ${auj ? "ring-2 ring-primary" : "bg-background"}`}>
-                    <div className="text-[11px] font-semibold uppercase text-muted-foreground">{JOURS_FR[i]}</div>
-                    <div className="text-2xl font-bold leading-tight">{d.getDate()}</div>
+                  <button key={key} onClick={() => setDateSel(key)} className={`flex min-h-[80px] flex-col items-stretch rounded-md border p-1.5 text-left transition hover:border-primary ${auj ? "ring-2 ring-primary" : "bg-background"}`}>
+                    <div className="text-[10px] font-semibold uppercase text-muted-foreground">{JOURS_FR[i]}</div>
+                    <div className="text-xl font-bold leading-tight">{d.getDate()}</div>
                     <div className="text-[10px] text-muted-foreground">{MOIS_FR[d.getMonth()].slice(0, 3)}</div>
-                    <div className="mt-auto flex items-center justify-between gap-1 pt-2">
-                      <span className="rounded bg-emerald-500 px-2 py-0.5 text-sm font-bold text-white">{n}</span>
-                      <span className={`rounded px-2 py-0.5 text-sm font-bold ${couleurRestant}`}>{n > LIMITE_RDV_JOUR ? `+${n - LIMITE_RDV_JOUR}` : restant}</span>
+                    <div className="mt-auto flex items-center justify-between gap-1 pt-1">
+                      <span className="rounded bg-emerald-500 px-1.5 py-0.5 text-[11px] font-bold text-white">{n}</span>
+                      <span className={`rounded px-1.5 py-0.5 text-[11px] font-bold ${couleurRestant}`}>{n > LIMITE_RDV_JOUR ? `+${n - LIMITE_RDV_JOUR}` : restant}</span>
                     </div>
                   </button>
                 );
