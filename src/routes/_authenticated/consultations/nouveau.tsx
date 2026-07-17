@@ -156,6 +156,7 @@ function Page() {
   const doSave = async (motifModif?: string) => {
     if (!patient) return toast.error("Sélectionnez un patient");
     if (!editing && activeConsult) return toast.error("Une consultation est déjà en cours pour ce patient.");
+    if (principal.length === 0) return toast.error("Le diagnostic principal est obligatoire.");
     setSaving(true);
     try {
       const { data: u } = await supabase.auth.getUser();
