@@ -21,7 +21,7 @@ export function DiagnosticsPicker({
   const [groupes, setGroupes] = useState<Groupe[]>([]);
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
-  const [adding, setAdding] = useState(false);
+  const [pendingNom, setPendingNom] = useState<string | null>(null);
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -57,30 +57,13 @@ export function DiagnosticsPicker({
     setOpen(false);
   };
 
-  const addNew = async () => {
-    const nom = q.trim();
-    if (!nom) return;
-    setAdding(true);
-    try {
-      const { data, error } = await supabase.from("pathologies").insert({ nom }).select("id,nom,groupe_id").single();
-      if (error) {
-        // si conflit, on récupère l'existant
-        const { data: ex } = await supabase.from("pathologies").select("id,nom,groupe_id").ilike("nom", nom).limit(1).maybeSingle();
-        if (!ex) throw error;
-        setPathos((s) => (s.some((p) => p.id === ex.id) ? s : [...s, ex]));
-        if (!selectedIds.has(ex.id)) onChange([...value, ex]);
-      } else if (data) {
-        setPathos((s) => [...s, data]);
-        onChange([...value, data]);
-      }
-      setQ("");
-      setOpen(false);
-      toast.success("Pathologie ajoutée");
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Erreur");
-    } finally {
-      setAdding(false);
-    }
+  const handleAdded = (p: Pathologie, newGroup?: Groupe) => {
+    if (newGroup) setGroupes((s) => (s.some((x) => x.id === newGroup.id) ? s : [...s, newGroup].sort((a, b) => a.nom.localeCompare(b.nom))));
+    setPathos((s) => (s.some((x) => x.id === p.id) ? s : [...s, p].sort((a, b) => a.nom.localeCompare(b.nom))));
+    if (!selectedIds.has(p.id)) onChange([...value, p]);
+    setQ("");
+    setOpen(false);
+    setPendingNom(null);
   };
 
   return (
@@ -128,13 +111,124 @@ export function DiagnosticsPicker({
               );
             })}
             {q.trim() && !exact && (
-              <button type="button" disabled={adding} onClick={addNew} className="flex w-full items-center gap-2 border-t bg-secondary/40 px-3 py-2 text-left text-sm hover:bg-accent disabled:opacity-60">
+              <button type="button" onClick={() => setPendingNom(q.trim())} className="flex w-full items-center gap-2 border-t bg-secondary/40 px-3 py-2 text-left text-sm hover:bg-accent">
                 <Plus className="h-3.5 w-3.5" /> Ajouter « {q.trim()} »
               </button>
             )}
             {filtered.length === 0 && !q.trim() && <div className="px-3 py-2 text-sm text-muted-foreground">Aucune pathologie.</div>}
           </div>
         )}
+      </div>
+      {pendingNom && (
+        <AddPathologieDialog
+          nom={pendingNom}
+          groupes={groupes}
+          onCancel={() => setPendingNom(null)}
+          onAdded={handleAdded}
+        />
+      )}
+    </div>
+  );
+}
+
+function AddPathologieDialog({
+  nom,
+  groupes,
+  onCancel,
+  onAdded,
+}: {
+  nom: string;
+  groupes: Groupe[];
+  onCancel: () => void;
+  onAdded: (p: Pathologie, newGroup?: Groupe) => void;
+}) {
+  const NEW = "__new__";
+  const [groupeId, setGroupeId] = useState<string>("");
+  const [newGroupeNom, setNewGroupeNom] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const canSave = groupeId && (groupeId !== NEW || newGroupeNom.trim().length > 0);
+
+  const submit = async () => {
+    if (!canSave) return;
+    setSaving(true);
+    try {
+      let finalGroupeId = groupeId;
+      let createdGroupe: Groupe | undefined;
+      if (groupeId === NEW) {
+        const nomG = newGroupeNom.trim();
+        const { data: g, error: eg } = await supabase.from("groupes_diagnostiques").insert({ nom: nomG }).select("id,nom").single();
+        if (eg) {
+          const { data: ex } = await supabase.from("groupes_diagnostiques").select("id,nom").ilike("nom", nomG).limit(1).maybeSingle();
+          if (!ex) throw eg;
+          finalGroupeId = ex.id;
+          createdGroupe = ex;
+        } else if (g) {
+          finalGroupeId = g.id;
+          createdGroupe = g;
+        }
+      }
+      const { data, error } = await supabase.from("pathologies").insert({ nom, groupe_id: finalGroupeId }).select("id,nom,groupe_id").single();
+      if (error) {
+        const { data: ex } = await supabase.from("pathologies").select("id,nom,groupe_id").ilike("nom", nom).limit(1).maybeSingle();
+        if (!ex) throw error;
+        // met à jour son groupe si absent
+        if (!ex.groupe_id) {
+          await supabase.from("pathologies").update({ groupe_id: finalGroupeId }).eq("id", ex.id);
+          ex.groupe_id = finalGroupeId;
+        }
+        onAdded(ex, createdGroupe);
+      } else if (data) {
+        onAdded(data, createdGroupe);
+      }
+      toast.success("Pathologie ajoutée");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Erreur");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onCancel}>
+      <div className="w-full max-w-md rounded-lg border bg-background p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
+        <h3 className="mb-1 text-base font-semibold">Ajouter la pathologie</h3>
+        <p className="mb-4 text-sm text-muted-foreground">« {nom} »</p>
+        <label className="mb-3 block">
+          <span className="mb-1.5 block text-sm font-medium">Groupe de pathologie *</span>
+          <select
+            value={groupeId}
+            onChange={(e) => setGroupeId(e.target.value)}
+            className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+          >
+            <option value="">— Choisir un groupe —</option>
+            {groupes.map((g) => <option key={g.id} value={g.id}>{g.nom}</option>)}
+            <option value={NEW}>➕ Nouveau groupe…</option>
+          </select>
+        </label>
+        {groupeId === NEW && (
+          <label className="mb-3 block">
+            <span className="mb-1.5 block text-sm font-medium">Nom du nouveau groupe *</span>
+            <input
+              autoFocus
+              value={newGroupeNom}
+              onChange={(e) => setNewGroupeNom(e.target.value)}
+              className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+              placeholder="Ex : Pathologies digestives"
+            />
+          </label>
+        )}
+        <div className="mt-5 flex justify-end gap-2">
+          <button type="button" onClick={onCancel} className="rounded-md border px-3 py-2 text-sm hover:bg-accent">Annuler</button>
+          <button
+            type="button"
+            disabled={!canSave || saving}
+            onClick={submit}
+            className="rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60"
+          >
+            {saving ? "Ajout…" : "Ajouter"}
+          </button>
+        </div>
       </div>
     </div>
   );
