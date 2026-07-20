@@ -64,7 +64,8 @@ export function RendezVousDialog({ open, onClose, patientId, patientLabel, onSav
       const commentaire = saturated && forceAdd
         ? `[Forçage : jour saturé] ${f.commentaire}`.trim()
         : f.commentaire || null;
-      const { error } = await supabase.from("rendez_vous").insert({
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { error } = await (supabase.from("rendez_vous") as any).insert({
         patient_id: patientId,
         date_rdv: f.date_rdv,
         heure_rdv: f.heure_rdv || null,
@@ -73,7 +74,6 @@ export function RendezVousDialog({ open, onClose, patientId, patientLabel, onSav
         commentaire,
         statut: "prevu",
         created_by: u.user?.id,
-        // @ts-expect-error - colonne ajoutée par migration, régénération des types en attente
         sous_motif: sousMotif ?? null,
       });
       if (error) throw error;
