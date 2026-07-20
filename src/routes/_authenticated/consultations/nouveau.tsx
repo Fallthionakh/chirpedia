@@ -92,7 +92,9 @@ function Page() {
         plaintes: cc.plaintes ?? "",
         examen_clinique: cc.examen_clinique ?? "",
         conduite_a_tenir: cc.conduite_a_tenir ?? "",
-        statut: (cc.statut ?? "en_cours") as typeof f.statut,
+        statut: (cc.statut ?? "") as typeof f.statut,
+      });
+      setDeces({ date: cc.date_deces ?? "", heure: cc.heure_deces ?? "", motif: cc.motif_deces ?? "" });
       });
       const diags = await loadConsultDiagnostics(search.consultation_id!);
       setPrincipal(diags.principal);
