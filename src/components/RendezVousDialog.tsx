@@ -113,7 +113,12 @@ export function RendezVousDialog({ open, onClose, patientId, patientLabel, onSav
           </label>
           {f.type === "consultation" && dayCount != null && (
             <div className={`md:col-span-2 rounded-md border p-2 text-xs ${saturated ? "border-destructive/40 bg-destructive/10 text-destructive" : "border-primary/20 bg-primary/5 text-foreground"}`}>
-              <b>{dayCount} / {CAP}</b> RDV consultation ce jour
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                <span><b>Capacité :</b> {CAP}</span>
+                <span><b>Pris :</b> {dayCount}</span>
+                <span><b>Restants :</b> {Math.max(0, CAP - dayCount)}</span>
+              </div>
+
               {saturated && (
                 <div className="mt-2 flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1"><AlertTriangle className="h-3.5 w-3.5" /> Jour saturé — l'ajout est bloqué.</span>
