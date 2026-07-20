@@ -108,7 +108,7 @@ function Dashboard() {
     const debut = ymd(new Date(annee, mois, 1));
     const fin = ymd(new Date(annee, mois + 1, 0));
     (async () => {
-      const { data } = await supabase.from("rendez_vous").select("id,patient_id,date_rdv,heure_rdv,motif,type,statut,commentaire,patient:patients(id,prenom,nom,numero_dossier)").gte("date_rdv", debut).lte("date_rdv", fin).order("heure_rdv", { ascending: true });
+      const { data } = await supabase.from("rendez_vous").select("id,patient_id,date_rdv,heure_rdv,motif,type,statut,commentaire,sous_motif,patient:patients(id,prenom,nom,numero_dossier)").gte("date_rdv", debut).lte("date_rdv", fin).order("heure_rdv", { ascending: true });
       setRdvMois((data ?? []) as unknown as Rdv[]);
     })();
   }, [annee, mois, reload]);
@@ -757,7 +757,7 @@ function ListeRendezVous({ rdvsMois, annee, mois, onChange }: { rdvsMois: Rdv[];
     (async () => {
       const { data } = await supabase
         .from("rendez_vous")
-        .select("id,patient_id,date_rdv,heure_rdv,motif,type,statut,commentaire,patient:patients(id,prenom,nom,numero_dossier)")
+        .select("id,patient_id,date_rdv,heure_rdv,motif,type,statut,commentaire,sous_motif,patient:patients(id,prenom,nom,numero_dossier)")
         .gte("date_rdv", bornes.debut).lte("date_rdv", bornes.fin);
       if (cancelled) return;
       setExtraRdvs((data as unknown as Rdv[]) ?? []);
