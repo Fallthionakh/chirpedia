@@ -33,6 +33,7 @@ function debutPeriode(p: Periode): Date {
 type Rdv = {
   id: string; patient_id: string; date_rdv: string; heure_rdv: string | null;
   motif: string | null; type: string; statut: string; commentaire: string | null;
+  sous_motif?: string | null;
   patient: { id: string; prenom: string; nom: string; numero_dossier: string } | null;
 };
 
