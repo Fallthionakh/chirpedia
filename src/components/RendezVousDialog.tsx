@@ -4,6 +4,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { CalendarPlus, AlertTriangle } from "lucide-react";
 
+type SousMotif = "suivi" | "programmation" | "au_besoin";
+
 type Props = {
   open: boolean;
   onClose: () => void;
@@ -13,11 +15,12 @@ type Props = {
   defaultMotif?: string | null;
   defaultType?: "consultation" | "hospitalisation" | "intervention" | "autre";
   enforceConsultationCap?: boolean;
+  sousMotif?: SousMotif;
 };
 
 const CAP = 30;
 
-export function RendezVousDialog({ open, onClose, patientId, patientLabel, onSaved, defaultMotif, defaultType, enforceConsultationCap }: Props) {
+export function RendezVousDialog({ open, onClose, patientId, patientLabel, onSaved, defaultMotif, defaultType, enforceConsultationCap, sousMotif }: Props) {
   const [f, setF] = useState({
     date_rdv: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10),
     heure_rdv: "09:00",
@@ -25,6 +28,7 @@ export function RendezVousDialog({ open, onClose, patientId, patientLabel, onSav
     motif: defaultMotif ?? "",
     commentaire: "",
   });
+
   const [saving, setSaving] = useState(false);
   const [dayCount, setDayCount] = useState<number | null>(null);
   const [forceAdd, setForceAdd] = useState(false);
@@ -60,7 +64,8 @@ export function RendezVousDialog({ open, onClose, patientId, patientLabel, onSav
       const commentaire = saturated && forceAdd
         ? `[Forçage : jour saturé] ${f.commentaire}`.trim()
         : f.commentaire || null;
-      const { error } = await supabase.from("rendez_vous").insert({
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { error } = await (supabase.from("rendez_vous") as any).insert({
         patient_id: patientId,
         date_rdv: f.date_rdv,
         heure_rdv: f.heure_rdv || null,
@@ -69,6 +74,7 @@ export function RendezVousDialog({ open, onClose, patientId, patientLabel, onSav
         commentaire,
         statut: "prevu",
         created_by: u.user?.id,
+        sous_motif: sousMotif ?? null,
       });
       if (error) throw error;
       toast.success("Rendez-vous créé");
@@ -107,7 +113,12 @@ export function RendezVousDialog({ open, onClose, patientId, patientLabel, onSav
           </label>
           {f.type === "consultation" && dayCount != null && (
             <div className={`md:col-span-2 rounded-md border p-2 text-xs ${saturated ? "border-destructive/40 bg-destructive/10 text-destructive" : "border-primary/20 bg-primary/5 text-foreground"}`}>
-              <b>{dayCount} / {CAP}</b> RDV consultation ce jour
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                <span><b>Capacité :</b> {CAP}</span>
+                <span><b>Pris :</b> {dayCount}</span>
+                <span><b>Restants :</b> {Math.max(0, CAP - dayCount)}</span>
+              </div>
+
               {saturated && (
                 <div className="mt-2 flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1"><AlertTriangle className="h-3.5 w-3.5" /> Jour saturé — l'ajout est bloqué.</span>

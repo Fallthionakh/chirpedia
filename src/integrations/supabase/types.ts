@@ -1299,6 +1299,7 @@ export type Database = {
           id: string
           motif: string | null
           patient_id: string
+          sous_motif: string | null
           statut: Database["public"]["Enums"]["rdv_statut"]
           type: Database["public"]["Enums"]["rdv_type"]
           updated_at: string
@@ -1315,6 +1316,7 @@ export type Database = {
           id?: string
           motif?: string | null
           patient_id: string
+          sous_motif?: string | null
           statut?: Database["public"]["Enums"]["rdv_statut"]
           type?: Database["public"]["Enums"]["rdv_type"]
           updated_at?: string
@@ -1331,6 +1333,7 @@ export type Database = {
           id?: string
           motif?: string | null
           patient_id?: string
+          sous_motif?: string | null
           statut?: Database["public"]["Enums"]["rdv_statut"]
           type?: Database["public"]["Enums"]["rdv_type"]
           updated_at?: string

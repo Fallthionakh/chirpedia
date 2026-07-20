@@ -33,6 +33,7 @@ function debutPeriode(p: Periode): Date {
 type Rdv = {
   id: string; patient_id: string; date_rdv: string; heure_rdv: string | null;
   motif: string | null; type: string; statut: string; commentaire: string | null;
+  sous_motif?: string | null;
   patient: { id: string; prenom: string; nom: string; numero_dossier: string } | null;
 };
 
@@ -107,7 +108,7 @@ function Dashboard() {
     const debut = ymd(new Date(annee, mois, 1));
     const fin = ymd(new Date(annee, mois + 1, 0));
     (async () => {
-      const { data } = await supabase.from("rendez_vous").select("id,patient_id,date_rdv,heure_rdv,motif,type,statut,commentaire,patient:patients(id,prenom,nom,numero_dossier)").gte("date_rdv", debut).lte("date_rdv", fin).order("heure_rdv", { ascending: true });
+      const { data } = await supabase.from("rendez_vous").select("id,patient_id,date_rdv,heure_rdv,motif,type,statut,commentaire,sous_motif,patient:patients(id,prenom,nom,numero_dossier)").gte("date_rdv", debut).lte("date_rdv", fin).order("heure_rdv", { ascending: true });
       setRdvMois((data ?? []) as unknown as Rdv[]);
     })();
   }, [annee, mois, reload]);
@@ -719,6 +720,7 @@ type FiltreListe = "jour" | "semaine" | "mois" | "date" | "intervalle";
 function ListeRendezVous({ rdvsMois, annee, mois, onChange }: { rdvsMois: Rdv[]; annee: number; mois: number; onChange: () => void }) {
   const [filtre, setFiltre] = useState<FiltreListe>("mois");
   const [q, setQ] = useState("");
+  const [sousMotif, setSousMotif] = useState<"tous" | "suivi" | "programmation" | "au_besoin" | "sans">("tous");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [reprogOpen, setReprogOpen] = useState(false);
   const [reprogDate, setReprogDate] = useState(ymd(new Date()));
@@ -728,6 +730,7 @@ function ListeRendezVous({ rdvsMois, annee, mois, onChange }: { rdvsMois: Rdv[];
   const [intervalleDebut, setIntervalleDebut] = useState(ymd(new Date()));
   const [intervalleFin, setIntervalleFin] = useState(ymd(new Date()));
   const [extraRdvs, setExtraRdvs] = useState<Rdv[]>([]);
+
 
   const bornes = useMemo(() => {
     const now = new Date();
@@ -756,7 +759,7 @@ function ListeRendezVous({ rdvsMois, annee, mois, onChange }: { rdvsMois: Rdv[];
     (async () => {
       const { data } = await supabase
         .from("rendez_vous")
-        .select("id,patient_id,date_rdv,heure_rdv,motif,type,statut,commentaire,patient:patients(id,prenom,nom,numero_dossier)")
+        .select("id,patient_id,date_rdv,heure_rdv,motif,type,statut,commentaire,sous_motif,patient:patients(id,prenom,nom,numero_dossier)")
         .gte("date_rdv", bornes.debut).lte("date_rdv", bornes.fin);
       if (cancelled) return;
       setExtraRdvs((data as unknown as Rdv[]) ?? []);
@@ -771,12 +774,18 @@ function ListeRendezVous({ rdvsMois, annee, mois, onChange }: { rdvsMois: Rdv[];
     return source
       .filter((r) => r.date_rdv >= bornes.debut && r.date_rdv <= bornes.fin)
       .filter((r) => {
+        if (sousMotif === "tous") return true;
+        if (sousMotif === "sans") return !r.sous_motif;
+        return r.sous_motif === sousMotif;
+      })
+      .filter((r) => {
         if (!ql) return true;
         const s = `${r.patient?.prenom ?? ""} ${r.patient?.nom ?? ""} ${r.patient?.numero_dossier ?? ""} ${r.motif ?? ""} ${r.type}`.toLowerCase();
         return s.includes(ql);
       })
       .sort((a, b) => (a.date_rdv + (a.heure_rdv ?? "")).localeCompare(b.date_rdv + (b.heure_rdv ?? "")));
-  }, [source, bornes, q]);
+  }, [source, bornes, q, sousMotif]);
+
 
   const allChecked = liste.length > 0 && liste.every((r) => selected.has(r.id));
   const toggleAll = () => {
@@ -849,6 +858,13 @@ function ListeRendezVous({ rdvsMois, annee, mois, onChange }: { rdvsMois: Rdv[];
               <input type="date" value={intervalleFin} onChange={(e) => setIntervalleFin(e.target.value)} className="rounded-md border bg-background px-2 py-1" />
             </div>
           )}
+          <select value={sousMotif} onChange={(e) => setSousMotif(e.target.value as typeof sousMotif)} className="rounded-md border bg-background px-2 py-1 text-xs" title="Filtrer par motif">
+            <option value="tous">Motif : tous</option>
+            <option value="suivi">Suivi</option>
+            <option value="programmation">Programmation</option>
+            <option value="au_besoin">Au besoin</option>
+            <option value="sans">Sans motif</option>
+          </select>
           <SearchField
             value={q}
             onSubmit={setQ}
@@ -859,6 +875,7 @@ function ListeRendezVous({ rdvsMois, annee, mois, onChange }: { rdvsMois: Rdv[];
 
         </div>
       </div>
+
 
       {selected.size > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-primary/5 px-5 py-2">
@@ -882,14 +899,16 @@ function ListeRendezVous({ rdvsMois, annee, mois, onChange }: { rdvsMois: Rdv[];
               <th className="px-3 py-2 text-left">Patient</th>
               <th className="px-3 py-2 text-left">N° dossier</th>
               <th className="px-3 py-2 text-left">Type</th>
+              <th className="px-3 py-2 text-left">Motif RDV</th>
               <th className="px-3 py-2 text-left">Motif</th>
+
               <th className="px-3 py-2 text-left">Statut</th>
               <th className="px-3 py-2 text-right">Actions</th>
             </tr>
           </thead>
           <tbody>
             {liste.length === 0 && (
-              <tr><td colSpan={9} className="px-3 py-6 text-center text-xs text-muted-foreground">Aucun rendez-vous sur cette période.</td></tr>
+              <tr><td colSpan={10} className="px-3 py-6 text-center text-xs text-muted-foreground">Aucun rendez-vous sur cette période.</td></tr>
             )}
             {liste.map((r) => (
               <tr key={r.id} className={`border-t ${r.statut === "annule" ? "opacity-50" : ""}`}>
@@ -899,8 +918,10 @@ function ListeRendezVous({ rdvsMois, annee, mois, onChange }: { rdvsMois: Rdv[];
                 <td className="px-3 py-2">{r.patient ? `${r.patient.prenom} ${r.patient.nom}` : "—"}</td>
                 <td className="px-3 py-2 text-xs text-muted-foreground">{r.patient?.numero_dossier ?? ""}</td>
                 <td className="px-3 py-2 text-xs">{r.type}</td>
+                <td className="px-3 py-2 text-xs">{r.sous_motif ? (r.sous_motif === "au_besoin" ? "Au besoin" : r.sous_motif.charAt(0).toUpperCase() + r.sous_motif.slice(1)) : "—"}</td>
                 <td className="px-3 py-2 text-xs">{r.motif ?? ""}</td>
                 <td className="px-3 py-2"><RdvStatutBadge rdv={r} /></td>
+
                 <td className="px-3 py-2">
                   <div className="flex flex-wrap justify-end gap-1">
                     <button onClick={() => exportPdfLigne(r)} title="Exporter PDF" className="rounded border px-1.5 py-0.5 text-xs hover:bg-accent"><Download className="h-3 w-3" /></button>

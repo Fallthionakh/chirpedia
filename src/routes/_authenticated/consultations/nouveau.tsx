@@ -52,7 +52,7 @@ function Page() {
     plaintes: "",
     examen_clinique: "",
     conduite_a_tenir: "",
-    statut: "en_cours" as "en_cours" | "termine" | "arrive_decede" | "hospitalise" | "rdv_suivi",
+    statut: "en_cours" as "en_cours" | "termine" | "arrive_decede" | "hospitalise" | "rdv",
   });
   const [saving, setSaving] = useState(false);
   const [savedId, setSavedId] = useState<string | null>(search.consultation_id ?? null);
@@ -61,6 +61,9 @@ function Page() {
   const [motifOpen, setMotifOpen] = useState(false);
   const [prescOpen, setPrescOpen] = useState(false);
   const [rdvOpen, setRdvOpen] = useState(false);
+  const [rdvMotifOpen, setRdvMotifOpen] = useState(false);
+  const [rdvSousMotif, setRdvSousMotif] = useState<"suivi" | "programmation" | "au_besoin" | null>(null);
+
 
   // Charger consultation existante (mode édition)
   useEffect(() => {
@@ -169,7 +172,7 @@ function Page() {
         plaintes: f.plaintes,
         examen_clinique: f.examen_clinique,
         conduite_a_tenir: f.conduite_a_tenir,
-        statut: f.statut === "rdv_suivi" ? "termine" : f.statut,
+        statut: f.statut === "rdv" ? "termine" : f.statut,
         patient_id: patient.id,
         diagnostic_principal: diagnosticPrincipalTxt,
         diagnostic_principal_pathologie_id: principal[0]?.id ?? null,
@@ -302,14 +305,15 @@ function Page() {
             <select value={f.statut} onChange={(e) => {
               const v = e.target.value as typeof f.statut;
               setF({ ...f, statut: v });
-              if (v === "rdv_suivi" && patient) setRdvOpen(true);
+              if (v === "rdv" && patient) { setRdvSousMotif(null); setRdvMotifOpen(true); }
             }} className="w-full max-w-xs rounded-md border bg-background px-3 py-2 text-sm">
               <option value="en_cours">En cours</option>
-              <option value="termine">Rendez-vous au besoin</option>
-              <option value="rdv_suivi">Rendez-vous de suivi</option>
+              <option value="termine">Terminé</option>
+              <option value="rdv">Rendez-vous</option>
               <option value="hospitalise">Hospitalisé</option>
               <option value="arrive_decede">Arrivé décédé</option>
             </select>
+
           </label>
         </div>
         <div className="mt-5 flex flex-wrap justify-end gap-2">
@@ -352,8 +356,32 @@ function Page() {
           defaultMotif={diagnosticPrincipalTxt}
           defaultType="consultation"
           enforceConsultationCap
+          sousMotif={rdvSousMotif === "au_besoin" || rdvSousMotif === null ? undefined : rdvSousMotif}
         />
       )}
+      <Dialog open={rdvMotifOpen} onOpenChange={setRdvMotifOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader><DialogTitle>Motif du rendez-vous</DialogTitle></DialogHeader>
+          <div className="grid gap-2">
+            <button type="button" onClick={() => { setRdvSousMotif("suivi"); setRdvMotifOpen(false); setRdvOpen(true); }} className="rounded-md border bg-card p-3 text-left text-sm hover:bg-accent">
+              <div className="font-medium">Suivi</div>
+              <div className="text-xs text-muted-foreground">Programmer un rendez-vous de suivi (date & heure).</div>
+            </button>
+            <button type="button" onClick={() => { setRdvSousMotif("programmation"); setRdvMotifOpen(false); setRdvOpen(true); }} className="rounded-md border bg-card p-3 text-left text-sm hover:bg-accent">
+              <div className="font-medium">Programmation</div>
+              <div className="text-xs text-muted-foreground">Programmer un rendez-vous (date & heure).</div>
+            </button>
+            <button type="button" onClick={() => { setRdvSousMotif("au_besoin"); setRdvMotifOpen(false); }} className="rounded-md border bg-card p-3 text-left text-sm hover:bg-accent">
+              <div className="font-medium">Au besoin</div>
+              <div className="text-xs text-muted-foreground">Le patient reviendra en cas de besoin — aucun rendez-vous fixé.</div>
+            </button>
+          </div>
+          <DialogFooter>
+            <button onClick={() => setRdvMotifOpen(false)} className="rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent">Fermer</button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       <Dialog open={motifOpen} onOpenChange={setMotifOpen}>
         <DialogContent>
           <DialogHeader><DialogTitle>Motif de modification</DialogTitle></DialogHeader>
