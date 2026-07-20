@@ -78,6 +78,21 @@ export function RendezVousDialog({ open, onClose, patientId, patientLabel, onSav
       });
       if (error) throw error;
       toast.success("Rendez-vous créé");
+      if (sousMotif === "programmation") {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const { error: progErr } = await (supabase.from("programmation_interventions") as any).insert({
+          patient_id: patientId,
+          date_prevue: f.date_rdv,
+          heure_prevue: f.heure_rdv || null,
+          type_intervention: "À définir",
+          statut: "programme",
+          diagnostic: defaultMotif || null,
+          commentaire: "Créé automatiquement depuis la consultation",
+          created_by: u.user?.id,
+        });
+        if (progErr) toast.warning("RDV créé, mais ajout au programme opératoire échoué");
+        else toast.success("Ajouté au programme opératoire");
+      }
       onSaved?.();
       onClose();
     } catch (e) {
