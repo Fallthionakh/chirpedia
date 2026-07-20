@@ -12,6 +12,8 @@ import { RendezVousDialog } from "@/components/RendezVousDialog";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { sexeLabel, ageDisplay, formatDate } from "@/lib/medical";
 import { BackButton } from "@/components/BackButton";
+import { PatientForm } from "@/components/PatientForm";
+import { UserPlus } from "lucide-react";
 
 const schema = z.object({
   patient_id: z.string().optional(),
