@@ -774,12 +774,18 @@ function ListeRendezVous({ rdvsMois, annee, mois, onChange }: { rdvsMois: Rdv[];
     return source
       .filter((r) => r.date_rdv >= bornes.debut && r.date_rdv <= bornes.fin)
       .filter((r) => {
+        if (sousMotif === "tous") return true;
+        if (sousMotif === "sans") return !r.sous_motif;
+        return r.sous_motif === sousMotif;
+      })
+      .filter((r) => {
         if (!ql) return true;
         const s = `${r.patient?.prenom ?? ""} ${r.patient?.nom ?? ""} ${r.patient?.numero_dossier ?? ""} ${r.motif ?? ""} ${r.type}`.toLowerCase();
         return s.includes(ql);
       })
       .sort((a, b) => (a.date_rdv + (a.heure_rdv ?? "")).localeCompare(b.date_rdv + (b.heure_rdv ?? "")));
-  }, [source, bornes, q]);
+  }, [source, bornes, q, sousMotif]);
+
 
   const allChecked = liste.length > 0 && liste.every((r) => selected.has(r.id));
   const toggleAll = () => {
