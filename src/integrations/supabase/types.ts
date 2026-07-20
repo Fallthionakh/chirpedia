@@ -980,9 +980,12 @@ export type Database = {
           personne_a_contacter: string | null
           prenom: string
           sexe: Database["public"]["Enums"]["sexe_type"]
+          structure_adresse: string | null
+          structure_nom: string | null
           structure_reference:
             | Database["public"]["Enums"]["structure_reference"]
             | null
+          structure_telephone: string | null
           telephone_parent: string | null
           telephone_urgence: string | null
           tranche_age: string | null
@@ -1015,9 +1018,12 @@ export type Database = {
           personne_a_contacter?: string | null
           prenom: string
           sexe: Database["public"]["Enums"]["sexe_type"]
+          structure_adresse?: string | null
+          structure_nom?: string | null
           structure_reference?:
             | Database["public"]["Enums"]["structure_reference"]
             | null
+          structure_telephone?: string | null
           telephone_parent?: string | null
           telephone_urgence?: string | null
           tranche_age?: string | null
@@ -1050,9 +1056,12 @@ export type Database = {
           personne_a_contacter?: string | null
           prenom?: string
           sexe?: Database["public"]["Enums"]["sexe_type"]
+          structure_adresse?: string | null
+          structure_nom?: string | null
           structure_reference?:
             | Database["public"]["Enums"]["structure_reference"]
             | null
+          structure_telephone?: string | null
           telephone_parent?: string | null
           telephone_urgence?: string | null
           tranche_age?: string | null

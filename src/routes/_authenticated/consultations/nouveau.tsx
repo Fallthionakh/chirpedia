@@ -12,6 +12,8 @@ import { RendezVousDialog } from "@/components/RendezVousDialog";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { sexeLabel, ageDisplay, formatDate } from "@/lib/medical";
 import { BackButton } from "@/components/BackButton";
+import { PatientForm } from "@/components/PatientForm";
+import { UserPlus } from "lucide-react";
 
 const schema = z.object({
   patient_id: z.string().optional(),
@@ -40,6 +42,7 @@ function Page() {
   const navigate = useNavigate();
   const editing = !!search.consultation_id;
   const [patient, setPatient] = useState<PickedPatient | null>(null);
+  const [openNewPatient, setOpenNewPatient] = useState(false);
   const [principal, setPrincipal] = useState<Pathologie[]>([]);
   const [secondaire, setSecondaire] = useState<Pathologie[]>([]);
   const today = new Date().toISOString().slice(0, 10);
@@ -256,7 +259,14 @@ function Page() {
       </div>
 
       <div className="rounded-lg border bg-card p-5 shadow-sm">
-        <PatientPicker value={patient} onChange={setPatient} />
+        <div className="flex items-start gap-3">
+          <div className="flex-1"><PatientPicker value={patient} onChange={setPatient} /></div>
+          {!patient && !editing && (
+            <button type="button" onClick={() => setOpenNewPatient(true)} className="mt-6 inline-flex items-center gap-1.5 rounded-md border border-primary/30 bg-primary/10 px-3 py-2 text-xs font-medium text-primary hover:bg-primary/20">
+              <UserPlus className="h-3.5 w-3.5" />Nouveau patient
+            </button>
+          )}
+        </div>
         {patient && (
           <div className="mt-3 flex flex-wrap gap-3 rounded-md bg-secondary/40 p-3 text-sm">
             <span className="inline-flex items-center gap-1.5"><Phone className="h-3.5 w-3.5 text-muted-foreground" /><b>Téléphone :</b> {patient.telephone_parent || "—"}</span>
@@ -445,6 +455,17 @@ function Page() {
             <button onClick={() => setMotifOpen(false)} disabled={saving} className="rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent">Annuler</button>
             <button onClick={confirmModification} disabled={saving} className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60">{saving ? "…" : "Valider"}</button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={openNewPatient} onOpenChange={setOpenNewPatient}>
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader><DialogTitle>Nouveau patient</DialogTitle></DialogHeader>
+          <PatientForm
+            mode="dialog"
+            onCancel={() => setOpenNewPatient(false)}
+            onCreated={(p) => { setPatient(p); setOpenNewPatient(false); }}
+          />
         </DialogContent>
       </Dialog>
     </div>
