@@ -720,6 +720,7 @@ type FiltreListe = "jour" | "semaine" | "mois" | "date" | "intervalle";
 function ListeRendezVous({ rdvsMois, annee, mois, onChange }: { rdvsMois: Rdv[]; annee: number; mois: number; onChange: () => void }) {
   const [filtre, setFiltre] = useState<FiltreListe>("mois");
   const [q, setQ] = useState("");
+  const [sousMotif, setSousMotif] = useState<"tous" | "suivi" | "programmation" | "au_besoin" | "sans">("tous");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [reprogOpen, setReprogOpen] = useState(false);
   const [reprogDate, setReprogDate] = useState(ymd(new Date()));
@@ -729,6 +730,7 @@ function ListeRendezVous({ rdvsMois, annee, mois, onChange }: { rdvsMois: Rdv[];
   const [intervalleDebut, setIntervalleDebut] = useState(ymd(new Date()));
   const [intervalleFin, setIntervalleFin] = useState(ymd(new Date()));
   const [extraRdvs, setExtraRdvs] = useState<Rdv[]>([]);
+
 
   const bornes = useMemo(() => {
     const now = new Date();
