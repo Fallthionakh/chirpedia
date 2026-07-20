@@ -73,6 +73,8 @@ export function RendezVousDialog({ open, onClose, patientId, patientLabel, onSav
         commentaire,
         statut: "prevu",
         created_by: u.user?.id,
+        // @ts-expect-error - colonne ajoutée par migration, régénération des types en attente
+        sous_motif: sousMotif ?? null,
       });
       if (error) throw error;
       toast.success("Rendez-vous créé");
