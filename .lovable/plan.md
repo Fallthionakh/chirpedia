@@ -1,58 +1,43 @@
-## Objectifs
+## Objectif
 
-1. Élargir la détection de doublons dans **Nouveau patient** : en plus du numéro de dossier, déclencher aussi sur **Nom + Prénom** et sur **Téléphone urgence**.
-2. Quand la structure de référence est **Poste de santé / Centre de santé / Hôpital**, ouvrir des champs supplémentaires (nom, adresse, téléphone de la structure).
-3. Dans **Nouvelle consultation**, si le patient n'existe pas dans la liste, permettre de le créer sur place (même formulaire que Nouveau patient) sans quitter le flux.
+À chaque enregistrement d'un RDV avec sous-motif **« programmation »** depuis la consultation, créer une vraie ligne `programmation_interventions` (statut initial `programme`, `type_intervention` = « À définir ») pointant sur le même patient/date/heure. La liste du programme opératoire devient ainsi la source unique — plus de fusion à l'affichage.
 
-## Détail des changements
+## Changements
 
-### 1. Détection de doublons étendue (`src/routes/_authenticated/patients/nouveau.tsx`)
+### 1. `RendezVousDialog` (`src/components/RendezVousDialog.tsx`)
 
-- L'effet actuel sur `ancien_numero_dossier` recherche déjà `numero_dossier` / `ancien_numero_dossier`. On garde.
-- Nouvel effet **Nom + Prénom** : dès que `prenom` et `nom` ont ≥ 2 caractères chacun, lookup `patients` filtrant `prenom.ilike` ET `nom.ilike`, avec debounce 300 ms → nouvel état `nameMatches` affiché dans une bannière identique aux autres (mêmes actions : Dossier / Consultation / Hospitalisation / Intervention).
-- L'effet **Téléphone parent** existant est étendu pour interroger aussi le téléphone urgence (`telephone_parent.ilike OR telephone_urgence.ilike`) — déjà partiellement le cas ; on ajoute un effet symétrique déclenché par `telephone_urgence` qui alimente `phoneMatches` (même liste, dédupliquée par id).
-- Les bannières sont toutes non bloquantes : l'utilisateur peut ignorer et continuer la création.
+Après l'insertion réussie dans `rendez_vous`, si `sousMotif === "programmation"` :
 
-### 2. Structure de référence — champs conditionnels
+- Insérer dans `programmation_interventions` :
+  - `patient_id` = même patient
+  - `date_prevue` = `date_rdv`, `heure_prevue` = `heure_rdv`
+  - `type_intervention` = `"À définir"` (placeholder éditable dans la liste)
+  - `statut` = `"programme"`
+  - `diagnostic` = `defaultMotif` si fourni (le diagnostic principal est déjà propagé depuis la consultation)
+  - `commentaire` = « Créé automatiquement depuis la consultation »
+  - `created_by` = user id
+- Toast additionnel : « Ajouté au programme opératoire ».
+- Échec silencieux (toast d'avertissement) sans bloquer la création du RDV.
 
-Dans le formulaire `Informations administratives` :
+Aucun autre appelant du dialog n'est affecté (les autres écrans passent `sousMotif` différent ou aucun).
 
-- Quand `structure_reference ∈ { poste_sante, centre_sante, hopital }`, afficher un sous-bloc avec trois champs texte : **Nom de la structure**, **Adresse de la structure**, **Téléphone de la structure**.
-- Ces trois champs sont stockés en base sur la table `patients` via une migration :
-  - `structure_nom text`
-  - `structure_adresse text`
-  - `structure_telephone text`
-- Enregistrement inclus dans le payload d'insertion. Champs vidés/mis à null si la structure repasse à `lui_meme` ou vide.
+### 2. Liste programme (`src/routes/_authenticated/interventions/index.tsx`)
 
-### 3. Création patient depuis la consultation
+Aucune fusion à ajouter : les lignes proviennent déjà de `programmation_interventions`. Les champs **Type d'intervention**, **Salle**, **Chirurgien** restent éditables via le dialog existant `ProgrammerDialog`.
 
-Dans `src/routes/_authenticated/consultations/nouveau.tsx` (au niveau du `PatientPicker`) :
+Ajustement mineur : autoriser l'affichage/édition d'une ligne dont `type_intervention === "À définir"` — signalé visuellement par un badge « À définir » dans la colonne Type d'intervention (couleur atténuée).
 
-- Ajouter un bouton **« + Nouveau patient »** à côté du `PatientPicker`.
-- Ouvrir un `Dialog` plein écran (large) qui monte un composant partagé `PatientForm` extrait de `patients/nouveau.tsx` (mêmes champs, même détection de doublons, même logique âge/tranche/structure).
-- Refactor léger : sortir le corps du formulaire (états + JSX du formulaire administratif + sous-blocs âge & structure) dans `src/components/PatientForm.tsx`, exposant `onCreated(patient)` et `onCancel()`.
-  - `patients/nouveau.tsx` réutilise `PatientForm` avec `onCreated` → passe à l'écran de confirmation actuel.
-  - Dans la consultation, `onCreated(patient)` sélectionne automatiquement le patient créé (`setPatient(...)`) et ferme le dialog.
-- Aucun changement dans le reste du flux consultation.
+### 3. Migration
 
-### 4. Migration BDD
+Aucune migration nécessaire : `type_intervention` est déjà `text NOT NULL`, `date_prevue` est fournie, `statut='programme'` est valide.
 
-```sql
-ALTER TABLE public.patients
-  ADD COLUMN IF NOT EXISTS structure_nom text,
-  ADD COLUMN IF NOT EXISTS structure_adresse text,
-  ADD COLUMN IF NOT EXISTS structure_telephone text;
-```
-(Pas de changement RLS ni GRANT : table existante.)
+## Non touchés
+
+- Le flux consultation (`nouveau.tsx`) reste inchangé : c'est bien le dialog RDV qui déclenche l'insertion.
+- Pas de nouveau statut d'enum ; on garde `programme` (l'absence de type précis se lit sur la valeur `"À définir"`).
+- Les autres modules (VPA, dashboard) : inchangés.
 
 ## Fichiers touchés
 
-- `supabase/migrations/*` — ajout colonnes structure.
-- `src/components/PatientForm.tsx` — **nouveau** (extraction).
-- `src/routes/_authenticated/patients/nouveau.tsx` — utilise `PatientForm` ; conserve l'écran de confirmation.
-- `src/routes/_authenticated/consultations/nouveau.tsx` — bouton « + Nouveau patient » + `Dialog` avec `PatientForm`.
-
-## Hors périmètre
-
-- Pas de fusion automatique des doublons détectés.
-- Pas de modification des autres modules (hospitalisation, VPA, intervention).
+- `src/components/RendezVousDialog.tsx` — insertion complémentaire quand `sousMotif="programmation"`.
+- `src/routes/_authenticated/interventions/index.tsx` — badge « À définir » (léger).
