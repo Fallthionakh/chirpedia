@@ -314,20 +314,33 @@ function Page() {
           <div className="md:col-span-2"><DiagnosticsPicker label="Diagnostic(s) secondaire(s)" value={secondaire} onChange={setSecondaire} /></div>
           <Textarea label="Conduite à tenir" value={f.conduite_a_tenir} onChange={(v) => setF({ ...f, conduite_a_tenir: v })} className="md:col-span-2" />
           <label className="block md:col-span-2">
-            <span className="mb-1.5 block text-sm font-medium">Issue de la consultation</span>
+            <span className="mb-1.5 block text-sm font-medium">Issue de la consultation *</span>
             <select value={f.statut} onChange={(e) => {
               const v = e.target.value as typeof f.statut;
+              setPrevStatut(f.statut);
               setF({ ...f, statut: v });
               if (v === "rdv" && patient) { setRdvSousMotif(null); setRdvMotifOpen(true); }
+              if (v === "arrive_decede") {
+                setDeces((d) => ({ date: d.date || today, heure: d.heure, motif: d.motif }));
+                setDecesOpen(true);
+              }
             }} className="w-full max-w-xs rounded-md border bg-background px-3 py-2 text-sm">
+              <option value="" disabled>Choisir…</option>
               <option value="en_cours">En cours</option>
               <option value="termine">Terminé</option>
               <option value="rdv">Rendez-vous</option>
               <option value="hospitalise">Hospitalisé</option>
               <option value="arrive_decede">Arrivé décédé</option>
             </select>
-
+            {!f.statut && <p className="mt-1 text-xs font-medium text-destructive">L'issue de la consultation est obligatoire.</p>}
+            {f.statut === "arrive_decede" && deces.date && deces.heure && deces.motif && (
+              <p className="mt-1 text-xs text-muted-foreground">
+                Décès : {deces.date} à {deces.heure} — {deces.motif}{" "}
+                <button type="button" onClick={() => setDecesOpen(true)} className="underline">Modifier</button>
+              </p>
+            )}
           </label>
+
         </div>
         <div className="mt-5 flex flex-wrap justify-end gap-2">
           <Link to="/consultations" className="rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent">Annuler</Link>
