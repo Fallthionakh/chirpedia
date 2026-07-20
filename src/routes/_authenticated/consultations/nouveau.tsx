@@ -305,7 +305,7 @@ function Page() {
               if (v === "rdv_suivi" && patient) setRdvOpen(true);
             }} className="w-full max-w-xs rounded-md border bg-background px-3 py-2 text-sm">
               <option value="en_cours">En cours</option>
-              <option value="termine">Terminée</option>
+              <option value="termine">Rendez-vous au besoin</option>
               <option value="rdv_suivi">Rendez-vous de suivi</option>
               <option value="hospitalise">Hospitalisé</option>
               <option value="arrive_decede">Arrivé décédé</option>
