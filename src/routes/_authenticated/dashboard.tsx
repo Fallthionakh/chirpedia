@@ -858,6 +858,13 @@ function ListeRendezVous({ rdvsMois, annee, mois, onChange }: { rdvsMois: Rdv[];
               <input type="date" value={intervalleFin} onChange={(e) => setIntervalleFin(e.target.value)} className="rounded-md border bg-background px-2 py-1" />
             </div>
           )}
+          <select value={sousMotif} onChange={(e) => setSousMotif(e.target.value as typeof sousMotif)} className="rounded-md border bg-background px-2 py-1 text-xs" title="Filtrer par motif">
+            <option value="tous">Motif : tous</option>
+            <option value="suivi">Suivi</option>
+            <option value="programmation">Programmation</option>
+            <option value="au_besoin">Au besoin</option>
+            <option value="sans">Sans motif</option>
+          </select>
           <SearchField
             value={q}
             onSubmit={setQ}
@@ -868,6 +875,7 @@ function ListeRendezVous({ rdvsMois, annee, mois, onChange }: { rdvsMois: Rdv[];
 
         </div>
       </div>
+
 
       {selected.size > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-primary/5 px-5 py-2">
