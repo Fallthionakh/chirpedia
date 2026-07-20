@@ -408,6 +408,35 @@ function Page() {
         </DialogContent>
       </Dialog>
 
+      <Dialog open={decesOpen} onOpenChange={(o) => {
+        if (!o && (!deces.date || !deces.heure || !deces.motif.trim())) {
+          setF((prev) => ({ ...prev, statut: prevStatut }));
+        }
+        setDecesOpen(o);
+      }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader><DialogTitle>Circonstances du décès</DialogTitle></DialogHeader>
+          <div className="grid gap-3">
+            <label className="block"><span className="mb-1.5 block text-sm font-medium">Date du décès *</span>
+              <input type="date" value={deces.date} onChange={(e) => setDeces({ ...deces, date: e.target.value })} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+            </label>
+            <label className="block"><span className="mb-1.5 block text-sm font-medium">Heure du décès *</span>
+              <input type="time" value={deces.heure} onChange={(e) => setDeces({ ...deces, heure: e.target.value })} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+            </label>
+            <label className="block"><span className="mb-1.5 block text-sm font-medium">Motif du décès *</span>
+              <textarea value={deces.motif} onChange={(e) => setDeces({ ...deces, motif: e.target.value })} rows={3} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+            </label>
+          </div>
+          <DialogFooter>
+            <button type="button" onClick={() => { setDeces({ date: "", heure: "", motif: "" }); setF((prev) => ({ ...prev, statut: prevStatut })); setDecesOpen(false); }} className="rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent">Annuler</button>
+            <button type="button" onClick={() => {
+              if (!deces.date || !deces.heure || !deces.motif.trim()) { toast.error("Tous les champs sont obligatoires."); return; }
+              setDecesOpen(false);
+            }} className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90">Valider</button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       <Dialog open={motifOpen} onOpenChange={setMotifOpen}>
         <DialogContent>
           <DialogHeader><DialogTitle>Motif de modification</DialogTitle></DialogHeader>
