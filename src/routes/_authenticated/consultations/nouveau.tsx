@@ -42,6 +42,7 @@ function Page() {
   const navigate = useNavigate();
   const editing = !!search.consultation_id;
   const [patient, setPatient] = useState<PickedPatient | null>(null);
+  const [openNewPatient, setOpenNewPatient] = useState(false);
   const [principal, setPrincipal] = useState<Pathologie[]>([]);
   const [secondaire, setSecondaire] = useState<Pathologie[]>([]);
   const today = new Date().toISOString().slice(0, 10);
