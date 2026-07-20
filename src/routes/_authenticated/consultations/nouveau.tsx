@@ -95,7 +95,6 @@ function Page() {
         statut: (cc.statut ?? "") as typeof f.statut,
       });
       setDeces({ date: cc.date_deces ?? "", heure: cc.heure_deces ?? "", motif: cc.motif_deces ?? "" });
-      });
       const diags = await loadConsultDiagnostics(search.consultation_id!);
       setPrincipal(diags.principal);
       setSecondaire(diags.secondaire);
