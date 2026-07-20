@@ -4,6 +4,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { CalendarPlus, AlertTriangle } from "lucide-react";
 
+type SousMotif = "suivi" | "programmation" | "au_besoin";
+
 type Props = {
   open: boolean;
   onClose: () => void;
@@ -13,11 +15,12 @@ type Props = {
   defaultMotif?: string | null;
   defaultType?: "consultation" | "hospitalisation" | "intervention" | "autre";
   enforceConsultationCap?: boolean;
+  sousMotif?: SousMotif;
 };
 
 const CAP = 30;
 
-export function RendezVousDialog({ open, onClose, patientId, patientLabel, onSaved, defaultMotif, defaultType, enforceConsultationCap }: Props) {
+export function RendezVousDialog({ open, onClose, patientId, patientLabel, onSaved, defaultMotif, defaultType, enforceConsultationCap, sousMotif }: Props) {
   const [f, setF] = useState({
     date_rdv: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10),
     heure_rdv: "09:00",
@@ -25,6 +28,7 @@ export function RendezVousDialog({ open, onClose, patientId, patientLabel, onSav
     motif: defaultMotif ?? "",
     commentaire: "",
   });
+
   const [saving, setSaving] = useState(false);
   const [dayCount, setDayCount] = useState<number | null>(null);
   const [forceAdd, setForceAdd] = useState(false);
