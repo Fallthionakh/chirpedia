@@ -259,7 +259,14 @@ function Page() {
       </div>
 
       <div className="rounded-lg border bg-card p-5 shadow-sm">
-        <PatientPicker value={patient} onChange={setPatient} />
+        <div className="flex items-start gap-3">
+          <div className="flex-1"><PatientPicker value={patient} onChange={setPatient} /></div>
+          {!patient && !editing && (
+            <button type="button" onClick={() => setOpenNewPatient(true)} className="mt-6 inline-flex items-center gap-1.5 rounded-md border border-primary/30 bg-primary/10 px-3 py-2 text-xs font-medium text-primary hover:bg-primary/20">
+              <UserPlus className="h-3.5 w-3.5" />Nouveau patient
+            </button>
+          )}
+        </div>
         {patient && (
           <div className="mt-3 flex flex-wrap gap-3 rounded-md bg-secondary/40 p-3 text-sm">
             <span className="inline-flex items-center gap-1.5"><Phone className="h-3.5 w-3.5 text-muted-foreground" /><b>Téléphone :</b> {patient.telephone_parent || "—"}</span>
