@@ -356,8 +356,32 @@ function Page() {
           defaultMotif={diagnosticPrincipalTxt}
           defaultType="consultation"
           enforceConsultationCap
+          sousMotif={rdvSousMotif === "au_besoin" || rdvSousMotif === null ? undefined : rdvSousMotif}
         />
       )}
+      <Dialog open={rdvMotifOpen} onOpenChange={setRdvMotifOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader><DialogTitle>Motif du rendez-vous</DialogTitle></DialogHeader>
+          <div className="grid gap-2">
+            <button type="button" onClick={() => { setRdvSousMotif("suivi"); setRdvMotifOpen(false); setRdvOpen(true); }} className="rounded-md border bg-card p-3 text-left text-sm hover:bg-accent">
+              <div className="font-medium">Suivi</div>
+              <div className="text-xs text-muted-foreground">Programmer un rendez-vous de suivi (date & heure).</div>
+            </button>
+            <button type="button" onClick={() => { setRdvSousMotif("programmation"); setRdvMotifOpen(false); setRdvOpen(true); }} className="rounded-md border bg-card p-3 text-left text-sm hover:bg-accent">
+              <div className="font-medium">Programmation</div>
+              <div className="text-xs text-muted-foreground">Programmer un rendez-vous (date & heure).</div>
+            </button>
+            <button type="button" onClick={() => { setRdvSousMotif("au_besoin"); setRdvMotifOpen(false); }} className="rounded-md border bg-card p-3 text-left text-sm hover:bg-accent">
+              <div className="font-medium">Au besoin</div>
+              <div className="text-xs text-muted-foreground">Le patient reviendra en cas de besoin — aucun rendez-vous fixé.</div>
+            </button>
+          </div>
+          <DialogFooter>
+            <button onClick={() => setRdvMotifOpen(false)} className="rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent">Fermer</button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       <Dialog open={motifOpen} onOpenChange={setMotifOpen}>
         <DialogContent>
           <DialogHeader><DialogTitle>Motif de modification</DialogTitle></DialogHeader>
