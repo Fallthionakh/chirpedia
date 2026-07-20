@@ -52,7 +52,7 @@ function Page() {
     plaintes: "",
     examen_clinique: "",
     conduite_a_tenir: "",
-    statut: "en_cours" as "en_cours" | "termine" | "arrive_decede" | "hospitalise" | "rdv",
+    statut: "" as "" | "en_cours" | "termine" | "arrive_decede" | "hospitalise" | "rdv",
   });
   const [saving, setSaving] = useState(false);
   const [savedId, setSavedId] = useState<string | null>(search.consultation_id ?? null);
@@ -63,6 +63,10 @@ function Page() {
   const [rdvOpen, setRdvOpen] = useState(false);
   const [rdvMotifOpen, setRdvMotifOpen] = useState(false);
   const [rdvSousMotif, setRdvSousMotif] = useState<"suivi" | "programmation" | "au_besoin" | null>(null);
+  const [decesOpen, setDecesOpen] = useState(false);
+  const [deces, setDeces] = useState<{ date: string; heure: string; motif: string }>({ date: "", heure: "", motif: "" });
+  const [prevStatut, setPrevStatut] = useState<"" | "en_cours" | "termine" | "arrive_decede" | "hospitalise" | "rdv">("");
+
 
 
   // Charger consultation existante (mode édition)
