@@ -165,6 +165,11 @@ function Page() {
     if (!patient) return toast.error("Sélectionnez un patient");
     if (!editing && activeConsult) return toast.error("Une consultation est déjà en cours pour ce patient.");
     if (principal.length === 0) return toast.error("Le diagnostic principal est obligatoire.");
+    if (!f.statut) return toast.error("Veuillez choisir l'issue de la consultation.");
+    if (f.statut === "arrive_decede" && (!deces.date || !deces.heure || !deces.motif.trim())) {
+      setDecesOpen(true);
+      return toast.error("Renseignez les circonstances du décès.");
+    }
     setSaving(true);
     try {
       const { data: u } = await supabase.auth.getUser();
@@ -181,6 +186,9 @@ function Page() {
         patient_id: patient.id,
         diagnostic_principal: diagnosticPrincipalTxt,
         diagnostic_principal_pathologie_id: principal[0]?.id ?? null,
+        date_deces: f.statut === "arrive_decede" ? deces.date : null,
+        heure_deces: f.statut === "arrive_decede" ? deces.heure : null,
+        motif_deces: f.statut === "arrive_decede" ? deces.motif.trim() : null,
       };
       let consultId: string;
       if (editing && search.consultation_id) {
