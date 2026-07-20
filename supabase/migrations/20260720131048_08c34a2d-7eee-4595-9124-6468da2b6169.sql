@@ -1,0 +1,1 @@
+ALTER TABLE public.consultations ADD COLUMN IF NOT EXISTS date_deces date, ADD COLUMN IF NOT EXISTS heure_deces time, ADD COLUMN IF NOT EXISTS motif_deces text;

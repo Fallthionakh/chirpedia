@@ -170,6 +170,7 @@ export type Database = {
           created_at: string
           created_by: string | null
           date_consultation: string
+          date_deces: string | null
           date_premier_soin: string | null
           date_premiere_consultation: string | null
           date_survenue: string | null
@@ -180,10 +181,12 @@ export type Database = {
           diagnostic_principal_pathologie_id: string | null
           examen_clinique: string | null
           groupe_diagnostique_id: string | null
+          heure_deces: string | null
           id: string
           modifie_le: string | null
           modifie_par: string | null
           motif: string | null
+          motif_deces: string | null
           motif_modification: string | null
           patient_id: string
           plaintes: string | null
@@ -195,6 +198,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           date_consultation?: string
+          date_deces?: string | null
           date_premier_soin?: string | null
           date_premiere_consultation?: string | null
           date_survenue?: string | null
@@ -205,10 +209,12 @@ export type Database = {
           diagnostic_principal_pathologie_id?: string | null
           examen_clinique?: string | null
           groupe_diagnostique_id?: string | null
+          heure_deces?: string | null
           id?: string
           modifie_le?: string | null
           modifie_par?: string | null
           motif?: string | null
+          motif_deces?: string | null
           motif_modification?: string | null
           patient_id: string
           plaintes?: string | null
@@ -220,6 +226,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           date_consultation?: string
+          date_deces?: string | null
           date_premier_soin?: string | null
           date_premiere_consultation?: string | null
           date_survenue?: string | null
@@ -230,10 +237,12 @@ export type Database = {
           diagnostic_principal_pathologie_id?: string | null
           examen_clinique?: string | null
           groupe_diagnostique_id?: string | null
+          heure_deces?: string | null
           id?: string
           modifie_le?: string | null
           modifie_par?: string | null
           motif?: string | null
+          motif_deces?: string | null
           motif_modification?: string | null
           patient_id?: string
           plaintes?: string | null
