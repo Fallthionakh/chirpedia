@@ -899,7 +899,9 @@ function ListeRendezVous({ rdvsMois, annee, mois, onChange }: { rdvsMois: Rdv[];
               <th className="px-3 py-2 text-left">Patient</th>
               <th className="px-3 py-2 text-left">N° dossier</th>
               <th className="px-3 py-2 text-left">Type</th>
+              <th className="px-3 py-2 text-left">Motif RDV</th>
               <th className="px-3 py-2 text-left">Motif</th>
+
               <th className="px-3 py-2 text-left">Statut</th>
               <th className="px-3 py-2 text-right">Actions</th>
             </tr>
