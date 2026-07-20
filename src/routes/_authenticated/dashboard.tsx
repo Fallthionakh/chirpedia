@@ -908,7 +908,7 @@ function ListeRendezVous({ rdvsMois, annee, mois, onChange }: { rdvsMois: Rdv[];
           </thead>
           <tbody>
             {liste.length === 0 && (
-              <tr><td colSpan={9} className="px-3 py-6 text-center text-xs text-muted-foreground">Aucun rendez-vous sur cette période.</td></tr>
+              <tr><td colSpan={10} className="px-3 py-6 text-center text-xs text-muted-foreground">Aucun rendez-vous sur cette période.</td></tr>
             )}
             {liste.map((r) => (
               <tr key={r.id} className={`border-t ${r.statut === "annule" ? "opacity-50" : ""}`}>
@@ -918,8 +918,10 @@ function ListeRendezVous({ rdvsMois, annee, mois, onChange }: { rdvsMois: Rdv[];
                 <td className="px-3 py-2">{r.patient ? `${r.patient.prenom} ${r.patient.nom}` : "—"}</td>
                 <td className="px-3 py-2 text-xs text-muted-foreground">{r.patient?.numero_dossier ?? ""}</td>
                 <td className="px-3 py-2 text-xs">{r.type}</td>
+                <td className="px-3 py-2 text-xs">{r.sous_motif ? (r.sous_motif === "au_besoin" ? "Au besoin" : r.sous_motif.charAt(0).toUpperCase() + r.sous_motif.slice(1)) : "—"}</td>
                 <td className="px-3 py-2 text-xs">{r.motif ?? ""}</td>
                 <td className="px-3 py-2"><RdvStatutBadge rdv={r} /></td>
+
                 <td className="px-3 py-2">
                   <div className="flex flex-wrap justify-end gap-1">
                     <button onClick={() => exportPdfLigne(r)} title="Exporter PDF" className="rounded border px-1.5 py-0.5 text-xs hover:bg-accent"><Download className="h-3 w-3" /></button>
