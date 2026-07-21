@@ -299,7 +299,7 @@ function DemandeTab({ vpa, patient }: { vpa: Vpa; patient: { numero_dossier: str
       <Field label="Intervention prévue" className="sm:col-span-2"><ReadOnly value={vpa.intervention_prevue} /></Field>
       <Field label="Niveau d'urgence"><ReadOnly value={vpa.niveau_urgence} /></Field>
       <Field label="Date de la demande"><ReadOnly value={formatDate(vpa.created_at)} /></Field>
-      <Field label="Date souhaitée"><ReadOnly value={vpa.date_intervention_souhaitee ? formatDate(vpa.date_intervention_souhaitee) : null} /></Field>
+      
       <Field label="Observations du chirurgien" className="sm:col-span-3"><ReadOnly value={vpa.observations_chirurgien} /></Field>
     </div>
   );
@@ -363,7 +363,7 @@ function ResumeTab({ vpa, patient, items, canManage, saving, save }: { vpa: Vpa;
         <R label="Intervention prévue" value={vpa.intervention_prevue} />
         <R label="Niveau d'urgence" value={vpa.niveau_urgence} />
         <R label="Date demande" value={formatDate(vpa.created_at)} />
-        <R label="Date souhaitée" value={vpa.date_intervention_souhaitee ? formatDate(vpa.date_intervention_souhaitee) : null} />
+        
         <R label="Observations chirurgien" value={vpa.observations_chirurgien} />
       </Section>
 

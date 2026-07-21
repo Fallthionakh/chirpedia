@@ -50,7 +50,7 @@ export function PrescriptionDialog({
   const [vpaDiagnostic, setVpaDiagnostic] = useState(diagnosticPrincipal ?? "");
   const [vpaDiagnosticPrefilled, setVpaDiagnosticPrefilled] = useState(false);
   const [vpaUrgence, setVpaUrgence] = useState<"programmee" | "urgente" | "tres_urgente">("programmee");
-  const [vpaDateSouhaitee, setVpaDateSouhaitee] = useState("");
+  
   const [vpaPoids, setVpaPoids] = useState("");
   const [vpaObservations, setVpaObservations] = useState("");
 
@@ -230,7 +230,7 @@ export function PrescriptionDialog({
           chirurgien_id: u.user?.id ?? null,
           diagnostic: vpaDiagnostic.trim() || null,
           niveau_urgence: vpaUrgence,
-          date_intervention_souhaitee: vpaDateSouhaitee || null,
+          date_intervention_souhaitee: null,
           observations_chirurgien: vpaObservations || null,
           poids_demande: vpaPoids ? Number(vpaPoids) : null,
           created_by: u.user?.id ?? null,
@@ -336,10 +336,6 @@ export function PrescriptionDialog({
                   <InterventionsMultiSelect value={vpaInterventions} onChange={setVpaInterventions} />
                 </div>
 
-                <label className="block">
-                  <span className="mb-1 block text-xs font-medium">Date souhaitée</span>
-                  <input type="date" value={vpaDateSouhaitee} onChange={(e) => setVpaDateSouhaitee(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
-                </label>
                 <div className="sm:col-span-2">
                   <PathologieCombobox label="Diagnostic" value={vpaDiagnostic} onChange={(v) => { setVpaDiagnostic(v); setVpaDiagnosticPrefilled(false); }} placeholder="Choisir ou saisir un diagnostic…" />
                   {vpaDiagnosticPrefilled && <span className="mt-1 block text-xs text-muted-foreground">Pré-rempli depuis la dernière consultation</span>}
