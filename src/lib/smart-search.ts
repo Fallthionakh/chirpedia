@@ -1,0 +1,194 @@
+// Recherche intelligente centralisée : normalisation, matching, scoring, surlignage.
+// Deux modes :
+//   - "text" : accents/ponctuation insensibles, tokens AND, tolérance de frappe légère (≥4 car.).
+//   - "identifier" : suite exacte continue, préserve les zéros, "/", "bis", etc.
+// Le mode "auto" bascule automatiquement selon la présence de chiffres/"/" dans la saisie.
+
+export type SearchMode = "text" | "identifier" | "auto";
+
+export type FieldSpec<T> = {
+  // Extracteur de valeur du champ pour un enregistrement.
+  get: (row: T) => unknown;
+  // Force le mode pour ce champ ; par défaut, "text".
+  mode?: "text" | "identifier";
+  // Poids optionnel (par défaut 1) ; sert pour prioriser un champ (ex : nom > adresse).
+  weight?: number;
+};
+
+export function normalizeText(s: unknown): string {
+  if (s === null || s === undefined) return "";
+  return String(s)
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[’']/g, "'")
+    .replace(/[^a-z0-9'\-\s/]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export function normalizeIdentifier(s: unknown): string {
+  if (s === null || s === undefined) return "";
+  // On garde tout sauf espaces multiples ; on minusculise pour bis/BIS.
+  return String(s).toLowerCase().replace(/\s+/g, "").trim();
+}
+
+export function tokenize(q: string): string[] {
+  return normalizeText(q).split(" ").filter(Boolean);
+}
+
+// Distance de Levenshtein bornée (retourne >bound si dépasse). Utilisée pour fuzzy léger.
+function editDistanceBounded(a: string, b: string, bound: number): number {
+  if (Math.abs(a.length - b.length) > bound) return bound + 1;
+  const m = a.length; const n = b.length;
+  const dp = new Array(n + 1);
+  for (let j = 0; j <= n; j++) dp[j] = j;
+  for (let i = 1; i <= m; i++) {
+    let prev = dp[0];
+    dp[0] = i;
+    let rowMin = dp[0];
+    for (let j = 1; j <= n; j++) {
+      const tmp = dp[j];
+      dp[j] = a[i - 1] === b[j - 1] ? prev : 1 + Math.min(prev, dp[j - 1], dp[j]);
+      prev = tmp;
+      if (dp[j] < rowMin) rowMin = dp[j];
+    }
+    if (rowMin > bound) return bound + 1;
+  }
+  return dp[n];
+}
+
+// Détecte automatiquement si la requête ressemble à un identifiant.
+function looksLikeIdentifier(raw: string): boolean {
+  return /[0-9/]/.test(raw);
+}
+
+// Décompose la requête en partie "identifiant" (chiffres/slash) et partie "texte".
+export function splitQuery(raw: string): { idPart: string; textPart: string } {
+  const trimmed = raw.trim();
+  if (!trimmed) return { idPart: "", textPart: "" };
+  // Extrait les blocs contigus contenant chiffres ou /
+  const idBlocks: string[] = [];
+  const textBlocks: string[] = [];
+  for (const tok of trimmed.split(/\s+/)) {
+    if (looksLikeIdentifier(tok)) idBlocks.push(tok);
+    else textBlocks.push(tok);
+  }
+  return { idPart: idBlocks.join(" "), textPart: textBlocks.join(" ") };
+}
+
+// Score un champ texte vs tokens (tous doivent matcher).
+function scoreTextFieldTokens(value: string, tokens: string[]): number {
+  if (!value || tokens.length === 0) return 0;
+  const norm = normalizeText(value);
+  const words = norm.split(" ");
+  let total = 0;
+  for (const t of tokens) {
+    let best = 0;
+    // Exact word match
+    if (words.includes(t)) best = 1000;
+    // Prefix on a word
+    else if (words.some((w) => w.startsWith(t))) best = 500;
+    // Substring
+    else if (norm.includes(t)) best = 250;
+    // Fuzzy (token ≥ 4)
+    else if (t.length >= 4) {
+      const bound = t.length >= 6 ? 2 : 1;
+      const okWord = words.find((w) => Math.abs(w.length - t.length) <= bound && editDistanceBounded(w, t, bound) <= bound);
+      if (okWord) best = 25;
+    }
+    if (best === 0) return 0; // AND : tous les tokens exigés
+    total += best;
+  }
+  // Bonus si la valeur commence par le premier token (nom/prénom).
+  if (words[0] && words[0].startsWith(tokens[0])) total += 100;
+  return total;
+}
+
+// Score un champ identifiant vs saisie brute (suite exacte continue).
+function scoreIdentifierField(value: string, needle: string): number {
+  if (!value || !needle) return 0;
+  const v = normalizeIdentifier(value);
+  const n = normalizeIdentifier(needle);
+  if (!n) return 0;
+  if (v === n) return 2000;
+  if (v.startsWith(n)) return 1200;
+  if (v.includes(n)) return 600;
+  return 0;
+}
+
+export type ScoredRow<T> = { row: T; score: number };
+
+export function searchAndScore<T>(
+  rows: T[],
+  query: string,
+  fields: FieldSpec<T>[],
+  opts?: { mode?: SearchMode; minTextChars?: number },
+): ScoredRow<T>[] {
+  const raw = query.trim();
+  if (!raw) return rows.map((row) => ({ row, score: 0 }));
+
+  const mode: SearchMode = opts?.mode ?? "auto";
+  const minTextChars = opts?.minTextChars ?? 2;
+
+  let idPart = "";
+  let textPart = "";
+  if (mode === "auto") ({ idPart, textPart } = splitQuery(raw));
+  else if (mode === "identifier") idPart = raw;
+  else textPart = raw;
+
+  const tokens = textPart ? tokenize(textPart) : [];
+  // Ignore tokens trop courts (bruit) sauf s'il n'y a qu'un seul token.
+  const effectiveTokens = tokens.length === 1
+    ? tokens
+    : tokens.filter((t) => t.length >= minTextChars);
+
+  const scored: ScoredRow<T>[] = [];
+  for (const row of rows) {
+    let score = 0;
+    let idMatched = idPart.length === 0;
+    let textMatched = effectiveTokens.length === 0;
+
+    for (const f of fields) {
+      const val = f.get(row);
+      const w = f.weight ?? 1;
+      const fieldMode = f.mode ?? "text";
+
+      if (idPart && (fieldMode === "identifier" || fieldMode === "text")) {
+        // On teste l'identifiant sur tous les champs, mais avec bonus si champ identifiant.
+        const s = scoreIdentifierField(String(val ?? ""), idPart);
+        if (s > 0) {
+          idMatched = true;
+          score += s * w * (fieldMode === "identifier" ? 1.5 : 0.6);
+        }
+      }
+      if (effectiveTokens.length > 0 && fieldMode === "text") {
+        const s = scoreTextFieldTokens(String(val ?? ""), effectiveTokens);
+        if (s > 0) {
+          textMatched = true;
+          score += s * w;
+        }
+      }
+    }
+
+    if (idMatched && textMatched && score > 0) scored.push({ row, score });
+  }
+
+  scored.sort((a, b) => b.score - a.score);
+  return scored;
+}
+
+// Retourne les segments à surligner : liste de sous-chaînes à mettre en évidence.
+export function highlightPatterns(query: string, mode: SearchMode = "auto"): string[] {
+  const raw = query.trim();
+  if (!raw) return [];
+  const patterns: string[] = [];
+  let idPart = "";
+  let textPart = "";
+  if (mode === "auto") ({ idPart, textPart } = splitQuery(raw));
+  else if (mode === "identifier") idPart = raw;
+  else textPart = raw;
+  if (idPart) patterns.push(...idPart.split(/\s+/).filter(Boolean));
+  if (textPart) patterns.push(...tokenize(textPart));
+  return Array.from(new Set(patterns.filter((p) => p.length >= 1)));
+}
