@@ -14,7 +14,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { formatDate } from "@/lib/medical";
 
 
-const schema = z.object({ patient_id: z.string().optional(), hospitalisation_id: z.string().optional(), motif_modification: z.string().optional(), diagnostic: z.string().optional(), motif: z.string().optional() });
+const schema = z.object({ patient_id: z.string().optional(), hospitalisation_id: z.string().optional(), motif_modification: z.string().optional(), diagnostic: z.string().optional(), motif: z.string().optional(), sejour: z.enum(["hospitalisation", "observation"]).optional() });
 
 export const Route = createFileRoute("/_authenticated/hospitalisations/nouveau")({
   head: () => ({ meta: [{ title: "Nouvelle hospitalisation — CHIRPED" }] }),
