@@ -901,7 +901,7 @@ function ProgrammerExpressDialog({ initial, onClose, onSaved }: { initial: Prog 
     onSaved();
   };
 
-  const ageTxt = patient ? [patient.age_ans != null ? `${patient.age_ans} an(s)` : null, patient.age_mois != null ? `${patient.age_mois} mois` : null].filter(Boolean).join(" ") : "";
+  const ageTxt = ageDisplay(patient ? { date_naissance: patient.date_naissance ?? null, tranche_age: patient.tranche_age ?? null } : null);
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
