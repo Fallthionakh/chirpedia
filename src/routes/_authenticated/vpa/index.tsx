@@ -110,6 +110,7 @@ function rowsToExportData(rows: EnrichedRow[]) {
     patient: r.patient ? `${r.patient.prenom} ${r.patient.nom}` : "",
     age: r.patient ? ageDisplay({ date_naissance: r.patient.date_naissance }) : "",
     sexe: r.patient?.sexe ?? "",
+    telephone: r.patient?.telephone_parent ?? r.patient?.telephone_urgence ?? "",
     intervention: r.intervention_prevue ?? "",
     date_demande: formatDate(r.created_at),
     date_rdv: r.rdv_date ? `${formatDate(r.rdv_date)}${r.rdv_heure ? " " + r.rdv_heure.slice(0, 5) : ""}` : "",
@@ -123,6 +124,15 @@ function rowsToExportData(rows: EnrichedRow[]) {
 
 function exportExcel(rows: EnrichedRow[], statut: string, bounds: { from: string; to: string } | null) {
   const data = rowsToExportData(rows);
+  if (statut === "validee") {
+    downloadCsv(exportFileBase(statut, bounds), data, [
+      { header: "N° dossier", value: (r) => r.numero_dossier },
+      { header: "Patient", value: (r) => r.patient },
+      { header: "Statut", value: (r) => r.statut },
+      { header: "Téléphone", value: (r) => r.telephone },
+    ]);
+    return;
+  }
   downloadCsv(exportFileBase(statut, bounds), data, [
     { header: "N° dossier", value: (r) => r.numero_dossier },
     { header: "Patient", value: (r) => r.patient },
@@ -148,13 +158,23 @@ function exportPdf(rows: EnrichedRow[], statut: string, bounds: { from: string; 
   doc.setFontSize(10);
   doc.text(`Statut : ${label}  ·  Période : ${period}  ·  ${rows.length} demande(s)`, 14, 20);
   const data = rowsToExportData(rows);
-  autoTable(doc, {
-    startY: 25,
-    styles: { fontSize: 8, cellPadding: 1.5 },
-    headStyles: { fillColor: [30, 64, 175] },
-    head: [["N° dossier", "Patient", "Âge", "Intervention", "Demande", "RDV", "Anesthésiste", "Urgence", "Décision", "Statut"]],
-    body: data.map((r) => [r.numero_dossier, r.patient, r.age, r.intervention, r.date_demande, r.date_rdv, r.anesthesiste, r.urgence, r.decision, r.statut]),
-  });
+  if (statut === "validee") {
+    autoTable(doc, {
+      startY: 25,
+      styles: { fontSize: 9, cellPadding: 2 },
+      headStyles: { fillColor: [30, 64, 175] },
+      head: [["N° dossier", "Patient", "Statut", "Téléphone"]],
+      body: data.map((r) => [r.numero_dossier, r.patient, r.statut, r.telephone]),
+    });
+  } else {
+    autoTable(doc, {
+      startY: 25,
+      styles: { fontSize: 8, cellPadding: 1.5 },
+      headStyles: { fillColor: [30, 64, 175] },
+      head: [["N° dossier", "Patient", "Âge", "Intervention", "Demande", "RDV", "Anesthésiste", "Urgence", "Décision", "Statut"]],
+      body: data.map((r) => [r.numero_dossier, r.patient, r.age, r.intervention, r.date_demande, r.date_rdv, r.anesthesiste, r.urgence, r.decision, r.statut]),
+    });
+  }
   doc.save(`${exportFileBase(statut, bounds)}.pdf`);
 }
 
