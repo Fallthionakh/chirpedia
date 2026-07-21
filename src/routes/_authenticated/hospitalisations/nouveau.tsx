@@ -35,10 +35,11 @@ function Page() {
       setHospitalizedIds(((data ?? []) as { patient_id: string | null }[]).map((h) => h.patient_id).filter((x): x is string => !!x));
     })();
   }, []);
-  const [f, setF] = useState({ numero_dossier_hospitalisation: "", date_entree: new Date().toISOString().slice(0, 10), service: "", lit: "", motif: "", diagnostic_entree: "", observations: "" });
+  const [f, setF] = useState({ numero_dossier_hospitalisation: "", date_entree: new Date().toISOString().slice(0, 10), service: "", lit: "", motif: "", diagnostic_entree: "", observations: "", type_sejour: "hospitalisation" as "hospitalisation" | "observation" });
   const [saving, setSaving] = useState(false);
   const [savedId, setSavedId] = useState<string | null>(search.hospitalisation_id ?? null);
   const [modifieLe, setModifieLe] = useState<string | null>(null);
+  const [pendingAdmission, setPendingAdmission] = useState(false);
   const [motifModification, setMotifModification] = useState(search.motif_modification ?? "");
   const [motifOpen, setMotifOpen] = useState(false);
   const [prescOpen, setPrescOpen] = useState(false);
@@ -57,6 +58,7 @@ function Page() {
       const h = data as any;
       setPatient(h.patient as PickedPatient);
       setModifieLe(h.modifie_le ?? null);
+      setPendingAdmission(!!h.pending_admission);
       setF({
         numero_dossier_hospitalisation: h.numero_dossier_hospitalisation ?? "",
         date_entree: h.date_entree ?? new Date().toISOString().slice(0, 10),
@@ -65,6 +67,7 @@ function Page() {
         motif: h.motif ?? "",
         diagnostic_entree: h.diagnostic_entree ?? "",
         observations: h.observations ?? "",
+        type_sejour: (h.type_sejour === "observation" ? "observation" : "hospitalisation") as "hospitalisation" | "observation",
       });
 
     })();
@@ -120,6 +123,7 @@ function Page() {
         ...f,
         numero_dossier_hospitalisation: f.numero_dossier_hospitalisation.trim() || null,
         patient_id: patient.id,
+        pending_admission: false,
       };
 
       if (editing && search.hospitalisation_id) {
