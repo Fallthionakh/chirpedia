@@ -33,7 +33,7 @@ type VpaRow = {
   date_realisation_vpa: string | null;
   deleted_at: string | null;
   deletion_reason: string | null;
-  patient: { id: string; prenom: string; nom: string; numero_dossier: string; sexe: string | null; date_naissance: string | null } | null;
+  patient: { id: string; prenom: string; nom: string; numero_dossier: string; sexe: string | null; date_naissance: string | null; telephone_parent: string | null; telephone_urgence: string | null } | null;
   hospi_id?: string | null;
   hospi_active?: boolean;
   hospi_sortie?: string | null;
