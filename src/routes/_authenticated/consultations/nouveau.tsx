@@ -359,6 +359,7 @@ function Page() {
               <option value="termine">Terminé</option>
               <option value="rdv">Rendez-vous</option>
               <option value="hospitalise">Hospitalisé</option>
+              <option value="observation">Mise en Observation</option>
               <option value="arrive_decede">Arrivé décédé</option>
             </select>
             {!f.statut && <p className="mt-1 text-xs font-medium text-destructive">L'issue de la consultation est obligatoire.</p>}
