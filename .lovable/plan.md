@@ -1,48 +1,75 @@
-# Mode "Express" dans Programme opératoire
+## Objectif
 
-Ajouter, à côté du bouton **Programmer**, un bouton **Express** permettant (notamment à la secrétaire) d'ajouter rapidement une entrée au programme opératoire sans exiger de VPA validée.
+Introduire un flux "Mise en observation" parallèle à l'hospitalisation, avec une file d'attente "Patients à admettre" alimentée depuis l'issue de la consultation.
 
-## 1. Base de données
+## 1. Base de données (migration)
 
-Migration sur `programmation_interventions` :
-- Étendre le CHECK de la colonne `statut` pour accepter `"refuse"` (en plus de `programme / reporte / annule / realise`).
-- Ajouter une colonne `express boolean not null default false` pour marquer les entrées créées via ce flux.
-- Aucun autre changement — on réutilise les colonnes existantes : `patient_id`, `date_prevue`, `heure_prevue`, `diagnostic`, `indication`, `commentaire` (= observation), `numero_vpa` (converti en texte libre côté UI mais stocké dans la colonne existante — voir Techniques), `statut`.
+- Ajouter à `hospitalisations` :
+  - `type_sejour` text ('hospitalisation' | 'observation'), défaut 'hospitalisation'
+  - `pending_admission` boolean, défaut false — marque les fiches créées depuis la consultation mais pas encore admises (pas de lit/date d'entrée réelle)
+- Ajouter à `consultations.issue` (contrainte texte libre déjà, sinon élargir) les valeurs `hospitalisation` et `observation` côté UI.
+- Index partiel pour lister rapidement les admissions en attente.
+- Les policies RLS existantes couvrent (même table).
 
-## 2. Nouveau dialogue `ProgrammerExpressDialog`
+## 2. Issue de la consultation
 
-Fichier : `src/routes/_authenticated/interventions/index.tsx` (nouveau composant local).
+Dans `consultations/nouveau.tsx` :
+- Ajouter deux options : **Hospitalisation** et **Mise en Observation**.
+- À l'enregistrement, si l'issue = hospitalisation OU observation → créer une ligne `hospitalisations` avec :
+  - `pending_admission=true`, `type_sejour` correspondant
+  - `patient_id`, `motif`, `diagnostic_entree` pré-remplis depuis la consultation
+  - pas de lit, pas de `date_entree` finale (mettre date du jour par défaut mais éditable à l'admission)
+- Toast confirmant l'ajout à la file "Patients à admettre".
 
-Champs :
-- **Patient** : `PatientPicker` en mode "any" (tous les patients, pas seulement VPA validée). Si absent → bouton "+ Nouveau patient" ouvrant `PatientForm` inline (même pattern que dans `consultations/nouveau.tsx`).
-  - Prénom, nom et âge s'affichent automatiquement (lecture seule) une fois le patient sélectionné.
-- **Diagnostic** : réutilise `DiagnosticsPicker` en mode simple (une seule pathologie) — permet la sélection dans la liste + ajout d'une nouvelle pathologie (avec groupe), exactement comme dans la consultation.
-- **N° VPA** : champ texte libre (saisie libre demandée — pas de lien avec `vpa_requests`).
-- **Statut** : sélecteur `Opéré` / `Refusé` (mappés en base sur `realise` / `refuse`).
-- **Indication** : textarea libre.
-- **Observation** : textarea libre (→ colonne `commentaire`).
-- **Date** / **Heure** : par défaut aujourd'hui / vide.
+## 3. Liste "Patients à admettre"
 
-Type d'intervention est masqué : rempli automatiquement avec `"Express"` en base pour respecter le NOT NULL existant.
+Nouveau bloc / onglet dans `hospitalisations/index.tsx` (Tabs : **À admettre** · **Hospitalisations en cours** · **Mise en observation** · **Clôturées**).
 
-## 3. Liste programme opératoire
+Onglet À admettre :
+- Colonnes : Patient, Type demandé (Hosp/Observation), Motif, Diagnostic, Date consultation, Actions.
+- Action **Admettre** → ouvre un dialogue avec : choix du type final (Hospitalisation / Observation), Lit (`BedPicker`), Date + Heure d'entrée, Motif, Diagnostic d'entrée, Observations.
+- À la validation : `UPDATE` la ligne (`pending_admission=false`, lit, date_entree horodatée, type_sejour, champs édités). Le patient passe alors dans l'onglet correspondant.
 
-Dans `ProgrammeSection` :
-- Ajouter le statut `refuse` dans le filtre et dans `StatutBadge` (couleur destructive).
-- Les colonnes demandées (Date, Heure, Statut, Patient, Âge, VPA, Diagnostic, Indication, Observation) existent déjà — vérifier que la colonne "N° VPA" affiche le champ texte libre lorsque présent (adapter l'affichage pour prendre `numero_vpa` en tant que texte si `express = true`).
-- Marquer visuellement les lignes express avec un petit badge "Express" à côté du type.
+## 4. Onglet "Mise en observation"
 
-## 4. Impression / Export PDF
+Même structure que la liste hospitalisation actuelle, filtrée sur `type_sejour='observation'` AND `pending_admission=false` AND `date_sortie IS NULL`. Actions identiques (voir, clôturer, exeat, etc.).
 
-Le PDF en masse et individuel existant (`pdfMass`, `pdfIndividuel`) couvre déjà toutes les colonnes demandées. Ajouter la colonne **Heure** dans `pdfMass` (actuellement absente) et adapter la colonne "N° VPA" pour afficher la valeur texte libre.
+## 5. Rapports
 
-## 5. Points techniques
+Dans `rapports/hospitalisations.tsx` :
+- Ajouter un filtre / bouton **Mise en observation** (basculement type_sejour).
+- Le clic sur la carte "Hospitalisation" ouvre les statistiques hospit ; nouvelle carte/section symétrique pour Observations avec les mêmes groupements (période, pathologie, groupe).
+- Adapter `src/lib/rapports.ts` pour scinder les métriques par `type_sejour`.
 
-- `numero_vpa` est aujourd'hui `int`. Pour accepter la saisie libre demandée, ajouter une nouvelle colonne `numero_vpa_texte text` utilisée uniquement pour les entrées express (les entrées normales continuent d'utiliser `numero_vpa` numérique auto-attribué par la VPA validée). Affichage : priorité au texte s'il est renseigné.
-- Le bouton **Programmer** existant (avec exigence VPA validée) reste inchangé — le mode Express est un flux distinct.
-- Réutilisation maximale : `PatientPicker`, `PatientForm`, `DiagnosticsPicker`, `SearchField`.
+## 6. Points d'intégration divers
 
-## Fichiers touchés
+- Dossier patient : la timeline doit afficher les observations distinctement (badge violet "Observation").
+- `PatientForm`/PatientPicker : la règle "1 hospitalisation active à la fois" reste, mais une mise en observation active bloque aussi une nouvelle demande.
+- Exports CSV/PDF hospitalisations : ajouter colonne Type de séjour.
 
-- Migration SQL (nouvelle) : colonnes `express`, `numero_vpa_texte`, extension du CHECK statut.
-- `src/routes/_authenticated/interventions/index.tsx` : bouton **Express**, nouveau `ProgrammerExpressDialog`, colonne VPA adaptée, badge "Refusé", badge "Express", PDF avec colonne Heure.
+## Détails techniques
+
+```text
+consultations.issue = 'hospitalisation' | 'observation'
+        │
+        ▼
+hospitalisations (pending_admission=true, type_sejour=?, lit=null)
+        │  action "Admettre" (choix final + lit + date/heure)
+        ▼
+hospitalisations (pending_admission=false)
+   ├─ type_sejour='hospitalisation' → onglet Hospitalisations en cours
+   └─ type_sejour='observation'     → onglet Mise en observation
+```
+
+Fichiers touchés :
+- Migration SQL (nouvelles colonnes + index)
+- `src/routes/_authenticated/consultations/nouveau.tsx`
+- `src/routes/_authenticated/hospitalisations/index.tsx` (tabs + dialogue Admission)
+- `src/routes/_authenticated/hospitalisations/nouveau.tsx` (support `type_sejour`)
+- `src/lib/rapports.ts` + `src/routes/_authenticated/rapports/hospitalisations.tsx`
+- `src/lib/hospitalisations-export.ts` (colonne Type)
+- `src/routes/_authenticated/patients/$id.tsx` (badge observation)
+
+## Question rapide
+
+Une **mise en observation** peut-elle être convertie en **hospitalisation** en cours de séjour (ex : patient gardé plus longtemps que prévu) ? Si oui, j'ajoute un bouton "Convertir en hospitalisation" dans l'onglet Observation. Sinon, la conversion se fait uniquement au moment de l'admission.

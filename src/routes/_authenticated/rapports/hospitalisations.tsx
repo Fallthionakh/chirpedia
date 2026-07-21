@@ -58,10 +58,11 @@ function RapportHospi() {
   const [from, setFrom] = useState(firstOfMonth());
   const [to, setTo] = useState(today());
   const [lits, setLits] = useState<number>(30);
+  const [typeSejour, setTypeSejour] = useState<"hospitalisation" | "observation">("hospitalisation");
   const [loading, setLoading] = useState(false);
   const [groupsData, setGroupsData] = useState<GroupData[]>([]);
 
-  useEffect(() => { void load(); /* eslint-disable-next-line */ }, [from, to]);
+  useEffect(() => { void load(); /* eslint-disable-next-line */ }, [from, to, typeSejour]);
 
   async function load() {
     if (!from || !to) { setGroupsData([]); return; }
@@ -70,7 +71,9 @@ function RapportHospi() {
       const [hospiRes, pathosRes, groupesRes] = await Promise.all([
         supabase
           .from("hospitalisations")
-          .select("id, date_entree, date_sortie, diagnostic_sortie, diagnostic_entree, discharge_reason, patient_id, patients(id, prenom, nom, numero_dossier, date_naissance, sexe, tranche_age)")
+          .select("id, date_entree, date_sortie, diagnostic_sortie, diagnostic_entree, discharge_reason, patient_id, type_sejour, patients(id, prenom, nom, numero_dossier, date_naissance, sexe, tranche_age)")
+          .eq("type_sejour", typeSejour)
+          .eq("pending_admission", false)
           .gte("date_entree", from)
           .lte("date_entree", to)
           .order("date_entree", { ascending: true }),
@@ -207,8 +210,12 @@ function RapportHospi() {
     <div className="space-y-6">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Rapport des hospitalisations</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Rapport des {typeSejour === "observation" ? "mises en observation" : "hospitalisations"}</h1>
           <p className="text-sm text-muted-foreground">Répartition par groupe de pathologie puis par affection.</p>
+          <div className="mt-2 inline-flex overflow-hidden rounded-md border bg-card text-xs">
+            <button type="button" onClick={() => setTypeSejour("hospitalisation")} className={`px-3 py-1.5 font-medium ${typeSejour === "hospitalisation" ? "bg-primary text-primary-foreground" : "hover:bg-accent"}`}>Hospitalisations</button>
+            <button type="button" onClick={() => setTypeSejour("observation")} className={`px-3 py-1.5 font-medium ${typeSejour === "observation" ? "bg-primary text-primary-foreground" : "hover:bg-accent"}`}>Mises en observation</button>
+          </div>
         </div>
         <div className="flex flex-wrap items-end gap-3">
           <div><Label htmlFor="from" className="text-xs">Du</Label><Input id="from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="h-9" /></div>

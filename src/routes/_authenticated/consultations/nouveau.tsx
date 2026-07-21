@@ -55,7 +55,7 @@ function Page() {
     plaintes: "",
     examen_clinique: "",
     conduite_a_tenir: "",
-    statut: "" as "" | "en_cours" | "termine" | "arrive_decede" | "hospitalise" | "rdv",
+    statut: "" as "" | "en_cours" | "termine" | "arrive_decede" | "hospitalise" | "observation" | "rdv",
   });
   const [saving, setSaving] = useState(false);
   const [savedId, setSavedId] = useState<string | null>(search.consultation_id ?? null);
@@ -68,7 +68,7 @@ function Page() {
   const [rdvSousMotif, setRdvSousMotif] = useState<"suivi" | "programmation" | "au_besoin" | null>(null);
   const [decesOpen, setDecesOpen] = useState(false);
   const [deces, setDeces] = useState<{ date: string; heure: string; motif: string }>({ date: "", heure: "", motif: "" });
-  const [prevStatut, setPrevStatut] = useState<"" | "en_cours" | "termine" | "arrive_decede" | "hospitalise" | "rdv">("");
+  const [prevStatut, setPrevStatut] = useState<"" | "en_cours" | "termine" | "arrive_decede" | "hospitalise" | "observation" | "rdv">("");
 
 
 
@@ -185,7 +185,7 @@ function Page() {
         plaintes: f.plaintes,
         examen_clinique: f.examen_clinique,
         conduite_a_tenir: f.conduite_a_tenir,
-        statut: f.statut === "rdv" ? "termine" : f.statut,
+        statut: f.statut === "rdv" ? "termine" : (f.statut === "observation" ? "hospitalise" : f.statut),
         patient_id: patient.id,
         diagnostic_principal: diagnosticPrincipalTxt,
         diagnostic_principal_pathologie_id: principal[0]?.id ?? null,
@@ -211,8 +211,27 @@ function Page() {
       await saveConsultDiagnostics(consultId, principal, secondaire);
       setSavedId(consultId);
       // Actions post-enregistrement selon l'issue de la consultation
-      if (f.statut === "hospitalise") {
-        navigate({ to: "/hospitalisations/nouveau", search: { patient_id: patient.id, consultation_id: consultId } });
+      if (f.statut === "hospitalise" || f.statut === "observation") {
+        // Créer une admission en attente (à admettre) — le lit sera attribué depuis l'onglet Hospitalisations
+        const typeSejour = f.statut === "observation" ? "observation" : "hospitalisation";
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const { error: hErr } = await supabase.from("hospitalisations").insert({
+          patient_id: patient.id,
+          date_entree: f.date_consultation,
+          motif: f.motif || null,
+          diagnostic_entree: diagnosticPrincipalTxt || null,
+          observations: [f.plaintes, f.examen_clinique].filter(Boolean).join("\n\n") || null,
+          type_sejour: typeSejour,
+          pending_admission: true,
+          created_by: u.user?.id,
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        } as any);
+        if (hErr && !/one_active_per_patient|duplicate key|unique/i.test(hErr.message ?? "")) {
+          toast.error(hErr.message ?? "Erreur lors de la mise en file d'admission");
+        } else {
+          toast.success(typeSejour === "observation" ? "Patient placé en file « Mise en observation »" : "Patient placé en file « À admettre »");
+        }
+        navigate({ to: "/hospitalisations" });
         return;
       }
       // Sinon, ouvrir le dossier du patient
@@ -340,6 +359,7 @@ function Page() {
               <option value="termine">Terminé</option>
               <option value="rdv">Rendez-vous</option>
               <option value="hospitalise">Hospitalisé</option>
+              <option value="observation">Mise en Observation</option>
               <option value="arrive_decede">Arrivé décédé</option>
             </select>
             {!f.statut && <p className="mt-1 text-xs font-medium text-destructive">L'issue de la consultation est obligatoire.</p>}

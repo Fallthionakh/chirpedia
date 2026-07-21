@@ -35,10 +35,11 @@ function Page() {
       setHospitalizedIds(((data ?? []) as { patient_id: string | null }[]).map((h) => h.patient_id).filter((x): x is string => !!x));
     })();
   }, []);
-  const [f, setF] = useState({ numero_dossier_hospitalisation: "", date_entree: new Date().toISOString().slice(0, 10), service: "", lit: "", motif: "", diagnostic_entree: "", observations: "" });
+  const [f, setF] = useState({ numero_dossier_hospitalisation: "", date_entree: new Date().toISOString().slice(0, 10), service: "", lit: "", motif: "", diagnostic_entree: "", observations: "", type_sejour: "hospitalisation" as "hospitalisation" | "observation" });
   const [saving, setSaving] = useState(false);
   const [savedId, setSavedId] = useState<string | null>(search.hospitalisation_id ?? null);
   const [modifieLe, setModifieLe] = useState<string | null>(null);
+  const [pendingAdmission, setPendingAdmission] = useState(false);
   const [motifModification, setMotifModification] = useState(search.motif_modification ?? "");
   const [motifOpen, setMotifOpen] = useState(false);
   const [prescOpen, setPrescOpen] = useState(false);
@@ -57,6 +58,7 @@ function Page() {
       const h = data as any;
       setPatient(h.patient as PickedPatient);
       setModifieLe(h.modifie_le ?? null);
+      setPendingAdmission(!!h.pending_admission);
       setF({
         numero_dossier_hospitalisation: h.numero_dossier_hospitalisation ?? "",
         date_entree: h.date_entree ?? new Date().toISOString().slice(0, 10),
@@ -65,6 +67,7 @@ function Page() {
         motif: h.motif ?? "",
         diagnostic_entree: h.diagnostic_entree ?? "",
         observations: h.observations ?? "",
+        type_sejour: (h.type_sejour === "observation" ? "observation" : "hospitalisation") as "hospitalisation" | "observation",
       });
 
     })();
@@ -120,6 +123,7 @@ function Page() {
         ...f,
         numero_dossier_hospitalisation: f.numero_dossier_hospitalisation.trim() || null,
         patient_id: patient.id,
+        pending_admission: false,
       };
 
       if (editing && search.hospitalisation_id) {
@@ -172,8 +176,9 @@ function Page() {
     <div className="mx-auto max-w-4xl space-y-5">
       <div className="flex items-center gap-3">
         <BackButton fallback="/hospitalisations" />
-        <h1 className="text-2xl font-semibold tracking-tight">{editing ? "Modifier l'hospitalisation" : "Nouvelle hospitalisation"}</h1>
-        {editing && modifieLe && <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2.5 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-400">Modifiée le {new Date(modifieLe).toLocaleDateString("fr-FR")}</span>}
+        <h1 className="text-2xl font-semibold tracking-tight">{editing ? (pendingAdmission ? "Admettre le patient" : "Modifier l'hospitalisation") : "Nouvelle hospitalisation"}</h1>
+        {pendingAdmission && <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-400">En attente d'admission</span>}
+        {editing && modifieLe && !pendingAdmission && <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2.5 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-400">Modifiée le {new Date(modifieLe).toLocaleDateString("fr-FR")}</span>}
       </div>
       <div className="rounded-lg border bg-card p-5 shadow-sm">
         <PatientPicker value={patient} onChange={setPatient} excludeIds={editing ? hospitalizedIds.filter((x) => x !== patient?.id) : hospitalizedIds} />
@@ -193,6 +198,12 @@ function Page() {
         <div className="grid gap-4 md:grid-cols-2">
           <Input label="N° dossier hospitalisation" value={f.numero_dossier_hospitalisation} onChange={(v) => setF({ ...f, numero_dossier_hospitalisation: v })} />
           <Input label="Date d'entrée *" type="date" value={f.date_entree} onChange={(v) => setF({ ...f, date_entree: v })} />
+          <label className="block md:col-span-2"><span className="mb-1.5 block text-sm font-medium">Type de séjour *</span>
+            <select value={f.type_sejour} onChange={(e) => setF({ ...f, type_sejour: e.target.value as "hospitalisation" | "observation" })} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
+              <option value="hospitalisation">Hospitalisation</option>
+              <option value="observation">Mise en observation</option>
+            </select>
+          </label>
           <Input label="Motif" value={f.motif} onChange={(v) => setF({ ...f, motif: v })} className="md:col-span-2" />
           <label className="block md:col-span-2"><span className="mb-1.5 block text-sm font-medium">Lit attribué *</span><BedPicker service={f.service} value={f.lit} onChange={(v) => setF({ ...f, lit: v })} onServiceChange={(s) => setF((prev) => ({ ...prev, service: s }))} excludeHospitalisationId={editing ? search.hospitalisation_id : undefined} /></label>
           <label className="block md:col-span-2"><span className="mb-1.5 block text-sm font-medium">Service</span><input value={f.service} disabled readOnly placeholder="Se remplit automatiquement selon le lit choisi" className="w-full cursor-not-allowed rounded-md border bg-muted px-3 py-2 text-sm text-muted-foreground" /></label>
