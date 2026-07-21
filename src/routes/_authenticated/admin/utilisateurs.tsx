@@ -257,6 +257,22 @@ function AdminUsersPage() {
                           {u.is_active ? <><PowerOff className="h-3.5 w-3.5" /> Désactiver</> : <><Power className="h-3.5 w-3.5" /> Activer</>}
                         </button>
                         <button
+                          onClick={() => setProfileUser({
+                            id: u.id,
+                            email: u.email ?? null,
+                            prenom: u.prenom ?? null,
+                            nom: u.nom ?? null,
+                            roles: (u.roles as AppRole[]),
+                            is_active: !!u.is_active,
+                            online: !!u.online,
+                            last_login_at: u.last_login_at,
+                            last_session_seconds: u.last_session_seconds,
+                            created_at: u.created_at ?? null,
+                          })}
+                          className="inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs hover:bg-muted"
+                        >
+                          <UserCircle2 className="h-3.5 w-3.5" /> Profil
+                        <button
                           onClick={() => setEditing({
                             id: u.id,
                             email: u.email ?? "",
