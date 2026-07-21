@@ -30,6 +30,7 @@ function LitsPage() {
   const [editing, setEditing] = useState<Bed | null>(null);
   const [creating, setCreating] = useState(false);
   const [viewingHospId, setViewingHospId] = useState<string | null>(null);
+  const [transferring, setTransferring] = useState<OccRow | null>(null);
   const [reload, setReload] = useState(0);
 
   useEffect(() => {
