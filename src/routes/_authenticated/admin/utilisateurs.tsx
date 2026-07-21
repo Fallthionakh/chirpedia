@@ -105,10 +105,30 @@ function AdminUsersPage() {
   const [nom, setNom] = useState("");
   const [selRoles, setSelRoles] = useState<AppRole[]>(["secretaire"]);
   const [showPwd, setShowPwd] = useState(false);
+  const [newPerms, setNewPerms] = useState<PermissionMap>(() => deriveFromRoles(["secretaire"]));
+
+  // Re-derive permissions when roles change during creation
+  useEffect(() => { setNewPerms(deriveFromRoles(selRoles)); }, [selRoles]);
 
   function resetForm() {
-    setEmail(""); setPassword(""); setPrenom(""); setNom(""); setSelRoles(["secretaire"]); setShowPwd(false);
+    setEmail(""); setPassword(""); setPrenom(""); setNom(""); setSelRoles(["secretaire"]); setShowPwd(false); setNewPerms(deriveFromRoles(["secretaire"]));
   }
+
+  // Profile viewer state
+  const [profileUser, setProfileUser] = useState<null | { id: string; email: string | null; prenom: string | null; nom: string | null; roles: AppRole[]; is_active: boolean; online: boolean; last_login_at: string | null; last_session_seconds: number | null; created_at: string | null }>(null);
+  const [profilePerms, setProfilePerms] = useState<PermissionMap>({});
+  useEffect(() => {
+    if (!profileUser) return;
+    let cancel = false;
+    const base = deriveFromRoles(profileUser.roles);
+    listPerms({ data: { userId: profileUser.id } }).then((rows) => {
+      if (cancel) return;
+      for (const r of rows) base[r.feature_key] = r.access;
+      setProfilePerms({ ...base });
+    }).catch(() => { if (!cancel) setProfilePerms(base); });
+    return () => { cancel = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profileUser?.id]);
 
   if (rolesLoading) return <div className="text-sm text-muted-foreground">Chargement…</div>;
   if (!allowed) {
