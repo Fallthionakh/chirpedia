@@ -522,7 +522,9 @@ export type Database = {
           numero_dossier_hospitalisation: string | null
           observations: string | null
           patient_id: string
+          pending_admission: boolean
           service: string | null
+          type_sejour: string
           updated_at: string
         }
         Insert: {
@@ -553,7 +555,9 @@ export type Database = {
           numero_dossier_hospitalisation?: string | null
           observations?: string | null
           patient_id: string
+          pending_admission?: boolean
           service?: string | null
+          type_sejour?: string
           updated_at?: string
         }
         Update: {
@@ -584,7 +588,9 @@ export type Database = {
           numero_dossier_hospitalisation?: string | null
           observations?: string | null
           patient_id?: string
+          pending_admission?: boolean
           service?: string | null
+          type_sejour?: string
           updated_at?: string
         }
         Relationships: [
