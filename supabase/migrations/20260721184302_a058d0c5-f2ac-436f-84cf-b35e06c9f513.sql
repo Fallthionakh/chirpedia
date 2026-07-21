@@ -1,0 +1,1 @@
+ALTER TYPE public.prog_statut ADD VALUE IF NOT EXISTS 'refuse';

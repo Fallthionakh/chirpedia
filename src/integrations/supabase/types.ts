@@ -2399,7 +2399,7 @@ export type Database = {
         | "laboratoire"
         | "ecg"
         | "autre"
-      prog_statut: "programme" | "annule" | "reporte" | "realise"
+      prog_statut: "programme" | "annule" | "reporte" | "realise" | "refuse"
       rdv_statut: "prevu" | "annule" | "reporte" | "honore"
       rdv_type: "consultation" | "hospitalisation" | "intervention" | "autre"
       sexe_type: "M" | "F" | "I"
@@ -2567,7 +2567,7 @@ export const Constants = {
         "ecg",
         "autre",
       ],
-      prog_statut: ["programme", "annule", "reporte", "realise"],
+      prog_statut: ["programme", "annule", "reporte", "realise", "refuse"],
       rdv_statut: ["prevu", "annule", "reporte", "honore"],
       rdv_type: ["consultation", "hospitalisation", "intervention", "autre"],
       sexe_type: ["M", "F", "I"],
