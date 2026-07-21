@@ -317,10 +317,12 @@ function List() {
         </div>
       )}
 
-      <SearchField
+      <SmartSearch
         value={q}
         onSubmit={setQ}
-        placeholder="Recherche multicritère : patient, n° dossier, téléphone, service, lit, diagnostic, statut… (Entrée pour valider)"
+        placeholder="Rechercher : patient, n° dossier, téléphone, service, lit, diagnostic…"
+        loading={loading}
+        resultsCount={q.trim() ? items.length : undefined}
       />
 
       <div className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-3">

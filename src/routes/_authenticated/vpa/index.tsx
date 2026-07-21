@@ -3,7 +3,8 @@ import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { ageDisplay, formatDate } from "@/lib/medical";
 import { HeartPulse, Eye, Zap, CalendarClock, CalendarPlus, Save, X, FileSpreadsheet, FileText, Trash2, ChevronLeft, ChevronRight, BedDouble, AlertTriangle } from "lucide-react";
-import { SearchField } from "@/components/SearchField";
+import { SmartSearch } from "@/components/SmartSearch";
+import { searchAndScore, type FieldSpec } from "@/lib/smart-search";
 import { toast } from "sonner";
 import { PatientPicker, type PickedPatient } from "@/components/PatientPicker";
 import { InterventionsMultiSelect, serializeInterventions } from "@/components/InterventionsMultiSelect";
@@ -260,24 +261,29 @@ function VpaList() {
     [enriched],
   );
 
-  const filtered = enriched.filter((r) => {
-    // Masquer les patients exéatés (à reprogrammer)
-    if (!r.deleted_at && r.decision === "hospitaliser" && r.hospi_id && !r.hospi_active) return false;
-    if (statut !== "tous" && r.display !== statut) return false;
-    if (periodBounds) {
-      const ref = r.rdv_date ?? r.created_at.slice(0, 10);
-      if (ref < periodBounds.from || ref > periodBounds.to) return false;
-    }
-    if (!q.trim()) return true;
-    const s = q.toLowerCase();
-    const p = r.patient;
-    return (
-      p?.prenom.toLowerCase().includes(s) ||
-      p?.nom.toLowerCase().includes(s) ||
-      p?.numero_dossier.toLowerCase().includes(s) ||
-      (r.intervention_prevue ?? "").toLowerCase().includes(s)
-    );
-  });
+  const vpaFields: FieldSpec<EnrichedRow>[] = useMemo(() => [
+    { get: (r) => r.patient?.nom, mode: "text", weight: 3 },
+    { get: (r) => r.patient?.prenom, mode: "text", weight: 3 },
+    { get: (r) => r.patient?.numero_dossier, mode: "identifier", weight: 3 },
+    { get: (r) => r.patient?.telephone_parent, mode: "identifier", weight: 2 },
+    { get: (r) => r.patient?.telephone_urgence, mode: "identifier", weight: 2 },
+    { get: (r) => r.intervention_prevue, mode: "text", weight: 2 },
+    { get: (r) => r.anesthesiste_nom, mode: "text" },
+  ], []);
+
+  const filtered = useMemo(() => {
+    const base = enriched.filter((r) => {
+      if (!r.deleted_at && r.decision === "hospitaliser" && r.hospi_id && !r.hospi_active) return false;
+      if (statut !== "tous" && r.display !== statut) return false;
+      if (periodBounds) {
+        const ref = r.rdv_date ?? r.created_at.slice(0, 10);
+        if (ref < periodBounds.from || ref > periodBounds.to) return false;
+      }
+      return true;
+    });
+    if (!q.trim()) return base;
+    return searchAndScore(base, q, vpaFields).map((s) => s.row);
+  }, [enriched, statut, periodBounds, q, vpaFields]);
 
   const openDemande = (id: string) => navigate({ to: "/vpa/$id", params: { id }, search: { tab: "demande" } });
 

@@ -2,7 +2,8 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Users, Stethoscope, BedDouble, Scissors, ChevronLeft, ChevronRight, Plus, X, CalendarPlus, Download, UserPlus, Printer, Ticket } from "lucide-react";
-import { SearchField } from "@/components/SearchField";
+import { SmartSearch } from "@/components/SmartSearch";
+import { searchAndScore, type FieldSpec } from "@/lib/smart-search";
 import { formatDate } from "@/lib/medical";
 import { ymd, moisGrille, MOIS_FR, JOURS_FR } from "@/lib/agenda";
 import { PatientPicker, type PickedPatient } from "@/components/PatientPicker";
@@ -769,22 +770,26 @@ function ListeRendezVous({ rdvsMois, annee, mois, onChange }: { rdvsMois: Rdv[];
 
   const source = besoinFetch ? extraRdvs : rdvsMois;
 
+  const rdvFields: FieldSpec<Rdv>[] = useMemo(() => [
+    { get: (r) => r.patient?.nom, mode: "text", weight: 3 },
+    { get: (r) => r.patient?.prenom, mode: "text", weight: 3 },
+    { get: (r) => r.patient?.numero_dossier, mode: "identifier", weight: 3 },
+    { get: (r) => r.motif, mode: "text", weight: 2 },
+    { get: (r) => r.type, mode: "text" },
+    { get: (r) => r.sous_motif, mode: "text" },
+  ], []);
+
   const liste = useMemo(() => {
-    const ql = q.trim().toLowerCase();
-    return source
+    const base = source
       .filter((r) => r.date_rdv >= bornes.debut && r.date_rdv <= bornes.fin)
       .filter((r) => {
         if (sousMotif === "tous") return true;
         if (sousMotif === "sans") return !r.sous_motif;
         return r.sous_motif === sousMotif;
-      })
-      .filter((r) => {
-        if (!ql) return true;
-        const s = `${r.patient?.prenom ?? ""} ${r.patient?.nom ?? ""} ${r.patient?.numero_dossier ?? ""} ${r.motif ?? ""} ${r.type}`.toLowerCase();
-        return s.includes(ql);
-      })
-      .sort((a, b) => (a.date_rdv + (a.heure_rdv ?? "")).localeCompare(b.date_rdv + (b.heure_rdv ?? "")));
-  }, [source, bornes, q, sousMotif]);
+      });
+    const searched = q.trim() ? searchAndScore(base, q, rdvFields).map((s) => s.row) : base;
+    return searched.sort((a, b) => (a.date_rdv + (a.heure_rdv ?? "")).localeCompare(b.date_rdv + (b.heure_rdv ?? "")));
+  }, [source, bornes, q, sousMotif, rdvFields]);
 
 
   const allChecked = liste.length > 0 && liste.every((r) => selected.has(r.id));

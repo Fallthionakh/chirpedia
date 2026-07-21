@@ -4,7 +4,8 @@ import { useIsSecretaire } from "@/hooks/use-role";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDate, ageDisplay } from "@/lib/medical";
 import { Plus, Scissors, CalendarPlus, Download, Eye, Pencil, X, Check, Printer, Trash2, Droplet, Zap } from "lucide-react";
-import { SearchField } from "@/components/SearchField";
+import { SmartSearch } from "@/components/SmartSearch";
+import { searchAndScore, type FieldSpec } from "@/lib/smart-search";
 import { PatientPicker, type PickedPatient } from "@/components/PatientPicker";
 import { PatientForm } from "@/components/PatientForm";
 import { DiagnosticsPicker, type Pathologie } from "@/components/DiagnosticsPicker";
@@ -114,8 +115,18 @@ function List() {
       if (filtreSup === "supprimes") req = req.not("deleted_at", "is", null);
       const { data } = await req;
       let list = (data ?? []) as unknown as Row[];
-      const term = q.trim().toLowerCase();
-      if (term) list = list.filter((i) => i.patient && [i.patient.prenom, i.patient.nom, i.patient.numero_dossier, i.patient.ancien_numero_dossier, i.patient.telephone_parent].filter(Boolean).some((v) => v!.toLowerCase().includes(term)));
+      if (q.trim()) {
+        const fields: FieldSpec<Row>[] = [
+          { get: (i) => i.patient?.nom, mode: "text", weight: 3 },
+          { get: (i) => i.patient?.prenom, mode: "text", weight: 3 },
+          { get: (i) => i.patient?.numero_dossier, mode: "identifier", weight: 3 },
+          { get: (i) => i.patient?.ancien_numero_dossier, mode: "identifier", weight: 2 },
+          { get: (i) => i.patient?.telephone_parent, mode: "identifier", weight: 2 },
+          { get: (i) => i.type_intervention, mode: "text", weight: 2 },
+          { get: (i) => i.chirurgien, mode: "text" },
+        ];
+        list = searchAndScore(list, q, fields).map((s) => s.row);
+      }
       setItems(list);
       setLoading(false);
     }, 200);
@@ -152,10 +163,12 @@ function List() {
         <ProgrammeSection reload={reload} onReload={() => setReload((x) => x + 1)} onEdit={(p) => { if (p.express) { setExpressEdit(p); setExpressDialog(true); } else { setProgEdit(p); setProgDialog(true); } }} />
       ) : (
         <>
-          <SearchField
+          <SmartSearch
             value={q}
             onSubmit={setQ}
-            placeholder="Rechercher patient (nom, prénom, n° dossier, téléphone)… (Entrée pour valider)"
+            placeholder="Rechercher patient (nom, prénom, n° dossier, téléphone), type, chirurgien…"
+            loading={loading}
+            resultsCount={q.trim() ? items.length : undefined}
           />
 
           <div className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-3">
