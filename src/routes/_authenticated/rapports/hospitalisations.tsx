@@ -19,7 +19,7 @@ import {
 } from "@/lib/rapports";
 
 export const Route = createFileRoute("/_authenticated/rapports/hospitalisations")({
-  component: RapportHospi,
+  component: () => <RapportSejour lockedType={null} />,
 });
 
 type Row = {
@@ -54,11 +54,11 @@ function today() {
   return new Date().toISOString().slice(0, 10);
 }
 
-function RapportHospi() {
+export function RapportSejour({ lockedType }: { lockedType: "hospitalisation" | "observation" | null }) {
   const [from, setFrom] = useState(firstOfMonth());
   const [to, setTo] = useState(today());
   const [lits, setLits] = useState<number>(30);
-  const [typeSejour, setTypeSejour] = useState<"hospitalisation" | "observation">("hospitalisation");
+  const [typeSejour, setTypeSejour] = useState<"hospitalisation" | "observation">(lockedType ?? "hospitalisation");
   const [loading, setLoading] = useState(false);
   const [groupsData, setGroupsData] = useState<GroupData[]>([]);
 
