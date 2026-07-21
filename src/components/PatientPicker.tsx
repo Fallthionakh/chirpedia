@@ -94,14 +94,19 @@ export function PatientPicker({ value, onChange, label = "Patient *", excludeIds
             </button>
             <input
               value={q}
-              onChange={(e) => setQ(e.target.value)}
+              onChange={(e) => {
+                const v = e.target.value;
+                setQ(v);
+                if (debounceRef.current) clearTimeout(debounceRef.current);
+                debounceRef.current = setTimeout(() => setSubmitted(v.trim()), 300);
+              }}
               onFocus={() => setOpen(true)}
               onKeyDown={(e) => {
-                if (e.key === "Enter") { e.preventDefault(); setSubmitted(q.trim()); setOpen(true); }
+                if (e.key === "Enter") { e.preventDefault(); if (debounceRef.current) clearTimeout(debounceRef.current); setSubmitted(q.trim()); setOpen(true); }
                 else if (e.key === "Escape") { e.preventDefault(); setQ(""); setSubmitted(""); }
               }}
               onBlur={() => { if (q.trim() !== submitted) setSubmitted(q.trim()); }}
-              placeholder="Nom, prénom, n° dossier, téléphone… (Entrée pour valider)"
+              placeholder="Nom, prénom, n° dossier, téléphone…"
               className="w-full bg-transparent py-2 pl-8 pr-3 text-sm outline-none"
             />
           </div>
