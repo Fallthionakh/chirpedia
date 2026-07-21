@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { BedDouble, Plus, Pencil, Trash2, X, Power } from "lucide-react";
+import { BedDouble, Plus, Pencil, Trash2, X, Power, ArrowRightLeft } from "lucide-react";
 import { SearchField } from "@/components/SearchField";
 import { formatDate } from "@/lib/medical";
 
@@ -30,6 +30,7 @@ function LitsPage() {
   const [editing, setEditing] = useState<Bed | null>(null);
   const [creating, setCreating] = useState(false);
   const [viewingHospId, setViewingHospId] = useState<string | null>(null);
+  const [transferring, setTransferring] = useState<OccRow | null>(null);
   const [reload, setReload] = useState(0);
 
   useEffect(() => {
@@ -220,8 +221,9 @@ function LitsPage() {
                         );
                       })()}
                       {b.notes && <div className="mt-2 text-[11px] text-muted-foreground italic">{b.notes}</div>}
-                      <div className="mt-2 flex gap-1 opacity-0 transition group-hover:opacity-100" onClick={(e) => e.stopPropagation()}>
-                        <button onClick={() => setEditing(b)} className="rounded border px-2 py-1 text-[11px] hover:bg-accent" title="Modifier"><Pencil className="h-3 w-3" /></button>
+                      <div className={`mt-2 flex flex-wrap gap-1 transition ${o ? "opacity-100" : "opacity-0 group-hover:opacity-100"}`} onClick={(e) => e.stopPropagation()}>
+                        <button onClick={() => setEditing(b)} className="rounded border px-2 py-1 text-[11px] hover:bg-accent" title="Modifier le lit"><Pencil className="h-3 w-3" /></button>
+                        {o && <button onClick={() => setTransferring(o)} className="rounded border px-2 py-1 text-[11px] hover:bg-accent" title="Changer de lit"><ArrowRightLeft className="h-3 w-3" /></button>}
                         <button onClick={() => toggle(b)} className="rounded border px-2 py-1 text-[11px] hover:bg-accent" title={hs ? "Réactiver" : "Mettre hors service"}><Power className="h-3 w-3" /></button>
                         <button onClick={() => remove(b)} disabled={!!o} className="rounded border px-2 py-1 text-[11px] text-destructive hover:bg-destructive/10 disabled:opacity-40" title={o ? "Lit occupé" : "Supprimer"}><Trash2 className="h-3 w-3" /></button>
                       </div>
@@ -237,7 +239,8 @@ function LitsPage() {
       {(creating || editing) && (
         <BedDialog bed={editing} onClose={() => { setCreating(false); setEditing(null); }} onSaved={() => { setCreating(false); setEditing(null); setReload((x) => x + 1); }} services={services} />
       )}
-      {viewingHospId && <HospInfoDialog id={viewingHospId} onClose={() => setViewingHospId(null)} />}
+      {viewingHospId && <HospInfoDialog id={viewingHospId} onClose={() => setViewingHospId(null)} onTransfer={(occ) => { setViewingHospId(null); setTransferring(occ); }} onEditBed={(bed) => { setViewingHospId(null); setEditing(bed); }} beds={beds} />}
+      {transferring && <TransferBedDialog hosp={transferring} onClose={() => setTransferring(null)} onSaved={() => { setTransferring(null); setReload((x) => x + 1); }} />}
     </div>
   );
 }
@@ -311,7 +314,7 @@ type HospFull = {
   patient: { id: string; prenom: string; nom: string; numero_dossier: string; telephone_parent: string | null } | null;
 };
 
-function HospInfoDialog({ id, onClose }: { id: string; onClose: () => void }) {
+function HospInfoDialog({ id, onClose, onTransfer, onEditBed, beds }: { id: string; onClose: () => void; onTransfer: (occ: OccRow) => void; onEditBed: (bed: Bed) => void; beds: Bed[] }) {
   const [h, setH] = useState<HospFull | null>(null);
   const [loading, setLoading] = useState(true);
   useEffect(() => {
@@ -352,6 +355,16 @@ function HospInfoDialog({ id, onClose }: { id: string; onClose: () => void }) {
             {h.observations && <Info label="Observations" value={h.observations} block />}
             {h.devenir && <Info label="Devenir" value={`${h.devenir}${h.devenir_commentaire ? ` — ${h.devenir_commentaire}` : ""}`} block />}
             <div className="flex flex-wrap justify-end gap-2 pt-2">
+              {h.service && h.lit && (() => {
+                const currentBed = beds.find((b) => b.service === h.service && b.label === h.lit);
+                return currentBed ? (
+                  <button onClick={() => onEditBed(currentBed)} className="rounded-md border px-3 py-1.5 text-xs hover:bg-accent inline-flex items-center gap-1"><Pencil className="h-3 w-3" />Modifier le lit</button>
+                ) : null;
+              })()}
+              <button
+                onClick={() => onTransfer({ id: h.id, lit: h.lit, service: h.service, date_entree: h.date_entree, patient: h.patient })}
+                className="rounded-md border px-3 py-1.5 text-xs hover:bg-accent inline-flex items-center gap-1"
+              ><ArrowRightLeft className="h-3 w-3" />Changer de lit</button>
               {h.patient && <Link to="/patients/$id" params={{ id: h.patient.id }} className="rounded-md border px-3 py-1.5 text-xs hover:bg-accent">Dossier patient</Link>}
               <Link to="/hospitalisations/$id" params={{ id: h.id }} className="rounded-md bg-primary px-3 py-1.5 text-xs text-primary-foreground hover:bg-primary/90">Ouvrir l'hospitalisation</Link>
             </div>
@@ -368,6 +381,101 @@ function Info({ label, value, block }: { label: string; value: string | null; bl
     <div className={block ? "col-span-2" : ""}>
       <div className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</div>
       <div className="whitespace-pre-wrap">{value}</div>
+    </div>
+  );
+}
+
+function TransferBedDialog({ hosp, onClose, onSaved }: { hosp: OccRow; onClose: () => void; onSaved: () => void }) {
+  const [beds, setBeds] = useState<Bed[]>([]);
+  const [occupied, setOccupied] = useState<Set<string>>(new Set());
+  const [service, setService] = useState(hosp.service ?? "");
+  const [lit, setLit] = useState("");
+  const [motif, setMotif] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    (async () => {
+      const [{ data: bs }, { data: hs }] = await Promise.all([
+        supabase.from("beds").select("id,service,room,label,status,notes").eq("status", "actif").order("service").order("label"),
+        supabase.from("hospitalisations").select("id,lit,service").is("date_sortie", null).neq("hospitalization_status", "cloturee"),
+      ]);
+      setBeds((bs ?? []) as Bed[]);
+      const occ = new Set<string>();
+      ((hs ?? []) as { id: string; lit: string | null; service: string | null }[])
+        .filter((h) => h.id !== hosp.id && h.lit && h.service)
+        .forEach((h) => occ.add(`${h.service}::${h.lit}`));
+      setOccupied(occ);
+      setLoaded(true);
+    })();
+  }, [hosp.id]);
+
+  const services = useMemo(() => Array.from(new Set(beds.map((b) => b.service))).sort(), [beds]);
+  const availableBeds = useMemo(
+    () => beds.filter((b) => b.service === service && !occupied.has(`${b.service}::${b.label}`)),
+    [beds, service, occupied],
+  );
+
+  const save = async () => {
+    if (!service.trim() || !lit.trim()) return toast.error("Service et lit cibles requis");
+    if (service === hosp.service && lit === hosp.lit) return toast.error("Ce patient est déjà dans ce lit");
+    setSaving(true);
+    const { error } = await supabase.from("hospitalisations").update({ service, lit }).eq("id", hosp.id);
+    if (error) { setSaving(false); return toast.error(error.message); }
+    await supabase.rpc("log_audit", {
+      _action: "bed_transfer",
+      _module: "hospitalisations",
+      _row_id: hosp.id,
+      _details: { from_service: hosp.service, from_lit: hosp.lit, to_service: service, to_lit: lit, motif: motif.trim() || null },
+    });
+    setSaving(false);
+    toast.success("Patient transféré");
+    onSaved();
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
+      <div className="w-full max-w-md rounded-lg bg-card p-5 shadow-lg" onClick={(e) => e.stopPropagation()}>
+        <div className="mb-4 flex items-center justify-between">
+          <h3 className="font-semibold inline-flex items-center gap-2"><ArrowRightLeft className="h-4 w-4" />Changer de lit</h3>
+          <button onClick={onClose} className="rounded p-1 hover:bg-accent"><X className="h-4 w-4" /></button>
+        </div>
+        <div className="mb-3 rounded-md border bg-muted/30 p-3 text-sm">
+          {hosp.patient && <div className="font-medium">{hosp.patient.prenom} {hosp.patient.nom} <span className="text-xs text-muted-foreground">· {hosp.patient.numero_dossier}</span></div>}
+          <div className="text-xs text-muted-foreground mt-1">Actuellement : {hosp.service ?? "—"} · Lit {hosp.lit ?? "—"}</div>
+        </div>
+        {!loaded ? (
+          <p className="text-sm text-muted-foreground">Chargement…</p>
+        ) : (
+          <div className="space-y-3">
+            <label className="block">
+              <span className="mb-1 block text-xs font-medium">Service cible *</span>
+              <select value={service} onChange={(e) => { setService(e.target.value); setLit(""); }} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
+                <option value="">— Choisir un service —</option>
+                {services.map((s) => <option key={s} value={s}>{s}</option>)}
+              </select>
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-xs font-medium">Lit cible *</span>
+              <select value={lit} onChange={(e) => setLit(e.target.value)} disabled={!service} className="w-full rounded-md border bg-background px-3 py-2 text-sm disabled:opacity-60">
+                <option value="">— Choisir un lit disponible —</option>
+                {availableBeds.map((b) => (
+                  <option key={b.id} value={b.label}>{b.room ? `Ch. ${b.room} · ` : ""}Lit {b.label}</option>
+                ))}
+              </select>
+              {service && availableBeds.length === 0 && <p className="mt-1 text-[11px] text-muted-foreground">Aucun lit disponible dans ce service.</p>}
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-xs font-medium">Motif du transfert</span>
+              <textarea value={motif} onChange={(e) => setMotif(e.target.value)} rows={2} placeholder="Optionnel" className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+            </label>
+          </div>
+        )}
+        <div className="mt-4 flex justify-end gap-2">
+          <button onClick={onClose} className="rounded-md border px-4 py-2 text-sm">Annuler</button>
+          <button onClick={save} disabled={saving || !loaded} className="rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground disabled:opacity-60">{saving ? "…" : "Transférer"}</button>
+        </div>
+      </div>
     </div>
   );
 }
