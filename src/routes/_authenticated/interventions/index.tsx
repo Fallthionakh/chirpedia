@@ -6,6 +6,7 @@ import { formatDate, ageDisplay } from "@/lib/medical";
 import { Plus, Scissors, CalendarPlus, Download, Eye, Pencil, X, Check, Printer, Trash2, Droplet, Zap } from "lucide-react";
 import { SearchField } from "@/components/SearchField";
 import { PatientPicker, type PickedPatient } from "@/components/PatientPicker";
+import { PatientForm } from "@/components/PatientForm";
 import { DiagnosticsPicker, type Pathologie } from "@/components/DiagnosticsPicker";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { toast } from "sonner";
