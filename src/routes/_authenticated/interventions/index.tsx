@@ -519,12 +519,14 @@ function ProgrammeSection({ reload, onReload, onEdit }: { reload: number; onRelo
   );
 }
 
+const STATUT_LABELS: Record<string, string> = { programme: "Programmé", reporte: "Reporté", annule: "Annulé", realise: "Opéré", refuse: "Refusé", en_retard: "En retard" };
+function statutLabel(s: string) { return STATUT_LABELS[s] ?? s; }
+
 function StatutBadge({ s }: { s: string }) {
   const map: Record<string, string> = {
-    programme: "bg-primary/15 text-primary", reporte: "bg-amber-500/15 text-amber-700", annule: "bg-muted text-muted-foreground", realise: "bg-success/15 text-success", en_retard: "bg-destructive/15 text-destructive",
+    programme: "bg-primary/15 text-primary", reporte: "bg-amber-500/15 text-amber-700", annule: "bg-muted text-muted-foreground", realise: "bg-success/15 text-success", refuse: "bg-rose-500/15 text-rose-700", en_retard: "bg-destructive/15 text-destructive",
   };
-  const labels: Record<string, string> = { programme: "Programmé", reporte: "Reporté", annule: "Annulé", realise: "Fait", en_retard: "En retard" };
-  return <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${map[s] ?? ""}`}>{labels[s] ?? s}</span>;
+  return <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${map[s] ?? ""}`}>{statutLabel(s)}</span>;
 }
 
 function ProgrammerDialog({ initial, prefill, onClose, onSaved }: { initial: Prog | null; prefill?: { patientId?: string; diagnostic?: string; indication?: string } | null; onClose: () => void; onSaved: () => void }) {
