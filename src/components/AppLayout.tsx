@@ -31,6 +31,7 @@ const navItems: NavItem[] = [
   { to: "/pathologies", label: "Pathologies", icon: ListTree, perm: "pathologies.read", group: "Référentiels" },
   { to: "/rapports/consultations", label: "Rapport consultations", icon: ClipboardList, perm: "rapports.view", group: "Rapports" },
   { to: "/rapports/hospitalisations", label: "Rapport hospitalisations", icon: FileBarChart2, perm: "rapports.view", group: "Rapports" },
+  { to: "/rapports/observations", label: "Rapport mises en observation", icon: FileBarChart2, perm: "rapports.view", group: "Rapports" },
   { to: "/admin/utilisateurs", label: "Utilisateurs", icon: ShieldCheck, perm: "admin.users", group: "Administration" },
   { to: "/admin/audit", label: "Journal d'audit", icon: History, perm: "audit.view", group: "Administration" },
   { to: "/suppressions", label: "Corbeille", icon: Trash2, perm: "audit.view", group: "Administration" },
