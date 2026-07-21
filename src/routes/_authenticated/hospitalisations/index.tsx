@@ -94,6 +94,19 @@ function List() {
     })();
   }, [reloadKey, allHospi]);
 
+  // File d'attente d'admission : hospitalisations créées (via consultation ou anesthésie) sans lit attribué.
+  useEffect(() => {
+    (async () => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { data } = await (supabase.from("hospitalisations") as any)
+        .select("id,date_entree,motif,diagnostic_entree,type_sejour,patient:patients!inner(id,prenom,nom,numero_dossier,telephone_parent)")
+        .eq("pending_admission", true)
+        .is("deleted_at", null)
+        .order("date_entree", { ascending: false });
+      setPending(((data ?? []) as unknown) as Pending[]);
+    })();
+  }, [reloadKey]);
+
 
   useEffect(() => {
     setLoading(true);
@@ -104,6 +117,8 @@ function List() {
         .neq("lit", "")
         .order("date_entree", { ascending: false })
         .limit(500);
+      req = req.eq("pending_admission", false);
+      if (typeSejour !== "tous") req = req.eq("type_sejour", typeSejour);
       if (statut === "en_cours") req = req.is("date_sortie", null);
       if (statut === "cloturee") req = req.eq("hospitalization_status", "cloturee");
       if (motifSortie !== "tous") req = req.eq("discharge_reason", motifSortie);
