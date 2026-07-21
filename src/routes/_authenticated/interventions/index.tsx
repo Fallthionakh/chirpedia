@@ -148,7 +148,7 @@ function List() {
       )}
 
       {tab === "programme" ? (
-        <ProgrammeSection reload={reload} onReload={() => setReload((x) => x + 1)} onEdit={(p) => { setProgEdit(p); setProgDialog(true); }} />
+        <ProgrammeSection reload={reload} onReload={() => setReload((x) => x + 1)} onEdit={(p) => { if (p.express) { setExpressEdit(p); setExpressDialog(true); } else { setProgEdit(p); setProgDialog(true); } }} />
       ) : (
         <>
           <SearchField
