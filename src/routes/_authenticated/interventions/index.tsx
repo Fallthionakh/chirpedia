@@ -132,6 +132,7 @@ function List() {
           <p className="text-sm text-muted-foreground">Programme opératoire et historique.</p>
         </div>
         <div className="flex gap-2">
+          <button onClick={() => { setExpressEdit(null); setExpressDialog(true); }} className="inline-flex items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-4 py-2 text-sm font-medium text-amber-700 hover:bg-amber-500/20"><Zap className="h-4 w-4" />Express</button>
           <button onClick={() => { setProgEdit(null); setProgDialog(true); }} className="inline-flex items-center gap-2 rounded-md border bg-card px-4 py-2 text-sm font-medium hover:bg-accent"><CalendarPlus className="h-4 w-4" />Programmer</button>
           {!isSecretaire && (
             <Link to="/interventions/nouveau" className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Plus className="h-4 w-4" />Nouvelle intervention</Link>
