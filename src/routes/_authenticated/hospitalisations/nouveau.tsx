@@ -6,7 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { FileText, Save } from "lucide-react";
 import { PatientPicker, type PickedPatient } from "@/components/PatientPicker";
-import { PathologieCombobox } from "@/components/PathologieCombobox";
+import { DiagnosticsPicker, type Pathologie } from "@/components/DiagnosticsPicker";
 import { BedPicker } from "@/components/BedPicker";
 import { BackButton } from "@/components/BackButton";
 import { PrescriptionDialog } from "@/components/PrescriptionDialog";
