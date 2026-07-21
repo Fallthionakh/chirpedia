@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { z } from "zod";
 import { zodValidator } from "@tanstack/zod-adapter";
@@ -23,6 +23,7 @@ export const Route = createFileRoute("/_authenticated/hospitalisations/nouveau")
 });
 
 function Page() {
+  const navigate = useNavigate();
   const search = Route.useSearch();
   const editing = !!search.hospitalisation_id;
   const [patient, setPatient] = useState<PickedPatient | null>(null);
@@ -132,12 +133,14 @@ function Page() {
         if (error) throw error;
         setModifieLe(new Date().toISOString());
         toast.success("Hospitalisation mise à jour");
+        navigate({ to: "/hospitalisations" });
       } else {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const { data, error } = await supabase.from("hospitalisations").insert({ ...payload, created_by: u.user?.id } as any).select("id").single();
         if (error) throw error;
         setSavedId(data.id);
         toast.success("Hospitalisation ajoutée");
+        navigate({ to: "/hospitalisations" });
       }
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);

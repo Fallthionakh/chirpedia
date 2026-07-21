@@ -1,55 +1,56 @@
 ## Objectif
-Rendre l'affichage des données rapide et fluide sur : Tableau de bord/Agenda, listes principales, Dossier patient, Rapports — via **cache navigation** + **pagination serveur** + **optimisations SQL**.
 
-## Phase 1 — Fondations cache (navigation instantanée)
+Après toute validation (création ou mise à jour) d'un enregistrement, rediriger l'utilisateur vers la **page de synthèse / liste correspondante** au lieu de rester sur le formulaire ou d'aller vers une page de détail.
 
-1. **QueryClient global** : passer `staleTime` par défaut à 30s et `gcTime` à 5min pour éviter les rechargements inutiles au retour sur une page.
-2. **Prefetch au survol** : activer `preload: "intent"` sur les `<Link>` des listes principales (patients, consultations, hospi, VPA, interventions).
-3. **Placeholders / skeletons** : afficher immédiatement la structure des tables pendant le fetch (au lieu d'un écran vide) pour la fluidité perçue.
-4. **Migration `useEffect + fetch` → `useSuspenseQuery`** sur les pages qui n'y sont pas encore (dossier patient onglets, rapports).
+## Comportement cible
 
-## Phase 2 — Pagination serveur
+| Action | Redirection après succès |
+|---|---|
+| Enregistrer/MAJ consultation | `/consultations` |
+| Enregistrer/MAJ hospitalisation | `/hospitalisations` |
+| Enregistrer/MAJ mise en observation | `/observations` |
+| Enregistrer/MAJ rendez-vous | `/rendez-vous` |
+| Enregistrer/MAJ VPA (demande, fiche, décision) | `/vpa` |
+| Enregistrer/MAJ intervention / programme opératoire | `/programme-operatoire` (ou `/interventions` selon origine) |
+| Enregistrer/MAJ patient | `/patients` |
+| Enregistrer/MAJ lit | `/lits` |
+| Enregistrer/MAJ utilisateur | `/admin/utilisateurs` |
 
-Pages listes concernées : **Patients, Consultations, Hospitalisations, Observations, Interventions, VPA, RDV**.
+Le toast de confirmation reste affiché ; la redirection est immédiate après succès du mutate.
 
-- Passer de « charger tout » à `range()` Supabase par pages de **50 lignes**.
-- Barre de pagination bas de tableau (Précédent / Suivant + compteur `X–Y / N`).
-- La recherche SmartSearch et les filtres sont envoyés côté serveur (via `.ilike`, `.in`, `.gte/.lte`) pour rester cohérents avec la pagination.
-- Tri par défaut serveur (`created_at desc`) — le tri par pertinence SmartSearch reste actif quand une requête est saisie (recherche = fenêtre plus large, ex. 500 lignes puis scoring).
+## Portée technique
 
-## Phase 3 — Optimisations SQL
+Passer en revue tous les formulaires de création/édition et harmoniser le `onSuccess` :
 
-- Index manquants sur colonnes filtrées/triées les plus utilisées :
-  - `patients(nom, prenom)`, `patients(telephone_parent)`, `patients(telephone_urgence)`
-  - `consultations(patient_id, created_at desc)`, `consultations(statut)`
-  - `hospitalisations(patient_id, statut, type_sejour)`, `hospitalisations(pending_admission)`
-  - `interventions(patient_id, created_at desc)`, `programmation_interventions(date_prevue)`
-  - `vpa_requests(patient_id, statut, decision)`
-  - `rendez_vous(date, heure)`, `rendez_vous(patient_id)`
-- Vue matérialisée légère pour le **Tableau de bord** (compteurs, moyennes j/s/m/a) rafraîchie côté client 1×/min, ou requêtes agrégées avec `count(*) FILTER (…)` en un seul aller-retour au lieu de N requêtes.
+- `src/routes/_authenticated/consultations/nouveau.tsx`, `.../$id.tsx`
+- `src/routes/_authenticated/hospitalisations/nouveau.tsx`, `.../$id.tsx`
+- `src/routes/_authenticated/observations/*`
+- `src/routes/_authenticated/rendez-vous/*` + dialogues (`ProgrammerDialog`, RDV VPA, RDV consultation)
+- `src/routes/_authenticated/vpa/*` (demande, fiche `$id.tsx`, décision, traitement)
+- `src/routes/_authenticated/interventions/*`, programme opératoire (y compris mode Express)
+- `src/routes/_authenticated/patients/nouveau.tsx`, `.../$id.tsx`
+- `src/routes/_authenticated/lits/*`
+- `src/routes/_authenticated/admin/utilisateurs/*`
 
-## Phase 4 — Rapports
+Pour chaque fichier :
+1. Localiser le handler `onSubmit` / `mutation.onSuccess`.
+2. Remplacer toute navigation vers `/dossier/:id`, `same page`, ou `stay` par `navigate({ to: '<liste correspondante>' })`.
+3. Invalider les queries de la liste cible (`queryClient.invalidateQueries`) pour que la nouvelle ligne apparaisse immédiatement en tête.
+4. Conserver les toasts existants.
 
-- Requêtes agrégées côté serveur (1 requête SQL renvoyant tous les compteurs par groupe pathologique) au lieu de calculs JS sur listes entières.
-- `staleTime` 2 min sur les rapports (données peu mouvantes).
-- Drill-down (clic sur un chiffre) : requête ciblée à la demande, plus rapide qu'un pré-chargement global.
+## Exception (à confirmer)
 
-## Phase 5 — Dossier patient & Agenda
+Le flux actuel « après enregistrement d'une consultation → ouvrir le dossier patient » avait été demandé précédemment. Cette nouvelle règle **remplace** ce comportement : après enregistrement, on ouvre la **liste des consultations**, plus le dossier patient.
 
-- Onglets du dossier patient : chargement **lazy** (une requête par onglet la première fois, gardée en cache).
-- Agenda : ne charger que la fenêtre visible (jour/semaine/mois affiché) au lieu de tous les RDV.
+## Vérification
 
-## Détails techniques
-- Migrations SQL avec `CREATE INDEX IF NOT EXISTS`.
-- Hook générique `usePaginatedQuery({ table, filters, search, page })` factorisé pour éviter la duplication.
-- Compatibilité totale avec **SmartSearch** et **corbeille** (filtre `deleted_at IS NULL` conservé).
-- Rôles/permissions RLS inchangés.
+- Créer une consultation → arrive sur `/consultations`, la nouvelle ligne est en haut.
+- Modifier une hospitalisation → retour sur `/hospitalisations`.
+- Fixer un RDV depuis VPA → retour sur `/vpa` (car origine VPA) — ou `/rendez-vous` ? À trancher.
 
-## Ordre de livraison
-1. QueryClient + prefetch + skeletons (gain immédiat perçu).
-2. Index SQL (gain immédiat sur toutes les requêtes existantes).
-3. Pagination serveur module par module : Patients → Consultations → Hospi/Observations → VPA → Interventions → RDV.
-4. Rapports agrégés.
-5. Agenda fenêtré + dossier patient lazy.
+## Questions ouvertes
 
-Chaque étape reste testable indépendamment.
+1. Quand la validation est déclenchée depuis un **dialogue** ouvert sur une autre page (ex. `ProgrammerDialog` ouvert depuis `/vpa`), doit-on :
+   - (a) rester sur la page d'origine et juste rafraîchir, ou
+   - (b) toujours rediriger vers la liste dédiée (ex. `/rendez-vous`) ?
+2. Confirmer qu'on abandonne l'ouverture automatique du dossier patient après consultation.
