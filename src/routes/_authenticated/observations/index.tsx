@@ -208,8 +208,8 @@ function List() {
           </thead>
           <tbody className="divide-y">
             {loading && (<tr><td colSpan={7} className="px-4 py-6 text-center text-muted-foreground">Chargement…</td></tr>)}
-            {!loading && filtered.length === 0 && (<tr><td colSpan={7} className="px-4 py-6 text-center text-muted-foreground">Aucune mise en observation.</td></tr>)}
-            {!loading && filtered.map((r) => {
+            {!loading && nonPending.length === 0 && (<tr><td colSpan={7} className="px-4 py-6 text-center text-muted-foreground">Aucune mise en observation.</td></tr>)}
+            {!loading && nonPending.map((r) => {
               const b = statusBadge(r);
               return (
                 <tr key={r.id} className="hover:bg-muted/30">
