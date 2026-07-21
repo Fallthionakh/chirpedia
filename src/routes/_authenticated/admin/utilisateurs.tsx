@@ -3,7 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Eye, EyeOff, Trash2, UserPlus, ShieldAlert, Pencil, Power, PowerOff, Circle } from "lucide-react";
+import { Eye, EyeOff, Trash2, UserPlus, ShieldAlert, Pencil, Power, PowerOff, Circle, UserCircle2, Lock, Edit3 } from "lucide-react";
 import { useAuth, useRoles } from "@/hooks/use-auth";
 import {
   listAppUsers, createAppUser, updateAppUser, deleteAppUser,
@@ -12,6 +12,7 @@ import {
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { ROLES, ROLE_LABELS, ROLE_DESCRIPTIONS, type AppRole } from "@/lib/permissions";
+import { FEATURES, FEATURE_GROUPS } from "@/lib/features-catalog";
 import { FeaturePermissionsMatrix, deriveFromRoles, type PermissionMap } from "@/components/FeaturePermissionsMatrix";
 
 export const Route = createFileRoute("/_authenticated/admin/utilisateurs")({
