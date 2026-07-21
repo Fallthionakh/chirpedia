@@ -860,8 +860,8 @@ function ProgrammerExpressDialog({ initial, onClose, onSaved }: { initial: Prog 
     if (!initial) return;
     (async () => {
       if (initial.patient_id) {
-        const { data } = await supabase.from("patients").select("id,prenom,nom,numero_dossier,ancien_numero_dossier,date_naissance,age_ans,age_mois,tranche_age,type_age,sexe,telephone_parent,telephone_urgence").eq("id", initial.patient_id).maybeSingle();
-        if (data) setPatient(data as PickedPatient);
+        const { data } = await supabase.from("patients").select("id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent,sexe,date_naissance,tranche_age").eq("id", initial.patient_id).maybeSingle();
+        if (data) setPatient(data as unknown as PickedPatient);
       }
     })();
   }, [initial]);
