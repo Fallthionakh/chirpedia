@@ -27,6 +27,7 @@ type Hospi = {
   discharge_summary: string | null; discharge_treatment: string | null;
   hospitalization_status: string; closed_at: string | null;
   modifie_le: string | null; motif_modification: string | null;
+  type_sejour: string | null;
   patient: { id: string; prenom: string; nom: string; numero_dossier: string } | null;
 };
 
@@ -54,11 +55,13 @@ function detailConfig(r: DischargeReason): { label: string; required: boolean } 
 
 function statusBadge(h: Hospi) {
   const s = h.hospitalization_status;
+  const isObs = h.type_sejour === "observation";
   if (s === "cloturee") {
     if (h.discharge_reason === "Décès") return { label: "Décédé", cls: "bg-destructive/15 text-destructive" };
     if (h.discharge_reason === "Référence" || h.discharge_reason === "Transfert") return { label: "Référé/Transféré", cls: "bg-orange-500/15 text-orange-600" };
     return { label: "Exéat réalisé", cls: "bg-muted text-muted-foreground" };
   }
+  if (isObs) return { label: "En observation", cls: "bg-sky-500/15 text-sky-700 dark:text-sky-300" };
   return { label: "Hospitalisé", cls: "bg-success/15 text-success" };
 }
 
@@ -107,10 +110,10 @@ function HospiDetail() {
     <div className="mx-auto max-w-6xl space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <BackButton fallback="/hospitalisations" />
+          <BackButton fallback={h.type_sejour === "observation" ? "/observations" : "/hospitalisations"} />
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-semibold tracking-tight">Hospitalisation</h1>
+              <h1 className="text-2xl font-semibold tracking-tight">{h.type_sejour === "observation" ? "Mise en observation" : "Hospitalisation"}</h1>
               {h.modifie_le && <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2.5 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-400"><Pencil className="h-3 w-3" />Modifiée</span>}
             </div>
             <p className="text-sm text-muted-foreground">
