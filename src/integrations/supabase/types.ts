@@ -2370,6 +2370,22 @@ export type Database = {
         }
         Returns: string
       }
+      rapport_consultations: {
+        Args: { _from: string; _to: string }
+        Returns: {
+          date_consultation: string
+          date_naissance: string
+          diagnostic_principal: string
+          is_new: boolean
+          nom: string
+          numero_dossier: string
+          patient_id: string
+          prenom: string
+          sexe: Database["public"]["Enums"]["sexe_type"]
+          statut: string
+          tranche_age: string
+        }[]
+      }
       user_has_care_relation: {
         Args: { _patient: string; _user: string }
         Returns: boolean
