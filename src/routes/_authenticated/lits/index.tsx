@@ -239,7 +239,8 @@ function LitsPage() {
       {(creating || editing) && (
         <BedDialog bed={editing} onClose={() => { setCreating(false); setEditing(null); }} onSaved={() => { setCreating(false); setEditing(null); setReload((x) => x + 1); }} services={services} />
       )}
-      {viewingHospId && <HospInfoDialog id={viewingHospId} onClose={() => setViewingHospId(null)} />}
+      {viewingHospId && <HospInfoDialog id={viewingHospId} onClose={() => setViewingHospId(null)} onTransfer={(occ) => { setViewingHospId(null); setTransferring(occ); }} onEditBed={(bed) => { setViewingHospId(null); setEditing(bed); }} beds={beds} />}
+      {transferring && <TransferBedDialog hosp={transferring} onClose={() => setTransferring(null)} onSaved={() => { setTransferring(null); setReload((x) => x + 1); }} />}
     </div>
   );
 }
