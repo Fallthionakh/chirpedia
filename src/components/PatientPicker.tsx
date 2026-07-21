@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Search, X } from "lucide-react";
 import { sexeLabel, calculerAge, trancheLabel } from "@/lib/medical";
+import { searchAndScore, tokenize, splitQuery } from "@/lib/smart-search";
 
 export type PickedPatient = { id: string; prenom: string; nom: string; numero_dossier: string; ancien_numero_dossier: string | null; telephone_parent: string | null; sexe?: string | null; date_naissance?: string | null; tranche_age?: string | null };
 
