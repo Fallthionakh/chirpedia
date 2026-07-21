@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDate } from "@/lib/medical";
-import { Eye, BedDouble, Download } from "lucide-react";
+import { Eye, BedDouble, Download, Plus } from "lucide-react";
 import { downloadCsv } from "@/lib/csv-export";
 import { useIsSecretaire } from "@/hooks/use-role";
 import { SearchField } from "@/components/SearchField";
@@ -91,24 +91,36 @@ function List() {
           <h1 className="text-2xl font-semibold tracking-tight">Mises en observation</h1>
           <p className="text-sm text-muted-foreground">Patients placés en observation depuis les consultations.</p>
         </div>
-        <button
-          type="button"
-          disabled={filtered.length === 0}
-          onClick={() => downloadCsv("mises-en-observation", filtered, [
-            { header: "Date d'entrée", value: (r) => r.date_entree },
-            { header: "Patient", value: (r) => r.patient ? `${r.patient.prenom} ${r.patient.nom}` : "" },
-            { header: "N° dossier", value: (r) => r.patient?.numero_dossier },
-            { header: "Téléphone", value: (r) => r.patient?.telephone_parent },
-            { header: "Service", value: (r) => r.service },
-            { header: "Lit", value: (r) => r.lit },
-            { header: "Motif", value: (r) => r.motif },
-            { header: "Diagnostic d'entrée", value: (r) => r.diagnostic_entree },
-            { header: "Statut", value: (r) => statusBadge(r).label },
-          ])}
-          className="inline-flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm font-medium hover:bg-accent disabled:opacity-50"
-        >
-          <Download className="h-4 w-4" /> CSV
-        </button>
+        <div className="flex items-center gap-2">
+          {!isSecretaire && (
+            <Link
+              to="/hospitalisations/nouveau"
+              search={{ sejour: "observation" }}
+              className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+            >
+              <Plus className="h-4 w-4" /> Nouvelle mise en observation
+            </Link>
+          )}
+          <button
+            type="button"
+            disabled={filtered.length === 0}
+            onClick={() => downloadCsv("mises-en-observation", filtered, [
+              { header: "Date d'entrée", value: (r) => r.date_entree },
+              { header: "Patient", value: (r) => r.patient ? `${r.patient.prenom} ${r.patient.nom}` : "" },
+              { header: "N° dossier", value: (r) => r.patient?.numero_dossier },
+              { header: "Téléphone", value: (r) => r.patient?.telephone_parent },
+              { header: "Service", value: (r) => r.service },
+              { header: "Lit", value: (r) => r.lit },
+              { header: "Motif", value: (r) => r.motif },
+              { header: "Diagnostic d'entrée", value: (r) => r.diagnostic_entree },
+              { header: "Statut", value: (r) => statusBadge(r).label },
+            ])}
+            className="inline-flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm font-medium hover:bg-accent disabled:opacity-50"
+          >
+            <Download className="h-4 w-4" /> CSV
+          </button>
+        </div>
+
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">

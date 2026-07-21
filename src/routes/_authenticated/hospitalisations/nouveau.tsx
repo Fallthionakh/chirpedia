@@ -14,7 +14,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { formatDate } from "@/lib/medical";
 
 
-const schema = z.object({ patient_id: z.string().optional(), hospitalisation_id: z.string().optional(), motif_modification: z.string().optional(), diagnostic: z.string().optional(), motif: z.string().optional() });
+const schema = z.object({ patient_id: z.string().optional(), hospitalisation_id: z.string().optional(), motif_modification: z.string().optional(), diagnostic: z.string().optional(), motif: z.string().optional(), sejour: z.enum(["hospitalisation", "observation"]).optional() });
 
 export const Route = createFileRoute("/_authenticated/hospitalisations/nouveau")({
   head: () => ({ meta: [{ title: "Nouvelle hospitalisation — CHIRPED" }] }),
@@ -35,7 +35,7 @@ function Page() {
       setHospitalizedIds(((data ?? []) as { patient_id: string | null }[]).map((h) => h.patient_id).filter((x): x is string => !!x));
     })();
   }, []);
-  const [f, setF] = useState({ numero_dossier_hospitalisation: "", date_entree: new Date().toISOString().slice(0, 10), service: "", lit: "", motif: "", diagnostic_entree: "", observations: "", type_sejour: "hospitalisation" as "hospitalisation" | "observation" });
+  const [f, setF] = useState({ numero_dossier_hospitalisation: "", date_entree: new Date().toISOString().slice(0, 10), service: "", lit: "", motif: "", diagnostic_entree: "", observations: "", type_sejour: (search.sejour === "observation" ? "observation" : "hospitalisation") as "hospitalisation" | "observation" });
   const [saving, setSaving] = useState(false);
   const [savedId, setSavedId] = useState<string | null>(search.hospitalisation_id ?? null);
   const [modifieLe, setModifieLe] = useState<string | null>(null);
