@@ -98,7 +98,7 @@ function Page() {
   useEffect(() => {
     if (editing || !patient) { setActiveHosp(null); return; }
     (async () => {
-      const { data } = await supabase.from("hospitalisations").select("id,date_entree,service").eq("patient_id", patient.id).is("date_sortie", null).neq("hospitalization_status", "cloturee").order("date_entree", { ascending: false }).limit(1).maybeSingle();
+      const { data } = await supabase.from("hospitalisations").select("id,date_entree,service").eq("patient_id", patient.id).is("date_sortie", null).neq("hospitalization_status", "cloturee").eq("pending_admission", false).order("date_entree", { ascending: false }).limit(1).maybeSingle();
       setActiveHosp(data ?? null);
     })();
   }, [patient, editing]);
