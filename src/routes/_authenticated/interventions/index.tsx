@@ -51,6 +51,7 @@ type Prog = {
   type_intervention: string; chirurgien: string | null; salle: string | null; statut: string; commentaire: string | null;
   numero_vpa: number | null; date_vpa: string | null; responsable_vpa: string | null; note: string | null;
   diagnostic: string | null; indication: string | null;
+  express: boolean; numero_vpa_texte: string | null;
   deleted_at: string | null; deletion_reason: string | null;
   patient: { id: string; prenom: string; nom: string; numero_dossier: string; ancien_numero_dossier: string | null; date_naissance: string | null; tranche_age: string | null } | null;
 };
