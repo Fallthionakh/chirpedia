@@ -143,9 +143,13 @@ function Page() {
         navigate({ to: "/hospitalisations" });
       }
     } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const code = (e as any)?.code as string | undefined;
+      const dbError = typeof e === "object" && e !== null
+        ? e as { code?: string; message?: string; details?: string; hint?: string }
+        : null;
+      const msg = e instanceof Error
+        ? e.message
+        : [dbError?.message, dbError?.details, dbError?.hint].filter(Boolean).join(" ") || String(e);
+      const code = dbError?.code;
       if (code === "23505" || /duplicate key|unique/i.test(msg)) {
         if (/per_bed/i.test(msg)) toast.error("Ce lit est déjà occupé par un autre patient.");
         else if (/numero_dossier_hospitalisation/i.test(msg)) toast.error("Ce n° de dossier d'hospitalisation existe déjà.");

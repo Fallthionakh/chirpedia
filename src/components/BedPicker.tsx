@@ -32,9 +32,19 @@ export function BedPicker({ service, value, onChange, onServiceChange, excludeHo
   }, [service, excludeHospitalisationId]);
 
   const options = useMemo(
-    () => beds.filter((b) => !occupied.has(`${b.service}::${b.label}`) || b.label === value),
-    [beds, occupied, value],
+    () => beds.filter((b) => !occupied.has(`${b.service}::${b.label}`)),
+    [beds, occupied],
   );
+
+  const selectedBedId = useMemo(
+    () => options.find((b) => b.label === value && (!service.trim() || b.service === service))?.id ?? "",
+    [options, service, value],
+  );
+
+  useEffect(() => {
+    if (!loaded || !value || selectedBedId) return;
+    onChange("");
+  }, [loaded, onChange, selectedBedId, value]);
 
   if (!loaded) return <input value={value} disabled placeholder="…" className="w-full rounded-md border bg-background px-3 py-2 text-sm" />;
   if (beds.length === 0) {
@@ -47,15 +57,14 @@ export function BedPicker({ service, value, onChange, onServiceChange, excludeHo
   }
   return (
     <div className="space-y-1">
-      <select value={value} onChange={(e) => {
-        const v = e.target.value;
-        onChange(v);
-        const b = beds.find((x) => x.label === v);
+      <select value={selectedBedId} onChange={(e) => {
+        const b = options.find((x) => x.id === e.target.value);
+        onChange(b?.label ?? "");
         if (b && onServiceChange && b.service && b.service !== service) onServiceChange(b.service);
       }} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
         <option value="">— Choisir un lit disponible —</option>
         {options.map((b) => (
-          <option key={b.id} value={b.label}>
+          <option key={b.id} value={b.id}>
             {b.service ? `[${b.service}] ` : ""}{b.room ? `Ch. ${b.room} · ` : ""}Lit {b.label}
           </option>
         ))}
