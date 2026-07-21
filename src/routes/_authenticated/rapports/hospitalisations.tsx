@@ -72,6 +72,7 @@ export function RapportSejour({ lockedType }: { lockedType: "hospitalisation" | 
         supabase
           .from("hospitalisations")
           .select("id, date_entree, date_sortie, diagnostic_sortie, diagnostic_entree, discharge_reason, patient_id, type_sejour, patients(id, prenom, nom, numero_dossier, date_naissance, sexe, tranche_age)")
+          .is("deleted_at", null)
           .eq("type_sejour", typeSejour)
           .eq("pending_admission", false)
           .gte("date_entree", from)
@@ -80,6 +81,7 @@ export function RapportSejour({ lockedType }: { lockedType: "hospitalisation" | 
         supabase.from("pathologies").select("nom, groupe_id"),
         supabase.from("groupes_diagnostiques").select("id, nom"),
       ]);
+
       if (hospiRes.error) throw hospiRes.error;
       const idx = buildPathoGroupeIndex((pathosRes.data ?? []) as any[], (groupesRes.data ?? []) as any[]);
 

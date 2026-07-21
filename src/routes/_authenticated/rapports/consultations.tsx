@@ -64,6 +64,7 @@ async function fetchRapport(from: string, to: string): Promise<GroupData[]> {
     supabase
       .from("consultations")
       .select("date_consultation, diagnostic_principal, patient_id, statut, patients!inner(id, prenom, nom, numero_dossier, date_naissance, sexe, tranche_age)")
+      .is("deleted_at", null)
       .gte("date_consultation", from)
       .lte("date_consultation", to)
       .order("date_consultation", { ascending: true }),
@@ -79,10 +80,12 @@ async function fetchRapport(from: string, to: string): Promise<GroupData[]> {
     const { data: prior } = await supabase
       .from("consultations")
       .select("patient_id")
+      .is("deleted_at", null)
       .in("patient_id", patientIds)
       .lt("date_consultation", from);
     for (const p of prior ?? []) priorPatients.add((p as any).patient_id);
   }
+
   const firstInPeriod = new Map<string, string>();
   for (const c of rows) {
     if (priorPatients.has(c.patient_id)) continue;
