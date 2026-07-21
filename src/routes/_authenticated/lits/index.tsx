@@ -355,6 +355,16 @@ function HospInfoDialog({ id, onClose, onTransfer, onEditBed, beds }: { id: stri
             {h.observations && <Info label="Observations" value={h.observations} block />}
             {h.devenir && <Info label="Devenir" value={`${h.devenir}${h.devenir_commentaire ? ` — ${h.devenir_commentaire}` : ""}`} block />}
             <div className="flex flex-wrap justify-end gap-2 pt-2">
+              {h.service && h.lit && (() => {
+                const currentBed = beds.find((b) => b.service === h.service && b.label === h.lit);
+                return currentBed ? (
+                  <button onClick={() => onEditBed(currentBed)} className="rounded-md border px-3 py-1.5 text-xs hover:bg-accent inline-flex items-center gap-1"><Pencil className="h-3 w-3" />Modifier le lit</button>
+                ) : null;
+              })()}
+              <button
+                onClick={() => onTransfer({ id: h.id, lit: h.lit, service: h.service, date_entree: h.date_entree, patient: h.patient })}
+                className="rounded-md border px-3 py-1.5 text-xs hover:bg-accent inline-flex items-center gap-1"
+              ><ArrowRightLeft className="h-3 w-3" />Changer de lit</button>
               {h.patient && <Link to="/patients/$id" params={{ id: h.patient.id }} className="rounded-md border px-3 py-1.5 text-xs hover:bg-accent">Dossier patient</Link>}
               <Link to="/hospitalisations/$id" params={{ id: h.id }} className="rounded-md bg-primary px-3 py-1.5 text-xs text-primary-foreground hover:bg-primary/90">Ouvrir l'hospitalisation</Link>
             </div>
