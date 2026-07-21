@@ -127,7 +127,7 @@ function Page() {
         }
       }
       toast.success("Intervention ajoutée");
-      navigate({ to: "/patients/$id", params: { id: patient.id } });
+      navigate({ to: "/interventions" });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Erreur");
     } finally { setSaving(false); }
