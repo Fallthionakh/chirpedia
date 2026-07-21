@@ -1,9 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { Eye, EyeOff, Trash2, UserPlus, ShieldAlert, Pencil, Power, PowerOff, Circle } from "lucide-react";
+import { Eye, EyeOff, Trash2, UserPlus, ShieldAlert, Pencil, Power, PowerOff, Circle, UserCircle2, Lock, Edit3 } from "lucide-react";
 import { useAuth, useRoles } from "@/hooks/use-auth";
 import {
   listAppUsers, createAppUser, updateAppUser, deleteAppUser,
@@ -12,6 +12,7 @@ import {
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { ROLES, ROLE_LABELS, ROLE_DESCRIPTIONS, type AppRole } from "@/lib/permissions";
+import { FEATURES, FEATURE_GROUPS } from "@/lib/features-catalog";
 import { FeaturePermissionsMatrix, deriveFromRoles, type PermissionMap } from "@/components/FeaturePermissionsMatrix";
 
 export const Route = createFileRoute("/_authenticated/admin/utilisateurs")({
@@ -56,7 +57,7 @@ function AdminUsersPage() {
   });
 
   const createMut = useMutation({
-    mutationFn: (vars: { email: string; password: string; prenom: string; nom: string; roles: AppRole[] }) => create({ data: vars }),
+    mutationFn: (vars: { email: string; password: string; prenom: string; nom: string; roles: AppRole[]; permissions?: { feature_key: string; access: "none" | "read" | "write" }[] }) => create({ data: vars }),
     onSuccess: () => { toast.success("Utilisateur créé"); qc.invalidateQueries({ queryKey: ["admin-users"] }); resetForm(); },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -104,10 +105,30 @@ function AdminUsersPage() {
   const [nom, setNom] = useState("");
   const [selRoles, setSelRoles] = useState<AppRole[]>(["secretaire"]);
   const [showPwd, setShowPwd] = useState(false);
+  const [newPerms, setNewPerms] = useState<PermissionMap>(() => deriveFromRoles(["secretaire"]));
+
+  // Re-derive permissions when roles change during creation
+  useEffect(() => { setNewPerms(deriveFromRoles(selRoles)); }, [selRoles]);
 
   function resetForm() {
-    setEmail(""); setPassword(""); setPrenom(""); setNom(""); setSelRoles(["secretaire"]); setShowPwd(false);
+    setEmail(""); setPassword(""); setPrenom(""); setNom(""); setSelRoles(["secretaire"]); setShowPwd(false); setNewPerms(deriveFromRoles(["secretaire"]));
   }
+
+  // Profile viewer state
+  const [profileUser, setProfileUser] = useState<null | { id: string; email: string | null; prenom: string | null; nom: string | null; roles: AppRole[]; is_active: boolean; online: boolean; last_login_at: string | null; last_session_seconds: number | null; created_at: string | null }>(null);
+  const [profilePerms, setProfilePerms] = useState<PermissionMap>({});
+  useEffect(() => {
+    if (!profileUser) return;
+    let cancel = false;
+    const base = deriveFromRoles(profileUser.roles);
+    listPerms({ data: { userId: profileUser.id } }).then((rows) => {
+      if (cancel) return;
+      for (const r of rows) base[r.feature_key] = r.access;
+      setProfilePerms({ ...base });
+    }).catch(() => { if (!cancel) setProfilePerms(base); });
+    return () => { cancel = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profileUser?.id]);
 
   if (rolesLoading) return <div className="text-sm text-muted-foreground">Chargement…</div>;
   if (!allowed) {
@@ -142,17 +163,32 @@ function AdminUsersPage() {
       <div className="rounded-lg border bg-card p-5">
         <h2 className="mb-4 flex items-center gap-2 text-base font-semibold"><UserPlus className="h-4 w-4" /> Nouveau compte</h2>
         <form
-          onSubmit={(e) => { e.preventDefault(); createMut.mutate({ email, password, prenom, nom, roles: selRoles }); }}
-          className="grid grid-cols-1 gap-3 md:grid-cols-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const entries = Object.entries(newPerms).map(([feature_key, access]) => ({ feature_key, access: access as "none" | "read" | "write" }));
+            createMut.mutate({ email, password, prenom, nom, roles: selRoles, permissions: entries });
+          }}
         >
-          <Field label="Prénom" value={prenom} onChange={setPrenom} required />
-          <Field label="Nom" value={nom} onChange={setNom} required />
-          <Field label="Email" type="email" value={email} onChange={setEmail} required />
-          <PasswordField label="Mot de passe" value={password} onChange={setPassword} show={showPwd} onToggle={() => setShowPwd((s) => !s)} />
-          <div className="md:col-span-2">
-            <RolesPicker value={selRoles} onChange={setSelRoles} />
-          </div>
-          <div className="flex items-end md:col-span-2">
+          <Tabs defaultValue="infos">
+            <TabsList>
+              <TabsTrigger value="infos">Informations</TabsTrigger>
+              <TabsTrigger value="roles">Rôles</TabsTrigger>
+              <TabsTrigger value="perms">Permissions</TabsTrigger>
+            </TabsList>
+            <TabsContent value="infos" className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
+              <Field label="Prénom" value={prenom} onChange={setPrenom} required />
+              <Field label="Nom" value={nom} onChange={setNom} required />
+              <Field label="Email" type="email" value={email} onChange={setEmail} required />
+              <PasswordField label="Mot de passe" value={password} onChange={setPassword} show={showPwd} onToggle={() => setShowPwd((s) => !s)} />
+            </TabsContent>
+            <TabsContent value="roles" className="mt-4">
+              <RolesPicker value={selRoles} onChange={setSelRoles} />
+            </TabsContent>
+            <TabsContent value="perms" className="mt-4">
+              <FeaturePermissionsMatrix value={newPerms} onChange={setNewPerms} roles={selRoles} />
+            </TabsContent>
+          </Tabs>
+          <div className="mt-4 flex items-end">
             <button type="submit" disabled={createMut.isPending} className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60">
               {createMut.isPending ? "Création…" : "Créer le compte"}
             </button>
@@ -219,6 +255,23 @@ function AdminUsersPage() {
                           className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs disabled:opacity-40 ${u.is_active ? "hover:bg-amber-500/10 hover:text-amber-600" : "hover:bg-emerald-500/10 hover:text-emerald-600"}`}
                         >
                           {u.is_active ? <><PowerOff className="h-3.5 w-3.5" /> Désactiver</> : <><Power className="h-3.5 w-3.5" /> Activer</>}
+                        </button>
+                        <button
+                          onClick={() => setProfileUser({
+                            id: u.id,
+                            email: u.email ?? null,
+                            prenom: u.prenom ?? null,
+                            nom: u.nom ?? null,
+                            roles: (u.roles as AppRole[]),
+                            is_active: !!u.is_active,
+                            online: !!u.online,
+                            last_login_at: u.last_login_at,
+                            last_session_seconds: u.last_session_seconds,
+                            created_at: u.created_at ?? null,
+                          })}
+                          className="inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs hover:bg-muted"
+                        >
+                          <UserCircle2 className="h-3.5 w-3.5" /> Profil
                         </button>
                         <button
                           onClick={() => setEditing({
@@ -327,7 +380,128 @@ function AdminUsersPage() {
           )}
         </DialogContent>
       </Dialog>
+
+      <Dialog open={!!profileUser} onOpenChange={(o) => !o && setProfileUser(null)}>
+        <DialogContent className="max-w-3xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2"><UserCircle2 className="h-5 w-5" /> Profil utilisateur</DialogTitle>
+          </DialogHeader>
+          {profileUser && (
+            <div className="space-y-5">
+              <div className="grid grid-cols-1 gap-3 rounded-md border bg-muted/30 p-4 md:grid-cols-2">
+                <InfoRow label="Nom" value={[profileUser.prenom, profileUser.nom].filter(Boolean).join(" ") || "—"} />
+                <InfoRow label="Email" value={profileUser.email ?? "—"} />
+                <InfoRow label="Statut" value={
+                  <span className="inline-flex items-center gap-2">
+                    {profileUser.is_active
+                      ? <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs font-medium text-emerald-600"><Circle className="h-2 w-2 fill-current" /> Actif</span>
+                      : <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground"><Circle className="h-2 w-2 fill-current" /> Inactif</span>}
+                    {profileUser.online && <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/10 px-2 py-0.5 text-[10px] font-medium text-sky-600"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-sky-500" /> en ligne</span>}
+                  </span>
+                } />
+                <InfoRow label="Rôles" value={
+                  <div className="flex flex-wrap gap-1">
+                    {profileUser.roles.length === 0 ? <span className="text-xs text-muted-foreground">—</span> : profileUser.roles.map((r) => (
+                      <span key={r} className="rounded-md border bg-background px-2 py-0.5 text-xs">{ROLE_LABELS[r] ?? r}</span>
+                    ))}
+                  </div>
+                } />
+                <InfoRow label="Dernière connexion" value={formatDateTime(profileUser.last_login_at)} />
+                <InfoRow label="Durée dernière session" value={formatDuration(profileUser.last_session_seconds)} />
+              </div>
+
+              <div>
+                <div className="mb-2 flex items-center justify-between">
+                  <h3 className="text-sm font-semibold">Fonctionnalités accessibles</h3>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const roles = profileUser.roles.length ? profileUser.roles : (["secretaire"] as AppRole[]);
+                      setEditing({
+                        id: profileUser.id,
+                        email: profileUser.email ?? "",
+                        prenom: profileUser.prenom ?? "",
+                        nom: profileUser.nom ?? "",
+                        roles,
+                        password: "",
+                        showPwd: false,
+                        permissions: { ...profilePerms },
+                      });
+                      setProfileUser(null);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-xs hover:bg-muted"
+                  >
+                    <Edit3 className="h-3.5 w-3.5" /> Modifier les permissions
+                  </button>
+                </div>
+                <div className="max-h-[50vh] overflow-y-auto rounded-md border">
+                  <table className="w-full text-sm">
+                    <thead className="sticky top-0 bg-muted/60 text-xs uppercase text-muted-foreground">
+                      <tr>
+                        <th className="px-3 py-2 text-left">Fonctionnalité</th>
+                        <th className="px-3 py-2 text-left w-40">Accès</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {FEATURE_GROUPS.map((g) => {
+                        const items = FEATURES.filter((f) => f.group === g);
+                        const visible = items.filter((f) => (profilePerms[f.key] ?? "none") !== "none");
+                        if (visible.length === 0) return null;
+                        return (
+                          <FeatureGroupRow key={g} group={g} items={visible} perms={profilePerms} />
+                        );
+                      })}
+                      {Object.values(profilePerms).every((v) => v === "none") && (
+                        <tr><td colSpan={2} className="px-3 py-4 text-center text-xs text-muted-foreground">Aucune fonctionnalité accessible.</td></tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          )}
+          <DialogFooter className="mt-4">
+            <button type="button" onClick={() => setProfileUser(null)} className="rounded-md border px-4 py-2 text-sm">Fermer</button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
+  );
+}
+
+function InfoRow({ label, value }: { label: string; value: ReactNode }) {
+  return (
+    <div>
+      <div className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</div>
+      <div className="mt-0.5 text-sm">{value}</div>
+    </div>
+  );
+}
+
+function FeatureGroupRow({ group, items, perms }: { group: string; items: typeof FEATURES; perms: PermissionMap }) {
+  return (
+    <>
+      <tr className="bg-muted/30">
+        <td colSpan={2} className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{group}</td>
+      </tr>
+      {items.map((f) => {
+        const lvl = perms[f.key] ?? "none";
+        return (
+          <tr key={f.key} className="border-t">
+            <td className="px-3 py-2">{f.label}</td>
+            <td className="px-3 py-2">
+              {lvl === "write" ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs font-medium text-emerald-600"><Edit3 className="h-3 w-3" /> Éditeur</span>
+              ) : lvl === "read" ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/10 px-2 py-0.5 text-xs font-medium text-sky-600"><Lock className="h-3 w-3" /> Lecture seule</span>
+              ) : (
+                <span className="text-xs text-muted-foreground">—</span>
+              )}
+            </td>
+          </tr>
+        );
+      })}
+    </>
   );
 }
 
