@@ -55,11 +55,13 @@ function detailConfig(r: DischargeReason): { label: string; required: boolean } 
 
 function statusBadge(h: Hospi) {
   const s = h.hospitalization_status;
+  const isObs = h.type_sejour === "observation";
   if (s === "cloturee") {
     if (h.discharge_reason === "Décès") return { label: "Décédé", cls: "bg-destructive/15 text-destructive" };
     if (h.discharge_reason === "Référence" || h.discharge_reason === "Transfert") return { label: "Référé/Transféré", cls: "bg-orange-500/15 text-orange-600" };
     return { label: "Exéat réalisé", cls: "bg-muted text-muted-foreground" };
   }
+  if (isObs) return { label: "En observation", cls: "bg-sky-500/15 text-sky-700 dark:text-sky-300" };
   return { label: "Hospitalisé", cls: "bg-success/15 text-success" };
 }
 
