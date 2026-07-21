@@ -82,7 +82,7 @@ export const listAppUsers = createServerFn({ method: "GET" })
 
 export const createAppUser = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { email: string; password: string; prenom: string; nom: string; roles: AppRole[] }) => {
+  .inputValidator((input: { email: string; password: string; prenom: string; nom: string; roles: AppRole[]; permissions?: { feature_key: string; access: "none" | "read" | "write" }[] }) => {
     if (!input.email || !input.password || input.password.length < 6) throw new Error("Email et mot de passe (6+ caractères) requis");
     validRoles(input.roles);
     return input;
@@ -102,6 +102,16 @@ export const createAppUser = createServerFn({ method: "POST" })
     await supabaseAdmin.from("user_roles").delete().eq("user_id", uid);
     const { error: rErr } = await supabaseAdmin.from("user_roles").insert(roles.map((r) => ({ user_id: uid, role: r })));
     if (rErr) throw new Error(rErr.message);
+    if (data.permissions && data.permissions.length > 0) {
+      const rows = data.permissions.map((e) => ({
+        user_id: uid,
+        feature_key: e.feature_key,
+        access: e.access,
+        updated_by: context.userId,
+      }));
+      const { error: pErr } = await supabaseAdmin.from("user_feature_permissions").insert(rows);
+      if (pErr) throw new Error(pErr.message);
+    }
     await context.supabase.rpc("log_audit", { _action: "create_user", _module: "users", _row_id: uid, _details: { email: data.email, roles } });
     return { id: uid };
   });
