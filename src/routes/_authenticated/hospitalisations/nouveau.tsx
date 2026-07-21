@@ -31,7 +31,7 @@ function Page() {
 
   useEffect(() => {
     (async () => {
-      const { data } = await supabase.from("hospitalisations").select("patient_id").is("date_sortie", null).neq("hospitalization_status", "cloturee");
+      const { data } = await supabase.from("hospitalisations").select("patient_id").is("date_sortie", null).neq("hospitalization_status", "cloturee").eq("pending_admission", false);
       setHospitalizedIds(((data ?? []) as { patient_id: string | null }[]).map((h) => h.patient_id).filter((x): x is string => !!x));
     })();
   }, []);
