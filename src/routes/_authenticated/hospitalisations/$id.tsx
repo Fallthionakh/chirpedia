@@ -110,10 +110,10 @@ function HospiDetail() {
     <div className="mx-auto max-w-6xl space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <BackButton fallback="/hospitalisations" />
+          <BackButton fallback={h.type_sejour === "observation" ? "/observations" : "/hospitalisations"} />
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-semibold tracking-tight">Hospitalisation</h1>
+              <h1 className="text-2xl font-semibold tracking-tight">{h.type_sejour === "observation" ? "Mise en observation" : "Hospitalisation"}</h1>
               {h.modifie_le && <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2.5 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-400"><Pencil className="h-3 w-3" />Modifiée</span>}
             </div>
             <p className="text-sm text-muted-foreground">
