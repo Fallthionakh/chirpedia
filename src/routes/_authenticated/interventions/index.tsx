@@ -912,7 +912,7 @@ function ProgrammerExpressDialog({ initial, onClose, onSaved }: { initial: Prog 
         {addPatientMode ? (
           <div>
             <button onClick={() => setAddPatientMode(false)} className="mb-3 text-xs text-muted-foreground hover:underline">← Retour à la recherche</button>
-            <PatientForm mode="embedded" onCreated={(p) => { setPatient(p); setAddPatientMode(false); }} onCancel={() => setAddPatientMode(false)} />
+            <PatientForm mode="dialog" onCreated={(p) => { setPatient(p); setAddPatientMode(false); }} onCancel={() => setAddPatientMode(false)} />
           </div>
         ) : (
           <div className="grid gap-3">
