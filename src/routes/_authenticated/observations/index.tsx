@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDate } from "@/lib/medical";
-import { Eye, BedDouble, Download } from "lucide-react";
+import { Eye, BedDouble, Download, Plus } from "lucide-react";
 import { downloadCsv } from "@/lib/csv-export";
 import { useIsSecretaire } from "@/hooks/use-role";
 import { SearchField } from "@/components/SearchField";
