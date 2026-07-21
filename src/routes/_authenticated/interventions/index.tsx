@@ -337,21 +337,22 @@ function ProgrammeSection({ reload, onReload, onEdit }: { reload: number; onRelo
     }
     autoTable(doc, {
       startY: bloodCount > 0 ? 32 : 28,
-      head: [["Date", "Sang", "Âge", "Prénom", "Nom", "N° VPA", "Diagnostic", "Indication", "Observation"]],
+      head: [["Date", "Heure", "Statut", "Sang", "Âge", "Patient", "N° VPA", "Diagnostic", "Indication", "Observation"]],
       body: which.map((r) => [
         formatDate(r.date_prevue),
+        r.heure_prevue?.slice(0, 5) ?? "",
+        statutLabel(computeStatut(r)),
         bloodSet.has(r.patient_id) ? "SANG" : "",
         ageDisplay(r.patient),
-        r.patient?.prenom ?? "",
-        r.patient?.nom ?? "",
-        r.numero_vpa != null ? `N°${r.numero_vpa}${r.date_vpa ? ` ${formatDate(r.date_vpa)}` : ""}` : "",
+        r.patient ? `${r.patient.prenom} ${r.patient.nom}` : "",
+        r.numero_vpa_texte ? r.numero_vpa_texte : (r.numero_vpa != null ? `N°${r.numero_vpa}${r.date_vpa ? ` ${formatDate(r.date_vpa)}` : ""}` : ""),
         r.diagnostic ?? "",
         r.indication ?? "",
         r.commentaire ?? "",
       ]),
       styles: { fontSize: 9 }, headStyles: { fillColor: [30, 64, 175] },
       didParseCell: (data) => {
-        if (data.section === "body" && data.column.index === 1 && data.cell.raw === "SANG") {
+        if (data.section === "body" && data.column.index === 3 && data.cell.raw === "SANG") {
           data.cell.styles.fillColor = [220, 38, 38];
           data.cell.styles.textColor = [255, 255, 255];
           data.cell.styles.fontStyle = "bold";
