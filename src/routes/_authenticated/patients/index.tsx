@@ -180,20 +180,24 @@ function PatientsList() {
           </thead>
           <tbody className="divide-y">
             {loading && <tr><td colSpan={7} className="p-8 text-center text-muted-foreground">Chargement…</td></tr>}
-            {!loading && patients.length === 0 && <tr><td colSpan={7} className="p-8 text-center text-muted-foreground">Aucun patient trouvé.</td></tr>}
-            {patients.map((p) => {
+            {!loading && filteredPatients.length === 0 && (
+              <tr><td colSpan={7} className="p-8 text-center text-muted-foreground">
+                {q.trim() ? "Aucun résultat correspondant à votre recherche." : "Aucun patient trouvé."}
+              </td></tr>
+            )}
+            {filteredPatients.map((p) => {
               const ds = !!p.deleted_at;
               const dCls = "inline-flex h-8 w-8 items-center justify-center rounded-md hover:bg-accent hover:text-foreground disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent";
               return (
               <tr key={p.id} className={`hover:bg-accent/40 ${ds ? "opacity-60" : ""}`}>
-                <td className="px-4 py-3 font-mono text-xs">{p.numero_dossier}</td>
-                <td className="px-4 py-3 font-mono text-xs text-muted-foreground">{p.ancien_numero_dossier ?? "—"}</td>
+                <td className="px-4 py-3 font-mono text-xs"><Highlight text={p.numero_dossier} query={q} /></td>
+                <td className="px-4 py-3 font-mono text-xs text-muted-foreground">{p.ancien_numero_dossier ? <Highlight text={p.ancien_numero_dossier} query={q} /> : "—"}</td>
                 <td className="px-4 py-3">
                   {ds ? (
-                    <span className="font-medium text-muted-foreground">{p.prenom} {p.nom}</span>
+                    <span className="font-medium text-muted-foreground"><Highlight text={`${p.prenom} ${p.nom}`} query={q} /></span>
                   ) : (
                     <Link to="/patients/$id" params={{ id: p.id }} className="font-medium text-primary hover:underline">
-                      {p.prenom} {p.nom}
+                      <Highlight text={`${p.prenom} ${p.nom}`} query={q} />
                     </Link>
                   )}
                   {ds && <span className="ml-2 inline-flex rounded-full bg-destructive/10 px-2 py-0.5 text-[10px] font-medium text-destructive" title={p.deletion_reason ?? ""}>Supprimé</span>}
