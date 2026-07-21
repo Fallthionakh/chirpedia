@@ -3,9 +3,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useIsSecretaire } from "@/hooks/use-role";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDate, ageDisplay } from "@/lib/medical";
-import { Plus, Scissors, CalendarPlus, Download, Eye, Pencil, X, Check, Printer, Trash2, Droplet } from "lucide-react";
+import { Plus, Scissors, CalendarPlus, Download, Eye, Pencil, X, Check, Printer, Trash2, Droplet, Zap } from "lucide-react";
 import { SearchField } from "@/components/SearchField";
 import { PatientPicker, type PickedPatient } from "@/components/PatientPicker";
+import { PatientForm } from "@/components/PatientForm";
+import { DiagnosticsPicker, type Pathologie } from "@/components/DiagnosticsPicker";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import jsPDF from "jspdf";
@@ -50,6 +52,7 @@ type Prog = {
   type_intervention: string; chirurgien: string | null; salle: string | null; statut: string; commentaire: string | null;
   numero_vpa: number | null; date_vpa: string | null; responsable_vpa: string | null; note: string | null;
   diagnostic: string | null; indication: string | null;
+  express: boolean; numero_vpa_texte: string | null;
   deleted_at: string | null; deletion_reason: string | null;
   patient: { id: string; prenom: string; nom: string; numero_dossier: string; ancien_numero_dossier: string | null; date_naissance: string | null; tranche_age: string | null } | null;
 };
@@ -77,6 +80,8 @@ function List() {
   const [progDialog, setProgDialog] = useState(false);
   const [progEdit, setProgEdit] = useState<Prog | null>(null);
   const [progPrefill, setProgPrefill] = useState<{ patientId?: string; diagnostic?: string; indication?: string } | null>(null);
+  const [expressDialog, setExpressDialog] = useState(false);
+  const [expressEdit, setExpressEdit] = useState<Prog | null>(null);
   const [reload, setReload] = useState(0);
   const [filtreSup, setFiltreSup] = useState<"actifs" | "supprimes" | "tous">("actifs");
   const { ask: askDelete, dialog: deleteDialog } = useSoftDelete();
@@ -128,6 +133,7 @@ function List() {
           <p className="text-sm text-muted-foreground">Programme opératoire et historique.</p>
         </div>
         <div className="flex gap-2">
+          <button onClick={() => { setExpressEdit(null); setExpressDialog(true); }} className="inline-flex items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-4 py-2 text-sm font-medium text-amber-700 hover:bg-amber-500/20"><Zap className="h-4 w-4" />Express</button>
           <button onClick={() => { setProgEdit(null); setProgDialog(true); }} className="inline-flex items-center gap-2 rounded-md border bg-card px-4 py-2 text-sm font-medium hover:bg-accent"><CalendarPlus className="h-4 w-4" />Programmer</button>
           {!isSecretaire && (
             <Link to="/interventions/nouveau" className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Plus className="h-4 w-4" />Nouvelle intervention</Link>
@@ -143,7 +149,7 @@ function List() {
       )}
 
       {tab === "programme" ? (
-        <ProgrammeSection reload={reload} onReload={() => setReload((x) => x + 1)} onEdit={(p) => { setProgEdit(p); setProgDialog(true); }} />
+        <ProgrammeSection reload={reload} onReload={() => setReload((x) => x + 1)} onEdit={(p) => { if (p.express) { setExpressEdit(p); setExpressDialog(true); } else { setProgEdit(p); setProgDialog(true); } }} />
       ) : (
         <>
           <SearchField
@@ -211,6 +217,7 @@ function List() {
       {deleteDialog}
 
       {progDialog && <ProgrammerDialog initial={progEdit} prefill={progPrefill} onClose={() => { setProgDialog(false); setProgPrefill(null); }} onSaved={() => { setProgDialog(false); setProgPrefill(null); setReload((x) => x + 1); }} />}
+      {expressDialog && <ProgrammerExpressDialog initial={expressEdit} onClose={() => setExpressDialog(false)} onSaved={() => { setExpressDialog(false); setReload((x) => x + 1); }} />}
     </div>
   );
 }
@@ -258,8 +265,8 @@ function ProgrammeSection({ reload, onReload, onEdit }: { reload: number; onRelo
 
   useEffect(() => {
     (async () => {
-      let req = supabase.from("programmation_interventions").select("id,patient_id,date_prevue,heure_prevue,type_intervention,chirurgien,salle,statut,commentaire,numero_vpa,date_vpa,responsable_vpa,note,diagnostic,indication,deleted_at,deletion_reason,patient:patients(id,prenom,nom,numero_dossier,ancien_numero_dossier,date_naissance,tranche_age)").gte("date_prevue", debut).lte("date_prevue", fin).order("date_prevue").order("heure_prevue");
-      if (statutF !== "tous") req = req.eq("statut", statutF as "programme" | "annule" | "reporte" | "realise");
+      let req = supabase.from("programmation_interventions").select("id,patient_id,date_prevue,heure_prevue,type_intervention,chirurgien,salle,statut,commentaire,numero_vpa,numero_vpa_texte,date_vpa,responsable_vpa,note,diagnostic,indication,express,deleted_at,deletion_reason,patient:patients(id,prenom,nom,numero_dossier,ancien_numero_dossier,date_naissance,tranche_age)").gte("date_prevue", debut).lte("date_prevue", fin).order("date_prevue").order("heure_prevue");
+      if (statutF !== "tous") req = req.eq("statut", statutF as "programme" | "annule" | "reporte" | "realise" | "refuse");
       if (filtreSup === "actifs") req = req.is("deleted_at", null);
       if (filtreSup === "supprimes") req = req.not("deleted_at", "is", null);
       const { data } = await req;
@@ -331,21 +338,22 @@ function ProgrammeSection({ reload, onReload, onEdit }: { reload: number; onRelo
     }
     autoTable(doc, {
       startY: bloodCount > 0 ? 32 : 28,
-      head: [["Date", "Sang", "Âge", "Prénom", "Nom", "N° VPA", "Diagnostic", "Indication", "Observation"]],
+      head: [["Date", "Heure", "Statut", "Sang", "Âge", "Patient", "N° VPA", "Diagnostic", "Indication", "Observation"]],
       body: which.map((r) => [
         formatDate(r.date_prevue),
+        r.heure_prevue?.slice(0, 5) ?? "",
+        statutLabel(computeStatut(r)),
         bloodSet.has(r.patient_id) ? "SANG" : "",
         ageDisplay(r.patient),
-        r.patient?.prenom ?? "",
-        r.patient?.nom ?? "",
-        r.numero_vpa != null ? `N°${r.numero_vpa}${r.date_vpa ? ` ${formatDate(r.date_vpa)}` : ""}` : "",
+        r.patient ? `${r.patient.prenom} ${r.patient.nom}` : "",
+        r.numero_vpa_texte ? r.numero_vpa_texte : (r.numero_vpa != null ? `N°${r.numero_vpa}${r.date_vpa ? ` ${formatDate(r.date_vpa)}` : ""}` : ""),
         r.diagnostic ?? "",
         r.indication ?? "",
         r.commentaire ?? "",
       ]),
       styles: { fontSize: 9 }, headStyles: { fillColor: [30, 64, 175] },
       didParseCell: (data) => {
-        if (data.section === "body" && data.column.index === 1 && data.cell.raw === "SANG") {
+        if (data.section === "body" && data.column.index === 3 && data.cell.raw === "SANG") {
           data.cell.styles.fillColor = [220, 38, 38];
           data.cell.styles.textColor = [255, 255, 255];
           data.cell.styles.fontStyle = "bold";
@@ -370,9 +378,9 @@ function ProgrammeSection({ reload, onReload, onEdit }: { reload: number; onRelo
       ["Indication", p.indication ?? "—"],
       ["Chirurgien", p.chirurgien ?? "—"],
       ["Salle", p.salle ?? "—"],
-      ["VPA", p.numero_vpa != null ? `N° ${p.numero_vpa} · ${p.date_vpa ? formatDate(p.date_vpa) : ""} · ${p.responsable_vpa ?? ""}` : "—"],
+      ["VPA", p.numero_vpa_texte ? p.numero_vpa_texte : (p.numero_vpa != null ? `N° ${p.numero_vpa} · ${p.date_vpa ? formatDate(p.date_vpa) : ""} · ${p.responsable_vpa ?? ""}` : "—")],
       ["Commentaire", p.commentaire ?? "—"],
-      ["Statut", computeStatut(p)],
+      ["Statut", statutLabel(computeStatut(p))],
     ];
     autoTable(doc, { startY: 22, head: [["Champ", "Valeur"]], body: lines, styles: { fontSize: 10 }, headStyles: { fillColor: [30, 64, 175] } });
     doc.save(`programme_${p.patient?.numero_dossier ?? p.id}.pdf`);
@@ -402,7 +410,7 @@ function ProgrammeSection({ reload, onReload, onEdit }: { reload: number; onRelo
         )}
         <label className="block"><span className="mb-1 block text-xs font-medium">Statut</span>
           <select value={statutF} onChange={(e) => setStatutF(e.target.value)} className="rounded-md border bg-background px-3 py-2 text-sm">
-            <option value="tous">Tous</option><option value="programme">Programmé</option><option value="reporte">Reporté</option><option value="annule">Annulé</option><option value="realise">Réalisé</option>
+            <option value="tous">Tous</option><option value="programme">Programmé</option><option value="reporte">Reporté</option><option value="annule">Annulé</option><option value="realise">Opéré / Réalisé</option><option value="refuse">Refusé</option>
           </select>
         </label>
         <div className="text-xs text-muted-foreground">Période : <b>{formatDate(debut)}</b> → <b>{formatDate(fin)}</b></div>
@@ -442,14 +450,14 @@ function ProgrammeSection({ reload, onReload, onEdit }: { reload: number; onRelo
                   <td className="px-2 py-3"><input type="checkbox" checked={selected.has(r.id)} onChange={() => toggleOne(r.id)} disabled={isDeleted} /></td>
                   <td className="px-3 py-3 whitespace-nowrap">{formatDate(r.date_prevue)}</td>
                   <td className="px-3 py-3 font-mono text-xs">{r.heure_prevue?.slice(0, 5) ?? "—"}</td>
-                  <td className="px-3 py-3">{r.patient ? (<><div className="flex items-center gap-1.5">{isSecretaire || isDeleted ? (<span className="font-medium">{r.patient.prenom} {r.patient.nom}</span>) : (<Link to="/patients/$id" params={{ id: r.patient.id }} className="font-medium text-primary hover:underline">{r.patient.prenom} {r.patient.nom}</Link>)}{bloodSet.has(r.patient_id) && (<span title="Besoin de produits sanguins — ne pas oublier le sang" className="inline-flex animate-pulse items-center rounded-full bg-red-600/10 px-1.5 py-0.5 text-red-600"><Droplet className="h-3.5 w-3.5 fill-red-600" /></span>)}</div>{r.patient.ancien_numero_dossier && <div className="text-xs text-muted-foreground">ancien : {r.patient.ancien_numero_dossier}</div>}</>) : "—"}</td>
+                  <td className="px-3 py-3">{r.patient ? (<><div className="flex items-center gap-1.5">{isSecretaire || isDeleted ? (<span className="font-medium">{r.patient.prenom} {r.patient.nom}</span>) : (<Link to="/patients/$id" params={{ id: r.patient.id }} className="font-medium text-primary hover:underline">{r.patient.prenom} {r.patient.nom}</Link>)}{r.express && (<span title="Programmation Express" className="inline-flex items-center rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-700"><Zap className="h-3 w-3" /></span>)}{bloodSet.has(r.patient_id) && (<span title="Besoin de produits sanguins — ne pas oublier le sang" className="inline-flex animate-pulse items-center rounded-full bg-red-600/10 px-1.5 py-0.5 text-red-600"><Droplet className="h-3.5 w-3.5 fill-red-600" /></span>)}</div>{r.patient.ancien_numero_dossier && <div className="text-xs text-muted-foreground">ancien : {r.patient.ancien_numero_dossier}</div>}</>) : "—"}</td>
                   <td className="px-3 py-3 whitespace-nowrap">{ageDisplay(r.patient)}</td>
                   <td className="px-3 py-3 font-mono text-xs">{r.patient?.numero_dossier ?? "—"}</td>
                   <td className="px-3 py-3 max-w-[180px] truncate" title={r.diagnostic ?? ""}>{r.diagnostic ?? "—"}</td>
                   <td className="px-3 py-3 max-w-[180px] truncate" title={r.indication ?? ""}>{r.indication ?? "—"}</td>
                   <td className="px-3 py-3">{r.type_intervention === "À définir" ? <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-xs font-medium text-amber-700">À définir</span> : r.type_intervention}</td>
                   <td className="px-3 py-3 text-muted-foreground">{r.salle ?? "—"}</td>
-                  <td className="px-3 py-3 text-xs">{r.numero_vpa != null ? <span>N°{r.numero_vpa}{r.date_vpa && <span className="text-muted-foreground"> · {formatDate(r.date_vpa)}</span>}</span> : "—"}</td>
+                  <td className="px-3 py-3 text-xs">{r.numero_vpa_texte ? <span className="font-mono">{r.numero_vpa_texte}</span> : (r.numero_vpa != null ? <span>N°{r.numero_vpa}{r.date_vpa && <span className="text-muted-foreground"> · {formatDate(r.date_vpa)}</span>}</span> : "—")}</td>
                   <td className="px-3 py-3 text-muted-foreground">{r.chirurgien ?? "—"}</td>
                   <td className="px-3 py-3 max-w-[160px] truncate" title={r.commentaire ?? ""}>{r.commentaire ?? "—"}</td>
                   <td className="px-3 py-3">{isDeleted ? <span className="rounded-full bg-rose-500/15 px-2 py-0.5 text-xs font-medium text-rose-700" title={r.deletion_reason ?? ""}>Supprimé</span> : <StatutBadge s={st} />}</td>
@@ -512,12 +520,14 @@ function ProgrammeSection({ reload, onReload, onEdit }: { reload: number; onRelo
   );
 }
 
+const STATUT_LABELS: Record<string, string> = { programme: "Programmé", reporte: "Reporté", annule: "Annulé", realise: "Opéré", refuse: "Refusé", en_retard: "En retard" };
+function statutLabel(s: string) { return STATUT_LABELS[s] ?? s; }
+
 function StatutBadge({ s }: { s: string }) {
   const map: Record<string, string> = {
-    programme: "bg-primary/15 text-primary", reporte: "bg-amber-500/15 text-amber-700", annule: "bg-muted text-muted-foreground", realise: "bg-success/15 text-success", en_retard: "bg-destructive/15 text-destructive",
+    programme: "bg-primary/15 text-primary", reporte: "bg-amber-500/15 text-amber-700", annule: "bg-muted text-muted-foreground", realise: "bg-success/15 text-success", refuse: "bg-rose-500/15 text-rose-700", en_retard: "bg-destructive/15 text-destructive",
   };
-  const labels: Record<string, string> = { programme: "Programmé", reporte: "Reporté", annule: "Annulé", realise: "Fait", en_retard: "En retard" };
-  return <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${map[s] ?? ""}`}>{labels[s] ?? s}</span>;
+  return <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${map[s] ?? ""}`}>{statutLabel(s)}</span>;
 }
 
 function ProgrammerDialog({ initial, prefill, onClose, onSaved }: { initial: Prog | null; prefill?: { patientId?: string; diagnostic?: string; indication?: string } | null; onClose: () => void; onSaved: () => void }) {
@@ -830,5 +840,134 @@ function NouveauPatientInline({ onCancel, onCreated }: { onCancel: () => void; o
         <button type="button" onClick={save} disabled={saving} className="rounded-md bg-primary px-3 py-1.5 text-sm text-primary-foreground disabled:opacity-60">{saving ? "…" : "Créer le patient"}</button>
       </div>
     </div>
+  );
+}
+
+function ProgrammerExpressDialog({ initial, onClose, onSaved }: { initial: Prog | null; onClose: () => void; onSaved: () => void }) {
+  const [patient, setPatient] = useState<PickedPatient | null>(null);
+  const [addPatientMode, setAddPatientMode] = useState(false);
+  const [date, setDate] = useState(initial?.date_prevue ?? new Date().toISOString().slice(0, 10));
+  const [heure, setHeure] = useState(initial?.heure_prevue?.slice(0, 5) ?? "");
+  const [diagnostics, setDiagnostics] = useState<Pathologie[]>([]);
+  const [diagnosticText, setDiagnosticText] = useState(initial?.diagnostic ?? "");
+  const [numeroVpa, setNumeroVpa] = useState(initial?.numero_vpa_texte ?? "");
+  const [statut, setStatut] = useState<"realise" | "refuse">(initial?.statut === "refuse" ? "refuse" : "realise");
+  const [indication, setIndication] = useState(initial?.indication ?? "");
+  const [observation, setObservation] = useState(initial?.commentaire ?? "");
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!initial) return;
+    (async () => {
+      if (initial.patient_id) {
+        const { data } = await supabase.from("patients").select("id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent,sexe,date_naissance,tranche_age").eq("id", initial.patient_id).maybeSingle();
+        if (data) setPatient(data as unknown as PickedPatient);
+      }
+    })();
+  }, [initial]);
+
+  // Sync diagnostic text from picker selection
+  useEffect(() => {
+    if (diagnostics.length > 0) setDiagnosticText(diagnostics.map((d) => d.nom).join(", "));
+  }, [diagnostics]);
+
+  const submit = async () => {
+    if (!patient) return toast.error("Sélectionnez un patient");
+    if (!diagnosticText.trim()) return toast.error("Diagnostic requis");
+    if (!date) return toast.error("Date requise");
+    setSaving(true);
+    const { data: u } = await supabase.auth.getUser();
+    const payload = {
+      patient_id: patient.id,
+      date_prevue: date,
+      heure_prevue: heure || null,
+      type_intervention: "Express",
+      diagnostic: diagnosticText.trim(),
+      indication: indication.trim() || null,
+      commentaire: observation.trim() || null,
+      numero_vpa_texte: numeroVpa.trim() || null,
+      statut,
+      express: true,
+    };
+    let error;
+    if (initial) {
+      ({ error } = await supabase.from("programmation_interventions").update(payload).eq("id", initial.id));
+    } else {
+      ({ error } = await supabase.from("programmation_interventions").insert({ ...payload, created_by: u.user?.id }));
+    }
+    setSaving(false);
+    if (error) return toast.error(error.message);
+    toast.success(initial ? "Programmation Express modifiée" : "Programmation Express enregistrée");
+    onSaved();
+  };
+
+  const ageTxt = ageDisplay(patient ? { date_naissance: patient.date_naissance ?? null, tranche_age: patient.tranche_age ?? null } : null);
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-2xl max-h-[92vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2"><Zap className="h-5 w-5 text-amber-600" />{initial ? "Modifier la programmation Express" : "Programmer Express"}</DialogTitle>
+        </DialogHeader>
+        {addPatientMode ? (
+          <div>
+            <button onClick={() => setAddPatientMode(false)} className="mb-3 text-xs text-muted-foreground hover:underline">← Retour à la recherche</button>
+            <PatientForm mode="dialog" onCreated={(p) => { setPatient(p); setAddPatientMode(false); }} onCancel={() => setAddPatientMode(false)} />
+          </div>
+        ) : (
+          <div className="grid gap-3">
+            <div>
+              <div className="mb-1.5 flex items-center justify-between">
+                <span className="text-sm font-medium">Patient *</span>
+                {!initial && <button onClick={() => setAddPatientMode(true)} className="text-xs text-primary hover:underline">+ Nouveau patient</button>}
+              </div>
+              <PatientPicker value={patient} onChange={setPatient} />
+              {patient && (
+                <div className="mt-2 rounded-md border bg-muted/30 p-2 text-xs">
+                  <div><b>Prénom :</b> {patient.prenom} · <b>Nom :</b> {patient.nom}</div>
+                  <div><b>Âge :</b> {ageTxt || "—"} · <b>N° :</b> {patient.numero_dossier}</div>
+                </div>
+              )}
+            </div>
+            <div className="grid gap-3 md:grid-cols-2">
+              <label className="block"><span className="mb-1 block text-xs font-medium">Date *</span>
+                <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+              </label>
+              <label className="block"><span className="mb-1 block text-xs font-medium">Heure</span>
+                <input type="time" value={heure} onChange={(e) => setHeure(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+              </label>
+            </div>
+            <div>
+              <span className="mb-1 block text-xs font-medium">Diagnostic *</span>
+              <DiagnosticsPicker value={diagnostics} onChange={setDiagnostics} label="" />
+              {diagnostics.length === 0 && (
+                <input value={diagnosticText} onChange={(e) => setDiagnosticText(e.target.value)} placeholder="ou saisir le diagnostic" className="mt-2 w-full rounded-md border bg-background px-3 py-2 text-sm" />
+              )}
+            </div>
+            <div className="grid gap-3 md:grid-cols-2">
+              <label className="block"><span className="mb-1 block text-xs font-medium">N° VPA (saisie libre)</span>
+                <input value={numeroVpa} onChange={(e) => setNumeroVpa(e.target.value)} placeholder="ex. VPA-2026-123" className="w-full rounded-md border bg-background px-3 py-2 text-sm font-mono" />
+              </label>
+              <label className="block"><span className="mb-1 block text-xs font-medium">Statut *</span>
+                <select value={statut} onChange={(e) => setStatut(e.target.value as "realise" | "refuse")} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
+                  <option value="realise">Opéré</option>
+                  <option value="refuse">Refusé</option>
+                </select>
+              </label>
+            </div>
+            <label className="block"><span className="mb-1 block text-xs font-medium">Indication</span>
+              <textarea value={indication} onChange={(e) => setIndication(e.target.value)} rows={2} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+            </label>
+            <label className="block"><span className="mb-1 block text-xs font-medium">Observation</span>
+              <textarea value={observation} onChange={(e) => setObservation(e.target.value)} rows={2} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+            </label>
+          </div>
+        )}
+        <DialogFooter>
+          <button onClick={onClose} className="rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent">Annuler</button>
+          <button onClick={submit} disabled={saving || addPatientMode} className="rounded-md bg-amber-600 px-4 py-2 text-sm font-medium text-white hover:bg-amber-700 disabled:opacity-60">{saving ? "Enregistrement…" : (initial ? "Modifier" : "Enregistrer")}</button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

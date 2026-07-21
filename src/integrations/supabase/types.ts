@@ -1208,12 +1208,14 @@ export type Database = {
           deleted_by: string | null
           deletion_reason: string | null
           diagnostic: string | null
+          express: boolean
           heure_prevue: string | null
           id: string
           indication: string | null
           intervention_id: string | null
           note: string | null
           numero_vpa: number | null
+          numero_vpa_texte: string | null
           patient_id: string
           responsable_vpa: string | null
           salle: string | null
@@ -1232,12 +1234,14 @@ export type Database = {
           deleted_by?: string | null
           deletion_reason?: string | null
           diagnostic?: string | null
+          express?: boolean
           heure_prevue?: string | null
           id?: string
           indication?: string | null
           intervention_id?: string | null
           note?: string | null
           numero_vpa?: number | null
+          numero_vpa_texte?: string | null
           patient_id: string
           responsable_vpa?: string | null
           salle?: string | null
@@ -1256,12 +1260,14 @@ export type Database = {
           deleted_by?: string | null
           deletion_reason?: string | null
           diagnostic?: string | null
+          express?: boolean
           heure_prevue?: string | null
           id?: string
           indication?: string | null
           intervention_id?: string | null
           note?: string | null
           numero_vpa?: number | null
+          numero_vpa_texte?: string | null
           patient_id?: string
           responsable_vpa?: string | null
           salle?: string | null
@@ -2393,7 +2399,7 @@ export type Database = {
         | "laboratoire"
         | "ecg"
         | "autre"
-      prog_statut: "programme" | "annule" | "reporte" | "realise"
+      prog_statut: "programme" | "annule" | "reporte" | "realise" | "refuse"
       rdv_statut: "prevu" | "annule" | "reporte" | "honore"
       rdv_type: "consultation" | "hospitalisation" | "intervention" | "autre"
       sexe_type: "M" | "F" | "I"
@@ -2561,7 +2567,7 @@ export const Constants = {
         "ecg",
         "autre",
       ],
-      prog_statut: ["programme", "annule", "reporte", "realise"],
+      prog_statut: ["programme", "annule", "reporte", "realise", "refuse"],
       rdv_statut: ["prevu", "annule", "reporte", "honore"],
       rdv_type: ["consultation", "hospitalisation", "intervention", "autre"],
       sexe_type: ["M", "F", "I"],
