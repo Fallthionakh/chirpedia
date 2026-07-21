@@ -842,3 +842,132 @@ function NouveauPatientInline({ onCancel, onCreated }: { onCancel: () => void; o
     </div>
   );
 }
+
+function ProgrammerExpressDialog({ initial, onClose, onSaved }: { initial: Prog | null; onClose: () => void; onSaved: () => void }) {
+  const [patient, setPatient] = useState<PickedPatient | null>(null);
+  const [addPatientMode, setAddPatientMode] = useState(false);
+  const [date, setDate] = useState(initial?.date_prevue ?? new Date().toISOString().slice(0, 10));
+  const [heure, setHeure] = useState(initial?.heure_prevue?.slice(0, 5) ?? "");
+  const [diagnostics, setDiagnostics] = useState<Pathologie[]>([]);
+  const [diagnosticText, setDiagnosticText] = useState(initial?.diagnostic ?? "");
+  const [numeroVpa, setNumeroVpa] = useState(initial?.numero_vpa_texte ?? "");
+  const [statut, setStatut] = useState<"realise" | "refuse">(initial?.statut === "refuse" ? "refuse" : "realise");
+  const [indication, setIndication] = useState(initial?.indication ?? "");
+  const [observation, setObservation] = useState(initial?.commentaire ?? "");
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!initial) return;
+    (async () => {
+      if (initial.patient_id) {
+        const { data } = await supabase.from("patients").select("id,prenom,nom,numero_dossier,ancien_numero_dossier,date_naissance,age_ans,age_mois,tranche_age,type_age,sexe,telephone_parent,telephone_urgence").eq("id", initial.patient_id).maybeSingle();
+        if (data) setPatient(data as PickedPatient);
+      }
+    })();
+  }, [initial]);
+
+  // Sync diagnostic text from picker selection
+  useEffect(() => {
+    if (diagnostics.length > 0) setDiagnosticText(diagnostics.map((d) => d.nom).join(", "));
+  }, [diagnostics]);
+
+  const submit = async () => {
+    if (!patient) return toast.error("Sélectionnez un patient");
+    if (!diagnosticText.trim()) return toast.error("Diagnostic requis");
+    if (!date) return toast.error("Date requise");
+    setSaving(true);
+    const { data: u } = await supabase.auth.getUser();
+    const payload = {
+      patient_id: patient.id,
+      date_prevue: date,
+      heure_prevue: heure || null,
+      type_intervention: "Express",
+      diagnostic: diagnosticText.trim(),
+      indication: indication.trim() || null,
+      commentaire: observation.trim() || null,
+      numero_vpa_texte: numeroVpa.trim() || null,
+      statut,
+      express: true,
+    };
+    let error;
+    if (initial) {
+      ({ error } = await supabase.from("programmation_interventions").update(payload).eq("id", initial.id));
+    } else {
+      ({ error } = await supabase.from("programmation_interventions").insert({ ...payload, created_by: u.user?.id }));
+    }
+    setSaving(false);
+    if (error) return toast.error(error.message);
+    toast.success(initial ? "Programmation Express modifiée" : "Programmation Express enregistrée");
+    onSaved();
+  };
+
+  const ageTxt = patient ? [patient.age_ans != null ? `${patient.age_ans} an(s)` : null, patient.age_mois != null ? `${patient.age_mois} mois` : null].filter(Boolean).join(" ") : "";
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-2xl max-h-[92vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2"><Zap className="h-5 w-5 text-amber-600" />{initial ? "Modifier la programmation Express" : "Programmer Express"}</DialogTitle>
+        </DialogHeader>
+        {addPatientMode ? (
+          <div>
+            <button onClick={() => setAddPatientMode(false)} className="mb-3 text-xs text-muted-foreground hover:underline">← Retour à la recherche</button>
+            <PatientForm mode="embedded" onCreated={(p) => { setPatient(p); setAddPatientMode(false); }} onCancel={() => setAddPatientMode(false)} />
+          </div>
+        ) : (
+          <div className="grid gap-3">
+            <div>
+              <div className="mb-1.5 flex items-center justify-between">
+                <span className="text-sm font-medium">Patient *</span>
+                {!initial && <button onClick={() => setAddPatientMode(true)} className="text-xs text-primary hover:underline">+ Nouveau patient</button>}
+              </div>
+              <PatientPicker value={patient} onChange={setPatient} />
+              {patient && (
+                <div className="mt-2 rounded-md border bg-muted/30 p-2 text-xs">
+                  <div><b>Prénom :</b> {patient.prenom} · <b>Nom :</b> {patient.nom}</div>
+                  <div><b>Âge :</b> {ageTxt || "—"} · <b>N° :</b> {patient.numero_dossier}</div>
+                </div>
+              )}
+            </div>
+            <div className="grid gap-3 md:grid-cols-2">
+              <label className="block"><span className="mb-1 block text-xs font-medium">Date *</span>
+                <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+              </label>
+              <label className="block"><span className="mb-1 block text-xs font-medium">Heure</span>
+                <input type="time" value={heure} onChange={(e) => setHeure(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+              </label>
+            </div>
+            <div>
+              <span className="mb-1 block text-xs font-medium">Diagnostic *</span>
+              <DiagnosticsPicker value={diagnostics} onChange={setDiagnostics} label="" />
+              {diagnostics.length === 0 && (
+                <input value={diagnosticText} onChange={(e) => setDiagnosticText(e.target.value)} placeholder="ou saisir le diagnostic" className="mt-2 w-full rounded-md border bg-background px-3 py-2 text-sm" />
+              )}
+            </div>
+            <div className="grid gap-3 md:grid-cols-2">
+              <label className="block"><span className="mb-1 block text-xs font-medium">N° VPA (saisie libre)</span>
+                <input value={numeroVpa} onChange={(e) => setNumeroVpa(e.target.value)} placeholder="ex. VPA-2026-123" className="w-full rounded-md border bg-background px-3 py-2 text-sm font-mono" />
+              </label>
+              <label className="block"><span className="mb-1 block text-xs font-medium">Statut *</span>
+                <select value={statut} onChange={(e) => setStatut(e.target.value as "realise" | "refuse")} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
+                  <option value="realise">Opéré</option>
+                  <option value="refuse">Refusé</option>
+                </select>
+              </label>
+            </div>
+            <label className="block"><span className="mb-1 block text-xs font-medium">Indication</span>
+              <textarea value={indication} onChange={(e) => setIndication(e.target.value)} rows={2} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+            </label>
+            <label className="block"><span className="mb-1 block text-xs font-medium">Observation</span>
+              <textarea value={observation} onChange={(e) => setObservation(e.target.value)} rows={2} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+            </label>
+          </div>
+        )}
+        <DialogFooter>
+          <button onClick={onClose} className="rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent">Annuler</button>
+          <button onClick={submit} disabled={saving || addPatientMode} className="rounded-md bg-amber-600 px-4 py-2 text-sm font-medium text-white hover:bg-amber-700 disabled:opacity-60">{saving ? "Enregistrement…" : (initial ? "Modifier" : "Enregistrer")}</button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
