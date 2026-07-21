@@ -112,7 +112,7 @@ function List() {
     setLoading(true);
     const t = setTimeout(async () => {
       let req = supabase.from("hospitalisations")
-        .select("id,numero_dossier_hospitalisation,date_entree,date_sortie,service,lit,diagnostic_entree,hospitalization_status,discharge_reason,modifie_le,deleted_at,deletion_reason,patient:patients!inner(id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent)")
+        .select("id,numero_dossier_hospitalisation,date_entree,date_sortie,service,lit,diagnostic_entree,hospitalization_status,discharge_reason,modifie_le,deleted_at,deletion_reason,type_sejour,patient:patients!inner(id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent)")
         .not("lit", "is", null)
         .neq("lit", "")
         .order("date_entree", { ascending: false })
@@ -143,10 +143,10 @@ function List() {
       setLoading(false);
     }, 200);
     return () => clearTimeout(t);
-  }, [q, statut, motifSortie, service, debut, fin, diag, filtreSup, reloadKey]);
+  }, [q, statut, typeSejour, motifSortie, service, debut, fin, diag, filtreSup, reloadKey]);
 
-  const reset = () => { setStatut("tous"); setMotifSortie("tous"); setService(""); setDebut(""); setFin(""); setDiag(""); setFiltreSup("actifs"); };
-  const hasF = statut !== "tous" || motifSortie !== "tous" || !!service || !!debut || !!fin || !!diag || filtreSup !== "actifs";
+  const reset = () => { setStatut("tous"); setTypeSejour("tous"); setMotifSortie("tous"); setService(""); setDebut(""); setFin(""); setDiag(""); setFiltreSup("actifs"); };
+  const hasF = statut !== "tous" || typeSejour !== "tous" || motifSortie !== "tous" || !!service || !!debut || !!fin || !!diag || filtreSup !== "actifs";
 
   const handleCloturer = async (id: string) => {
     const reason = window.prompt("Motif de clôture (Exéat, Décès, Référence, Transfert) :", "Exéat");
