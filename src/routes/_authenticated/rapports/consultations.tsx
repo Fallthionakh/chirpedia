@@ -61,49 +61,24 @@ function today() {
 
 async function fetchRapport(from: string, to: string): Promise<GroupData[]> {
   const [consRes, pathosRes, groupesRes] = await Promise.all([
-    supabase
-      .from("consultations")
-      .select("date_consultation, diagnostic_principal, patient_id, statut, patients!inner(id, prenom, nom, numero_dossier, date_naissance, sexe, tranche_age)")
-      .is("deleted_at", null)
-      .gte("date_consultation", from)
-      .lte("date_consultation", to)
-      .order("date_consultation", { ascending: true }),
+    supabase.rpc("rapport_consultations", { _from: from, _to: to }),
     supabase.from("pathologies").select("nom, groupe_id"),
     supabase.from("groupes_diagnostiques").select("id, nom"),
   ]);
   const idx = buildPathoGroupeIndex((pathosRes.data ?? []) as any[], (groupesRes.data ?? []) as any[]);
   const rows = (consRes.data ?? []) as any[];
 
-  const patientIds = Array.from(new Set(rows.map((c) => c.patient_id)));
-  const priorPatients = new Set<string>();
-  if (patientIds.length > 0) {
-    const { data: prior } = await supabase
-      .from("consultations")
-      .select("patient_id")
-      .is("deleted_at", null)
-      .in("patient_id", patientIds)
-      .lt("date_consultation", from);
-    for (const p of prior ?? []) priorPatients.add((p as any).patient_id);
-  }
-
-  const firstInPeriod = new Map<string, string>();
-  for (const c of rows) {
-    if (priorPatients.has(c.patient_id)) continue;
-    if (!firstInPeriod.has(c.patient_id)) firstInPeriod.set(c.patient_id, c.date_consultation);
-  }
-
   const groups = new Map<string, { total: Row; children: Map<string, Row> }>();
   const accum = (r: Row, c: any, isNew: boolean, cp: CellPatient | null) => {
     const push = (key: string) => { if (!cp) return; (r.patients[key] ||= []).push(cp); };
-    const p = c.patients;
-    const sx = p?.sexe;
+    const sx = c.sexe;
     if (sx === "M" || sx === "masculin") { r.M++; push("M"); }
     else if (sx === "F" || sx === "feminin") { r.F++; push("F"); }
-    const tr = trancheAtDate(p?.date_naissance, c.date_consultation, p?.tranche_age);
+    const tr = trancheAtDate(c.date_naissance, c.date_consultation, c.tranche_age);
     r.age[tr]++; push(`age:${tr}`);
     if (isNew) {
       r.totNouv++; push("totNouv");
-      const tn = trancheNouvAtDate(p?.date_naissance, c.date_consultation, p?.tranche_age);
+      const tn = trancheNouvAtDate(c.date_naissance, c.date_consultation, c.tranche_age);
       r.nouv[tn]++; push(`nouv:${tn}`);
     } else {
       r.anciens++; push("anciens");
@@ -118,11 +93,9 @@ async function fetchRapport(from: string, to: string): Promise<GroupData[]> {
     if (!g) { g = { total: emptyRow(groupe), children: new Map() }; groups.set(groupe, g); }
     let child = g.children.get(patho);
     if (!child) { child = emptyRow(patho); g.children.set(patho, child); }
-    const p = c.patients;
-    const cp: CellPatient | null = p ? { id: p.id, prenom: p.prenom, nom: p.nom, numero_dossier: p.numero_dossier, date: c.date_consultation } : null;
-    const isNew = !priorPatients.has(c.patient_id) && firstInPeriod.get(c.patient_id) === c.date_consultation;
-    accum(child, c, isNew, cp);
-    accum(g.total, c, isNew, cp);
+    const cp: CellPatient = { id: c.patient_id, prenom: c.prenom, nom: c.nom, numero_dossier: c.numero_dossier, date: c.date_consultation };
+    accum(child, c, !!c.is_new, cp);
+    accum(g.total, c, !!c.is_new, cp);
   }
 
   const arr: GroupData[] = Array.from(groups.entries()).map(([name, g]) => ({
