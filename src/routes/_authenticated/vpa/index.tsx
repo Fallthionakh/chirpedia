@@ -179,7 +179,7 @@ function VpaList() {
     setLoading(true);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let req: any = (supabase.from("vpa_requests") as any).select(
-      "id,statut,rdv_date,rdv_heure,rdv_lieu,rdv_statut,intervention_prevue,niveau_urgence,decision,anesthesiste_nom,created_at,date_realisation_vpa,deleted_at,deletion_reason,patient:patients(id,prenom,nom,numero_dossier,sexe,date_naissance)"
+      "id,statut,rdv_date,rdv_heure,rdv_lieu,rdv_statut,intervention_prevue,niveau_urgence,decision,anesthesiste_nom,created_at,date_realisation_vpa,deleted_at,deletion_reason,patient:patients(id,prenom,nom,numero_dossier,sexe,date_naissance,telephone_parent,telephone_urgence)"
     );
     if (filtreSup === "actifs") req = req.is("deleted_at", null);
     else if (filtreSup === "supprimes") req = req.not("deleted_at", "is", null);
@@ -621,7 +621,7 @@ function PickerDialog({ sansRdv, existingActive, onClose, onPickExisting, onCrea
       rdv_lieu: rdvLieu.trim() || null,
       rdv_statut: hasRdv ? "fixe" : null,
       anesthesiste_nom: anes.trim() || null,
-    }).select("id,statut,rdv_date,rdv_heure,rdv_lieu,rdv_statut,intervention_prevue,niveau_urgence,decision,anesthesiste_nom,created_at,date_realisation_vpa,deleted_at,deletion_reason,patient:patients(id,prenom,nom,numero_dossier,sexe,date_naissance)").single();
+    }).select("id,statut,rdv_date,rdv_heure,rdv_lieu,rdv_statut,intervention_prevue,niveau_urgence,decision,anesthesiste_nom,created_at,date_realisation_vpa,deleted_at,deletion_reason,patient:patients(id,prenom,nom,numero_dossier,sexe,date_naissance,telephone_parent,telephone_urgence)").single();
     if (error) { setCreating(false); toast.error(error.message); return; }
     // Ajout au calendrier si RDV fixé
     if (hasRdv) {
