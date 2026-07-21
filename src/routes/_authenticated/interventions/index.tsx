@@ -216,6 +216,7 @@ function List() {
       {deleteDialog}
 
       {progDialog && <ProgrammerDialog initial={progEdit} prefill={progPrefill} onClose={() => { setProgDialog(false); setProgPrefill(null); }} onSaved={() => { setProgDialog(false); setProgPrefill(null); setReload((x) => x + 1); }} />}
+      {expressDialog && <ProgrammerExpressDialog initial={expressEdit} onClose={() => setExpressDialog(false)} onSaved={() => { setExpressDialog(false); setReload((x) => x + 1); }} />}
     </div>
   );
 }
