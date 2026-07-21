@@ -23,6 +23,7 @@ export const Route = createFileRoute("/_authenticated/hospitalisations/nouveau")
 });
 
 function Page() {
+  const navigate = useNavigate();
   const search = Route.useSearch();
   const editing = !!search.hospitalisation_id;
   const [patient, setPatient] = useState<PickedPatient | null>(null);
