@@ -1,43 +1,42 @@
 ## Objectif
 
-À chaque enregistrement d'un RDV avec sous-motif **« programmation »** depuis la consultation, créer une vraie ligne `programmation_interventions` (statut initial `programme`, `type_intervention` = « À définir ») pointant sur le même patient/date/heure. La liste du programme opératoire devient ainsi la source unique — plus de fusion à l'affichage.
+Permettre à l'administrateur (page `admin/utilisateurs`) de :
+1. **Voir le profil** d'un utilisateur avec la liste détaillée des fonctionnalités auxquelles il a accès.
+2. **Cocher/décocher** chaque fonctionnalité pour définir : Aucun / Lecture seule / Éditeur.
+3. Configurer ces permissions **dès la création** du compte (pas seulement en modification).
 
-## Changements
+Aujourd'hui, la matrice existe déjà dans le dialog « Modifier », mais il n'y a pas de vue « profil » ni de configuration à la création.
 
-### 1. `RendezVousDialog` (`src/components/RendezVousDialog.tsx`)
+## Modifications
 
-Après l'insertion réussie dans `rendez_vous`, si `sousMotif === "programmation"` :
+### 1. Action « Voir le profil » dans la liste des comptes
+`src/routes/_authenticated/admin/utilisateurs.tsx` — ajouter un bouton **Profil** (icône `UserCircle`) à côté de « Modifier ». Il ouvre un `Dialog` en **lecture seule** qui affiche :
+- Identité (prénom, nom, email), statut actif/en ligne, dernière connexion, durée de la dernière session.
+- Rôles attribués (badges).
+- **Liste des fonctionnalités accessibles**, groupée (Pilotage, Patients, Consultations, …) — chaque ligne indique le niveau : **Éditeur** (vert), **Lecture seule** (bleu), ou masquée si « Aucun ».
+- Bouton « Modifier les permissions » qui bascule vers le dialog d'édition existant sur l'onglet Permissions.
 
-- Insérer dans `programmation_interventions` :
-  - `patient_id` = même patient
-  - `date_prevue` = `date_rdv`, `heure_prevue` = `heure_rdv`
-  - `type_intervention` = `"À définir"` (placeholder éditable dans la liste)
-  - `statut` = `"programme"`
-  - `diagnostic` = `defaultMotif` si fourni (le diagnostic principal est déjà propagé depuis la consultation)
-  - `commentaire` = « Créé automatiquement depuis la consultation »
-  - `created_by` = user id
-- Toast additionnel : « Ajouté au programme opératoire ».
-- Échec silencieux (toast d'avertissement) sans bloquer la création du RDV.
+Les données proviennent de `listFeaturePermissions` (existant) fusionnées avec `deriveFromRoles(roles)` — même logique que l'édition.
 
-Aucun autre appelant du dialog n'est affecté (les autres écrans passent `sousMotif` différent ou aucun).
+### 2. Onglet Permissions à la création
+Toujours dans `utilisateurs.tsx`, transformer le formulaire « Nouveau compte » en `Tabs` (Informations / Rôles / Permissions), identique à l'édition :
+- Onglet Permissions préchargé via `deriveFromRoles(selRoles)` et recalculé si les rôles changent.
+- L'admin peut alors cocher/décocher avant la création.
 
-### 2. Liste programme (`src/routes/_authenticated/interventions/index.tsx`)
+### 3. Étendre `createAppUser`
+`src/lib/admin-users.functions.ts` — accepter un champ optionnel `permissions?: { feature_key, access }[]`. Après la création du user et l'insertion des rôles, si `permissions` est fourni, insérer les lignes dans `user_feature_permissions` (comme `setFeaturePermissions` le fait déjà).
 
-Aucune fusion à ajouter : les lignes proviennent déjà de `programmation_interventions`. Les champs **Type d'intervention**, **Salle**, **Chirurgien** restent éditables via le dialog existant `ProgrammerDialog`.
+Aucune migration SQL nécessaire — les tables `user_feature_permissions` et les policies existent déjà.
 
-Ajustement mineur : autoriser l'affichage/édition d'une ligne dont `type_intervention === "À définir"` — signalé visuellement par un badge « À définir » dans la colonne Type d'intervention (couleur atténuée).
+## Détails techniques
 
-### 3. Migration
+- Réutiliser `FeaturePermissionsMatrix` et `deriveFromRoles` sans les modifier.
+- Le composant « Profil » sera un nouveau petit composant local (ou inline) qui affiche la matrice en mode read-only : réutiliser `FEATURES`/`FEATURE_GROUPS` pour l'affichage groupé.
+- Le bouton « Modifier les permissions » du profil appelle simplement `setEditing(...)` avec l'utilisateur et pré-sélectionne l'onglet Permissions (ajouter un `defaultValue` dynamique aux `Tabs`).
+- La mutation `createMut` passe désormais aussi `permissions` (map filtrée pour ne garder que les valeurs différentes du dérivé rôles, ou tout envoyer — au plus simple, tout envoyer).
 
-Aucune migration nécessaire : `type_intervention` est déjà `text NOT NULL`, `date_prevue` est fournie, `statut='programme'` est valide.
+## Portée volontairement exclue
 
-## Non touchés
-
-- Le flux consultation (`nouveau.tsx`) reste inchangé : c'est bien le dialog RDV qui déclenche l'insertion.
-- Pas de nouveau statut d'enum ; on garde `programme` (l'absence de type précis se lit sur la valeur `"À définir"`).
-- Les autres modules (VPA, dashboard) : inchangés.
-
-## Fichiers touchés
-
-- `src/components/RendezVousDialog.tsx` — insertion complémentaire quand `sousMotif="programmation"`.
-- `src/routes/_authenticated/interventions/index.tsx` — badge « À définir » (léger).
+- Pas de modification du modèle de données ni des rôles/permissions.
+- Pas de changement RLS.
+- Pas de refonte UI globale, seulement les deux dialogs et un bouton.
