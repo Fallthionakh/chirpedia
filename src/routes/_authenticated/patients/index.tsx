@@ -48,27 +48,43 @@ function PatientsList() {
       if (debut) req = req.gte("date_enregistrement", debut);
       if (fin) req = req.lte("date_enregistrement", fin);
       const { data } = await req;
-      let list = (data ?? []) as Patient[];
-      const term = q.trim().toLowerCase();
-      if (term) {
-        list = list.filter((p) => [
-          p.prenom, p.nom, p.numero_dossier, p.ancien_numero_dossier,
-          p.telephone_parent, p.telephone_urgence, p.adresse, p.personne_a_contacter,
-          p.couverture_medicale, p.structure_reference,
-          p.atcd_medicaux, p.atcd_chirurgicaux, p.atcd_allergiques, p.atcd_medicamenteux,
-          p.atcd_familiaux_malformations, p.atcd_familiaux_hereditaires, p.atcd_familiaux_autres,
-          p.devenir_commentaire,
-        ].filter(Boolean).some((v) => String(v).toLowerCase().includes(term)));
-      }
-      setPatients(list);
+      setPatients((data ?? []) as Patient[]);
       setLoading(false);
     }, 200);
     return () => clearTimeout(t);
-  }, [q, sexe, tranche, debut, fin, reloadKey]);
+  }, [sexe, tranche, debut, fin, reloadKey]);
 
+  const patientFields: FieldSpec<Patient>[] = useMemo(() => [
+    { get: (p) => p.nom, mode: "text", weight: 3 },
+    { get: (p) => p.prenom, mode: "text", weight: 3 },
+    { get: (p) => p.numero_dossier, mode: "identifier", weight: 3 },
+    { get: (p) => p.ancien_numero_dossier, mode: "identifier", weight: 2 },
+    { get: (p) => p.telephone_parent, mode: "identifier", weight: 2 },
+    { get: (p) => p.telephone_urgence, mode: "identifier", weight: 2 },
+    { get: (p) => p.adresse, mode: "text", weight: 1 },
+    { get: (p) => p.personne_a_contacter, mode: "text", weight: 1 },
+    { get: (p) => p.couverture_medicale, mode: "text", weight: 1 },
+    { get: (p) => p.structure_reference, mode: "text", weight: 1 },
+    { get: (p) => p.atcd_medicaux, mode: "text" },
+    { get: (p) => p.atcd_chirurgicaux, mode: "text" },
+    { get: (p) => p.atcd_allergiques, mode: "text" },
+    { get: (p) => p.atcd_medicamenteux, mode: "text" },
+    { get: (p) => p.atcd_familiaux_malformations, mode: "text" },
+    { get: (p) => p.atcd_familiaux_hereditaires, mode: "text" },
+    { get: (p) => p.atcd_familiaux_autres, mode: "text" },
+    { get: (p) => p.devenir_commentaire, mode: "text" },
+  ], []);
+
+  const filteredPatients = useMemo(() => {
+    if (!q.trim()) return patients;
+    return searchAndScore(patients, q, patientFields).map((s) => s.row);
+  }, [q, patients, patientFields]);
 
   const resetFiltres = () => { setSexe("tous"); setTranche("toutes"); setDebut(""); setFin(""); setQ(""); };
-  const hasFiltres = sexe !== "tous" || tranche !== "toutes" || !!debut || !!fin || !!q.trim();
+  const activeFiltersCount = (sexe !== "tous" ? 1 : 0) + (tranche !== "toutes" ? 1 : 0) + (debut ? 1 : 0) + (fin ? 1 : 0);
+  const hasFiltres = activeFiltersCount > 0 || !!q.trim();
+
+
 
   return (
     <div className="space-y-5">
