@@ -212,10 +212,12 @@ export function RapportSejour({ lockedType }: { lockedType: "hospitalisation" | 
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Rapport des {typeSejour === "observation" ? "mises en observation" : "hospitalisations"}</h1>
           <p className="text-sm text-muted-foreground">Répartition par groupe de pathologie puis par affection.</p>
-          <div className="mt-2 inline-flex overflow-hidden rounded-md border bg-card text-xs">
-            <button type="button" onClick={() => setTypeSejour("hospitalisation")} className={`px-3 py-1.5 font-medium ${typeSejour === "hospitalisation" ? "bg-primary text-primary-foreground" : "hover:bg-accent"}`}>Hospitalisations</button>
-            <button type="button" onClick={() => setTypeSejour("observation")} className={`px-3 py-1.5 font-medium ${typeSejour === "observation" ? "bg-primary text-primary-foreground" : "hover:bg-accent"}`}>Mises en observation</button>
-          </div>
+          {lockedType === null && (
+            <div className="mt-2 inline-flex overflow-hidden rounded-md border bg-card text-xs">
+              <button type="button" onClick={() => setTypeSejour("hospitalisation")} className={`px-3 py-1.5 font-medium ${typeSejour === "hospitalisation" ? "bg-primary text-primary-foreground" : "hover:bg-accent"}`}>Hospitalisations</button>
+              <button type="button" onClick={() => setTypeSejour("observation")} className={`px-3 py-1.5 font-medium ${typeSejour === "observation" ? "bg-primary text-primary-foreground" : "hover:bg-accent"}`}>Mises en observation</button>
+            </div>
+          )}
         </div>
         <div className="flex flex-wrap items-end gap-3">
           <div><Label htmlFor="from" className="text-xs">Du</Label><Input id="from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="h-9" /></div>
