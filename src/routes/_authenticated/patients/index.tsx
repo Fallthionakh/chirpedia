@@ -107,8 +107,8 @@ function PatientsList() {
         <div className="flex items-center gap-2">
           <button
             type="button"
-            disabled={patients.length === 0}
-            onClick={() => downloadCsv("patients", patients, [
+            disabled={filteredPatients.length === 0}
+            onClick={() => downloadCsv("patients", filteredPatients, [
               { header: "N° dossier", value: (p) => p.numero_dossier },
               { header: "Ancien n°", value: (p) => p.ancien_numero_dossier },
               { header: "Prénom", value: (p) => p.prenom },
@@ -131,11 +131,17 @@ function PatientsList() {
         </div>
       </div>
 
-      <SearchField
+      <SmartSearch
         value={q}
         onSubmit={setQ}
-        placeholder="Recherche multicritère : nom, prénom, n° dossier, téléphone, adresse, contact, antécédents… (Entrée pour valider)"
+        placeholder="Rechercher : nom, prénom, n° dossier, téléphone, adresse…"
+        loading={loading}
+        resultsCount={filteredPatients.length}
+        totalCount={patients.length}
+        filtersActive={activeFiltersCount}
+        onResetFilters={activeFiltersCount > 0 ? resetFiltres : undefined}
       />
+
 
 
       <div className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-3">
