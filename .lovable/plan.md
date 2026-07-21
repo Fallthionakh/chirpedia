@@ -1,37 +1,48 @@
-## Objectif
+# Mode "Express" dans Programme opératoire
 
-Dans la page **Gestion des lits**, ajouter deux actions manquantes sur les lits occupés :
-1. **Changer de lit** — transférer un patient hospitalisé vers un autre lit libre.
-2. **Modifier les informations du lit** — accessible même quand le lit est occupé (aujourd'hui, l'édition existe mais n'est visible qu'au survol des cartes et un peu masquée sur les lits occupés).
+Ajouter, à côté du bouton **Programmer**, un bouton **Express** permettant (notamment à la secrétaire) d'ajouter rapidement une entrée au programme opératoire sans exiger de VPA validée.
 
-## Changements UI (`src/routes/_authenticated/lits/index.tsx`)
+## 1. Base de données
 
-### Carte de lit (grille par service)
-- Rendre les boutons d'action **toujours visibles** sur les lits occupés (retirer `opacity-0 group-hover:opacity-100` pour les lits occupés) afin d'accéder à « Modifier » sans avoir à survoler.
-- Ajouter une icône **« Changer de lit »** (`ArrowRightLeft`) visible uniquement sur les lits occupés, à côté de Modifier / Power / Supprimer.
+Migration sur `programmation_interventions` :
+- Étendre le CHECK de la colonne `statut` pour accepter `"refuse"` (en plus de `programme / reporte / annule / realise`).
+- Ajouter une colonne `express boolean not null default false` pour marquer les entrées créées via ce flux.
+- Aucun autre changement — on réutilise les colonnes existantes : `patient_id`, `date_prevue`, `heure_prevue`, `diagnostic`, `indication`, `commentaire` (= observation), `numero_vpa` (converti en texte libre côté UI mais stocké dans la colonne existante — voir Techniques), `statut`.
 
-### Dialogue « Voir les infos de l'hospitalisation » (`HospInfoDialog`)
-- Ajouter deux boutons en bas :
-  - **Modifier le lit** → ouvre `BedDialog` sur le lit courant.
-  - **Changer de lit** → ouvre un nouveau `TransferBedDialog`.
+## 2. Nouveau dialogue `ProgrammerExpressDialog`
 
-### Nouveau composant `TransferBedDialog`
-- Reçoit : `hospitalisation` (id, patient, service actuel, lit actuel).
-- Affiche :
-  - Bandeau récapitulatif : Patient · Service actuel · Lit actuel.
-  - Sélecteur **Service cible** (liste des services existants).
-  - Sélecteur **Lit cible** (uniquement lits `actif` non occupés du service choisi, en excluant le lit courant de la liste occupée).
-  - Champ **Motif du transfert** (optionnel, texte libre).
-- Action « Transférer » :
-  - `UPDATE hospitalisations SET service = ?, lit = ? WHERE id = ?`.
-  - Journalisation via `log_audit('bed_transfer', 'hospitalisations', <id>, { from_service, from_lit, to_service, to_lit, motif })`.
-  - Toast succès + fermeture + reload de la page.
-- Réutilise la logique de `BedPicker` (filtrer lits occupés) via une requête ciblée sur `beds` + `hospitalisations`.
+Fichier : `src/routes/_authenticated/interventions/index.tsx` (nouveau composant local).
 
-## Aucun changement de schéma
-Les colonnes `service` et `lit` existent déjà sur `hospitalisations`. Aucune migration nécessaire. La fonction `log_audit` existe déjà.
+Champs :
+- **Patient** : `PatientPicker` en mode "any" (tous les patients, pas seulement VPA validée). Si absent → bouton "+ Nouveau patient" ouvrant `PatientForm` inline (même pattern que dans `consultations/nouveau.tsx`).
+  - Prénom, nom et âge s'affichent automatiquement (lecture seule) une fois le patient sélectionné.
+- **Diagnostic** : réutilise `DiagnosticsPicker` en mode simple (une seule pathologie) — permet la sélection dans la liste + ajout d'une nouvelle pathologie (avec groupe), exactement comme dans la consultation.
+- **N° VPA** : champ texte libre (saisie libre demandée — pas de lien avec `vpa_requests`).
+- **Statut** : sélecteur `Opéré` / `Refusé` (mappés en base sur `realise` / `refuse`).
+- **Indication** : textarea libre.
+- **Observation** : textarea libre (→ colonne `commentaire`).
+- **Date** / **Heure** : par défaut aujourd'hui / vide.
 
-## Fichiers modifiés
-- `src/routes/_authenticated/lits/index.tsx` — ajout du bouton « Changer de lit », toujours-visible sur lits occupés, nouveau `TransferBedDialog`, boutons dans `HospInfoDialog`.
+Type d'intervention est masqué : rempli automatiquement avec `"Express"` en base pour respecter le NOT NULL existant.
 
-Rien d'autre à toucher.
+## 3. Liste programme opératoire
+
+Dans `ProgrammeSection` :
+- Ajouter le statut `refuse` dans le filtre et dans `StatutBadge` (couleur destructive).
+- Les colonnes demandées (Date, Heure, Statut, Patient, Âge, VPA, Diagnostic, Indication, Observation) existent déjà — vérifier que la colonne "N° VPA" affiche le champ texte libre lorsque présent (adapter l'affichage pour prendre `numero_vpa` en tant que texte si `express = true`).
+- Marquer visuellement les lignes express avec un petit badge "Express" à côté du type.
+
+## 4. Impression / Export PDF
+
+Le PDF en masse et individuel existant (`pdfMass`, `pdfIndividuel`) couvre déjà toutes les colonnes demandées. Ajouter la colonne **Heure** dans `pdfMass` (actuellement absente) et adapter la colonne "N° VPA" pour afficher la valeur texte libre.
+
+## 5. Points techniques
+
+- `numero_vpa` est aujourd'hui `int`. Pour accepter la saisie libre demandée, ajouter une nouvelle colonne `numero_vpa_texte text` utilisée uniquement pour les entrées express (les entrées normales continuent d'utiliser `numero_vpa` numérique auto-attribué par la VPA validée). Affichage : priorité au texte s'il est renseigné.
+- Le bouton **Programmer** existant (avec exigence VPA validée) reste inchangé — le mode Express est un flux distinct.
+- Réutilisation maximale : `PatientPicker`, `PatientForm`, `DiagnosticsPicker`, `SearchField`.
+
+## Fichiers touchés
+
+- Migration SQL (nouvelle) : colonnes `express`, `numero_vpa_texte`, extension du CHECK statut.
+- `src/routes/_authenticated/interventions/index.tsx` : bouton **Express**, nouveau `ProgrammerExpressDialog`, colonne VPA adaptée, badge "Refusé", badge "Express", PDF avec colonne Heure.
