@@ -49,10 +49,10 @@ function Dashboard() {
     const since = debutPeriode(periode).toISOString();
     (async () => {
       const [p, c, h, i] = await Promise.all([
-        supabase.from("patients").select("id", { count: "exact", head: true }).gte("created_at", since),
-        supabase.from("consultations").select("id", { count: "exact", head: true }).gte("created_at", since),
-        supabase.from("hospitalisations").select("id", { count: "exact", head: true }).gte("created_at", since),
-        supabase.from("interventions").select("id", { count: "exact", head: true }).gte("created_at", since),
+        supabase.from("patients").select("id", { count: "exact", head: true }).is("deleted_at", null).gte("created_at", since),
+        supabase.from("consultations").select("id", { count: "exact", head: true }).is("deleted_at", null).gte("created_at", since),
+        supabase.from("hospitalisations").select("id", { count: "exact", head: true }).is("deleted_at", null).gte("created_at", since),
+        supabase.from("interventions").select("id", { count: "exact", head: true }).is("deleted_at", null).gte("created_at", since),
       ]);
       setStats({ patients: p.count ?? 0, consultations: c.count ?? 0, hospitalisations: h.count ?? 0, interventions: i.count ?? 0 });
     })();
@@ -61,10 +61,11 @@ function Dashboard() {
   useEffect(() => {
     (async () => {
       const [prem, dern, tot] = await Promise.all([
-        supabase.from("patients").select("date_enregistrement").order("date_enregistrement", { ascending: true }).limit(1).maybeSingle(),
-        supabase.from("patients").select("date_enregistrement").order("date_enregistrement", { ascending: false }).limit(1).maybeSingle(),
-        supabase.from("patients").select("id", { count: "exact", head: true }),
+        supabase.from("patients").select("date_enregistrement").is("deleted_at", null).order("date_enregistrement", { ascending: true }).limit(1).maybeSingle(),
+        supabase.from("patients").select("date_enregistrement").is("deleted_at", null).order("date_enregistrement", { ascending: false }).limit(1).maybeSingle(),
+        supabase.from("patients").select("id", { count: "exact", head: true }).is("deleted_at", null),
       ]);
+
       setActivite({
         premier: (prem.data?.date_enregistrement as string | undefined) ?? null,
         dernier: (dern.data?.date_enregistrement as string | undefined) ?? null,
