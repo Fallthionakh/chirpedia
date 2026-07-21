@@ -35,7 +35,7 @@ function Page() {
       setHospitalizedIds(((data ?? []) as { patient_id: string | null }[]).map((h) => h.patient_id).filter((x): x is string => !!x));
     })();
   }, []);
-  const [f, setF] = useState({ numero_dossier_hospitalisation: "", date_entree: new Date().toISOString().slice(0, 10), service: "", lit: "", motif: "", diagnostic_entree: "", observations: "", type_sejour: "hospitalisation" as "hospitalisation" | "observation" });
+  const [f, setF] = useState({ numero_dossier_hospitalisation: "", date_entree: new Date().toISOString().slice(0, 10), service: "", lit: "", motif: "", diagnostic_entree: "", observations: "", type_sejour: (search.sejour === "observation" ? "observation" : "hospitalisation") as "hospitalisation" | "observation" });
   const [saving, setSaving] = useState(false);
   const [savedId, setSavedId] = useState<string | null>(search.hospitalisation_id ?? null);
   const [modifieLe, setModifieLe] = useState<string | null>(null);
