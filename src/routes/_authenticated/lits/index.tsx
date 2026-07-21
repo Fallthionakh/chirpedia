@@ -314,7 +314,7 @@ type HospFull = {
   patient: { id: string; prenom: string; nom: string; numero_dossier: string; telephone_parent: string | null } | null;
 };
 
-function HospInfoDialog({ id, onClose }: { id: string; onClose: () => void }) {
+function HospInfoDialog({ id, onClose, onTransfer, onEditBed, beds }: { id: string; onClose: () => void; onTransfer: (occ: OccRow) => void; onEditBed: (bed: Bed) => void; beds: Bed[] }) {
   const [h, setH] = useState<HospFull | null>(null);
   const [loading, setLoading] = useState(true);
   useEffect(() => {
