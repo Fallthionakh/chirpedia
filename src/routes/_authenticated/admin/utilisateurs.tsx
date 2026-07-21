@@ -380,6 +380,91 @@ function AdminUsersPage() {
           )}
         </DialogContent>
       </Dialog>
+
+      <Dialog open={!!profileUser} onOpenChange={(o) => !o && setProfileUser(null)}>
+        <DialogContent className="max-w-3xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2"><UserCircle2 className="h-5 w-5" /> Profil utilisateur</DialogTitle>
+          </DialogHeader>
+          {profileUser && (
+            <div className="space-y-5">
+              <div className="grid grid-cols-1 gap-3 rounded-md border bg-muted/30 p-4 md:grid-cols-2">
+                <InfoRow label="Nom" value={[profileUser.prenom, profileUser.nom].filter(Boolean).join(" ") || "—"} />
+                <InfoRow label="Email" value={profileUser.email ?? "—"} />
+                <InfoRow label="Statut" value={
+                  <span className="inline-flex items-center gap-2">
+                    {profileUser.is_active
+                      ? <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs font-medium text-emerald-600"><Circle className="h-2 w-2 fill-current" /> Actif</span>
+                      : <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground"><Circle className="h-2 w-2 fill-current" /> Inactif</span>}
+                    {profileUser.online && <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/10 px-2 py-0.5 text-[10px] font-medium text-sky-600"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-sky-500" /> en ligne</span>}
+                  </span>
+                } />
+                <InfoRow label="Rôles" value={
+                  <div className="flex flex-wrap gap-1">
+                    {profileUser.roles.length === 0 ? <span className="text-xs text-muted-foreground">—</span> : profileUser.roles.map((r) => (
+                      <span key={r} className="rounded-md border bg-background px-2 py-0.5 text-xs">{ROLE_LABELS[r] ?? r}</span>
+                    ))}
+                  </div>
+                } />
+                <InfoRow label="Dernière connexion" value={formatDateTime(profileUser.last_login_at)} />
+                <InfoRow label="Durée dernière session" value={formatDuration(profileUser.last_session_seconds)} />
+              </div>
+
+              <div>
+                <div className="mb-2 flex items-center justify-between">
+                  <h3 className="text-sm font-semibold">Fonctionnalités accessibles</h3>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const roles = profileUser.roles.length ? profileUser.roles : (["secretaire"] as AppRole[]);
+                      setEditing({
+                        id: profileUser.id,
+                        email: profileUser.email ?? "",
+                        prenom: profileUser.prenom ?? "",
+                        nom: profileUser.nom ?? "",
+                        roles,
+                        password: "",
+                        showPwd: false,
+                        permissions: { ...profilePerms },
+                      });
+                      setProfileUser(null);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-xs hover:bg-muted"
+                  >
+                    <Edit3 className="h-3.5 w-3.5" /> Modifier les permissions
+                  </button>
+                </div>
+                <div className="max-h-[50vh] overflow-y-auto rounded-md border">
+                  <table className="w-full text-sm">
+                    <thead className="sticky top-0 bg-muted/60 text-xs uppercase text-muted-foreground">
+                      <tr>
+                        <th className="px-3 py-2 text-left">Fonctionnalité</th>
+                        <th className="px-3 py-2 text-left w-40">Accès</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {FEATURE_GROUPS.map((g) => {
+                        const items = FEATURES.filter((f) => f.group === g);
+                        const visible = items.filter((f) => (profilePerms[f.key] ?? "none") !== "none");
+                        if (visible.length === 0) return null;
+                        return (
+                          <FeatureGroupRow key={g} group={g} items={visible} perms={profilePerms} />
+                        );
+                      })}
+                      {Object.values(profilePerms).every((v) => v === "none") && (
+                        <tr><td colSpan={2} className="px-3 py-4 text-center text-xs text-muted-foreground">Aucune fonctionnalité accessible.</td></tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          )}
+          <DialogFooter className="mt-4">
+            <button type="button" onClick={() => setProfileUser(null)} className="rounded-md border px-4 py-2 text-sm">Fermer</button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
