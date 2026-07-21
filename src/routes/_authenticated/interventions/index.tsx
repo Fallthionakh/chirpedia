@@ -456,7 +456,7 @@ function ProgrammeSection({ reload, onReload, onEdit }: { reload: number; onRelo
                   <td className="px-3 py-3 max-w-[180px] truncate" title={r.indication ?? ""}>{r.indication ?? "—"}</td>
                   <td className="px-3 py-3">{r.type_intervention === "À définir" ? <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-xs font-medium text-amber-700">À définir</span> : r.type_intervention}</td>
                   <td className="px-3 py-3 text-muted-foreground">{r.salle ?? "—"}</td>
-                  <td className="px-3 py-3 text-xs">{r.numero_vpa != null ? <span>N°{r.numero_vpa}{r.date_vpa && <span className="text-muted-foreground"> · {formatDate(r.date_vpa)}</span>}</span> : "—"}</td>
+                  <td className="px-3 py-3 text-xs">{r.numero_vpa_texte ? <span className="font-mono">{r.numero_vpa_texte}</span> : (r.numero_vpa != null ? <span>N°{r.numero_vpa}{r.date_vpa && <span className="text-muted-foreground"> · {formatDate(r.date_vpa)}</span>}</span> : "—")}</td>
                   <td className="px-3 py-3 text-muted-foreground">{r.chirurgien ?? "—"}</td>
                   <td className="px-3 py-3 max-w-[160px] truncate" title={r.commentaire ?? ""}>{r.commentaire ?? "—"}</td>
                   <td className="px-3 py-3">{isDeleted ? <span className="rounded-full bg-rose-500/15 px-2 py-0.5 text-xs font-medium text-rose-700" title={r.deletion_reason ?? ""}>Supprimé</span> : <StatutBadge s={st} />}</td>
