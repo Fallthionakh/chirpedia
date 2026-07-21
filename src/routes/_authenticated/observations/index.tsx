@@ -5,7 +5,8 @@ import { formatDate } from "@/lib/medical";
 import { Eye, BedDouble, Download, Plus } from "lucide-react";
 import { downloadCsv } from "@/lib/csv-export";
 import { useIsSecretaire } from "@/hooks/use-role";
-import { SearchField } from "@/components/SearchField";
+import { SmartSearch } from "@/components/SmartSearch";
+import { searchAndScore, type FieldSpec } from "@/lib/smart-search";
 
 export const Route = createFileRoute("/_authenticated/observations/")({
   head: () => ({ meta: [{ title: "Mises en observation — CHIRPED" }] }),
@@ -65,18 +66,28 @@ function List() {
     return () => clearTimeout(t);
   }, []);
 
+  const obsFields: FieldSpec<Row>[] = useMemo(() => [
+    { get: (r) => r.patient?.nom, mode: "text", weight: 3 },
+    { get: (r) => r.patient?.prenom, mode: "text", weight: 3 },
+    { get: (r) => r.patient?.numero_dossier, mode: "identifier", weight: 3 },
+    { get: (r) => r.numero_dossier_hospitalisation, mode: "identifier", weight: 2 },
+    { get: (r) => r.patient?.telephone_parent, mode: "identifier", weight: 2 },
+    { get: (r) => r.service, mode: "text" },
+    { get: (r) => r.lit, mode: "identifier" },
+    { get: (r) => r.diagnostic_entree, mode: "text", weight: 2 },
+    { get: (r) => r.motif, mode: "text" },
+  ], []);
+
   const filtered = useMemo(() => {
-    const term = q.trim().toLowerCase();
-    return items.filter((r) => {
+    const base = items.filter((r) => {
       if (statut === "attente" && !r.pending_admission) return false;
       if (statut === "en_cours" && (r.pending_admission || r.hospitalization_status === "cloturee")) return false;
       if (statut === "cloturee" && r.hospitalization_status !== "cloturee") return false;
-      if (!term) return true;
-      return [r.patient?.prenom, r.patient?.nom, r.patient?.numero_dossier, r.patient?.telephone_parent, r.service, r.lit, r.diagnostic_entree, r.motif]
-        .filter(Boolean)
-        .some((v) => String(v).toLowerCase().includes(term));
+      return true;
     });
-  }, [items, q, statut]);
+    if (!q.trim()) return base;
+    return searchAndScore(base, q, obsFields).map((s) => s.row);
+  }, [items, q, statut, obsFields]);
 
   const pending = useMemo(() => items.filter((r) => r.pending_admission), [items]);
   const nonPending = useMemo(() => filtered.filter((r) => !r.pending_admission), [filtered]);
@@ -187,7 +198,14 @@ function List() {
       )}
 
       <div className="flex flex-wrap items-center gap-2">
-        <SearchField value={q} onSubmit={setQ} placeholder="Rechercher patient, n° dossier, motif, diagnostic…" />
+        <SmartSearch
+          value={q}
+          onSubmit={setQ}
+          placeholder="Rechercher patient, n° dossier, motif, diagnostic…"
+          loading={loading}
+          resultsCount={q.trim() ? filtered.length : undefined}
+          containerClassName="flex-1 min-w-[260px] space-y-1.5"
+        />
         {statut !== "tous" && (
           <button onClick={() => setStatut("tous")} className="rounded-md border bg-card px-3 py-2 text-xs hover:bg-accent">Tous les statuts</button>
         )}

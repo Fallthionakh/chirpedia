@@ -7,7 +7,8 @@ import { toast } from "sonner";
 import { downloadCsv } from "@/lib/csv-export";
 import { useIsSecretaire } from "@/hooks/use-role";
 import { useSoftDelete } from "@/components/DeleteReasonDialog";
-import { SearchField } from "@/components/SearchField";
+import { SmartSearch } from "@/components/SmartSearch";
+import { searchAndScore, type FieldSpec } from "@/lib/smart-search";
 
 export const Route = createFileRoute("/_authenticated/consultations/")({
   head: () => ({ meta: [{ title: "Consultations — CHIRPED" }] }),
@@ -71,14 +72,18 @@ function ConsultationsList() {
       const { data } = await req;
       if (cancelled) return;
       let list = (data ?? []) as unknown as Row[];
-      const term = q.trim().toLowerCase();
-      if (term) {
-        list = list.filter((c) => {
-          const p = c.patient;
-          return [p?.prenom, p?.nom, p?.numero_dossier, p?.ancien_numero_dossier, p?.telephone_parent, c.motif, c.diagnostic_principal, c.statut]
-            .filter(Boolean)
-            .some((v) => String(v).toLowerCase().includes(term));
-        });
+      if (q.trim()) {
+        const fields: FieldSpec<Row>[] = [
+          { get: (c) => c.patient?.nom, mode: "text", weight: 3 },
+          { get: (c) => c.patient?.prenom, mode: "text", weight: 3 },
+          { get: (c) => c.patient?.numero_dossier, mode: "identifier", weight: 3 },
+          { get: (c) => c.patient?.ancien_numero_dossier, mode: "identifier", weight: 2 },
+          { get: (c) => c.patient?.telephone_parent, mode: "identifier", weight: 2 },
+          { get: (c) => c.motif, mode: "text" },
+          { get: (c) => c.diagnostic_principal, mode: "text", weight: 2 },
+          { get: (c) => c.statut, mode: "text" },
+        ];
+        list = searchAndScore(list, q, fields).map((s) => s.row);
       }
 
 
@@ -255,11 +260,13 @@ function ConsultationsList() {
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
-        <SearchField
+        <SmartSearch
           value={q}
           onSubmit={setQ}
-          placeholder="Recherche multicritère : patient, n° dossier, téléphone, motif, diagnostic, statut… (Entrée pour valider)"
-          containerClassName="relative flex-1 min-w-[260px]"
+          placeholder="Rechercher : patient, n° dossier, téléphone, motif, diagnostic…"
+          loading={loading}
+          resultsCount={q.trim() ? items.length : undefined}
+          containerClassName="flex-1 min-w-[260px] space-y-1.5"
         />
 
         <div className="flex items-center gap-1 rounded-md border bg-card p-1 text-xs">

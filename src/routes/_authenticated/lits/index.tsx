@@ -3,7 +3,8 @@ import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { BedDouble, Plus, Pencil, Trash2, X, Power, ArrowRightLeft } from "lucide-react";
-import { SearchField } from "@/components/SearchField";
+import { SmartSearch } from "@/components/SmartSearch";
+import { searchAndScore, type FieldSpec } from "@/lib/smart-search";
 import { formatDate } from "@/lib/medical";
 
 export const Route = createFileRoute("/_authenticated/lits/")({
@@ -53,14 +54,20 @@ function LitsPage() {
     return m;
   }, [occ]);
 
-  const term = q.trim().toLowerCase();
-  const filtered = beds.filter((b) => {
-    if (serviceFilter && b.service !== serviceFilter) return false;
-    if (!term) return true;
-    const o = occMap.get(`${b.service}::${b.label}`);
-    const hay = [b.service, b.room, b.label, b.notes, o?.patient?.prenom, o?.patient?.nom, o?.patient?.numero_dossier].filter(Boolean).join(" ").toLowerCase();
-    return hay.includes(term);
-  });
+  const bedFields: FieldSpec<Bed>[] = useMemo(() => [
+    { get: (b) => b.service, mode: "text", weight: 2 },
+    { get: (b) => b.room, mode: "identifier" },
+    { get: (b) => b.label, mode: "identifier", weight: 2 },
+    { get: (b) => b.notes, mode: "text" },
+    { get: (b) => { const o = occMap.get(`${b.service}::${b.label}`); return o?.patient ? `${o.patient.prenom} ${o.patient.nom}` : ""; }, mode: "text", weight: 3 },
+    { get: (b) => { const o = occMap.get(`${b.service}::${b.label}`); return o?.patient?.numero_dossier ?? ""; }, mode: "identifier", weight: 2 },
+  ], [occMap]);
+
+  const filtered = useMemo(() => {
+    const base = beds.filter((b) => !serviceFilter || b.service === serviceFilter);
+    if (!q.trim()) return base;
+    return searchAndScore(base, q, bedFields).map((s) => s.row);
+  }, [beds, serviceFilter, q, bedFields]);
 
   const grouped = useMemo(() => {
     const m = new Map<string, Bed[]>();
@@ -101,11 +108,13 @@ function LitsPage() {
       </div>
 
       <div className="flex flex-wrap gap-3">
-        <SearchField
+        <SmartSearch
           value={q}
           onSubmit={setQ}
-          placeholder="Rechercher (lit, chambre, patient, n° dossier)… (Entrée pour valider)"
-          containerClassName="relative flex-1 min-w-[240px]"
+          placeholder="Rechercher lit, chambre, patient, n° dossier…"
+          loading={loading}
+          resultsCount={q.trim() ? filtered.length : undefined}
+          containerClassName="flex-1 min-w-[240px] space-y-1.5"
         />
 
         <select value={serviceFilter} onChange={(e) => setServiceFilter(e.target.value)} className="rounded-md border bg-card px-3 py-2 text-sm">
