@@ -1,12 +1,14 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Download, Eye, Pencil, Plus, Trash2 } from "lucide-react";
 import { ageDisplay, formatDate, TRANCHES_AGE } from "@/lib/medical";
 import { useAuth, useRoles } from "@/hooks/use-auth";
 import { useSoftDeleteCtx } from "@/components/DeleteReasonDialog";
 import { downloadCsv } from "@/lib/csv-export";
-import { SearchField } from "@/components/SearchField";
+import { SmartSearch } from "@/components/SmartSearch";
+import { Highlight } from "@/components/Highlight";
+import { searchAndScore, type FieldSpec } from "@/lib/smart-search";
 
 export const Route = createFileRoute("/_authenticated/patients/")({
   head: () => ({ meta: [{ title: "Patients — CHIRPED" }] }),
@@ -46,27 +48,43 @@ function PatientsList() {
       if (debut) req = req.gte("date_enregistrement", debut);
       if (fin) req = req.lte("date_enregistrement", fin);
       const { data } = await req;
-      let list = (data ?? []) as Patient[];
-      const term = q.trim().toLowerCase();
-      if (term) {
-        list = list.filter((p) => [
-          p.prenom, p.nom, p.numero_dossier, p.ancien_numero_dossier,
-          p.telephone_parent, p.telephone_urgence, p.adresse, p.personne_a_contacter,
-          p.couverture_medicale, p.structure_reference,
-          p.atcd_medicaux, p.atcd_chirurgicaux, p.atcd_allergiques, p.atcd_medicamenteux,
-          p.atcd_familiaux_malformations, p.atcd_familiaux_hereditaires, p.atcd_familiaux_autres,
-          p.devenir_commentaire,
-        ].filter(Boolean).some((v) => String(v).toLowerCase().includes(term)));
-      }
-      setPatients(list);
+      setPatients((data ?? []) as Patient[]);
       setLoading(false);
     }, 200);
     return () => clearTimeout(t);
-  }, [q, sexe, tranche, debut, fin, reloadKey]);
+  }, [sexe, tranche, debut, fin, reloadKey]);
 
+  const patientFields: FieldSpec<Patient>[] = useMemo(() => [
+    { get: (p) => p.nom, mode: "text", weight: 3 },
+    { get: (p) => p.prenom, mode: "text", weight: 3 },
+    { get: (p) => p.numero_dossier, mode: "identifier", weight: 3 },
+    { get: (p) => p.ancien_numero_dossier, mode: "identifier", weight: 2 },
+    { get: (p) => p.telephone_parent, mode: "identifier", weight: 2 },
+    { get: (p) => p.telephone_urgence, mode: "identifier", weight: 2 },
+    { get: (p) => p.adresse, mode: "text", weight: 1 },
+    { get: (p) => p.personne_a_contacter, mode: "text", weight: 1 },
+    { get: (p) => p.couverture_medicale, mode: "text", weight: 1 },
+    { get: (p) => p.structure_reference, mode: "text", weight: 1 },
+    { get: (p) => p.atcd_medicaux, mode: "text" },
+    { get: (p) => p.atcd_chirurgicaux, mode: "text" },
+    { get: (p) => p.atcd_allergiques, mode: "text" },
+    { get: (p) => p.atcd_medicamenteux, mode: "text" },
+    { get: (p) => p.atcd_familiaux_malformations, mode: "text" },
+    { get: (p) => p.atcd_familiaux_hereditaires, mode: "text" },
+    { get: (p) => p.atcd_familiaux_autres, mode: "text" },
+    { get: (p) => p.devenir_commentaire, mode: "text" },
+  ], []);
+
+  const filteredPatients = useMemo(() => {
+    if (!q.trim()) return patients;
+    return searchAndScore(patients, q, patientFields).map((s) => s.row);
+  }, [q, patients, patientFields]);
 
   const resetFiltres = () => { setSexe("tous"); setTranche("toutes"); setDebut(""); setFin(""); setQ(""); };
-  const hasFiltres = sexe !== "tous" || tranche !== "toutes" || !!debut || !!fin || !!q.trim();
+  const activeFiltersCount = (sexe !== "tous" ? 1 : 0) + (tranche !== "toutes" ? 1 : 0) + (debut ? 1 : 0) + (fin ? 1 : 0);
+  const hasFiltres = activeFiltersCount > 0 || !!q.trim();
+
+
 
   return (
     <div className="space-y-5">
@@ -77,20 +95,20 @@ function PatientsList() {
             {hasFiltres ? (
               <>
                 <span className="inline-flex items-center rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-sm font-semibold text-primary">
-                  {patients.length} résultat{patients.length > 1 ? "s" : ""} · filtre actif
+                  {filteredPatients.length} résultat{filteredPatients.length > 1 ? "s" : ""} · filtre actif
                 </span>
                 <span className="text-sm text-muted-foreground">sur {totalGlobal ?? "…"} patient{(totalGlobal ?? 0) > 1 ? "s" : ""} au total</span>
               </>
             ) : (
-              <p className="text-sm text-muted-foreground">{patients.length} patient{patients.length > 1 ? "s" : ""}.</p>
+              <p className="text-sm text-muted-foreground">{filteredPatients.length} patient{filteredPatients.length > 1 ? "s" : ""}.</p>
             )}
           </div>
         </div>
         <div className="flex items-center gap-2">
           <button
             type="button"
-            disabled={patients.length === 0}
-            onClick={() => downloadCsv("patients", patients, [
+            disabled={filteredPatients.length === 0}
+            onClick={() => downloadCsv("patients", filteredPatients, [
               { header: "N° dossier", value: (p) => p.numero_dossier },
               { header: "Ancien n°", value: (p) => p.ancien_numero_dossier },
               { header: "Prénom", value: (p) => p.prenom },
@@ -113,11 +131,17 @@ function PatientsList() {
         </div>
       </div>
 
-      <SearchField
+      <SmartSearch
         value={q}
         onSubmit={setQ}
-        placeholder="Recherche multicritère : nom, prénom, n° dossier, téléphone, adresse, contact, antécédents… (Entrée pour valider)"
+        placeholder="Rechercher : nom, prénom, n° dossier, téléphone, adresse…"
+        loading={loading}
+        resultsCount={filteredPatients.length}
+        totalCount={patients.length}
+        filtersActive={activeFiltersCount}
+        onResetFilters={activeFiltersCount > 0 ? resetFiltres : undefined}
       />
+
 
 
       <div className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-3">
@@ -156,20 +180,24 @@ function PatientsList() {
           </thead>
           <tbody className="divide-y">
             {loading && <tr><td colSpan={7} className="p-8 text-center text-muted-foreground">Chargement…</td></tr>}
-            {!loading && patients.length === 0 && <tr><td colSpan={7} className="p-8 text-center text-muted-foreground">Aucun patient trouvé.</td></tr>}
-            {patients.map((p) => {
+            {!loading && filteredPatients.length === 0 && (
+              <tr><td colSpan={7} className="p-8 text-center text-muted-foreground">
+                {q.trim() ? "Aucun résultat correspondant à votre recherche." : "Aucun patient trouvé."}
+              </td></tr>
+            )}
+            {filteredPatients.map((p) => {
               const ds = !!p.deleted_at;
               const dCls = "inline-flex h-8 w-8 items-center justify-center rounded-md hover:bg-accent hover:text-foreground disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent";
               return (
               <tr key={p.id} className={`hover:bg-accent/40 ${ds ? "opacity-60" : ""}`}>
-                <td className="px-4 py-3 font-mono text-xs">{p.numero_dossier}</td>
-                <td className="px-4 py-3 font-mono text-xs text-muted-foreground">{p.ancien_numero_dossier ?? "—"}</td>
+                <td className="px-4 py-3 font-mono text-xs"><Highlight text={p.numero_dossier} query={q} /></td>
+                <td className="px-4 py-3 font-mono text-xs text-muted-foreground">{p.ancien_numero_dossier ? <Highlight text={p.ancien_numero_dossier} query={q} /> : "—"}</td>
                 <td className="px-4 py-3">
                   {ds ? (
-                    <span className="font-medium text-muted-foreground">{p.prenom} {p.nom}</span>
+                    <span className="font-medium text-muted-foreground"><Highlight text={`${p.prenom} ${p.nom}`} query={q} /></span>
                   ) : (
                     <Link to="/patients/$id" params={{ id: p.id }} className="font-medium text-primary hover:underline">
-                      {p.prenom} {p.nom}
+                      <Highlight text={`${p.prenom} ${p.nom}`} query={q} />
                     </Link>
                   )}
                   {ds && <span className="ml-2 inline-flex rounded-full bg-destructive/10 px-2 py-0.5 text-[10px] font-medium text-destructive" title={p.deletion_reason ?? ""}>Supprimé</span>}
