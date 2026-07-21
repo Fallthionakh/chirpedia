@@ -377,9 +377,9 @@ function ProgrammeSection({ reload, onReload, onEdit }: { reload: number; onRelo
       ["Indication", p.indication ?? "—"],
       ["Chirurgien", p.chirurgien ?? "—"],
       ["Salle", p.salle ?? "—"],
-      ["VPA", p.numero_vpa != null ? `N° ${p.numero_vpa} · ${p.date_vpa ? formatDate(p.date_vpa) : ""} · ${p.responsable_vpa ?? ""}` : "—"],
+      ["VPA", p.numero_vpa_texte ? p.numero_vpa_texte : (p.numero_vpa != null ? `N° ${p.numero_vpa} · ${p.date_vpa ? formatDate(p.date_vpa) : ""} · ${p.responsable_vpa ?? ""}` : "—")],
       ["Commentaire", p.commentaire ?? "—"],
-      ["Statut", computeStatut(p)],
+      ["Statut", statutLabel(computeStatut(p))],
     ];
     autoTable(doc, { startY: 22, head: [["Champ", "Valeur"]], body: lines, styles: { fontSize: 10 }, headStyles: { fillColor: [30, 64, 175] } });
     doc.save(`programme_${p.patient?.numero_dossier ?? p.id}.pdf`);
