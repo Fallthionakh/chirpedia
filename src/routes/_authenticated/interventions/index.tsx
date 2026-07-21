@@ -79,6 +79,8 @@ function List() {
   const [progDialog, setProgDialog] = useState(false);
   const [progEdit, setProgEdit] = useState<Prog | null>(null);
   const [progPrefill, setProgPrefill] = useState<{ patientId?: string; diagnostic?: string; indication?: string } | null>(null);
+  const [expressDialog, setExpressDialog] = useState(false);
+  const [expressEdit, setExpressEdit] = useState<Prog | null>(null);
   const [reload, setReload] = useState(0);
   const [filtreSup, setFiltreSup] = useState<"actifs" | "supprimes" | "tous">("actifs");
   const { ask: askDelete, dialog: deleteDialog } = useSoftDelete();
