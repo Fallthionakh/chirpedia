@@ -22,6 +22,7 @@ export function PatientPicker({ value, onChange, label = "Patient *", excludeIds
   const [items, setItems] = useState<PickedPatient[]>([]);
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     if (value) return;
