@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Search, X } from "lucide-react";
 import { sexeLabel, calculerAge, trancheLabel } from "@/lib/medical";
+import { searchAndScore, tokenize, splitQuery } from "@/lib/smart-search";
 
 export type PickedPatient = { id: string; prenom: string; nom: string; numero_dossier: string; ancien_numero_dossier: string | null; telephone_parent: string | null; sexe?: string | null; date_naissance?: string | null; tranche_age?: string | null };
 
@@ -21,21 +22,44 @@ export function PatientPicker({ value, onChange, label = "Patient *", excludeIds
   const [items, setItems] = useState<PickedPatient[]>([]);
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     if (value) return;
     if (includeIds && includeIds.length === 0) { setItems([]); return; }
     (async () => {
       const term = submitted.trim();
-      let req = supabase.from("patients").select("id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent,sexe,date_naissance,tranche_age").order("date_enregistrement", { ascending: false }).limit(50);
+      const cols = "id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent,telephone_urgence,sexe,date_naissance,tranche_age";
+      let req = supabase.from("patients").select(cols).order("date_enregistrement", { ascending: false }).limit(term ? 500 : 50);
       if (includeIds && includeIds.length) req = req.in("id", includeIds);
       if (term) {
-        const like = `%${term}%`;
-        req = req.or(`prenom.ilike.${like},nom.ilike.${like},numero_dossier.ilike.${like},ancien_numero_dossier.ilike.${like},telephone_parent.ilike.${like},telephone_urgence.ilike.${like}`);
+        // Pré-filtre serveur large (OR par token sur tous les champs), scoring/AND côté client.
+        const { idPart, textPart } = splitQuery(term);
+        const tokens = [...tokenize(textPart), ...(idPart ? idPart.split(/\s+/).filter(Boolean) : [])];
+        const fields = ["prenom", "nom", "numero_dossier", "ancien_numero_dossier", "telephone_parent", "telephone_urgence"];
+        const clauses: string[] = [];
+        for (const t of tokens) {
+          const like = `%${t.replace(/[,()]/g, " ")}%`;
+          for (const f of fields) clauses.push(`${f}.ilike.${like}`);
+        }
+        if (clauses.length) req = req.or(clauses.join(","));
       }
       const { data } = await req;
-      const list = (data ?? []) as PickedPatient[];
-      setItems(excludeIds && excludeIds.length ? list.filter((p) => !excludeIds.includes(p.id)) : list);
+      let list = (data ?? []) as (PickedPatient & { telephone_urgence?: string | null })[];
+      if (excludeIds && excludeIds.length) list = list.filter((p) => !excludeIds.includes(p.id));
+      if (term) {
+        const scored = searchAndScore(list, term, [
+          { get: (r) => r.prenom, weight: 2 },
+          { get: (r) => r.nom, weight: 2 },
+          { get: (r) => r.numero_dossier, mode: "identifier", weight: 3 },
+          { get: (r) => r.ancien_numero_dossier, mode: "identifier", weight: 2 },
+          { get: (r) => r.telephone_parent, mode: "identifier" },
+          { get: (r) => r.telephone_urgence, mode: "identifier" },
+        ]);
+        setItems(scored.map((s) => s.row));
+      } else {
+        setItems(list);
+      }
     })();
   }, [submitted, value, excludeIds, includeIds]);
 
@@ -71,14 +95,19 @@ export function PatientPicker({ value, onChange, label = "Patient *", excludeIds
             </button>
             <input
               value={q}
-              onChange={(e) => setQ(e.target.value)}
+              onChange={(e) => {
+                const v = e.target.value;
+                setQ(v);
+                if (debounceRef.current) clearTimeout(debounceRef.current);
+                debounceRef.current = setTimeout(() => setSubmitted(v.trim()), 300);
+              }}
               onFocus={() => setOpen(true)}
               onKeyDown={(e) => {
-                if (e.key === "Enter") { e.preventDefault(); setSubmitted(q.trim()); setOpen(true); }
+                if (e.key === "Enter") { e.preventDefault(); if (debounceRef.current) clearTimeout(debounceRef.current); setSubmitted(q.trim()); setOpen(true); }
                 else if (e.key === "Escape") { e.preventDefault(); setQ(""); setSubmitted(""); }
               }}
               onBlur={() => { if (q.trim() !== submitted) setSubmitted(q.trim()); }}
-              placeholder="Nom, prénom, n° dossier, téléphone… (Entrée pour valider)"
+              placeholder="Nom, prénom, n° dossier, téléphone…"
               className="w-full bg-transparent py-2 pl-8 pr-3 text-sm outline-none"
             />
           </div>
