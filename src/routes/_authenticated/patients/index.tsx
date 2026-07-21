@@ -95,12 +95,12 @@ function PatientsList() {
             {hasFiltres ? (
               <>
                 <span className="inline-flex items-center rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-sm font-semibold text-primary">
-                  {patients.length} résultat{patients.length > 1 ? "s" : ""} · filtre actif
+                  {filteredPatients.length} résultat{filteredPatients.length > 1 ? "s" : ""} · filtre actif
                 </span>
                 <span className="text-sm text-muted-foreground">sur {totalGlobal ?? "…"} patient{(totalGlobal ?? 0) > 1 ? "s" : ""} au total</span>
               </>
             ) : (
-              <p className="text-sm text-muted-foreground">{patients.length} patient{patients.length > 1 ? "s" : ""}.</p>
+              <p className="text-sm text-muted-foreground">{filteredPatients.length} patient{filteredPatients.length > 1 ? "s" : ""}.</p>
             )}
           </div>
         </div>
