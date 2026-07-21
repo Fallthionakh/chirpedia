@@ -408,7 +408,7 @@ function ProgrammeSection({ reload, onReload, onEdit }: { reload: number; onRelo
         )}
         <label className="block"><span className="mb-1 block text-xs font-medium">Statut</span>
           <select value={statutF} onChange={(e) => setStatutF(e.target.value)} className="rounded-md border bg-background px-3 py-2 text-sm">
-            <option value="tous">Tous</option><option value="programme">Programmé</option><option value="reporte">Reporté</option><option value="annule">Annulé</option><option value="realise">Réalisé</option>
+            <option value="tous">Tous</option><option value="programme">Programmé</option><option value="reporte">Reporté</option><option value="annule">Annulé</option><option value="realise">Opéré / Réalisé</option><option value="refuse">Refusé</option>
           </select>
         </label>
         <div className="text-xs text-muted-foreground">Période : <b>{formatDate(debut)}</b> → <b>{formatDate(fin)}</b></div>
