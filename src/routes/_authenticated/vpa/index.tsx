@@ -477,96 +477,121 @@ function VpaList() {
       <div className="overflow-x-auto rounded-md border bg-card">
         <table className="w-full text-sm">
           <thead className="bg-muted/40 text-xs uppercase text-muted-foreground">
-            <tr>
-              <th className="px-3 py-2 text-left">N° dossier</th>
-              <th className="px-3 py-2 text-left">Patient</th>
-              <th className="px-3 py-2 text-left">Âge</th>
-              <th className="px-3 py-2 text-left">Intervention prévue</th>
-              <th className="px-3 py-2 text-left">Date demande</th>
-              <th className="px-3 py-2 text-left">Date RDV</th>
-              <th className="px-3 py-2 text-left">Anesthésiste</th>
-              <th className="px-3 py-2 text-left">Décision</th>
-              <th className="px-3 py-2 text-left">Statut</th>
-              <th className="px-3 py-2 text-right">Actions</th>
-            </tr>
+            {statut === "validee" ? (
+              <tr>
+                <th className="px-3 py-2 text-left">N° dossier</th>
+                <th className="px-3 py-2 text-left">Patient</th>
+                <th className="px-3 py-2 text-left">Statut</th>
+                <th className="px-3 py-2 text-left">Téléphone</th>
+                <th className="px-3 py-2 text-right">Actions</th>
+              </tr>
+            ) : (
+              <tr>
+                <th className="px-3 py-2 text-left">N° dossier</th>
+                <th className="px-3 py-2 text-left">Patient</th>
+                <th className="px-3 py-2 text-left">Âge</th>
+                <th className="px-3 py-2 text-left">Intervention prévue</th>
+                <th className="px-3 py-2 text-left">Date demande</th>
+                <th className="px-3 py-2 text-left">Date RDV</th>
+                <th className="px-3 py-2 text-left">Anesthésiste</th>
+                <th className="px-3 py-2 text-left">Décision</th>
+                <th className="px-3 py-2 text-left">Statut</th>
+                <th className="px-3 py-2 text-right">Actions</th>
+              </tr>
+            )}
           </thead>
           <tbody>
-            {loading && <tr><td colSpan={10} className="px-3 py-6 text-center text-muted-foreground">Chargement…</td></tr>}
-            {!loading && filtered.length === 0 && <tr><td colSpan={10} className="px-3 py-6 text-center text-muted-foreground">Aucune demande VPA.</td></tr>}
+            {loading && <tr><td colSpan={statut === "validee" ? 5 : 10} className="px-3 py-6 text-center text-muted-foreground">Chargement…</td></tr>}
+            {!loading && filtered.length === 0 && <tr><td colSpan={statut === "validee" ? 5 : 10} className="px-3 py-6 text-center text-muted-foreground">Aucune demande VPA.</td></tr>}
             {filtered.map((r) => {
               const isDeleted = !!r.deleted_at;
-              return (
-              <tr key={r.id} onClick={() => !isDeleted && onRowClick(r)} className={`border-t hover:bg-muted/30 ${isDeleted ? "opacity-60" : "cursor-pointer"}`}>
-                <td className="px-3 py-2 font-mono text-xs">{r.patient?.numero_dossier}</td>
-                <td className="px-3 py-2 font-medium">{r.patient ? `${r.patient.prenom} ${r.patient.nom}` : "—"}</td>
-                <td className="px-3 py-2">{r.patient ? ageDisplay({ date_naissance: r.patient.date_naissance }) : "—"}</td>
-                <td className="px-3 py-2">{r.intervention_prevue ?? "—"}</td>
-                <td className="px-3 py-2">{formatDate(r.created_at)}</td>
-                <td className="px-3 py-2">{r.rdv_date ? `${formatDate(r.rdv_date)}${r.rdv_heure ? " " + r.rdv_heure.slice(0,5) : ""}` : "—"}</td>
-                <td className="px-3 py-2">{r.anesthesiste_nom ?? "—"}</td>
-                <td className="px-3 py-2"><DecisionCell r={r} onOpenHospi={(id) => navigate({ to: "/hospitalisations/$id", params: { id } })} /></td>
-                <td className="px-3 py-2">
-                  {isDeleted
-                    ? <span className="inline-flex rounded-full bg-rose-500/15 px-2 py-0.5 text-xs font-medium text-rose-700" title={r.deletion_reason ?? ""}>Supprimé</span>
-                    : <StatutPill k={r.display as keyof typeof DISPLAY_STATUS} />}
-                </td>
-                <td className="px-3 py-2 text-right" onClick={(e) => e.stopPropagation()}>
-                  <div className="flex justify-end gap-1">
-                    {!isDeleted && (
-                      <>
-                        <button onClick={() => recevoirUrgence(r)} title="Recevoir en urgence" className="inline-flex items-center gap-1 rounded-md border border-rose-300 bg-card px-2 py-1 text-xs text-rose-700 hover:bg-rose-50">
-                          <Zap className="h-3.5 w-3.5" /> Urgence
+              const tel = r.patient?.telephone_parent ?? r.patient?.telephone_urgence ?? "—";
+              const statutCell = isDeleted
+                ? <span className="inline-flex rounded-full bg-rose-500/15 px-2 py-0.5 text-xs font-medium text-rose-700" title={r.deletion_reason ?? ""}>Supprimé</span>
+                : <StatutPill k={r.display as keyof typeof DISPLAY_STATUS} />;
+              const actions = (
+                <div className="flex justify-end gap-1">
+                  {!isDeleted && (
+                    <>
+                      <button onClick={() => recevoirUrgence(r)} title="Recevoir en urgence" className="inline-flex items-center gap-1 rounded-md border border-rose-300 bg-card px-2 py-1 text-xs text-rose-700 hover:bg-rose-50">
+                        <Zap className="h-3.5 w-3.5" /> Urgence
+                      </button>
+                      {!r.rdv_date && r.statut !== "annulee" && r.decision !== "validee" && (
+                        <button onClick={() => setRdvFor(r)} className="inline-flex items-center gap-1 rounded-md border border-primary/40 bg-primary/5 px-2 py-1 text-xs text-primary hover:bg-primary/10">
+                          <CalendarClock className="h-3.5 w-3.5" /> Fixer RDV
                         </button>
-                        {!r.rdv_date && r.statut !== "annulee" && r.decision !== "validee" && (
-                          <button onClick={() => setRdvFor(r)} className="inline-flex items-center gap-1 rounded-md border border-primary/40 bg-primary/5 px-2 py-1 text-xs text-primary hover:bg-primary/10">
-                            <CalendarClock className="h-3.5 w-3.5" /> Fixer RDV
-                          </button>
-                        )}
-                        {r.rdv_date && r.statut !== "annulee" && r.decision !== "validee" && (
-                          <button onClick={() => setRdvFor(r)} className="inline-flex items-center gap-1 rounded-md border bg-card px-2 py-1 text-xs hover:bg-accent">
-                            <CalendarClock className="h-3.5 w-3.5" /> Modifier RDV
-                          </button>
-                        )}
-                        {r.decision === "validee" && r.patient && (
-                          <button
-                            onClick={() => navigate({
-                              to: "/interventions",
-                              search: {
-                                tab: "programme",
-                                openProgrammer: 1,
-                                patientId: r.patient!.id,
-                                vpaId: r.id,
-                                diagnostic: "",
-                                indication: r.intervention_prevue ?? "",
-                              },
-                            })}
-                            title="Programmer l'intervention"
-                            className="inline-flex items-center gap-1 rounded-md border border-emerald-300 bg-emerald-50 px-2 py-1 text-xs text-emerald-700 hover:bg-emerald-100"
-                          >
-                            <CalendarPlus className="h-3.5 w-3.5" /> Programmer
-                          </button>
-                        )}
-                        <button onClick={() => openDemande(r.id)} className="inline-flex items-center gap-1 rounded-md border bg-card px-2 py-1 text-xs hover:bg-accent">
-                          <Eye className="h-3.5 w-3.5" /> Ouvrir
+                      )}
+                      {r.rdv_date && r.statut !== "annulee" && r.decision !== "validee" && (
+                        <button onClick={() => setRdvFor(r)} className="inline-flex items-center gap-1 rounded-md border bg-card px-2 py-1 text-xs hover:bg-accent">
+                          <CalendarClock className="h-3.5 w-3.5" /> Modifier RDV
                         </button>
+                      )}
+                      {r.decision === "validee" && r.patient && (
                         <button
-                          onClick={() => askDelete("vpa_requests", r.id, {
-                            label: `Demande VPA${r.patient ? " — " + r.patient.prenom + " " + r.patient.nom : ""}`,
-                            onDone: () => reload(),
+                          onClick={() => navigate({
+                            to: "/interventions",
+                            search: {
+                              tab: "programme",
+                              openProgrammer: 1,
+                              patientId: r.patient!.id,
+                              vpaId: r.id,
+                              diagnostic: "",
+                              indication: r.intervention_prevue ?? "",
+                            },
                           })}
-                          title="Supprimer"
-                          className="inline-flex items-center gap-1 rounded-md border border-rose-300 bg-card px-2 py-1 text-xs text-rose-700 hover:bg-rose-50"
-                        ><Trash2 className="h-3.5 w-3.5" /></button>
-                      </>
-                    )}
-                  </div>
-                </td>
-              </tr>
+                          title="Programmer l'intervention"
+                          className="inline-flex items-center gap-1 rounded-md border border-emerald-300 bg-emerald-50 px-2 py-1 text-xs text-emerald-700 hover:bg-emerald-100"
+                        >
+                          <CalendarPlus className="h-3.5 w-3.5" /> Programmer
+                        </button>
+                      )}
+                      <button onClick={() => openDemande(r.id)} className="inline-flex items-center gap-1 rounded-md border bg-card px-2 py-1 text-xs hover:bg-accent">
+                        <Eye className="h-3.5 w-3.5" /> Ouvrir
+                      </button>
+                      <button
+                        onClick={() => askDelete("vpa_requests", r.id, {
+                          label: `Demande VPA${r.patient ? " — " + r.patient.prenom + " " + r.patient.nom : ""}`,
+                          onDone: () => reload(),
+                        })}
+                        title="Supprimer"
+                        className="inline-flex items-center gap-1 rounded-md border border-rose-300 bg-card px-2 py-1 text-xs text-rose-700 hover:bg-rose-50"
+                      ><Trash2 className="h-3.5 w-3.5" /></button>
+                    </>
+                  )}
+                </div>
+              );
+
+              if (statut === "validee") {
+                return (
+                  <tr key={r.id} onClick={() => !isDeleted && onRowClick(r)} className={`border-t hover:bg-muted/30 ${isDeleted ? "opacity-60" : "cursor-pointer"}`}>
+                    <td className="px-3 py-2 font-mono text-xs">{r.patient?.numero_dossier}</td>
+                    <td className="px-3 py-2 font-medium">{r.patient ? `${r.patient.prenom} ${r.patient.nom}` : "—"}</td>
+                    <td className="px-3 py-2">{statutCell}</td>
+                    <td className="px-3 py-2">{tel}</td>
+                    <td className="px-3 py-2 text-right" onClick={(e) => e.stopPropagation()}>{actions}</td>
+                  </tr>
+                );
+              }
+
+              return (
+                <tr key={r.id} onClick={() => !isDeleted && onRowClick(r)} className={`border-t hover:bg-muted/30 ${isDeleted ? "opacity-60" : "cursor-pointer"}`}>
+                  <td className="px-3 py-2 font-mono text-xs">{r.patient?.numero_dossier}</td>
+                  <td className="px-3 py-2 font-medium">{r.patient ? `${r.patient.prenom} ${r.patient.nom}` : "—"}</td>
+                  <td className="px-3 py-2">{r.patient ? ageDisplay({ date_naissance: r.patient.date_naissance }) : "—"}</td>
+                  <td className="px-3 py-2">{r.intervention_prevue ?? "—"}</td>
+                  <td className="px-3 py-2">{formatDate(r.created_at)}</td>
+                  <td className="px-3 py-2">{r.rdv_date ? `${formatDate(r.rdv_date)}${r.rdv_heure ? " " + r.rdv_heure.slice(0,5) : ""}` : "—"}</td>
+                  <td className="px-3 py-2">{r.anesthesiste_nom ?? "—"}</td>
+                  <td className="px-3 py-2"><DecisionCell r={r} onOpenHospi={(id) => navigate({ to: "/hospitalisations/$id", params: { id } })} /></td>
+                  <td className="px-3 py-2">{statutCell}</td>
+                  <td className="px-3 py-2 text-right" onClick={(e) => e.stopPropagation()}>{actions}</td>
+                </tr>
               );
             })}
           </tbody>
         </table>
       </div>
+
 
       {rdvFor && (
         <RdvDialog
