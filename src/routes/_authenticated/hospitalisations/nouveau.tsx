@@ -112,7 +112,7 @@ function Page() {
     setSaving(true);
     try {
       if (!editing) {
-        const { data: fresh } = await supabase.from("hospitalisations").select("id,date_entree,service").eq("patient_id", patient.id).is("date_sortie", null).neq("hospitalization_status", "cloturee").limit(1).maybeSingle();
+        const { data: fresh } = await supabase.from("hospitalisations").select("id,date_entree,service").eq("patient_id", patient.id).is("date_sortie", null).neq("hospitalization_status", "cloturee").eq("pending_admission", false).limit(1).maybeSingle();
         if (fresh) {
           setActiveHosp(fresh as { id: string; date_entree: string; service: string | null });
           throw new Error("Une hospitalisation est déjà en cours pour ce patient.");
