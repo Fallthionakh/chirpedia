@@ -469,6 +469,42 @@ function AdminUsersPage() {
   );
 }
 
+function InfoRow({ label, value }: { label: string; value: React.ReactNode }) {
+  return (
+    <div>
+      <div className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</div>
+      <div className="mt-0.5 text-sm">{value}</div>
+    </div>
+  );
+}
+
+function FeatureGroupRow({ group, items, perms }: { group: string; items: typeof FEATURES; perms: PermissionMap }) {
+  return (
+    <>
+      <tr className="bg-muted/30">
+        <td colSpan={2} className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{group}</td>
+      </tr>
+      {items.map((f) => {
+        const lvl = perms[f.key] ?? "none";
+        return (
+          <tr key={f.key} className="border-t">
+            <td className="px-3 py-2">{f.label}</td>
+            <td className="px-3 py-2">
+              {lvl === "write" ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs font-medium text-emerald-600"><Edit3 className="h-3 w-3" /> Éditeur</span>
+              ) : lvl === "read" ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/10 px-2 py-0.5 text-xs font-medium text-sky-600"><Lock className="h-3 w-3" /> Lecture seule</span>
+              ) : (
+                <span className="text-xs text-muted-foreground">—</span>
+              )}
+            </td>
+          </tr>
+        );
+      })}
+    </>
+  );
+}
+
 function RolesPicker({ value, onChange }: { value: AppRole[]; onChange: (rs: AppRole[]) => void }) {
   function toggle(r: AppRole) {
     onChange(value.includes(r) ? value.filter((x) => x !== r) : [...value, r]);
