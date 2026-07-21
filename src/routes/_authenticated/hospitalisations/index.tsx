@@ -16,7 +16,9 @@ export const Route = createFileRoute("/_authenticated/hospitalisations/")({
   component: List,
 });
 
-type Row = { id: string; numero_dossier_hospitalisation: string | null; date_entree: string; date_sortie: string | null; service: string | null; lit: string | null; diagnostic_entree: string | null; hospitalization_status: string | null; discharge_reason: string | null; modifie_le: string | null; deleted_at: string | null; deletion_reason: string | null; patient: { id: string; prenom: string; nom: string; numero_dossier: string; ancien_numero_dossier: string | null; telephone_parent: string | null } | null; isDoublon?: boolean };
+type Row = { id: string; numero_dossier_hospitalisation: string | null; date_entree: string; date_sortie: string | null; service: string | null; lit: string | null; diagnostic_entree: string | null; hospitalization_status: string | null; discharge_reason: string | null; modifie_le: string | null; deleted_at: string | null; deletion_reason: string | null; type_sejour: string | null; patient: { id: string; prenom: string; nom: string; numero_dossier: string; ancien_numero_dossier: string | null; telephone_parent: string | null } | null; isDoublon?: boolean };
+
+type Pending = { id: string; date_entree: string; motif: string | null; diagnostic_entree: string | null; type_sejour: string; patient: { id: string; prenom: string; nom: string; numero_dossier: string; telephone_parent: string | null } | null };
 
 function badgeFor(h: Row) {
   if (h.hospitalization_status === "cloturee") {
@@ -34,6 +36,7 @@ function List() {
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState("");
   const [statut, setStatut] = useState<"tous" | "en_cours" | "cloturee">("tous");
+  const [typeSejour, setTypeSejour] = useState<"tous" | "hospitalisation" | "observation">("tous");
   const [motifSortie, setMotifSortie] = useState<string>("tous");
   const [service, setService] = useState("");
   const [debut, setDebut] = useState("");
@@ -41,6 +44,7 @@ function List() {
   const [diag, setDiag] = useState("");
   const [filtreSup, setFiltreSup] = useState<"actifs" | "supprimes" | "tous">("actifs");
   const [reloadKey, setReloadKey] = useState(0);
+  const [pending, setPending] = useState<Pending[]>([]);
 
   // Statistiques globales
   type StatRow = { id: string; date_entree: string; date_sortie: string | null; service: string | null; lit: string | null; hospitalization_status: string | null; discharge_reason: string | null; patient: { id: string; prenom: string; nom: string; numero_dossier: string } | null };
