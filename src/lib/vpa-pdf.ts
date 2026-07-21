@@ -69,7 +69,7 @@ export function generateVpaSummaryPdf(vpa: Any, patient: Any, items: Any[]): jsP
       ["Intervention prévue", vpa.intervention_prevue ?? "—"],
       ["Niveau d'urgence", vpa.niveau_urgence ?? "—"],
       ["Date de la demande", fmt(vpa.created_at)],
-      ["Date souhaitée", fmt(vpa.date_intervention_souhaitee)],
+      
       ["Observations chirurgien", vpa.observations_chirurgien ?? "—"],
     ],
   });
