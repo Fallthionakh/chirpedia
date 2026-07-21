@@ -27,6 +27,7 @@ type Hospi = {
   discharge_summary: string | null; discharge_treatment: string | null;
   hospitalization_status: string; closed_at: string | null;
   modifie_le: string | null; motif_modification: string | null;
+  type_sejour: string | null;
   patient: { id: string; prenom: string; nom: string; numero_dossier: string } | null;
 };
 
