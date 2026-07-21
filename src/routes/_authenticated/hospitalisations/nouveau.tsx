@@ -6,7 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { FileText, Save } from "lucide-react";
 import { PatientPicker, type PickedPatient } from "@/components/PatientPicker";
-import { PathologieCombobox } from "@/components/PathologieCombobox";
+import { DiagnosticsPicker, type Pathologie } from "@/components/DiagnosticsPicker";
 import { BedPicker } from "@/components/BedPicker";
 import { BackButton } from "@/components/BackButton";
 import { PrescriptionDialog } from "@/components/PrescriptionDialog";
@@ -218,7 +218,11 @@ function Page() {
                 Aucune consultation trouvée pour ce patient — sélectionnez le diagnostic d'entrée.
               </div>
             )}
-            <PathologieCombobox label="Diagnostic d'entrée" value={f.diagnostic_entree} onChange={(v) => setF({ ...f, diagnostic_entree: v })} />
+            <DiagnosticsPicker
+              label="Diagnostic d'entrée"
+              value={f.diagnostic_entree ? [{ id: "__txt__", nom: f.diagnostic_entree, groupe_id: null }] : []}
+              onChange={(next: Pathologie[]) => setF({ ...f, diagnostic_entree: next[next.length - 1]?.nom ?? "" })}
+            />
           </div>
           <Textarea label="Observations" value={f.observations} onChange={(v) => setF({ ...f, observations: v })} className="md:col-span-2" />
 
