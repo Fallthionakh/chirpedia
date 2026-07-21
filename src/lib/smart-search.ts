@@ -77,32 +77,21 @@ export function splitQuery(raw: string): { idPart: string; textPart: string } {
   return { idPart: idBlocks.join(" "), textPart: textBlocks.join(" ") };
 }
 
-// Score un champ texte vs tokens (tous doivent matcher).
-function scoreTextFieldTokens(value: string, tokens: string[]): number {
-  if (!value || tokens.length === 0) return 0;
+// Score un unique token vs un champ texte (0 si aucun match).
+function scoreTextFieldOneToken(value: string, t: string): number {
+  if (!value || !t) return 0;
   const norm = normalizeText(value);
+  if (!norm) return 0;
   const words = norm.split(" ");
-  let total = 0;
-  for (const t of tokens) {
-    let best = 0;
-    // Exact word match
-    if (words.includes(t)) best = 1000;
-    // Prefix on a word
-    else if (words.some((w) => w.startsWith(t))) best = 500;
-    // Substring
-    else if (norm.includes(t)) best = 250;
-    // Fuzzy (token ≥ 4)
-    else if (t.length >= 4) {
-      const bound = t.length >= 6 ? 2 : 1;
-      const okWord = words.find((w) => Math.abs(w.length - t.length) <= bound && editDistanceBounded(w, t, bound) <= bound);
-      if (okWord) best = 25;
-    }
-    if (best === 0) return 0; // AND : tous les tokens exigés
-    total += best;
+  if (words.includes(t)) return 1000;
+  if (words.some((w) => w.startsWith(t))) return 500;
+  if (norm.includes(t)) return 250;
+  if (t.length >= 4) {
+    const bound = t.length >= 6 ? 2 : 1;
+    const ok = words.find((w) => Math.abs(w.length - t.length) <= bound && editDistanceBounded(w, t, bound) <= bound);
+    if (ok) return 25;
   }
-  // Bonus si la valeur commence par le premier token (nom/prénom).
-  if (words[0] && words[0].startsWith(tokens[0])) total += 100;
-  return total;
+  return 0;
 }
 
 // Score un champ identifiant vs saisie brute (suite exacte continue).
@@ -138,36 +127,48 @@ export function searchAndScore<T>(
   else textPart = raw;
 
   const tokens = textPart ? tokenize(textPart) : [];
-  // Ignore tokens trop courts (bruit) sauf s'il n'y a qu'un seul token.
   const effectiveTokens = tokens.length === 1
     ? tokens
     : tokens.filter((t) => t.length >= minTextChars);
+
+  const textFields = fields.filter((f) => (f.mode ?? "text") === "text");
 
   const scored: ScoredRow<T>[] = [];
   for (const row of rows) {
     let score = 0;
     let idMatched = idPart.length === 0;
-    let textMatched = effectiveTokens.length === 0;
 
-    for (const f of fields) {
-      const val = f.get(row);
-      const w = f.weight ?? 1;
-      const fieldMode = f.mode ?? "text";
-
-      if (idPart && (fieldMode === "identifier" || fieldMode === "text")) {
-        // On teste l'identifiant sur tous les champs, mais avec bonus si champ identifiant.
-        const s = scoreIdentifierField(String(val ?? ""), idPart);
+    // Identifiant : au moins un champ doit contenir la suite exacte saisie.
+    if (idPart) {
+      for (const f of fields) {
+        const s = scoreIdentifierField(String(f.get(row) ?? ""), idPart);
         if (s > 0) {
           idMatched = true;
+          const w = f.weight ?? 1;
+          const fieldMode = f.mode ?? "text";
           score += s * w * (fieldMode === "identifier" ? 1.5 : 0.6);
         }
       }
-      if (effectiveTokens.length > 0 && fieldMode === "text") {
-        const s = scoreTextFieldTokens(String(val ?? ""), effectiveTokens);
-        if (s > 0) {
-          textMatched = true;
-          score += s * w;
+    }
+
+    // Texte : chaque token doit matcher au moins un champ texte (AND cross-fields).
+    let textMatched = effectiveTokens.length === 0;
+    if (effectiveTokens.length > 0) {
+      let allFound = true;
+      let sum = 0;
+      for (const t of effectiveTokens) {
+        let best = 0;
+        for (const f of textFields) {
+          const s = scoreTextFieldOneToken(String(f.get(row) ?? ""), t);
+          const weighted = s * (f.weight ?? 1);
+          if (weighted > best) best = weighted;
         }
+        if (best === 0) { allFound = false; break; }
+        sum += best;
+      }
+      if (allFound) {
+        textMatched = true;
+        score += sum;
       }
     }
 
