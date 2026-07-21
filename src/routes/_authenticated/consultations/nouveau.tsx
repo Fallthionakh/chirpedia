@@ -234,8 +234,8 @@ function Page() {
         navigate({ to: "/hospitalisations" });
         return;
       }
-      // Sinon, ouvrir le dossier du patient
-      navigate({ to: "/patients/$id", params: { id: patient.id }, search: { tab: "consultations" } });
+      // Sinon, retour à la liste des consultations
+      navigate({ to: "/consultations" });
 
     } catch (e: unknown) {
       const err = e as { message?: string; code?: string };
