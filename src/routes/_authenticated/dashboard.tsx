@@ -870,12 +870,12 @@ function ListeRendezVous({ rdvsMois, annee, mois, onChange }: { rdvsMois: Rdv[];
             <option value="au_besoin">Au besoin</option>
             <option value="sans">Sans motif</option>
           </select>
-          <SearchField
+          <SmartSearch
             value={q}
             onSubmit={setQ}
-            placeholder="Rechercher… (Entrée)"
-            containerClassName="relative"
-            className="w-48 rounded-md border bg-background pl-7 pr-7 py-1 text-xs outline-none"
+            placeholder="Rechercher patient, n° dossier, motif…"
+            containerClassName="w-56 space-y-1"
+            className="w-full rounded-md border bg-background pl-7 pr-7 py-1 text-xs outline-none focus:border-ring focus:ring-2 focus:ring-ring"
           />
 
         </div>

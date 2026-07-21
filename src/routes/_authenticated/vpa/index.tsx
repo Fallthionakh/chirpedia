@@ -437,11 +437,13 @@ function VpaList() {
       </div>
 
       <div className="flex flex-wrap items-center gap-2 rounded-md border bg-card p-3">
-        <SearchField
+        <SmartSearch
           value={q}
           onSubmit={setQ}
-          placeholder="Rechercher patient, n° dossier, intervention… (Entrée pour valider)"
-          containerClassName="relative w-72"
+          placeholder="Rechercher patient, n° dossier, téléphone, intervention…"
+          loading={loading}
+          resultsCount={q.trim() ? filtered.length : undefined}
+          containerClassName="w-72 space-y-1.5"
         />
 
         <div className="flex flex-wrap items-center gap-1 ml-auto">
