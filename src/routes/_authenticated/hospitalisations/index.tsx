@@ -8,7 +8,8 @@ import { downloadCsv } from "@/lib/csv-export";
 import { exportHospitalisationsPdf, exportHospitalisationsXlsx } from "@/lib/hospitalisations-export";
 import { useIsSecretaire } from "@/hooks/use-role";
 import { useSoftDelete } from "@/components/DeleteReasonDialog";
-import { SearchField } from "@/components/SearchField";
+import { SmartSearch } from "@/components/SmartSearch";
+import { searchAndScore, type FieldSpec } from "@/lib/smart-search";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 export const Route = createFileRoute("/_authenticated/hospitalisations/")({
@@ -130,8 +131,22 @@ function List() {
       if (diag.trim()) req = req.ilike("diagnostic_entree", `%${diag.trim()}%`);
       const { data } = await req;
       let list = (data ?? []) as unknown as Row[];
-      const term = q.trim().toLowerCase();
-      if (term) list = list.filter((h) => [h.patient?.prenom, h.patient?.nom, h.patient?.numero_dossier, h.patient?.ancien_numero_dossier, h.patient?.telephone_parent, h.service, h.lit, h.diagnostic_entree, h.hospitalization_status, h.discharge_reason].filter(Boolean).some((v) => String(v).toLowerCase().includes(term)));
+      if (q.trim()) {
+        const fields: FieldSpec<Row>[] = [
+          { get: (h) => h.patient?.nom, mode: "text", weight: 3 },
+          { get: (h) => h.patient?.prenom, mode: "text", weight: 3 },
+          { get: (h) => h.patient?.numero_dossier, mode: "identifier", weight: 3 },
+          { get: (h) => h.patient?.ancien_numero_dossier, mode: "identifier", weight: 2 },
+          { get: (h) => h.numero_dossier_hospitalisation, mode: "identifier", weight: 2 },
+          { get: (h) => h.patient?.telephone_parent, mode: "identifier", weight: 2 },
+          { get: (h) => h.service, mode: "text" },
+          { get: (h) => h.lit, mode: "identifier" },
+          { get: (h) => h.diagnostic_entree, mode: "text", weight: 2 },
+          { get: (h) => h.hospitalization_status, mode: "text" },
+          { get: (h) => h.discharge_reason, mode: "text" },
+        ];
+        list = searchAndScore(list, q, fields).map((s) => s.row);
+      }
       const openByPatient = new Map<string, number>();
       list.forEach((h) => {
         if (!h.date_sortie && h.hospitalization_status !== "cloturee" && h.patient) {
