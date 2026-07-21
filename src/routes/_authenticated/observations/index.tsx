@@ -78,6 +78,9 @@ function List() {
     });
   }, [items, q, statut]);
 
+  const pending = useMemo(() => items.filter((r) => r.pending_admission), [items]);
+  const nonPending = useMemo(() => filtered.filter((r) => !r.pending_admission), [filtered]);
+
   const counts = useMemo(() => ({
     attente: items.filter((r) => r.pending_admission).length,
     enCours: items.filter((r) => !r.pending_admission && r.hospitalization_status !== "cloturee").length,
