@@ -163,17 +163,32 @@ function AdminUsersPage() {
       <div className="rounded-lg border bg-card p-5">
         <h2 className="mb-4 flex items-center gap-2 text-base font-semibold"><UserPlus className="h-4 w-4" /> Nouveau compte</h2>
         <form
-          onSubmit={(e) => { e.preventDefault(); createMut.mutate({ email, password, prenom, nom, roles: selRoles }); }}
-          className="grid grid-cols-1 gap-3 md:grid-cols-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const entries = Object.entries(newPerms).map(([feature_key, access]) => ({ feature_key, access: access as "none" | "read" | "write" }));
+            createMut.mutate({ email, password, prenom, nom, roles: selRoles, permissions: entries });
+          }}
         >
-          <Field label="Prénom" value={prenom} onChange={setPrenom} required />
-          <Field label="Nom" value={nom} onChange={setNom} required />
-          <Field label="Email" type="email" value={email} onChange={setEmail} required />
-          <PasswordField label="Mot de passe" value={password} onChange={setPassword} show={showPwd} onToggle={() => setShowPwd((s) => !s)} />
-          <div className="md:col-span-2">
-            <RolesPicker value={selRoles} onChange={setSelRoles} />
-          </div>
-          <div className="flex items-end md:col-span-2">
+          <Tabs defaultValue="infos">
+            <TabsList>
+              <TabsTrigger value="infos">Informations</TabsTrigger>
+              <TabsTrigger value="roles">Rôles</TabsTrigger>
+              <TabsTrigger value="perms">Permissions</TabsTrigger>
+            </TabsList>
+            <TabsContent value="infos" className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
+              <Field label="Prénom" value={prenom} onChange={setPrenom} required />
+              <Field label="Nom" value={nom} onChange={setNom} required />
+              <Field label="Email" type="email" value={email} onChange={setEmail} required />
+              <PasswordField label="Mot de passe" value={password} onChange={setPassword} show={showPwd} onToggle={() => setShowPwd((s) => !s)} />
+            </TabsContent>
+            <TabsContent value="roles" className="mt-4">
+              <RolesPicker value={selRoles} onChange={setSelRoles} />
+            </TabsContent>
+            <TabsContent value="perms" className="mt-4">
+              <FeaturePermissionsMatrix value={newPerms} onChange={setNewPerms} roles={selRoles} />
+            </TabsContent>
+          </Tabs>
+          <div className="mt-4 flex items-end">
             <button type="submit" disabled={createMut.isPending} className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60">
               {createMut.isPending ? "Création…" : "Créer le compte"}
             </button>
