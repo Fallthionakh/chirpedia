@@ -27,15 +27,8 @@ function Page() {
   const search = Route.useSearch();
   const editing = !!search.hospitalisation_id;
   const [patient, setPatient] = useState<PickedPatient | null>(null);
-  const [hospitalizedIds, setHospitalizedIds] = useState<string[]>([]);
   const [activeHosp, setActiveHosp] = useState<{ id: string; date_entree: string; service: string | null } | null>(null);
 
-  useEffect(() => {
-    (async () => {
-      const { data } = await supabase.from("hospitalisations").select("patient_id").is("date_sortie", null).neq("hospitalization_status", "cloturee").eq("pending_admission", false);
-      setHospitalizedIds(((data ?? []) as { patient_id: string | null }[]).map((h) => h.patient_id).filter((x): x is string => !!x));
-    })();
-  }, []);
   const [f, setF] = useState({ numero_dossier_hospitalisation: "", date_entree: new Date().toISOString().slice(0, 10), service: "", lit: "", motif: "", diagnostic_entree: "", observations: "", type_sejour: (search.sejour === "observation" ? "observation" : "hospitalisation") as "hospitalisation" | "observation" });
   const [saving, setSaving] = useState(false);
   const [savedId, setSavedId] = useState<string | null>(search.hospitalisation_id ?? null);
