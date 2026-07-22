@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { formatDate } from "@/lib/medical";
+import { formatDate, ageDisplay, sexeLabel } from "@/lib/medical";
 import { BedDouble, Download, FileSpreadsheet, FileText, Plus, Trash2, LogOut, Stethoscope } from "lucide-react";
 import { toast } from "sonner";
 import { downloadCsv } from "@/lib/csv-export";
@@ -17,7 +17,7 @@ export const Route = createFileRoute("/_authenticated/hospitalisations/")({
   component: List,
 });
 
-type Row = { id: string; numero_dossier_hospitalisation: string | null; date_entree: string; date_sortie: string | null; service: string | null; lit: string | null; diagnostic_entree: string | null; hospitalization_status: string | null; discharge_reason: string | null; modifie_le: string | null; deleted_at: string | null; deletion_reason: string | null; type_sejour: string | null; patient: { id: string; prenom: string; nom: string; numero_dossier: string; ancien_numero_dossier: string | null; telephone_parent: string | null } | null; isDoublon?: boolean };
+type Row = { id: string; numero_dossier_hospitalisation: string | null; date_entree: string; date_sortie: string | null; service: string | null; lit: string | null; diagnostic_entree: string | null; hospitalization_status: string | null; discharge_reason: string | null; modifie_le: string | null; deleted_at: string | null; deletion_reason: string | null; type_sejour: string | null; patient: { id: string; prenom: string; nom: string; numero_dossier: string; ancien_numero_dossier: string | null; telephone_parent: string | null; date_naissance: string | null; tranche_age: string | null; sexe: string | null } | null; isDoublon?: boolean };
 
 type Pending = { id: string; date_entree: string; motif: string | null; diagnostic_entree: string | null; type_sejour: string; patient: { id: string; prenom: string; nom: string; numero_dossier: string; telephone_parent: string | null } | null };
 
@@ -113,7 +113,7 @@ function List() {
     setLoading(true);
     const t = setTimeout(async () => {
       let req = supabase.from("hospitalisations")
-        .select("id,numero_dossier_hospitalisation,date_entree,date_sortie,service,lit,diagnostic_entree,hospitalization_status,discharge_reason,modifie_le,deleted_at,deletion_reason,type_sejour,patient:patients!inner(id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent)")
+        .select("id,numero_dossier_hospitalisation,date_entree,date_sortie,service,lit,diagnostic_entree,hospitalization_status,discharge_reason,modifie_le,deleted_at,deletion_reason,type_sejour,patient:patients!inner(id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent,date_naissance,tranche_age,sexe)")
         .not("lit", "is", null)
         .neq("lit", "")
         .order("date_entree", { ascending: false })
@@ -199,19 +199,16 @@ function List() {
             type="button"
             disabled={items.length === 0}
             onClick={() => downloadCsv("hospitalisations", items, [
-              { header: "N° hosp.", value: (h) => h.numero_dossier_hospitalisation },
-              { header: "Date d'entrée", value: (h) => h.date_entree },
-              { header: "Date de sortie", value: (h) => h.date_sortie },
               { header: "Patient", value: (h) => h.patient ? `${h.patient.prenom} ${h.patient.nom}` : "" },
               { header: "N° dossier", value: (h) => h.patient?.numero_dossier },
               { header: "Ancien n°", value: (h) => h.patient?.ancien_numero_dossier },
               { header: "Téléphone", value: (h) => h.patient?.telephone_parent },
-              { header: "Service", value: (h) => h.service },
+              { header: "Âge / Tranche", value: (h) => ageDisplay(h.patient) },
+              { header: "Sexe", value: (h) => sexeLabel(h.patient?.sexe) },
+              { header: "Date d'entrée", value: (h) => h.date_entree },
+              { header: "Date de sortie", value: (h) => h.date_sortie },
               { header: "Lit", value: (h) => h.lit },
               { header: "Diagnostic d'entrée", value: (h) => h.diagnostic_entree },
-              { header: "Statut", value: (h) => h.hospitalization_status },
-              { header: "Motif de sortie", value: (h) => h.discharge_reason },
-              { header: "Modifiée le", value: (h) => h.modifie_le },
             ])}
             className="inline-flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm font-medium hover:bg-accent disabled:opacity-50"
           >

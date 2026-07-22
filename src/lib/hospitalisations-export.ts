@@ -1,47 +1,50 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import * as XLSX from "xlsx";
-import { formatDate } from "@/lib/medical";
+import { formatDate, ageDisplay, sexeLabel } from "@/lib/medical";
 
 export type HospiExportRow = {
-  numero_dossier_hospitalisation?: string | null;
   date_entree: string;
   date_sortie: string | null;
-  service: string | null;
   lit: string | null;
   diagnostic_entree: string | null;
-  hospitalization_status: string | null;
-  discharge_reason: string | null;
-  patient: { prenom: string; nom: string; numero_dossier: string; ancien_numero_dossier?: string | null; telephone_parent?: string | null } | null;
+  patient: {
+    prenom: string;
+    nom: string;
+    numero_dossier: string;
+    ancien_numero_dossier?: string | null;
+    telephone_parent?: string | null;
+    date_naissance?: string | null;
+    tranche_age?: string | null;
+    sexe?: string | null;
+  } | null;
 };
 
 const COLS = [
-  "N° hosp.",
   "Patient",
   "N° dossier",
+  "Ancien n°",
   "Téléphone",
+  "Âge / Tranche",
+  "Sexe",
   "Date d'entrée",
   "Date de sortie",
-  "Service",
   "Lit",
   "Diagnostic d'entrée",
-  "Statut",
-  "Motif de sortie",
 ];
 
 function row(h: HospiExportRow) {
   return [
-    h.numero_dossier_hospitalisation ?? "",
     h.patient ? `${h.patient.prenom} ${h.patient.nom}` : "",
     h.patient?.numero_dossier ?? "",
+    h.patient?.ancien_numero_dossier ?? "",
     h.patient?.telephone_parent ?? "",
+    ageDisplay(h.patient),
+    sexeLabel(h.patient?.sexe),
     h.date_entree ? formatDate(h.date_entree) : "",
     h.date_sortie ? formatDate(h.date_sortie) : "",
-    h.service ?? "",
     h.lit ?? "",
     h.diagnostic_entree ?? "",
-    h.hospitalization_status ?? "",
-    h.discharge_reason ?? "",
   ];
 }
 
