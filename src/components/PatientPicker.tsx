@@ -16,10 +16,11 @@ function patientMeta(p: PickedPatient): string {
   return parts.join(" · ");
 }
 
-export function PatientPicker({ value, onChange, label = "Patient *", excludeIds, includeIds }: { value: PickedPatient | null; onChange: (p: PickedPatient | null) => void; label?: string; excludeIds?: string[]; includeIds?: string[] }) {
+export function PatientPicker({ value, onChange, label = "Patient *", excludeIds, includeIds, showHospitalisationInfo = false }: { value: PickedPatient | null; onChange: (p: PickedPatient | null) => void; label?: string; excludeIds?: string[]; includeIds?: string[]; showHospitalisationInfo?: boolean }) {
   const [q, setQ] = useState("");
   const [submitted, setSubmitted] = useState("");
   const [items, setItems] = useState<PickedPatient[]>([]);
+  const [hospiInfo, setHospiInfo] = useState<Record<string, { active: boolean; date: string; service: string | null }>>({});
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -56,12 +57,37 @@ export function PatientPicker({ value, onChange, label = "Patient *", excludeIds
           { get: (r) => r.telephone_parent, mode: "identifier" },
           { get: (r) => r.telephone_urgence, mode: "identifier" },
         ]);
-        setItems(scored.map((s) => s.row));
-      } else {
-        setItems(list);
+        list = scored.map((s) => s.row);
       }
+
+      // Enrichir avec l'info hospitalisation (en cours ou plus récente) et remonter ces patients en tête.
+      if (showHospitalisationInfo && list.length) {
+        const ids = list.map((p) => p.id);
+        const { data: hs } = await supabase
+          .from("hospitalisations")
+          .select("patient_id,date_entree,date_sortie,hospitalization_status,pending_admission,service")
+          .in("patient_id", ids)
+          .is("deleted_at", null)
+          .order("date_entree", { ascending: false });
+        const map: Record<string, { active: boolean; date: string; service: string | null }> = {};
+        for (const h of (hs ?? []) as { patient_id: string; date_entree: string; date_sortie: string | null; hospitalization_status: string | null; pending_admission: boolean | null; service: string | null }[]) {
+          const active = !h.date_sortie && h.hospitalization_status !== "cloturee" && !h.pending_admission;
+          const prev = map[h.patient_id];
+          if (!prev) map[h.patient_id] = { active, date: h.date_entree, service: h.service };
+          else if (active && !prev.active) map[h.patient_id] = { active, date: h.date_entree, service: h.service };
+        }
+        setHospiInfo(map);
+        list = [...list].sort((a, b) => {
+          const score = (id: string) => { const x = map[id]; return x ? (x.active ? Number.MAX_SAFE_INTEGER : new Date(x.date).getTime()) : -1; };
+          return score(b.id) - score(a.id);
+        });
+      } else if (!showHospitalisationInfo) {
+        setHospiInfo({});
+      }
+
+      setItems(list);
     })();
-  }, [submitted, value, excludeIds, includeIds]);
+  }, [submitted, value, excludeIds, includeIds, showHospitalisationInfo]);
 
 
   useEffect(() => {
