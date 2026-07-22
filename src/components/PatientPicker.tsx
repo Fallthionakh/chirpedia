@@ -16,10 +16,11 @@ function patientMeta(p: PickedPatient): string {
   return parts.join(" · ");
 }
 
-export function PatientPicker({ value, onChange, label = "Patient *", excludeIds, includeIds }: { value: PickedPatient | null; onChange: (p: PickedPatient | null) => void; label?: string; excludeIds?: string[]; includeIds?: string[] }) {
+export function PatientPicker({ value, onChange, label = "Patient *", excludeIds, includeIds, showHospitalisationInfo = false }: { value: PickedPatient | null; onChange: (p: PickedPatient | null) => void; label?: string; excludeIds?: string[]; includeIds?: string[]; showHospitalisationInfo?: boolean }) {
   const [q, setQ] = useState("");
   const [submitted, setSubmitted] = useState("");
   const [items, setItems] = useState<PickedPatient[]>([]);
+  const [hospiInfo, setHospiInfo] = useState<Record<string, { active: boolean; date: string; service: string | null }>>({});
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -56,12 +57,37 @@ export function PatientPicker({ value, onChange, label = "Patient *", excludeIds
           { get: (r) => r.telephone_parent, mode: "identifier" },
           { get: (r) => r.telephone_urgence, mode: "identifier" },
         ]);
-        setItems(scored.map((s) => s.row));
-      } else {
-        setItems(list);
+        list = scored.map((s) => s.row);
       }
+
+      // Enrichir avec l'info hospitalisation (en cours ou plus récente) et remonter ces patients en tête.
+      if (showHospitalisationInfo && list.length) {
+        const ids = list.map((p) => p.id);
+        const { data: hs } = await supabase
+          .from("hospitalisations")
+          .select("patient_id,date_entree,date_sortie,hospitalization_status,pending_admission,service")
+          .in("patient_id", ids)
+          .is("deleted_at", null)
+          .order("date_entree", { ascending: false });
+        const map: Record<string, { active: boolean; date: string; service: string | null }> = {};
+        for (const h of (hs ?? []) as { patient_id: string; date_entree: string; date_sortie: string | null; hospitalization_status: string | null; pending_admission: boolean | null; service: string | null }[]) {
+          const active = !h.date_sortie && h.hospitalization_status !== "cloturee" && !h.pending_admission;
+          const prev = map[h.patient_id];
+          if (!prev) map[h.patient_id] = { active, date: h.date_entree, service: h.service };
+          else if (active && !prev.active) map[h.patient_id] = { active, date: h.date_entree, service: h.service };
+        }
+        setHospiInfo(map);
+        list = [...list].sort((a, b) => {
+          const score = (id: string) => { const x = map[id]; return x ? (x.active ? Number.MAX_SAFE_INTEGER : new Date(x.date).getTime()) : -1; };
+          return score(b.id) - score(a.id);
+        });
+      } else if (!showHospitalisationInfo) {
+        setHospiInfo({});
+      }
+
+      setItems(list);
     })();
-  }, [submitted, value, excludeIds, includeIds]);
+  }, [submitted, value, excludeIds, includeIds, showHospitalisationInfo]);
 
 
   useEffect(() => {
@@ -115,15 +141,28 @@ export function PatientPicker({ value, onChange, label = "Patient *", excludeIds
           {open && (
             <div className="max-h-72 overflow-y-auto border-t">
               {items.length === 0 && <div className="px-3 py-2 text-sm text-muted-foreground">Aucun patient.</div>}
-              {items.map((p) => (
-                <button type="button" key={p.id} onClick={() => { onChange(p); setOpen(false); setQ(""); setSubmitted(""); }} className="flex w-full items-center justify-between px-3 py-2 text-left hover:bg-accent">
-                  <div>
+              {items.map((p) => {
+                const hi = hospiInfo[p.id];
+                return (
+                <button type="button" key={p.id} onClick={() => { onChange(p); setOpen(false); setQ(""); setSubmitted(""); }} className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-accent">
+                  <div className="min-w-0">
                     <div className="text-sm font-medium">{p.prenom} {p.nom}</div>
                     <div className="text-xs text-muted-foreground">N° {p.numero_dossier}{p.ancien_numero_dossier ? ` · ancien ${p.ancien_numero_dossier}` : ""}</div>
                     {patientMeta(p) && <div className="text-xs text-muted-foreground">{patientMeta(p)}</div>}
+                    {hi && (
+                      <div className={`text-xs ${hi.active ? "text-destructive font-medium" : "text-muted-foreground"}`}>
+                        {hi.active ? "Hospitalisation en cours" : "Dernière hospi."} · {new Date(hi.date).toLocaleDateString("fr-FR")}{hi.service ? ` · ${hi.service}` : ""}
+                      </div>
+                    )}
                   </div>
+                  {hi && (
+                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium ${hi.active ? "bg-destructive/15 text-destructive" : "bg-muted text-muted-foreground"}`}>
+                      {hi.active ? "En cours" : "Ancien hospi."}
+                    </span>
+                  )}
                 </button>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
