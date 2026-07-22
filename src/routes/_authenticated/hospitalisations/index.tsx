@@ -199,19 +199,16 @@ function List() {
             type="button"
             disabled={items.length === 0}
             onClick={() => downloadCsv("hospitalisations", items, [
-              { header: "N° hosp.", value: (h) => h.numero_dossier_hospitalisation },
-              { header: "Date d'entrée", value: (h) => h.date_entree },
-              { header: "Date de sortie", value: (h) => h.date_sortie },
               { header: "Patient", value: (h) => h.patient ? `${h.patient.prenom} ${h.patient.nom}` : "" },
               { header: "N° dossier", value: (h) => h.patient?.numero_dossier },
               { header: "Ancien n°", value: (h) => h.patient?.ancien_numero_dossier },
               { header: "Téléphone", value: (h) => h.patient?.telephone_parent },
-              { header: "Service", value: (h) => h.service },
+              { header: "Âge / Tranche", value: (h) => ageDisplay(h.patient) },
+              { header: "Sexe", value: (h) => sexeLabel(h.patient?.sexe) },
+              { header: "Date d'entrée", value: (h) => h.date_entree },
+              { header: "Date de sortie", value: (h) => h.date_sortie },
               { header: "Lit", value: (h) => h.lit },
               { header: "Diagnostic d'entrée", value: (h) => h.diagnostic_entree },
-              { header: "Statut", value: (h) => h.hospitalization_status },
-              { header: "Motif de sortie", value: (h) => h.discharge_reason },
-              { header: "Modifiée le", value: (h) => h.modifie_le },
             ])}
             className="inline-flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm font-medium hover:bg-accent disabled:opacity-50"
           >
