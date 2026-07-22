@@ -220,26 +220,29 @@ function List() {
                 {!loading && items.length === 0 && <tr><td colSpan={6} className="p-10 text-center text-muted-foreground"><Scissors className="mx-auto mb-2 h-6 w-6" />Aucune intervention.</td></tr>}
                 {items.map((i) => {
                   const isDeleted = !!i.deleted_at;
+                  const isExp = !!i.express;
                   return (
-                    <tr key={i.id} className={`hover:bg-accent/40 ${isDeleted ? "opacity-60" : ""}`}>
+                    <tr key={(isExp ? "e-" : "i-") + i.id} className={`hover:bg-accent/40 ${isDeleted ? "opacity-60" : ""}`}>
                       <td className="px-4 py-3 whitespace-nowrap">
-                        {isDeleted ? <span className="font-medium">{formatDate(i.date_operatoire)}</span> :
+                        {isDeleted || isExp ? <span className="font-medium">{formatDate(i.date_operatoire)}</span> :
                           <button onClick={() => i.patient && navigate({ to: "/patients/$id", params: { id: i.patient.id }, search: { tab: "interventions", intervention_id: i.id, back: backUrl } })} className="font-medium text-primary hover:underline">{formatDate(i.date_operatoire)}</button>}
                       </td>
-                      <td className="px-4 py-3">{i.patient ? (<><span className="font-medium">{i.patient.prenom} {i.patient.nom}</span><div className="text-xs font-mono text-muted-foreground">{i.patient.numero_dossier}{i.patient.ancien_numero_dossier && <span className="ml-2">· ancien : {i.patient.ancien_numero_dossier}</span>}</div></>) : "—"}</td>
+                      <td className="px-4 py-3">{i.patient ? (<><div className="flex items-center gap-1.5"><span className="font-medium">{i.patient.prenom} {i.patient.nom}</span>{isExp && <span title="Programmation Express" className="inline-flex items-center rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-700"><Zap className="h-3 w-3" /></span>}</div><div className="text-xs font-mono text-muted-foreground">{i.patient.numero_dossier}{i.patient.ancien_numero_dossier && <span className="ml-2">· ancien : {i.patient.ancien_numero_dossier}</span>}</div></>) : "—"}</td>
                       <td className="px-4 py-3">{i.type_intervention ?? "—"}</td>
                       <td className="px-4 py-3 text-muted-foreground">{i.chirurgien ?? "—"}</td>
                       <td className="px-4 py-3">
                         {isDeleted && <span className="rounded-full bg-rose-500/15 px-2 py-0.5 text-xs font-medium text-rose-700" title={i.deletion_reason ?? ""}>Supprimé</span>}
-                        {!isDeleted && i.evolution === "favorable" && <span className="rounded-full bg-success/15 px-2 py-0.5 text-xs text-success">Favorable</span>}
-                        {!isDeleted && i.evolution === "defavorable" && <span className="rounded-full bg-destructive/15 px-2 py-0.5 text-xs text-destructive">Défavorable</span>}
-                        {!isDeleted && !i.evolution && "—"}
+                        {!isDeleted && isExp && i.express_statut === "realise" && <span className="rounded-full bg-success/15 px-2 py-0.5 text-xs text-success">Opéré (Express)</span>}
+                        {!isDeleted && isExp && i.express_statut === "refuse" && <span className="rounded-full bg-destructive/15 px-2 py-0.5 text-xs text-destructive">Refusé (Express)</span>}
+                        {!isDeleted && !isExp && i.evolution === "favorable" && <span className="rounded-full bg-success/15 px-2 py-0.5 text-xs text-success">Favorable</span>}
+                        {!isDeleted && !isExp && i.evolution === "defavorable" && <span className="rounded-full bg-destructive/15 px-2 py-0.5 text-xs text-destructive">Défavorable</span>}
+                        {!isDeleted && !isExp && !i.evolution && "—"}
                       </td>
                       <td className="px-4 py-3 text-right">
                         {!isSecretaire && !isDeleted && (
                           <button
-                            onClick={() => askDelete("interventions", i.id, {
-                              label: `Intervention du ${formatDate(i.date_operatoire)}${i.patient ? " — " + i.patient.prenom + " " + i.patient.nom : ""}`,
+                            onClick={() => askDelete(isExp ? "programmation_interventions" : "interventions", i.id, {
+                              label: `${isExp ? "Programmation Express" : "Intervention"} du ${formatDate(i.date_operatoire)}${i.patient ? " — " + i.patient.prenom + " " + i.patient.nom : ""}`,
                               onDone: () => setReload((x) => x + 1),
                             })}
                             title="Supprimer"
