@@ -1,56 +1,14 @@
-## Objectif
+## Problème
+Le mode **Programmation Express** insère dans `programmation_interventions`. Les politiques RLS actuelles limitent l'accès à : administrateur, chirurgien, médecin anesthésiste (+ infirmier/archiviste en lecture). La **secrétaire** est donc bloquée à l'INSERT (erreur "new row violates row-level security policy") et ne voit rien en lecture — d'où l'entrée qu'elle a créée invisible pour elle mais visible pour vous.
 
-Après toute validation (création ou mise à jour) d'un enregistrement, rediriger l'utilisateur vers la **page de synthèse / liste correspondante** au lieu de rester sur le formulaire ou d'aller vers une page de détail.
+## Correction (migration SQL)
+Ajouter le rôle `secretaire` aux politiques de `programmation_interventions` :
 
-## Comportement cible
+- `prog_select` : ajouter `secretaire` à la liste des rôles autorisés en lecture.
+- `prog_write` : ajouter `secretaire` aux rôles autorisés en INSERT/UPDATE/DELETE (USING + WITH CHECK).
 
-| Action | Redirection après succès |
-|---|---|
-| Enregistrer/MAJ consultation | `/consultations` |
-| Enregistrer/MAJ hospitalisation | `/hospitalisations` |
-| Enregistrer/MAJ mise en observation | `/observations` |
-| Enregistrer/MAJ rendez-vous | `/rendez-vous` |
-| Enregistrer/MAJ VPA (demande, fiche, décision) | `/vpa` |
-| Enregistrer/MAJ intervention / programme opératoire | `/programme-operatoire` (ou `/interventions` selon origine) |
-| Enregistrer/MAJ patient | `/patients` |
-| Enregistrer/MAJ lit | `/lits` |
-| Enregistrer/MAJ utilisateur | `/admin/utilisateurs` |
-
-Le toast de confirmation reste affiché ; la redirection est immédiate après succès du mutate.
-
-## Portée technique
-
-Passer en revue tous les formulaires de création/édition et harmoniser le `onSuccess` :
-
-- `src/routes/_authenticated/consultations/nouveau.tsx`, `.../$id.tsx`
-- `src/routes/_authenticated/hospitalisations/nouveau.tsx`, `.../$id.tsx`
-- `src/routes/_authenticated/observations/*`
-- `src/routes/_authenticated/rendez-vous/*` + dialogues (`ProgrammerDialog`, RDV VPA, RDV consultation)
-- `src/routes/_authenticated/vpa/*` (demande, fiche `$id.tsx`, décision, traitement)
-- `src/routes/_authenticated/interventions/*`, programme opératoire (y compris mode Express)
-- `src/routes/_authenticated/patients/nouveau.tsx`, `.../$id.tsx`
-- `src/routes/_authenticated/lits/*`
-- `src/routes/_authenticated/admin/utilisateurs/*`
-
-Pour chaque fichier :
-1. Localiser le handler `onSubmit` / `mutation.onSuccess`.
-2. Remplacer toute navigation vers `/dossier/:id`, `same page`, ou `stay` par `navigate({ to: '<liste correspondante>' })`.
-3. Invalider les queries de la liste cible (`queryClient.invalidateQueries`) pour que la nouvelle ligne apparaisse immédiatement en tête.
-4. Conserver les toasts existants.
-
-## Exception (à confirmer)
-
-Le flux actuel « après enregistrement d'une consultation → ouvrir le dossier patient » avait été demandé précédemment. Cette nouvelle règle **remplace** ce comportement : après enregistrement, on ouvre la **liste des consultations**, plus le dossier patient.
+Aucune autre table n'est modifiée. Aucune modification de code côté client n'est nécessaire — le dialogue Express fonctionnera dès que les politiques accepteront le rôle secrétaire.
 
 ## Vérification
-
-- Créer une consultation → arrive sur `/consultations`, la nouvelle ligne est en haut.
-- Modifier une hospitalisation → retour sur `/hospitalisations`.
-- Fixer un RDV depuis VPA → retour sur `/vpa` (car origine VPA) — ou `/rendez-vous` ? À trancher.
-
-## Questions ouvertes
-
-1. Quand la validation est déclenchée depuis un **dialogue** ouvert sur une autre page (ex. `ProgrammerDialog` ouvert depuis `/vpa`), doit-on :
-   - (a) rester sur la page d'origine et juste rafraîchir, ou
-   - (b) toujours rediriger vers la liste dédiée (ex. `/rendez-vous`) ?
-2. Confirmer qu'on abandonne l'ouverture automatique du dossier patient après consultation.
+- La secrétaire peut créer une programmation via Express sans erreur.
+- Elle voit dans la liste du programme opératoire les entrées qu'elle vient de créer (ainsi que celles des autres rôles).
