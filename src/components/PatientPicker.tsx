@@ -141,15 +141,28 @@ export function PatientPicker({ value, onChange, label = "Patient *", excludeIds
           {open && (
             <div className="max-h-72 overflow-y-auto border-t">
               {items.length === 0 && <div className="px-3 py-2 text-sm text-muted-foreground">Aucun patient.</div>}
-              {items.map((p) => (
-                <button type="button" key={p.id} onClick={() => { onChange(p); setOpen(false); setQ(""); setSubmitted(""); }} className="flex w-full items-center justify-between px-3 py-2 text-left hover:bg-accent">
-                  <div>
+              {items.map((p) => {
+                const hi = hospiInfo[p.id];
+                return (
+                <button type="button" key={p.id} onClick={() => { onChange(p); setOpen(false); setQ(""); setSubmitted(""); }} className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-accent">
+                  <div className="min-w-0">
                     <div className="text-sm font-medium">{p.prenom} {p.nom}</div>
                     <div className="text-xs text-muted-foreground">N° {p.numero_dossier}{p.ancien_numero_dossier ? ` · ancien ${p.ancien_numero_dossier}` : ""}</div>
                     {patientMeta(p) && <div className="text-xs text-muted-foreground">{patientMeta(p)}</div>}
+                    {hi && (
+                      <div className={`text-xs ${hi.active ? "text-destructive font-medium" : "text-muted-foreground"}`}>
+                        {hi.active ? "Hospitalisation en cours" : "Dernière hospi."} · {new Date(hi.date).toLocaleDateString("fr-FR")}{hi.service ? ` · ${hi.service}` : ""}
+                      </div>
+                    )}
                   </div>
+                  {hi && (
+                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium ${hi.active ? "bg-destructive/15 text-destructive" : "bg-muted text-muted-foreground"}`}>
+                      {hi.active ? "En cours" : "Ancien hospi."}
+                    </span>
+                  )}
                 </button>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
