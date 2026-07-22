@@ -46,7 +46,7 @@ function buildBackUrl(search: { tab: string; q: string; debut: string; fin: stri
   return `/interventions${qs ? `?${qs}` : ""}`;
 }
 
-type Row = { id: string; date_operatoire: string; type_intervention: string | null; chirurgien: string | null; evolution: string | null; deleted_at: string | null; deletion_reason: string | null; patient: { id: string; prenom: string; nom: string; numero_dossier: string; ancien_numero_dossier: string | null; telephone_parent: string | null } | null };
+type Row = { id: string; date_operatoire: string; type_intervention: string | null; chirurgien: string | null; evolution: string | null; deleted_at: string | null; deletion_reason: string | null; patient: { id: string; prenom: string; nom: string; numero_dossier: string; ancien_numero_dossier: string | null; telephone_parent: string | null } | null; express?: boolean; express_statut?: string | null };
 
 type Prog = {
   id: string; patient_id: string; date_prevue: string; heure_prevue: string | null;
