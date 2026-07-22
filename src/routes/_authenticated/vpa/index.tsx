@@ -269,7 +269,15 @@ function VpaList() {
     { get: (r) => r.patient?.telephone_urgence, mode: "identifier", weight: 2 },
     { get: (r) => r.intervention_prevue, mode: "text", weight: 2 },
     { get: (r) => r.anesthesiste_nom, mode: "text" },
+    { get: (r) => DISPLAY_STATUS[r.display]?.label, mode: "text" },
+    { get: (r) => r.decision, mode: "text" },
+    { get: (r) => r.niveau_urgence === "urgence" ? "urgence urgent" : r.niveau_urgence, mode: "text" },
+    { get: (r) => r.rdv_lieu, mode: "text" },
+    { get: (r) => r.rdv_date ? `${r.rdv_date} ${new Date(r.rdv_date).toLocaleDateString("fr-FR")}` : "", mode: "text" },
+    { get: (r) => r.rdv_heure, mode: "identifier" },
+    { get: (r) => r.patient?.sexe === "M" ? "garçon" : r.patient?.sexe === "F" ? "fille" : "", mode: "text" },
   ], []);
+
 
   const filtered = useMemo(() => {
     const base = enriched.filter((r) => {

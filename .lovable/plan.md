@@ -1,54 +1,34 @@
 ## Objectif
 
-1. **Fusion rétroactive** de tous les patients partageant le même **nom + prénom + téléphone** (parent ou urgence) : garder un seul patient, réattacher tout son parcours, conserver les données les plus récentes et compléter les champs vides avec les anciennes.
-2. **Détection à la saisie** : à la création (ou édition) d'un patient, proposer immédiatement les doublons potentiels selon plusieurs champs indexés (nom, prénom, ancien n° dossier, tél parent, tél urgence, date de naissance).
+Étendre chaque barre de recherche pour qu'elle interroge **toutes les colonnes visibles** de la liste correspondante (et pas seulement nom/prénom/n° dossier), en conservant la logique SmartSearch actuelle (tokens AND, identifiants exacts, scoring, surlignage, debounce 300ms).
 
-État actuel : 13 groupes de doublons détectés (26 patients concernés) sur `nom + prénom + téléphone_parent` normalisés.
+## Portée par liste
 
-## 1. Fusion rétroactive (migration SQL)
+Pour chaque liste, on ajoute au moteur `SmartSearch` les champs manquants. La sélection SQL est élargie quand nécessaire, et le pré-filtre serveur (clause `.or(...ilike...)`) est étendu aux mêmes colonnes.
 
-Critère de regroupement (normalisé : accents/casse/espaces ignorés, téléphone = chiffres uniquement) :
-- `nom` + `prenom` identiques
-- ET au moins un téléphone commun (`telephone_parent` ou `telephone_urgence`)
+- **Patients** (`patients/index.tsx`) : + `telephone_parent`, `telephone_urgence`, `adresse`, `sexe` (label), `date_naissance`/tranche d'âge, `structure_reference`, `nom_referent`, `profession_parent`.
+- **Consultations** (`consultations/index.tsx`) : indexer toutes les entêtes affichées — patient (nom/prénom/n° dossier), `motif`, `diagnostic_principal`, diagnostics secondaires, `medecin`, `service`, statut, `date_consultation` (format FR).
+- **Hospitalisations** (`hospitalisations/index.tsx`) : patient, `numero_dossier_hospi`, `service`, `lit`, `diagnostic_entree`, `medecin`, statut, dates entrée/sortie.
+- **Mises en observation** (`observations/index.tsx`) : mêmes champs qu'hospitalisations.
+- **VPA** (`vpa/index.tsx`) : patient, `numero_vpa`, `intervention_prevue`, `chirurgien`, `anesthesiste`, statut, décision, motif, date RDV.
+- **Rendez-vous** (dashboard + liste RDV) : patient, `motif`, `type`, statut, date/heure.
+- **Programme opératoire** (`programme-operatoire/index.tsx`) : patient, `numero_vpa`, `type_intervention`, `chirurgien`, `anesthesiste`, statut, indication, observation, diagnostic.
+- **Interventions réalisées** (`interventions/index.tsx`) : patient, `type_intervention`, `chirurgien`, `anesthesiste`, statut, date, indication.
+- **Lits** (`lits/index.tsx`) : `numero`, `service`, `chambre`, statut, patient occupant.
+- **Corbeille / Suppressions** (`suppressions/index.tsx`) : type entité, patient, motif suppression, auteur, date.
+- **Utilisateurs** (`admin/utilisateurs.tsx`) : email, nom, rôle, statut, dernière connexion.
+- **Audit** (`admin/audit.tsx`) : utilisateur, action, table, motif, date.
 
-Pour chaque groupe :
-- **Patient survivant** = le plus récent (`date_enregistrement` puis `created_at` DESC).
-- **Champs** : conserver ceux du survivant ; pour chaque champ NULL/vide, remplir avec la valeur non-vide la plus récente parmi les doublons (identité, adresse, structure, antécédents, devenir, ancien n° dossier, dates, etc.).
-- **Ancien numéro** : si le survivant n'en a pas et qu'un doublon en avait un, le récupérer.
-- **Parcours réattaché** (mise à jour `patient_id → survivant`) sur toutes les tables liées :
-  `consultations`, `hospitalisations`, `interventions`, `vpa_requests`, `programmation_interventions`, `rendez_vous`, `prescriptions`, `specialty_prescriptions`, `traitements`, `examens`, `exam_files`, `intervention_files`, `patient_documents`, `operative_reports`, `hospital_surveillance`, `consultation_diagnostics` (via consultation), `vpa_exam_items` (via vpa), `vpa_history` (via vpa).
-- **Doublons** : `soft delete` (`deleted_at`, `deletion_reason = 'Fusion doublon → <id survivant>'`) — pas de suppression physique, pour préserver l'historique et l'audit.
-- **Journal** : chaque fusion écrite dans `audit_log` avec l'ID survivant, les IDs fusionnés et le résumé des champs comblés.
+## Implémentation
 
-Migration idempotente : ne fusionne que si le survivant n'est pas déjà l'unique restant.
+1. Pour chaque page listée, étendre l'appel à `searchAndScore` en ajoutant les nouveaux `FieldSpec` (mode `text` pour libellés, `identifier` pour n°/téléphones, poids > 1 pour patient et identifiants).
+2. Étendre la clause `.or(...ilike...)` du pré-filtre serveur aux mêmes colonnes (ajouter les colonnes manquantes au `select`).
+3. Pour les valeurs dérivées (statut affiché, sexe en français, date formatée FR), calculer un champ synthétique côté client passé à `searchAndScore` afin que la saisie « clôturée », « masculin » ou « 12/03/2025 » matche.
+4. Mettre à jour les placeholders des `SearchField` pour refléter les nouveaux champs (ex. « Nom, prénom, dossier, tél, diagnostic, service… »).
+5. Vérifier que `Highlight` continue de surligner les tokens sur les nouvelles colonnes affichées.
 
-## 2. Détection à la saisie (frontend)
+## Hors périmètre
 
-Fichiers concernés : `src/components/PatientForm.tsx` et `src/routes/_authenticated/patients/nouveau.tsx`.
-
-À chaque changement (debounce 300 ms) sur un des champs indexés, requête `patients` filtrée par similarité :
-- `nom` (ilike, tokens)
-- `prenom` (ilike, tokens)
-- `numero_dossier` / `ancien_numero_dossier` (suite exacte)
-- `telephone_parent` / `telephone_urgence` (chiffres uniquement, égalité stricte des 8 derniers chiffres)
-- `date_naissance` (égalité stricte si renseignée)
-
-Panneau « Doublons potentiels » (au-dessus du bouton Enregistrer) listant chaque candidat avec les champs qui matchent surlignés, et deux actions :
-- **Ouvrir la fiche** (navigation).
-- **Utiliser ce patient** (annule la création, sélectionne l'existant si le formulaire est appelé depuis un flux « nouveau patient inline »).
-
-Bloquant seulement si le score dépasse un seuil élevé (nom+prénom+téléphone identiques) — sinon simple avertissement, l'utilisateur peut forcer la création.
-
-## 3. Vérification
-
-- Après migration : `SELECT count(*)` sur les groupes nom+prénom+tél → 0.
-- Ouvrir un patient fusionné : voir toutes ses consultations/hospitalisations/VPA/RDV historiques dans son dossier.
-- Rapports : compter les patients uniques, pas de doublons.
-- Créer un nouveau patient avec un nom/tél existants → le panneau de doublons apparaît.
-
-## Détails techniques
-
-- Normalisation SQL sans extension : `lower(trim(...))` + `regexp_replace(tel, '\D', '', 'g')`, comparaison sur les 8 derniers chiffres du téléphone pour tolérer les préfixes.
-- Fonction PL/pgSQL `merge_patient_duplicates()` exécutée une fois dans la migration ; réutilisable si de futurs doublons apparaissent.
-- Aucune modification des politiques RLS.
-- Aucun changement de schéma (pas de nouvelle colonne).
+- Aucun changement de schéma SQL, RLS, ou logique métier.
+- Pas de modification du composant `SmartSearch`/`SearchField` lui-même (déjà générique).
+- Les listes internes de sélection (PatientPicker, BedPicker) ne sont pas touchées — elles ont déjà leur propre logique adaptée.

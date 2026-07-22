@@ -76,7 +76,12 @@ function List() {
     { get: (r) => r.lit, mode: "identifier" },
     { get: (r) => r.diagnostic_entree, mode: "text", weight: 2 },
     { get: (r) => r.motif, mode: "text" },
+    { get: (r) => r.pending_admission ? "à admettre attente" : r.hospitalization_status === "cloturee" ? (r.discharge_reason === "Décès" ? "décédé décès sorti" : "sorti clôturée") : "en observation actif", mode: "text" },
+    { get: (r) => r.discharge_reason, mode: "text" },
+    { get: (r) => r.date_entree ? `${r.date_entree} ${formatDate(r.date_entree)}` : "", mode: "text" },
+    { get: (r) => r.date_sortie ? `${r.date_sortie} ${formatDate(r.date_sortie)}` : "", mode: "text" },
   ], []);
+
 
   const filtered = useMemo(() => {
     const base = items.filter((r) => {

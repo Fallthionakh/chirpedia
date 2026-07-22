@@ -132,6 +132,15 @@ function List() {
       const { data } = await req;
       let list = (data ?? []) as unknown as Row[];
       if (q.trim()) {
+        const statutLabel = (h: Row) => {
+          if (h.hospitalization_status === "cloturee") {
+            if (h.discharge_reason === "Décès") return "décédé décès clôturée";
+            if (h.discharge_reason === "Référence" || h.discharge_reason === "Transfert") return "référé transféré clôturée";
+            return "exéat exeat clôturée terminée";
+          }
+          return "en cours hospitalisé actif";
+        };
+        const typeLabel = (h: Row) => h.type_sejour === "observation" ? "mise en observation" : "hospitalisation";
         const fields: FieldSpec<Row>[] = [
           { get: (h) => h.patient?.nom, mode: "text", weight: 3 },
           { get: (h) => h.patient?.prenom, mode: "text", weight: 3 },
@@ -142,11 +151,15 @@ function List() {
           { get: (h) => h.service, mode: "text" },
           { get: (h) => h.lit, mode: "identifier" },
           { get: (h) => h.diagnostic_entree, mode: "text", weight: 2 },
-          { get: (h) => h.hospitalization_status, mode: "text" },
+          { get: (h) => statutLabel(h), mode: "text" },
           { get: (h) => h.discharge_reason, mode: "text" },
+          { get: (h) => typeLabel(h), mode: "text" },
+          { get: (h) => h.date_entree ? `${h.date_entree} ${formatDate(h.date_entree)}` : "", mode: "text" },
+          { get: (h) => h.date_sortie ? `${h.date_sortie} ${formatDate(h.date_sortie)}` : "", mode: "text" },
         ];
         list = searchAndScore(list, q, fields).map((s) => s.row);
       }
+
       const openByPatient = new Map<string, number>();
       list.forEach((h) => {
         if (!h.date_sortie && h.hospitalization_status !== "cloturee" && h.patient) {
