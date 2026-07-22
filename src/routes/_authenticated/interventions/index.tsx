@@ -113,8 +113,37 @@ function List() {
       if (evoF !== "tous") req = req.eq("evolution", evoF);
       if (filtreSup === "actifs") req = req.is("deleted_at", null);
       if (filtreSup === "supprimes") req = req.not("deleted_at", "is", null);
-      const { data } = await req;
-      let list = (data ?? []) as unknown as Row[];
+
+      // Programmations Express marquées "opéré"/"refusé" (Express n'écrit pas dans interventions).
+      let reqExp = supabase.from("programmation_interventions")
+        .select("id,date_prevue,diagnostic,indication,statut,commentaire,deleted_at,deletion_reason,patient:patients!inner(id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent)")
+        .eq("express", true)
+        .in("statut", ["realise", "refuse"])
+        .order("date_prevue", { ascending: false })
+        .limit(500);
+      if (debut) reqExp = reqExp.gte("date_prevue", debut);
+      if (fin) reqExp = reqExp.lte("date_prevue", fin);
+      if (typeF.trim()) reqExp = reqExp.ilike("diagnostic", `%${typeF.trim()}%`);
+      if (filtreSup === "actifs") reqExp = reqExp.is("deleted_at", null);
+      if (filtreSup === "supprimes") reqExp = reqExp.not("deleted_at", "is", null);
+
+      const [{ data }, { data: dataExp }] = await Promise.all([req, reqExp]);
+      const baseList = (data ?? []) as unknown as Row[];
+      const expList: Row[] = ((dataExp ?? []) as unknown as Array<{ id: string; date_prevue: string; diagnostic: string | null; indication: string | null; statut: string; commentaire: string | null; deleted_at: string | null; deletion_reason: string | null; patient: Row["patient"] }>).map((e) => ({
+        id: e.id,
+        date_operatoire: e.date_prevue,
+        type_intervention: e.diagnostic || e.indication || "Express",
+        chirurgien: null,
+        evolution: null,
+        deleted_at: e.deleted_at,
+        deletion_reason: e.deletion_reason,
+        patient: e.patient,
+        express: true,
+        express_statut: e.statut,
+      }));
+      let list = [...baseList, ...expList].sort((a, b) => (a.date_operatoire < b.date_operatoire ? 1 : a.date_operatoire > b.date_operatoire ? -1 : 0));
+      if (evoF !== "tous") list = list.filter((r) => !r.express); // évolution non applicable aux express
+      if (chirF.trim()) list = list.filter((r) => !r.express || (r.chirurgien && r.chirurgien.toLowerCase().includes(chirF.trim().toLowerCase())));
       if (q.trim()) {
         const fields: FieldSpec<Row>[] = [
           { get: (i) => i.patient?.nom, mode: "text", weight: 3 },
