@@ -188,7 +188,7 @@ function Page() {
         {editing && modifieLe && !pendingAdmission && <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2.5 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-400">Modifiée le {new Date(modifieLe).toLocaleDateString("fr-FR")}</span>}
       </div>
       <div className="rounded-lg border bg-card p-5 shadow-sm">
-        <PatientPicker value={patient} onChange={setPatient} excludeIds={editing ? hospitalizedIds.filter((x) => x !== patient?.id) : hospitalizedIds} />
+        <PatientPicker value={patient} onChange={setPatient} showHospitalisationInfo />
         {patient && !editing && activeHosp && (
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm">
             <div>
