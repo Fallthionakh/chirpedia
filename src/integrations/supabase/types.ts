@@ -2370,6 +2370,14 @@ export type Database = {
         }
         Returns: string
       }
+      merge_patient_duplicates: {
+        Args: never
+        Returns: {
+          fusionnes: number
+          groupe: number
+          survivant: string
+        }[]
+      }
       rapport_consultations: {
         Args: { _from: string; _to: string }
         Returns: {
