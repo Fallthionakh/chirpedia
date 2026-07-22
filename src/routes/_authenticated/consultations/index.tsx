@@ -73,6 +73,7 @@ function ConsultationsList() {
       if (cancelled) return;
       let list = (data ?? []) as unknown as Row[];
       if (q.trim()) {
+        const statutLabel = (s: string) => s === "en_cours" ? "en cours" : s === "hospitalise" ? "hospitalisé hospitalise" : s === "cloturee" ? "clôturée cloturee terminée termine" : s;
         const fields: FieldSpec<Row>[] = [
           { get: (c) => c.patient?.nom, mode: "text", weight: 3 },
           { get: (c) => c.patient?.prenom, mode: "text", weight: 3 },
@@ -81,10 +82,12 @@ function ConsultationsList() {
           { get: (c) => c.patient?.telephone_parent, mode: "identifier", weight: 2 },
           { get: (c) => c.motif, mode: "text" },
           { get: (c) => c.diagnostic_principal, mode: "text", weight: 2 },
-          { get: (c) => c.statut, mode: "text" },
+          { get: (c) => statutLabel(c.statut), mode: "text" },
+          { get: (c) => c.date_consultation ? `${c.date_consultation} ${formatDate(c.date_consultation)}` : "", mode: "text" },
         ];
         list = searchAndScore(list, q, fields).map((s) => s.row);
       }
+
 
 
       // Doublons (peu coûteux) + statut brut → affichage immédiat

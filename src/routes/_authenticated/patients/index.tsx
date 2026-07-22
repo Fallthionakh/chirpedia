@@ -65,6 +65,11 @@ function PatientsList() {
     { get: (p) => p.personne_a_contacter, mode: "text", weight: 1 },
     { get: (p) => p.couverture_medicale, mode: "text", weight: 1 },
     { get: (p) => p.structure_reference, mode: "text", weight: 1 },
+    // Champs synthétiques permettant de rechercher "garçon", "fille", "indéterminé", "12/03/2025", "nourrisson"…
+    { get: (p) => p.sexe === "M" ? "garçon masculin homme" : p.sexe === "F" ? "fille féminin femme" : p.sexe ? "indéterminé" : "", mode: "text" },
+    { get: (p) => p.tranche_age, mode: "text" },
+    { get: (p) => p.date_naissance ? `${p.date_naissance} ${formatDate(p.date_naissance)}` : "", mode: "text" },
+    { get: (p) => p.date_enregistrement ? `${p.date_enregistrement} ${formatDate(p.date_enregistrement)}` : "", mode: "text" },
     { get: (p) => p.atcd_medicaux, mode: "text" },
     { get: (p) => p.atcd_chirurgicaux, mode: "text" },
     { get: (p) => p.atcd_allergiques, mode: "text" },
@@ -74,6 +79,7 @@ function PatientsList() {
     { get: (p) => p.atcd_familiaux_autres, mode: "text" },
     { get: (p) => p.devenir_commentaire, mode: "text" },
   ], []);
+
 
   const filteredPatients = useMemo(() => {
     if (!q.trim()) return patients;

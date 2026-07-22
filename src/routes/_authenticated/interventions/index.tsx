@@ -145,6 +145,12 @@ function List() {
       if (evoF !== "tous") list = list.filter((r) => !r.express); // évolution non applicable aux express
       if (chirF.trim()) list = list.filter((r) => !r.express || (r.chirurgien && r.chirurgien.toLowerCase().includes(chirF.trim().toLowerCase())));
       if (q.trim()) {
+        const evoLabel = (i: Row) => {
+          if (i.express) return i.express_statut === "realise" ? "opéré express" : i.express_statut === "refuse" ? "refusé express" : "express";
+          if (i.evolution === "favorable") return "favorable";
+          if (i.evolution === "defavorable") return "défavorable defavorable";
+          return "";
+        };
         const fields: FieldSpec<Row>[] = [
           { get: (i) => i.patient?.nom, mode: "text", weight: 3 },
           { get: (i) => i.patient?.prenom, mode: "text", weight: 3 },
@@ -153,9 +159,12 @@ function List() {
           { get: (i) => i.patient?.telephone_parent, mode: "identifier", weight: 2 },
           { get: (i) => i.type_intervention, mode: "text", weight: 2 },
           { get: (i) => i.chirurgien, mode: "text" },
+          { get: (i) => evoLabel(i), mode: "text" },
+          { get: (i) => i.date_operatoire ? `${i.date_operatoire} ${new Date(i.date_operatoire).toLocaleDateString("fr-FR")}` : "", mode: "text" },
         ];
         list = searchAndScore(list, q, fields).map((s) => s.row);
       }
+
       setItems(list);
       setLoading(false);
     }, 200);
