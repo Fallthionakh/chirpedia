@@ -64,6 +64,17 @@ export function RapportSejour({ lockedType }: { lockedType: "hospitalisation" | 
 
   useEffect(() => { void load(); /* eslint-disable-next-line */ }, [from, to, typeSejour]);
 
+  useEffect(() => {
+    const refresh = () => { if (document.visibilityState === "visible") void load(); };
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+    // eslint-disable-next-line
+  }, [from, to, typeSejour]);
+
   async function load() {
     if (!from || !to) { setGroupsData([]); return; }
     setLoading(true);
