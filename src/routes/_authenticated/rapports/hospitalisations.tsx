@@ -71,8 +71,9 @@ export function RapportSejour({ lockedType }: { lockedType: "hospitalisation" | 
       const [hospiRes, pathosRes, groupesRes] = await Promise.all([
         supabase
           .from("hospitalisations")
-          .select("id, date_entree, date_sortie, diagnostic_sortie, diagnostic_entree, discharge_reason, patient_id, type_sejour, patients(id, prenom, nom, numero_dossier, date_naissance, sexe, tranche_age)")
+          .select("id, date_entree, date_sortie, diagnostic_sortie, diagnostic_entree, discharge_reason, patient_id, type_sejour, patients!inner(id, prenom, nom, numero_dossier, date_naissance, sexe, tranche_age, deleted_at)")
           .is("deleted_at", null)
+          .is("patients.deleted_at", null)
           .eq("type_sejour", typeSejour)
           .eq("pending_admission", false)
           .gte("date_entree", from)
