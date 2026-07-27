@@ -119,7 +119,9 @@ function RapportConsultations() {
     queryKey: ["rapport-consultations", from, to],
     queryFn: () => fetchRapport(from, to),
     enabled: !!from && !!to,
-    staleTime: 60_000,
+    staleTime: 0,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: true,
     placeholderData: (prev) => prev,
   });
 
