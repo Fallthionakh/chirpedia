@@ -6,6 +6,7 @@ import {
   moisLabel, trancheArchive, MOIS_LABELS,
   exportRapportArchivesPdf, exportRapportArchivesXlsx, type StatSection, type ArchiveRow,
 } from "@/lib/archives-export";
+import { RapportArchivesStandard } from "@/components/RapportArchivesStandard";
 import { useArchiveYears } from "./index";
 
 export const Route = createFileRoute("/_authenticated/archives/rapport")({
