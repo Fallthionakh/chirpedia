@@ -25,6 +25,7 @@ export function PatientForm({ mode = "route", onCreated, onCancel }: {
   const [matches, setMatches] = useState<Match[]>([]);
   const [phoneMatches, setPhoneMatches] = useState<Match[]>([]);
   const [nameMatches, setNameMatches] = useState<Match[]>([]);
+  const [archiveMatches, setArchiveMatches] = useState<ArchiveMatch[]>([]);
   const [ageMode, setAgeMode] = useState<"ddn" | "tranche" | "num">("ddn");
   const [ageAns, setAgeAns] = useState<string>("");
   const [ageMois, setAgeMois] = useState<string>("");
