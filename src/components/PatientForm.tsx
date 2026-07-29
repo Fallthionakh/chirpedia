@@ -10,6 +10,7 @@ type PatientRow = { id: string; prenom: string; nom: string; numero_dossier: str
 type Visit = { kind: "consultation" | "hospitalisation" | "vpa"; date: string; statut: string };
 type Match = PatientRow & { visit: Visit | null };
 type Doublon = { id: string; prenom: string; nom: string; numero_dossier: string; personne_a_contacter: string | null; telephone_parent: string | null };
+type ArchiveMatch = { id: string; numero_dossier: string | null; nom: string | null; prenom: string | null; sexe: string | null; adresse: string | null; telephone: string | null; age_texte: string | null; age_mois: number | null; age_unite: string | null; diagnostic: string | null; annee: number | null; mois_cs: string | null };
 
 const STRUCTURES_AVEC_DETAIL = new Set(["poste_sante", "centre_sante", "hopital"]);
 
