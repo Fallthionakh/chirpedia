@@ -39,6 +39,7 @@ import { Route as AuthenticatedHospitalisationsNouveauRouteImport } from './rout
 import { Route as AuthenticatedHospitalisationsIdRouteImport } from './routes/_authenticated/hospitalisations/$id'
 import { Route as AuthenticatedConsultationsNouveauRouteImport } from './routes/_authenticated/consultations/nouveau'
 import { Route as AuthenticatedConsultationsIdRouteImport } from './routes/_authenticated/consultations/$id'
+import { Route as AuthenticatedArchivesRapportRouteImport } from './routes/_authenticated/archives/rapport'
 import { Route as AuthenticatedAdminUtilisateursRouteImport } from './routes/_authenticated/admin/utilisateurs'
 import { Route as AuthenticatedAdminAuditRouteImport } from './routes/_authenticated/admin/audit'
 import { Route as Char91DotmcpChar93InvokeToolToolRouteImport } from './routes/[.mcp]/invoke-tool/$tool'
@@ -214,6 +215,12 @@ const AuthenticatedConsultationsIdRoute =
     path: '/consultations/$id',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedArchivesRapportRoute =
+  AuthenticatedArchivesRapportRouteImport.update({
+    id: '/archives/rapport',
+    path: '/archives/rapport',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedAdminUtilisateursRoute =
   AuthenticatedAdminUtilisateursRouteImport.update({
     id: '/admin/utilisateurs',
@@ -256,6 +263,7 @@ export interface FileRoutesByFullPath {
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/admin/audit': typeof AuthenticatedAdminAuditRoute
   '/admin/utilisateurs': typeof AuthenticatedAdminUtilisateursRoute
+  '/archives/rapport': typeof AuthenticatedArchivesRapportRoute
   '/consultations/$id': typeof AuthenticatedConsultationsIdRoute
   '/consultations/nouveau': typeof AuthenticatedConsultationsNouveauRoute
   '/hospitalisations/$id': typeof AuthenticatedHospitalisationsIdRoute
@@ -292,6 +300,7 @@ export interface FileRoutesByTo {
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/admin/audit': typeof AuthenticatedAdminAuditRoute
   '/admin/utilisateurs': typeof AuthenticatedAdminUtilisateursRoute
+  '/archives/rapport': typeof AuthenticatedArchivesRapportRoute
   '/consultations/$id': typeof AuthenticatedConsultationsIdRoute
   '/consultations/nouveau': typeof AuthenticatedConsultationsNouveauRoute
   '/hospitalisations/$id': typeof AuthenticatedHospitalisationsIdRoute
@@ -330,6 +339,7 @@ export interface FileRoutesById {
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/_authenticated/admin/audit': typeof AuthenticatedAdminAuditRoute
   '/_authenticated/admin/utilisateurs': typeof AuthenticatedAdminUtilisateursRoute
+  '/_authenticated/archives/rapport': typeof AuthenticatedArchivesRapportRoute
   '/_authenticated/consultations/$id': typeof AuthenticatedConsultationsIdRoute
   '/_authenticated/consultations/nouveau': typeof AuthenticatedConsultationsNouveauRoute
   '/_authenticated/hospitalisations/$id': typeof AuthenticatedHospitalisationsIdRoute
@@ -368,6 +378,7 @@ export interface FileRouteTypes {
     | '/.mcp/invoke-tool/$tool'
     | '/admin/audit'
     | '/admin/utilisateurs'
+    | '/archives/rapport'
     | '/consultations/$id'
     | '/consultations/nouveau'
     | '/hospitalisations/$id'
@@ -404,6 +415,7 @@ export interface FileRouteTypes {
     | '/.mcp/invoke-tool/$tool'
     | '/admin/audit'
     | '/admin/utilisateurs'
+    | '/archives/rapport'
     | '/consultations/$id'
     | '/consultations/nouveau'
     | '/hospitalisations/$id'
@@ -441,6 +453,7 @@ export interface FileRouteTypes {
     | '/.mcp/invoke-tool/$tool'
     | '/_authenticated/admin/audit'
     | '/_authenticated/admin/utilisateurs'
+    | '/_authenticated/archives/rapport'
     | '/_authenticated/consultations/$id'
     | '/_authenticated/consultations/nouveau'
     | '/_authenticated/hospitalisations/$id'
@@ -689,6 +702,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedConsultationsIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/archives/rapport': {
+      id: '/_authenticated/archives/rapport'
+      path: '/archives/rapport'
+      fullPath: '/archives/rapport'
+      preLoaderRoute: typeof AuthenticatedArchivesRapportRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/admin/utilisateurs': {
       id: '/_authenticated/admin/utilisateurs'
       path: '/admin/utilisateurs'
@@ -746,6 +766,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedPathologiesRoute: typeof AuthenticatedPathologiesRoute
   AuthenticatedAdminAuditRoute: typeof AuthenticatedAdminAuditRoute
   AuthenticatedAdminUtilisateursRoute: typeof AuthenticatedAdminUtilisateursRoute
+  AuthenticatedArchivesRapportRoute: typeof AuthenticatedArchivesRapportRoute
   AuthenticatedConsultationsIdRoute: typeof AuthenticatedConsultationsIdRoute
   AuthenticatedConsultationsNouveauRoute: typeof AuthenticatedConsultationsNouveauRoute
   AuthenticatedHospitalisationsIdRoute: typeof AuthenticatedHospitalisationsIdRoute
@@ -774,6 +795,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedPathologiesRoute: AuthenticatedPathologiesRoute,
   AuthenticatedAdminAuditRoute: AuthenticatedAdminAuditRoute,
   AuthenticatedAdminUtilisateursRoute: AuthenticatedAdminUtilisateursRoute,
+  AuthenticatedArchivesRapportRoute: AuthenticatedArchivesRapportRoute,
   AuthenticatedConsultationsIdRoute: AuthenticatedConsultationsIdRoute,
   AuthenticatedConsultationsNouveauRoute:
     AuthenticatedConsultationsNouveauRoute,

@@ -1,0 +1,160 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useMemo, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { BarChart3, FileSpreadsheet, FileText, Archive } from "lucide-react";
+import {
+  moisLabel, trancheArchive, MOIS_LABELS,
+  exportRapportArchivesPdf, exportRapportArchivesXlsx, type StatSection, type ArchiveRow,
+} from "@/lib/archives-export";
+import { useArchiveYears } from "./index";
+
+export const Route = createFileRoute("/_authenticated/archives/rapport")({
+  head: () => ({
+    meta: [
+      { title: "Rapport consultations archivées — CHIRPEDIA" },
+      { name: "description", content: "Rapport statistique des consultations archivées par année, mois, sexe, tranche d'âge et diagnostic." },
+      { property: "og:title", content: "Rapport consultations archivées — CHIRPEDIA" },
+      { property: "og:description", content: "Statistiques des consultations archivées avec export Excel et PDF." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: RapportArchives,
+});
+
+type Row = ArchiveRow;
+
+function countBy<T>(rows: T[], key: (r: T) => string): { label: string; valeur: number }[] {
+  const map = new Map<string, number>();
+  for (const r of rows) {
+    const k = key(r) || "Non renseigné";
+    map.set(k, (map.get(k) ?? 0) + 1);
+  }
+  return [...map.entries()].map(([label, valeur]) => ({ label, valeur })).sort((a, b) => b.valeur - a.valeur);
+}
+
+function RapportArchives() {
+  const years = useArchiveYears();
+  const [annee, setAnnee] = useState<string>("toutes");
+  const [mois, setMois] = useState<string>("tous");
+  const [rows, setRows] = useState<Row[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    setLoading(true);
+    (async () => {
+      const all: Row[] = [];
+      let from = 0;
+      for (;;) {
+        let query = supabase
+          .from("archives_consultations")
+          .select("numero_dossier,nom,prenom,adresse,age_texte,sexe,telephone,revoyez_vous,diagnostic,mois_cs,frequence,annee,mois,age_mois")
+          .range(from, from + 999);
+        if (annee !== "toutes") query = annee === "inconnu" ? query.is("annee", null) : query.eq("annee", Number(annee));
+        const { data } = await query;
+        const batch = (data ?? []) as Row[];
+        all.push(...batch);
+        if (batch.length < 1000) break;
+        from += 1000;
+        if (from > 20000) break;
+      }
+      setRows(all);
+      setLoading(false);
+    })();
+  }, [annee]);
+
+  const filtered = useMemo(() => rows.filter((r) => {
+    if (mois === "tous") return true;
+    if (mois === "inconnu") return !r.mois;
+    return r.mois === Number(mois);
+  }), [rows, mois]);
+
+  const sections: StatSection[] = useMemo(() => {
+    const parAnnee = countBy(filtered, (r) => (r.annee ? String(r.annee) : "Année inconnue")).sort((a, b) => b.label.localeCompare(a.label));
+    const parMois = countBy(filtered, (r) => (r.mois ? moisLabel(r.mois) : "Mois inconnu"))
+      .sort((a, b) => MOIS_LABELS.indexOf(a.label) - MOIS_LABELS.indexOf(b.label));
+    const parSexe = countBy(filtered, (r) => (r.sexe === "M" ? "Garçon" : r.sexe === "F" ? "Fille" : "Non renseigné"));
+    const parTranche = countBy(filtered, (r) => trancheArchive(r.age_mois));
+    const parDiag = countBy(filtered, (r) => r.diagnostic ?? "Non renseigné").slice(0, 30);
+    return [
+      { titre: "Consultations par année", lignes: parAnnee },
+      { titre: "Consultations par mois", lignes: parMois },
+      { titre: "Répartition par sexe", lignes: parSexe },
+      { titre: "Répartition par tranche d'âge", lignes: parTranche },
+      { titre: "Top 30 diagnostics", lignes: parDiag },
+    ];
+  }, [filtered]);
+
+  const total = filtered.length;
+  const sousTitre = `${annee === "toutes" ? "Toutes les années" : annee === "inconnu" ? "Année inconnue" : `Année ${annee}`} · ${mois === "tous" ? "tous les mois" : mois === "inconnu" ? "mois inconnu" : MOIS_LABELS[Number(mois) - 1]}`;
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight">
+            <BarChart3 className="h-6 w-6 text-primary" strokeWidth={2.5} /> Rapport de consultations — Archives
+          </h1>
+          <p className="text-sm text-muted-foreground">{sousTitre} — {total} consultation(s)</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link to="/archives" className="inline-flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm font-medium hover:bg-accent">
+            <Archive className="h-4 w-4" /> Registre
+          </Link>
+          <button type="button" disabled={total === 0} onClick={() => exportRapportArchivesXlsx(sections, total)}
+            className="inline-flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm font-medium hover:bg-accent disabled:opacity-50">
+            <FileSpreadsheet className="h-4 w-4" /> Excel
+          </button>
+          <button type="button" disabled={total === 0} onClick={() => exportRapportArchivesPdf(sections, sousTitre, total)}
+            className="inline-flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm font-medium hover:bg-accent disabled:opacity-50">
+            <FileText className="h-4 w-4" /> PDF
+          </button>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <select value={annee} onChange={(e) => setAnnee(e.target.value)} className="h-10 rounded-md border bg-card px-3 text-sm">
+          <option value="toutes">Toutes les années</option>
+          {years.map((y) => (
+            <option key={String(y.annee ?? "inconnu")} value={String(y.annee ?? "inconnu")}>
+              {y.annee ?? "Année inconnue"} ({y.count})
+            </option>
+          ))}
+        </select>
+        <select value={mois} onChange={(e) => setMois(e.target.value)} className="h-10 rounded-md border bg-card px-3 text-sm">
+          <option value="tous">Tous les mois</option>
+          {MOIS_LABELS.map((m, i) => <option key={m} value={String(i + 1)}>{m}</option>)}
+          <option value="inconnu">Mois inconnu</option>
+        </select>
+      </div>
+
+      {loading ? (
+        <div className="rounded-lg border bg-card p-8 text-center text-muted-foreground shadow-sm">Chargement des archives…</div>
+      ) : (
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          {sections.map((s) => (
+            <div key={s.titre} className="overflow-hidden rounded-lg border bg-card shadow-sm">
+              <div className="border-b bg-muted/40 px-4 py-2 text-sm font-semibold">{s.titre}</div>
+              <div className="max-h-[420px] overflow-y-auto">
+                <table className="w-full text-sm">
+                  <tbody className="divide-y">
+                    {s.lignes.length === 0 && <tr><td className="px-4 py-4 text-center text-muted-foreground">Aucune donnée</td></tr>}
+                    {s.lignes.map((l) => (
+                      <tr key={l.label} className="hover:bg-muted/30">
+                        <td className="px-4 py-1.5">{l.label}</td>
+                        <td className="px-4 py-1.5 text-right font-semibold tabular-nums">{l.valeur}</td>
+                        <td className="w-16 px-4 py-1.5 text-right text-xs text-muted-foreground tabular-nums">
+                          {total ? `${((l.valeur / total) * 100).toFixed(1)} %` : "—"}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
