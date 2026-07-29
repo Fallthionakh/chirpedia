@@ -27,6 +27,7 @@ import { Route as AuthenticatedLitsIndexRouteImport } from './routes/_authentica
 import { Route as AuthenticatedInterventionsIndexRouteImport } from './routes/_authenticated/interventions/index'
 import { Route as AuthenticatedHospitalisationsIndexRouteImport } from './routes/_authenticated/hospitalisations/index'
 import { Route as AuthenticatedConsultationsIndexRouteImport } from './routes/_authenticated/consultations/index'
+import { Route as AuthenticatedArchivesIndexRouteImport } from './routes/_authenticated/archives/index'
 import { Route as AuthenticatedVpaIdRouteImport } from './routes/_authenticated/vpa/$id'
 import { Route as AuthenticatedRapportsObservationsRouteImport } from './routes/_authenticated/rapports/observations'
 import { Route as AuthenticatedRapportsHospitalisationsRouteImport } from './routes/_authenticated/rapports/hospitalisations'
@@ -141,6 +142,12 @@ const AuthenticatedConsultationsIndexRoute =
   AuthenticatedConsultationsIndexRouteImport.update({
     id: '/consultations/',
     path: '/consultations/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedArchivesIndexRoute =
+  AuthenticatedArchivesIndexRouteImport.update({
+    id: '/archives/',
+    path: '/archives/',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedVpaIdRoute = AuthenticatedVpaIdRouteImport.update({
@@ -260,6 +267,7 @@ export interface FileRoutesByFullPath {
   '/rapports/hospitalisations': typeof AuthenticatedRapportsHospitalisationsRoute
   '/rapports/observations': typeof AuthenticatedRapportsObservationsRoute
   '/vpa/$id': typeof AuthenticatedVpaIdRoute
+  '/archives/': typeof AuthenticatedArchivesIndexRoute
   '/consultations/': typeof AuthenticatedConsultationsIndexRoute
   '/hospitalisations/': typeof AuthenticatedHospitalisationsIndexRoute
   '/interventions/': typeof AuthenticatedInterventionsIndexRoute
@@ -295,6 +303,7 @@ export interface FileRoutesByTo {
   '/rapports/hospitalisations': typeof AuthenticatedRapportsHospitalisationsRoute
   '/rapports/observations': typeof AuthenticatedRapportsObservationsRoute
   '/vpa/$id': typeof AuthenticatedVpaIdRoute
+  '/archives': typeof AuthenticatedArchivesIndexRoute
   '/consultations': typeof AuthenticatedConsultationsIndexRoute
   '/hospitalisations': typeof AuthenticatedHospitalisationsIndexRoute
   '/interventions': typeof AuthenticatedInterventionsIndexRoute
@@ -332,6 +341,7 @@ export interface FileRoutesById {
   '/_authenticated/rapports/hospitalisations': typeof AuthenticatedRapportsHospitalisationsRoute
   '/_authenticated/rapports/observations': typeof AuthenticatedRapportsObservationsRoute
   '/_authenticated/vpa/$id': typeof AuthenticatedVpaIdRoute
+  '/_authenticated/archives/': typeof AuthenticatedArchivesIndexRoute
   '/_authenticated/consultations/': typeof AuthenticatedConsultationsIndexRoute
   '/_authenticated/hospitalisations/': typeof AuthenticatedHospitalisationsIndexRoute
   '/_authenticated/interventions/': typeof AuthenticatedInterventionsIndexRoute
@@ -369,6 +379,7 @@ export interface FileRouteTypes {
     | '/rapports/hospitalisations'
     | '/rapports/observations'
     | '/vpa/$id'
+    | '/archives/'
     | '/consultations/'
     | '/hospitalisations/'
     | '/interventions/'
@@ -404,6 +415,7 @@ export interface FileRouteTypes {
     | '/rapports/hospitalisations'
     | '/rapports/observations'
     | '/vpa/$id'
+    | '/archives'
     | '/consultations'
     | '/hospitalisations'
     | '/interventions'
@@ -440,6 +452,7 @@ export interface FileRouteTypes {
     | '/_authenticated/rapports/hospitalisations'
     | '/_authenticated/rapports/observations'
     | '/_authenticated/vpa/$id'
+    | '/_authenticated/archives/'
     | '/_authenticated/consultations/'
     | '/_authenticated/hospitalisations/'
     | '/_authenticated/interventions/'
@@ -592,6 +605,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedConsultationsIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/archives/': {
+      id: '/_authenticated/archives/'
+      path: '/archives'
+      fullPath: '/archives/'
+      preLoaderRoute: typeof AuthenticatedArchivesIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/vpa/$id': {
       id: '/_authenticated/vpa/$id'
       path: '/vpa/$id'
@@ -737,6 +757,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedRapportsHospitalisationsRoute: typeof AuthenticatedRapportsHospitalisationsRoute
   AuthenticatedRapportsObservationsRoute: typeof AuthenticatedRapportsObservationsRoute
   AuthenticatedVpaIdRoute: typeof AuthenticatedVpaIdRoute
+  AuthenticatedArchivesIndexRoute: typeof AuthenticatedArchivesIndexRoute
   AuthenticatedConsultationsIndexRoute: typeof AuthenticatedConsultationsIndexRoute
   AuthenticatedHospitalisationsIndexRoute: typeof AuthenticatedHospitalisationsIndexRoute
   AuthenticatedInterventionsIndexRoute: typeof AuthenticatedInterventionsIndexRoute
@@ -770,6 +791,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedRapportsObservationsRoute:
     AuthenticatedRapportsObservationsRoute,
   AuthenticatedVpaIdRoute: AuthenticatedVpaIdRoute,
+  AuthenticatedArchivesIndexRoute: AuthenticatedArchivesIndexRoute,
   AuthenticatedConsultationsIndexRoute: AuthenticatedConsultationsIndexRoute,
   AuthenticatedHospitalisationsIndexRoute:
     AuthenticatedHospitalisationsIndexRoute,
