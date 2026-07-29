@@ -2,7 +2,7 @@ import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
   LayoutDashboard, Users, Stethoscope, BedDouble, Scissors, ListTree, LogOut,
   Menu, X, FileBarChart2, ClipboardList, ShieldCheck, CalendarClock, History,
-  HeartPulse, ChevronRight, ChevronLeft, Trash2, Eye,
+  HeartPulse, ChevronRight, ChevronLeft, Trash2, Eye, Archive,
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
