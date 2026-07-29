@@ -2,7 +2,7 @@ import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
   LayoutDashboard, Users, Stethoscope, BedDouble, Scissors, ListTree, LogOut,
   Menu, X, FileBarChart2, ClipboardList, ShieldCheck, CalendarClock, History,
-  HeartPulse, ChevronRight, ChevronLeft, Trash2, Eye,
+  HeartPulse, ChevronRight, ChevronLeft, Trash2, Eye, Archive,
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -32,6 +32,8 @@ const navItems: NavItem[] = [
   { to: "/rapports/consultations", label: "Rapport consultations", icon: ClipboardList, perm: "rapports.view", group: "Rapports" },
   { to: "/rapports/hospitalisations", label: "Rapport hospitalisations", icon: FileBarChart2, perm: "rapports.view", group: "Rapports" },
   { to: "/rapports/observations", label: "Rapport mises en observation", icon: FileBarChart2, perm: "rapports.view", group: "Rapports" },
+  { to: "/archives", label: "Registre des archives", icon: Archive, perm: "patients.read", group: "Archives" },
+  { to: "/archives/rapport", label: "Rapport archives", icon: FileBarChart2, perm: "rapports.view", group: "Archives" },
   { to: "/admin/utilisateurs", label: "Utilisateurs", icon: ShieldCheck, perm: "admin.users", group: "Administration" },
   { to: "/admin/audit", label: "Journal d'audit", icon: History, perm: "audit.view", group: "Administration" },
   { to: "/suppressions", label: "Corbeille", icon: Trash2, perm: "audit.view", group: "Administration" },

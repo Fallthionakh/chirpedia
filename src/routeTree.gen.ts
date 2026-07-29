@@ -27,6 +27,7 @@ import { Route as AuthenticatedLitsIndexRouteImport } from './routes/_authentica
 import { Route as AuthenticatedInterventionsIndexRouteImport } from './routes/_authenticated/interventions/index'
 import { Route as AuthenticatedHospitalisationsIndexRouteImport } from './routes/_authenticated/hospitalisations/index'
 import { Route as AuthenticatedConsultationsIndexRouteImport } from './routes/_authenticated/consultations/index'
+import { Route as AuthenticatedArchivesIndexRouteImport } from './routes/_authenticated/archives/index'
 import { Route as AuthenticatedVpaIdRouteImport } from './routes/_authenticated/vpa/$id'
 import { Route as AuthenticatedRapportsObservationsRouteImport } from './routes/_authenticated/rapports/observations'
 import { Route as AuthenticatedRapportsHospitalisationsRouteImport } from './routes/_authenticated/rapports/hospitalisations'
@@ -38,6 +39,7 @@ import { Route as AuthenticatedHospitalisationsNouveauRouteImport } from './rout
 import { Route as AuthenticatedHospitalisationsIdRouteImport } from './routes/_authenticated/hospitalisations/$id'
 import { Route as AuthenticatedConsultationsNouveauRouteImport } from './routes/_authenticated/consultations/nouveau'
 import { Route as AuthenticatedConsultationsIdRouteImport } from './routes/_authenticated/consultations/$id'
+import { Route as AuthenticatedArchivesRapportRouteImport } from './routes/_authenticated/archives/rapport'
 import { Route as AuthenticatedAdminUtilisateursRouteImport } from './routes/_authenticated/admin/utilisateurs'
 import { Route as AuthenticatedAdminAuditRouteImport } from './routes/_authenticated/admin/audit'
 import { Route as Char91DotmcpChar93InvokeToolToolRouteImport } from './routes/[.mcp]/invoke-tool/$tool'
@@ -143,6 +145,12 @@ const AuthenticatedConsultationsIndexRoute =
     path: '/consultations/',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedArchivesIndexRoute =
+  AuthenticatedArchivesIndexRouteImport.update({
+    id: '/archives/',
+    path: '/archives/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedVpaIdRoute = AuthenticatedVpaIdRouteImport.update({
   id: '/vpa/$id',
   path: '/vpa/$id',
@@ -207,6 +215,12 @@ const AuthenticatedConsultationsIdRoute =
     path: '/consultations/$id',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedArchivesRapportRoute =
+  AuthenticatedArchivesRapportRouteImport.update({
+    id: '/archives/rapport',
+    path: '/archives/rapport',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedAdminUtilisateursRoute =
   AuthenticatedAdminUtilisateursRouteImport.update({
     id: '/admin/utilisateurs',
@@ -249,6 +263,7 @@ export interface FileRoutesByFullPath {
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/admin/audit': typeof AuthenticatedAdminAuditRoute
   '/admin/utilisateurs': typeof AuthenticatedAdminUtilisateursRoute
+  '/archives/rapport': typeof AuthenticatedArchivesRapportRoute
   '/consultations/$id': typeof AuthenticatedConsultationsIdRoute
   '/consultations/nouveau': typeof AuthenticatedConsultationsNouveauRoute
   '/hospitalisations/$id': typeof AuthenticatedHospitalisationsIdRoute
@@ -260,6 +275,7 @@ export interface FileRoutesByFullPath {
   '/rapports/hospitalisations': typeof AuthenticatedRapportsHospitalisationsRoute
   '/rapports/observations': typeof AuthenticatedRapportsObservationsRoute
   '/vpa/$id': typeof AuthenticatedVpaIdRoute
+  '/archives/': typeof AuthenticatedArchivesIndexRoute
   '/consultations/': typeof AuthenticatedConsultationsIndexRoute
   '/hospitalisations/': typeof AuthenticatedHospitalisationsIndexRoute
   '/interventions/': typeof AuthenticatedInterventionsIndexRoute
@@ -284,6 +300,7 @@ export interface FileRoutesByTo {
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/admin/audit': typeof AuthenticatedAdminAuditRoute
   '/admin/utilisateurs': typeof AuthenticatedAdminUtilisateursRoute
+  '/archives/rapport': typeof AuthenticatedArchivesRapportRoute
   '/consultations/$id': typeof AuthenticatedConsultationsIdRoute
   '/consultations/nouveau': typeof AuthenticatedConsultationsNouveauRoute
   '/hospitalisations/$id': typeof AuthenticatedHospitalisationsIdRoute
@@ -295,6 +312,7 @@ export interface FileRoutesByTo {
   '/rapports/hospitalisations': typeof AuthenticatedRapportsHospitalisationsRoute
   '/rapports/observations': typeof AuthenticatedRapportsObservationsRoute
   '/vpa/$id': typeof AuthenticatedVpaIdRoute
+  '/archives': typeof AuthenticatedArchivesIndexRoute
   '/consultations': typeof AuthenticatedConsultationsIndexRoute
   '/hospitalisations': typeof AuthenticatedHospitalisationsIndexRoute
   '/interventions': typeof AuthenticatedInterventionsIndexRoute
@@ -321,6 +339,7 @@ export interface FileRoutesById {
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/_authenticated/admin/audit': typeof AuthenticatedAdminAuditRoute
   '/_authenticated/admin/utilisateurs': typeof AuthenticatedAdminUtilisateursRoute
+  '/_authenticated/archives/rapport': typeof AuthenticatedArchivesRapportRoute
   '/_authenticated/consultations/$id': typeof AuthenticatedConsultationsIdRoute
   '/_authenticated/consultations/nouveau': typeof AuthenticatedConsultationsNouveauRoute
   '/_authenticated/hospitalisations/$id': typeof AuthenticatedHospitalisationsIdRoute
@@ -332,6 +351,7 @@ export interface FileRoutesById {
   '/_authenticated/rapports/hospitalisations': typeof AuthenticatedRapportsHospitalisationsRoute
   '/_authenticated/rapports/observations': typeof AuthenticatedRapportsObservationsRoute
   '/_authenticated/vpa/$id': typeof AuthenticatedVpaIdRoute
+  '/_authenticated/archives/': typeof AuthenticatedArchivesIndexRoute
   '/_authenticated/consultations/': typeof AuthenticatedConsultationsIndexRoute
   '/_authenticated/hospitalisations/': typeof AuthenticatedHospitalisationsIndexRoute
   '/_authenticated/interventions/': typeof AuthenticatedInterventionsIndexRoute
@@ -358,6 +378,7 @@ export interface FileRouteTypes {
     | '/.mcp/invoke-tool/$tool'
     | '/admin/audit'
     | '/admin/utilisateurs'
+    | '/archives/rapport'
     | '/consultations/$id'
     | '/consultations/nouveau'
     | '/hospitalisations/$id'
@@ -369,6 +390,7 @@ export interface FileRouteTypes {
     | '/rapports/hospitalisations'
     | '/rapports/observations'
     | '/vpa/$id'
+    | '/archives/'
     | '/consultations/'
     | '/hospitalisations/'
     | '/interventions/'
@@ -393,6 +415,7 @@ export interface FileRouteTypes {
     | '/.mcp/invoke-tool/$tool'
     | '/admin/audit'
     | '/admin/utilisateurs'
+    | '/archives/rapport'
     | '/consultations/$id'
     | '/consultations/nouveau'
     | '/hospitalisations/$id'
@@ -404,6 +427,7 @@ export interface FileRouteTypes {
     | '/rapports/hospitalisations'
     | '/rapports/observations'
     | '/vpa/$id'
+    | '/archives'
     | '/consultations'
     | '/hospitalisations'
     | '/interventions'
@@ -429,6 +453,7 @@ export interface FileRouteTypes {
     | '/.mcp/invoke-tool/$tool'
     | '/_authenticated/admin/audit'
     | '/_authenticated/admin/utilisateurs'
+    | '/_authenticated/archives/rapport'
     | '/_authenticated/consultations/$id'
     | '/_authenticated/consultations/nouveau'
     | '/_authenticated/hospitalisations/$id'
@@ -440,6 +465,7 @@ export interface FileRouteTypes {
     | '/_authenticated/rapports/hospitalisations'
     | '/_authenticated/rapports/observations'
     | '/_authenticated/vpa/$id'
+    | '/_authenticated/archives/'
     | '/_authenticated/consultations/'
     | '/_authenticated/hospitalisations/'
     | '/_authenticated/interventions/'
@@ -592,6 +618,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedConsultationsIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/archives/': {
+      id: '/_authenticated/archives/'
+      path: '/archives'
+      fullPath: '/archives/'
+      preLoaderRoute: typeof AuthenticatedArchivesIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/vpa/$id': {
       id: '/_authenticated/vpa/$id'
       path: '/vpa/$id'
@@ -669,6 +702,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedConsultationsIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/archives/rapport': {
+      id: '/_authenticated/archives/rapport'
+      path: '/archives/rapport'
+      fullPath: '/archives/rapport'
+      preLoaderRoute: typeof AuthenticatedArchivesRapportRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/admin/utilisateurs': {
       id: '/_authenticated/admin/utilisateurs'
       path: '/admin/utilisateurs'
@@ -726,6 +766,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedPathologiesRoute: typeof AuthenticatedPathologiesRoute
   AuthenticatedAdminAuditRoute: typeof AuthenticatedAdminAuditRoute
   AuthenticatedAdminUtilisateursRoute: typeof AuthenticatedAdminUtilisateursRoute
+  AuthenticatedArchivesRapportRoute: typeof AuthenticatedArchivesRapportRoute
   AuthenticatedConsultationsIdRoute: typeof AuthenticatedConsultationsIdRoute
   AuthenticatedConsultationsNouveauRoute: typeof AuthenticatedConsultationsNouveauRoute
   AuthenticatedHospitalisationsIdRoute: typeof AuthenticatedHospitalisationsIdRoute
@@ -737,6 +778,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedRapportsHospitalisationsRoute: typeof AuthenticatedRapportsHospitalisationsRoute
   AuthenticatedRapportsObservationsRoute: typeof AuthenticatedRapportsObservationsRoute
   AuthenticatedVpaIdRoute: typeof AuthenticatedVpaIdRoute
+  AuthenticatedArchivesIndexRoute: typeof AuthenticatedArchivesIndexRoute
   AuthenticatedConsultationsIndexRoute: typeof AuthenticatedConsultationsIndexRoute
   AuthenticatedHospitalisationsIndexRoute: typeof AuthenticatedHospitalisationsIndexRoute
   AuthenticatedInterventionsIndexRoute: typeof AuthenticatedInterventionsIndexRoute
@@ -753,6 +795,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedPathologiesRoute: AuthenticatedPathologiesRoute,
   AuthenticatedAdminAuditRoute: AuthenticatedAdminAuditRoute,
   AuthenticatedAdminUtilisateursRoute: AuthenticatedAdminUtilisateursRoute,
+  AuthenticatedArchivesRapportRoute: AuthenticatedArchivesRapportRoute,
   AuthenticatedConsultationsIdRoute: AuthenticatedConsultationsIdRoute,
   AuthenticatedConsultationsNouveauRoute:
     AuthenticatedConsultationsNouveauRoute,
@@ -770,6 +813,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedRapportsObservationsRoute:
     AuthenticatedRapportsObservationsRoute,
   AuthenticatedVpaIdRoute: AuthenticatedVpaIdRoute,
+  AuthenticatedArchivesIndexRoute: AuthenticatedArchivesIndexRoute,
   AuthenticatedConsultationsIndexRoute: AuthenticatedConsultationsIndexRoute,
   AuthenticatedHospitalisationsIndexRoute:
     AuthenticatedHospitalisationsIndexRoute,
