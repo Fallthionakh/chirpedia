@@ -1063,6 +1063,9 @@ function InterventionsTab({ patientId, onChange, initialInterventionId }: { pati
                   {cro && <span className="rounded-full bg-primary/15 px-2 py-0.5 text-xs text-primary">CRO ✓</span>}
                   {fl.length > 0 && <span className="rounded-full bg-secondary px-2 py-0.5 text-xs">{fl.length} fichier{fl.length > 1 ? "s" : ""}</span>}
                   {i.evolution && <Badge tone={i.evolution === "favorable" ? "success" : "default"}>Évolution {i.evolution}</Badge>}
+                  {!isSecretaire && (
+                    <Link to="/interventions/nouveau" search={{ id: i.id }} className="inline-flex items-center gap-1 rounded-md border bg-card px-2 py-1 text-xs hover:bg-accent" title="Modifier l'intervention"><Pencil className="h-3.5 w-3.5" />Modifier</Link>
+                  )}
                   <button onClick={() => setCroDialog(i)} className="inline-flex items-center gap-1 rounded-md border bg-card px-2 py-1 text-xs hover:bg-accent" title={cro ? "Modifier le CRO" : "Créer un compte rendu opératoire"}><ClipboardList className="h-3.5 w-3.5" />{cro ? "Modifier CRO" : "+ CRO"}</button>
                   {cro && (
                     <>
