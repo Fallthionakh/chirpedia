@@ -6,6 +6,7 @@ import {
   moisLabel, trancheArchive, MOIS_LABELS,
   exportRapportArchivesPdf, exportRapportArchivesXlsx, type StatSection, type ArchiveRow,
 } from "@/lib/archives-export";
+import { RapportArchivesStandard } from "@/components/RapportArchivesStandard";
 import { useArchiveYears } from "./index";
 
 export const Route = createFileRoute("/_authenticated/archives/rapport")({
@@ -131,6 +132,9 @@ function RapportArchives() {
       {loading ? (
         <div className="rounded-lg border bg-card p-8 text-center text-muted-foreground shadow-sm">Chargement des archives…</div>
       ) : (
+        <>
+        <RapportArchivesStandard rows={filtered} sousTitre={sousTitre} />
+
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           {sections.map((s) => (
             <div key={s.titre} className="overflow-hidden rounded-lg border bg-card shadow-sm">
@@ -154,6 +158,7 @@ function RapportArchives() {
             </div>
           ))}
         </div>
+        </>
       )}
     </div>
   );
