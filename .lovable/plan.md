@@ -1,26 +1,24 @@
-## Diagnostic
+## Objectif
+Permettre de modifier une intervention déjà enregistrée, via un bouton « Modifier » (crayon) placé à côté du bouton « Supprimer » dans la liste des interventions réalisées.
 
-La consultation manquante (TEST ISSU CS, 27/07/2026) **est bien retournée** par la fonction serveur `rapport_consultations` (vérifié en base). Elle n'apparaît pas dans le rapport à l'écran à cause d'un **cache client** : les rapports utilisent `staleTime: 60s` avec `placeholderData` et ne rafraîchissent pas lorsqu'on revient sur la page après un nouvel enregistrement.
+## Ce qui sera fait
 
-Concernant la suppression : les filtres SQL sont **déjà** en place et rétroactifs sur les trois rapports :
-- Consultations (RPC `rapport_consultations`) : filtre `c.deleted_at IS NULL` et `p.deleted_at IS NULL`.
-- Hospitalisations / Mises en observation : filtre `.is("deleted_at", null)` + `.is("patients.deleted_at", null)`.
+### 1. Bouton Modifier dans la liste (`interventions/index.tsx`)
+- Dans la colonne Actions de l'onglet « Interventions réalisées », ajouter une icône crayon avant la corbeille (masquée pour la secrétaire et pour les lignes supprimées).
+- Ligne normale : ouvre le formulaire d'intervention en mode édition.
+- Ligne Express (badge éclair) : ouvre le dialogue Express existant déjà utilisé dans l'onglet Programme, pré-rempli avec la programmation.
 
-Un enregistrement supprimé (soft delete) disparaît donc immédiatement des rapports au prochain chargement. Aucun changement fonctionnel de l'application n'est requis, seulement la fraîcheur d'affichage.
+### 2. Mode édition du formulaire (`interventions/nouveau.tsx`)
+- Accepter un paramètre `id` dans l'URL de la page.
+- Si `id` présent : charger l'intervention existante (patient, date, diagnostics pré/post-op, type, chirurgien, aide opératoire, anesthésiste, type d'anesthésie, compte rendu, évolution, complications, observation post-op) et désactiver le pré-remplissage automatique VPA/consultation pour ne pas écraser les valeurs saisies.
+- Le patient n'est pas modifiable en édition (affiché en lecture seule) afin de préserver la cohérence du dossier.
+- Enregistrement : mise à jour de l'enregistrement existant au lieu d'une création ; les fichiers ajoutés sont rattachés à la même intervention.
+- Titre, texte du bouton et message de confirmation adaptés (« Modifier l'intervention » / « Intervention mise à jour »), puis retour à la liste.
 
-## Changements
+### 3. Cohérence
+- Même bouton Modifier ajouté dans l'onglet Interventions du dossier patient, pour éviter deux comportements différents.
 
-### 1) Rapport consultations — `src/routes/_authenticated/rapports/consultations.tsx`
-- Réduire `staleTime` à 0 et activer `refetchOnMount: "always"` + `refetchOnWindowFocus: true` pour que chaque ouverture/retour sur l'onglet récupère les données à jour.
-
-### 2) Rapport hospitalisations / observations — `src/routes/_authenticated/rapports/hospitalisations.tsx`
-- Le composant charge via `useEffect` mais ne recharge pas au retour sur la page ni au focus fenêtre.
-- Ajouter un rechargement au focus (`window` `focus` + `visibilitychange`) pour refléter les créations/suppressions récentes sans intervention manuelle.
-
-### 3) Invalidation automatique après création/suppression
-- Après un enregistrement de consultation, hospitalisation ou mise en observation (et après un soft delete via `useSoftDelete`), invalider les clés de requête des rapports (`["rapport-consultations"]`, plus recharger à l'entrée pour les rapports hospi/observation grâce au point 2).
-- Emplacements à toucher : hooks de création/mise à jour existants dans `consultations/nouveau.tsx`, `consultations/$id.tsx`, `hospitalisations/nouveau.tsx`, `hospitalisations/$id.tsx`, et le hook `useSoftDelete`.
-
-## Notes techniques
-- Aucune migration nécessaire : les règles de comptage et la rétroactivité sont déjà garanties côté SQL.
-- Aucun changement UI/UX visible ; uniquement rafraîchissement transparent.
+## Détails techniques
+- Schéma de recherche de la route étendu avec `id: z.string().optional()`.
+- Chargement via `supabase.from("interventions").select("*").eq("id", id)`, sauvegarde via `update(...).eq("id", id)`.
+- Aucune modification de base de données requise ; les politiques d'accès existantes couvrent déjà la mise à jour.
