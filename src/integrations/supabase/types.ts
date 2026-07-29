@@ -32,6 +32,69 @@ export type Database = {
         }
         Relationships: []
       }
+      archives_consultations: {
+        Row: {
+          adresse: string | null
+          age_mois: number | null
+          age_texte: string | null
+          age_unite: string | null
+          annee: number | null
+          created_at: string
+          diagnostic: string | null
+          frequence: string | null
+          id: string
+          mois: number | null
+          mois_cs: string | null
+          nom: string | null
+          numero_dossier: string | null
+          prenom: string | null
+          revoyez_vous: string | null
+          sexe: string | null
+          telephone: string | null
+          updated_at: string
+        }
+        Insert: {
+          adresse?: string | null
+          age_mois?: number | null
+          age_texte?: string | null
+          age_unite?: string | null
+          annee?: number | null
+          created_at?: string
+          diagnostic?: string | null
+          frequence?: string | null
+          id?: string
+          mois?: number | null
+          mois_cs?: string | null
+          nom?: string | null
+          numero_dossier?: string | null
+          prenom?: string | null
+          revoyez_vous?: string | null
+          sexe?: string | null
+          telephone?: string | null
+          updated_at?: string
+        }
+        Update: {
+          adresse?: string | null
+          age_mois?: number | null
+          age_texte?: string | null
+          age_unite?: string | null
+          annee?: number | null
+          created_at?: string
+          diagnostic?: string | null
+          frequence?: string | null
+          id?: string
+          mois?: number | null
+          mois_cs?: string | null
+          nom?: string | null
+          numero_dossier?: string | null
+          prenom?: string | null
+          revoyez_vous?: string | null
+          sexe?: string | null
+          telephone?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       audit_log: {
         Row: {
           action: string
