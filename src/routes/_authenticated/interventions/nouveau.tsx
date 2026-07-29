@@ -71,18 +71,18 @@ function Page() {
       const ids = Array.from(new Set(((data ?? []) as { patient_id: string }[]).map((r) => r.patient_id)));
       setProgrammeIds(ids);
     })();
-  }, []);
+  }, [editId]);
 
   useEffect(() => {
-    if (!search.patient_id) return;
+    if (editId || !search.patient_id) return;
     (async () => {
       const { data } = await supabase.from("patients").select("id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent").eq("id", search.patient_id!).maybeSingle();
       if (data) setPatient(data as PickedPatient);
     })();
-  }, [search.patient_id]);
+  }, [search.patient_id, editId]);
 
   useEffect(() => {
-    if (!patient) return;
+    if (editId || !patient) return;
     (async () => {
       // Pré-remplissage depuis la VPA validée la plus récente
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
