@@ -249,16 +249,32 @@ function List() {
                       </td>
                       <td className="px-4 py-3 text-right">
                         {!isSecretaire && !isDeleted && (
-                          <button
-                            onClick={() => askDelete(isExp ? "programmation_interventions" : "interventions", i.id, {
-                              label: `${isExp ? "Programmation Express" : "Intervention"} du ${formatDate(i.date_operatoire)}${i.patient ? " — " + i.patient.prenom + " " + i.patient.nom : ""}`,
-                              onDone: () => setReload((x) => x + 1),
-                            })}
-                            title="Supprimer"
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-md text-destructive hover:bg-destructive/10"
-                          ><Trash2 className="h-4 w-4" /></button>
+                          <div className="inline-flex items-center gap-1">
+                            <button
+                              onClick={() => {
+                                if (isExp) {
+                                  const prog = progById.get(i.id);
+                                  if (prog) { setExpressEdit(prog); setExpressDialog(true); }
+                                  else toast.error("Programmation Express introuvable");
+                                } else {
+                                  navigate({ to: "/interventions/nouveau", search: { id: i.id } });
+                                }
+                              }}
+                              title="Modifier"
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-md text-primary hover:bg-primary/10"
+                            ><Pencil className="h-4 w-4" /></button>
+                            <button
+                              onClick={() => askDelete(isExp ? "programmation_interventions" : "interventions", i.id, {
+                                label: `${isExp ? "Programmation Express" : "Intervention"} du ${formatDate(i.date_operatoire)}${i.patient ? " — " + i.patient.prenom + " " + i.patient.nom : ""}`,
+                                onDone: () => setReload((x) => x + 1),
+                              })}
+                              title="Supprimer"
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-md text-destructive hover:bg-destructive/10"
+                            ><Trash2 className="h-4 w-4" /></button>
+                          </div>
                         )}
                       </td>
+
                     </tr>
                   );
                 })}
