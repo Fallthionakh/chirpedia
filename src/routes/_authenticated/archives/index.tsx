@@ -1,9 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { Archive, Download, FileSpreadsheet, FileText, BarChart3 } from "lucide-react";
+import { Archive, Download, FileSpreadsheet, FileText, BarChart3, Eye } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { SmartSearch } from "@/components/SmartSearch";
+import { ArchiveRecordDialog, type ArchiveRecord } from "@/components/ArchiveRecordDialog";
 import { searchAndScore, type FieldSpec } from "@/lib/smart-search";
 import {
   ageArchive, moisLabel, trancheArchive, exportArchivesPdf, exportArchivesXlsx,
