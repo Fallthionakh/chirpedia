@@ -1,9 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { Archive, Download, FileSpreadsheet, FileText, BarChart3 } from "lucide-react";
+import { Archive, Download, FileSpreadsheet, FileText, BarChart3, Eye } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { SmartSearch } from "@/components/SmartSearch";
+import { ArchiveRecordDialog, type ArchiveRecord } from "@/components/ArchiveRecordDialog";
 import { searchAndScore, type FieldSpec } from "@/lib/smart-search";
 import {
   ageArchive, moisLabel, trancheArchive, exportArchivesPdf, exportArchivesXlsx,
@@ -56,6 +57,7 @@ function ArchivesPage() {
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(0);
+  const [selected, setSelected] = useState<Row | null>(null);
 
   useEffect(() => {
     if (!annee && years.length > 0) setAnnee(String(years[0].annee ?? "inconnu"));
@@ -178,13 +180,14 @@ function ArchivesPage() {
               <th className="px-3 py-2">Diagnostic</th>
               <th className="px-3 py-2">Mois</th>
               <th className="px-3 py-2">Revoyez-vous</th>
+              <th className="px-3 py-2 text-right">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y">
-            {loading && <tr><td colSpan={9} className="px-4 py-6 text-center text-muted-foreground">Chargement…</td></tr>}
-            {!loading && pageRows.length === 0 && <tr><td colSpan={9} className="px-4 py-6 text-center text-muted-foreground">Aucun enregistrement.</td></tr>}
+            {loading && <tr><td colSpan={10} className="px-4 py-6 text-center text-muted-foreground">Chargement…</td></tr>}
+            {!loading && pageRows.length === 0 && <tr><td colSpan={10} className="px-4 py-6 text-center text-muted-foreground">Aucun enregistrement.</td></tr>}
             {!loading && pageRows.map((r) => (
-              <tr key={r.id} className="hover:bg-muted/30">
+              <tr key={r.id} className="cursor-pointer hover:bg-muted/30" onClick={() => setSelected(r)}>
                 <td className="px-3 py-2 whitespace-nowrap font-mono text-xs">{r.numero_dossier ?? "—"}</td>
                 <td className="px-3 py-2 font-medium">{[r.prenom, r.nom].filter(Boolean).join(" ") || "—"}</td>
                 <td className="px-3 py-2 text-muted-foreground">{r.adresse ?? "—"}</td>
@@ -194,6 +197,13 @@ function ArchivesPage() {
                 <td className="px-3 py-2 text-muted-foreground">{r.diagnostic ?? "—"}</td>
                 <td className="px-3 py-2 whitespace-nowrap text-muted-foreground">{r.mois ? moisLabel(r.mois) : (r.mois_cs ?? "—")}</td>
                 <td className="px-3 py-2 text-muted-foreground">{r.revoyez_vous ?? "—"}</td>
+                <td className="px-3 py-2 text-right">
+                  <button type="button" title="Voir / modifier"
+                    onClick={(e) => { e.stopPropagation(); setSelected(r); }}
+                    className="inline-flex items-center gap-1 rounded-md border bg-card px-2 py-1 text-xs font-medium hover:bg-accent">
+                    <Eye className="h-3.5 w-3.5" /> Voir
+                  </button>
+                </td>
               </tr>
             ))}
           </tbody>
@@ -207,6 +217,16 @@ function ArchivesPage() {
           <button disabled={page >= pages - 1} onClick={() => setPage((p) => p + 1)} className="rounded-md border bg-card px-3 py-1.5 disabled:opacity-40">Suivant</button>
         </div>
       )}
+
+      <ArchiveRecordDialog
+        record={selected as ArchiveRecord | null}
+        onClose={() => setSelected(null)}
+        onSaved={(rec) => {
+          setRows((prev) => prev.map((x) => (x.id === rec.id ? { ...x, ...rec } : x)));
+          setSelected(rec as Row);
+        }}
+      />
+
     </div>
   );
 }
