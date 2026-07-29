@@ -251,10 +251,14 @@ function List() {
                         {!isSecretaire && !isDeleted && (
                           <div className="inline-flex items-center gap-1">
                             <button
-                              onClick={() => {
+                              onClick={async () => {
                                 if (isExp) {
-                                  const prog = progById.get(i.id);
-                                  if (prog) { setExpressEdit(prog); setExpressDialog(true); }
+                                  const { data } = await supabase
+                                    .from("programmation_interventions")
+                                    .select("id,patient_id,date_prevue,heure_prevue,type_intervention,chirurgien,salle,statut,commentaire,numero_vpa,numero_vpa_texte,date_vpa,responsable_vpa,note,diagnostic,indication,express,deleted_at,deletion_reason,patient:patients(id,prenom,nom,numero_dossier,ancien_numero_dossier,date_naissance,tranche_age)")
+                                    .eq("id", i.id)
+                                    .maybeSingle();
+                                  if (data) { setExpressEdit(data as unknown as Prog); setExpressDialog(true); }
                                   else toast.error("Programmation Express introuvable");
                                 } else {
                                   navigate({ to: "/interventions/nouveau", search: { id: i.id } });
