@@ -124,17 +124,47 @@ function Page() {
         compte_rendu: prev.compte_rendu || (data?.examen_clinique ? `Examen clinique préopératoire :\n${data.examen_clinique}` : ""),
       }));
     })();
-  }, [patient]);
+  }, [patient, editId]);
+
+  const uploadFiles = async (interventionId: string, patientId: string, userId?: string) => {
+    for (const file of pendingFiles) {
+      const path = `interventions/${interventionId}/${Date.now()}-${file.name}`;
+      const { error: upErr } = await supabase.storage.from("examens").upload(path, file);
+      if (upErr) { toast.error(`Fichier ${file.name} : ${upErr.message}`); continue; }
+      await supabase.from("intervention_files").insert({
+        intervention_id: interventionId,
+        patient_id: patientId,
+        file_name: file.name,
+        file_type: file.type || null,
+        file_path: path,
+        uploaded_by: userId,
+      });
+    }
+    setPendingFiles([]);
+  };
 
   const save = async () => {
     if (!patient) return toast.error("Sélectionnez un patient");
     setSaving(true);
     try {
       const { data: u } = await supabase.auth.getUser();
-      const { data: inserted, error } = await supabase.from("interventions").insert({
+      const payload = {
         ...f,
         evolution: (f.evolution || null) as "favorable" | "defavorable" | null,
         patient_id: patient.id,
+      };
+
+      if (editId) {
+        const { error } = await supabase.from("interventions").update(payload).eq("id", editId);
+        if (error) throw error;
+        await uploadFiles(editId, patient.id, u.user?.id);
+        toast.success("Intervention mise à jour");
+        navigate({ to: "/interventions", search: { tab: "realisees" } as never });
+        return;
+      }
+
+      const { data: inserted, error } = await supabase.from("interventions").insert({
+        ...payload,
         created_by: u.user?.id,
       }).select("id").maybeSingle();
       if (error) throw error;
@@ -146,20 +176,7 @@ function Page() {
           .eq("patient_id", patient.id)
           .in("statut", ["programme", "reporte"]);
 
-        // Upload des pièces jointes
-        for (const file of pendingFiles) {
-          const path = `interventions/${inserted.id}/${Date.now()}-${file.name}`;
-          const { error: upErr } = await supabase.storage.from("examens").upload(path, file);
-          if (upErr) { toast.error(`Fichier ${file.name} : ${upErr.message}`); continue; }
-          await supabase.from("intervention_files").insert({
-            intervention_id: inserted.id,
-            patient_id: patient.id,
-            file_name: file.name,
-            file_type: file.type || null,
-            file_path: path,
-            uploaded_by: u.user?.id,
-          });
-        }
+        await uploadFiles(inserted.id, patient.id, u.user?.id);
       }
       toast.success("Intervention ajoutée");
       navigate({ to: "/interventions" });
@@ -167,6 +184,7 @@ function Page() {
       toast.error(e instanceof Error ? e.message : "Erreur");
     } finally { setSaving(false); }
   };
+
 
   const addFiles = (list: FileList | null) => {
     if (!list) return;
