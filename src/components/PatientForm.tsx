@@ -139,6 +139,50 @@ export function PatientForm({ mode = "route", onCreated, onCancel }: {
     return () => { cancelled = true; clearTimeout(t); };
   }, [form.prenom, form.nom]);
 
+  // Doublons dans le registre des archives (base historique)
+  useEffect(() => {
+    const prenom = form.prenom.trim();
+    const nom = form.nom.trim();
+    const tel = form.telephone_parent.replace(/\s+/g, "").trim() || form.telephone_urgence.replace(/\s+/g, "").trim();
+    const num = form.ancien_numero_dossier.trim();
+    const byName = nom.length >= 2 && prenom.length >= 2;
+    if (!byName && tel.length < 6 && num.length < 2) { setArchiveMatches([]); return; }
+    let cancelled = false;
+    const t = setTimeout(async () => {
+      let req = supabase.from("archives_consultations")
+        .select("id,numero_dossier,nom,prenom,sexe,adresse,telephone,age_texte,age_mois,age_unite,diagnostic,annee,mois_cs")
+        .limit(10);
+      if (byName) req = req.ilike("nom", `%${nom}%`).ilike("prenom", `%${prenom}%`);
+      else if (num.length >= 2) req = req.ilike("numero_dossier", `%${num}%`);
+      else req = req.ilike("telephone", `%${tel}%`);
+      const { data } = await req;
+      if (!cancelled) setArchiveMatches((data ?? []) as ArchiveMatch[]);
+    }, 350);
+    return () => { cancelled = true; clearTimeout(t); };
+  }, [form.prenom, form.nom, form.telephone_parent, form.telephone_urgence, form.ancien_numero_dossier]);
+
+  // Fusion : on conserve une seule identité en complétant les champs vides avec l'archive
+  const fusionnerArchive = (a: ArchiveMatch) => {
+    setForm((f) => ({
+      ...f,
+      prenom: f.prenom.trim() || (a.prenom ?? ""),
+      nom: f.nom.trim() || (a.nom ?? ""),
+      sexe: (a.sexe === "M" || a.sexe === "F" || a.sexe === "I") && !f.prenom.trim() ? a.sexe : f.sexe,
+      adresse: f.adresse.trim() || (a.adresse ?? ""),
+      telephone_parent: f.telephone_parent.trim() || (a.telephone ?? ""),
+      ancien_numero_dossier: f.ancien_numero_dossier.trim() || (a.numero_dossier ?? ""),
+    }));
+    if (a.age_mois != null) {
+      const total = Math.round(Number(a.age_mois));
+      setAgeMode("num");
+      setAgeInconnu(false);
+      setAgeAns(String(Math.floor(total / 12)));
+      setAgeMois(String(total % 12));
+    }
+    setArchiveMatches([]);
+    toast.success("Informations de l'archive fusionnées dans la fiche");
+  };
+
   const pickExistingOrNavigate = (m: Match) => {
     if (mode === "dialog") {
       onCreated({
@@ -150,6 +194,7 @@ export function PatientForm({ mode = "route", onCreated, onCancel }: {
       navigate({ to: "/patients/$id", params: { id: m.id } });
     }
   };
+
 
   const doInsert = async (forceBis: boolean) => {
     setSaving(true);
