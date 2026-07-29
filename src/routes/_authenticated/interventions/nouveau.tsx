@@ -159,7 +159,7 @@ function Page() {
         if (error) throw error;
         await uploadFiles(editId, patient.id, u.user?.id);
         toast.success("Intervention mise à jour");
-        navigate({ to: "/interventions", search: { tab: "realisees" } as never });
+        navigate({ to: "/interventions" });
         return;
       }
 
@@ -199,11 +199,25 @@ function Page() {
     <div className="mx-auto max-w-4xl space-y-5">
       <div className="flex items-center gap-3">
         <BackButton fallback="/interventions" />
-        <h1 className="text-2xl font-semibold tracking-tight">Nouvelle intervention</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{editId ? "Modifier l'intervention" : "Nouvelle intervention"}</h1>
       </div>
       <div className="rounded-lg border bg-card p-5 shadow-sm">
-        <p className="mb-2 text-xs text-muted-foreground">Seuls les patients avec une VPA validée sont proposés.</p>
-        <PatientPicker value={patient} onChange={setPatient} includeIds={programmeIds ?? []} />
+        {editId ? (
+          <div>
+            <span className="mb-1.5 block text-sm font-medium">Patient</span>
+            {loadingEdit ? <p className="text-sm text-muted-foreground">Chargement…</p> : patient ? (
+              <div className="rounded-md border bg-background px-3 py-2 text-sm">
+                <span className="font-medium">{patient.prenom} {patient.nom}</span>
+                <span className="ml-2 font-mono text-xs text-muted-foreground">{patient.numero_dossier}</span>
+              </div>
+            ) : <p className="text-sm text-muted-foreground">—</p>}
+          </div>
+        ) : (
+          <>
+            <p className="mb-2 text-xs text-muted-foreground">Seuls les patients avec une VPA validée sont proposés.</p>
+            <PatientPicker value={patient} onChange={setPatient} includeIds={programmeIds ?? []} />
+          </>
+        )}
       </div>
       {patient && vpaInfo && (
         <div className="rounded-lg border border-primary/30 bg-primary/5 p-4 shadow-sm">
@@ -228,7 +242,7 @@ function Page() {
         </div>
       )}
       <div className="rounded-lg border bg-card p-5 shadow-sm">
-        {patient && <p className="mb-3 text-xs text-muted-foreground">Pré-remplissage depuis la dernière consultation (modifiable).</p>}
+        {patient && !editId && <p className="mb-3 text-xs text-muted-foreground">Pré-remplissage depuis la dernière consultation (modifiable).</p>}
         <div className="grid gap-4 md:grid-cols-2">
           <Input label="Date opératoire *" type="date" value={f.date_operatoire} onChange={(v) => setF({ ...f, date_operatoire: v })} />
           <Input label="Type d'intervention" value={f.type_intervention} onChange={(v) => setF({ ...f, type_intervention: v })} />
@@ -268,7 +282,7 @@ function Page() {
         </div>
         <div className="mt-5 flex justify-end gap-2">
           <Link to="/interventions" className="rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent">Annuler</Link>
-          <button onClick={save} disabled={saving || !patient} className="inline-flex items-center gap-2 rounded-md bg-primary px-5 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60"><Save className="h-4 w-4" />{saving ? "…" : "Enregistrer"}</button>
+          <button onClick={save} disabled={saving || !patient || loadingEdit} className="inline-flex items-center gap-2 rounded-md bg-primary px-5 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60"><Save className="h-4 w-4" />{saving ? "…" : editId ? "Mettre à jour" : "Enregistrer"}</button>
         </div>
       </div>
     </div>
