@@ -322,6 +322,32 @@ export function PatientForm({ mode = "route", onCreated, onCancel }: {
         </div>
       )}
 
+      {archiveMatches.length > 0 && (
+        <div className="rounded-lg border border-primary/30 bg-primary/5 p-4">
+          <div className="mb-3 flex items-center gap-2 text-sm font-medium">
+            <AlertTriangle className="h-4 w-4 text-primary" />
+            Archives : {archiveMatches.length} dossier(s) historique(s) correspondant(s). Fusionner conserve une seule identité en complétant les informations manquantes.
+          </div>
+          <ul className="divide-y rounded-md border bg-card">
+            {archiveMatches.map((a) => (
+              <li key={a.id} className="flex flex-col gap-2 p-3 text-sm md:flex-row md:items-center md:justify-between">
+                <div className="min-w-0">
+                  <div className="font-medium">{a.prenom} {a.nom} <span className="ml-1 text-xs font-mono text-muted-foreground">Archive N° {a.numero_dossier ?? "—"}</span></div>
+                  <div className="text-xs text-muted-foreground">{sexeLabel(a.sexe)} · {a.age_texte || "Âge inconnu"}{a.telephone ? ` · ☎ ${a.telephone}` : ""}{a.adresse ? ` · ${a.adresse}` : ""}</div>
+                  <div className="text-xs text-muted-foreground">{a.diagnostic || "Diagnostic non renseigné"}{a.annee ? ` · ${a.mois_cs ?? ""} ${a.annee}` : ""}</div>
+                </div>
+                <button type="button" onClick={() => fusionnerArchive(a)} className="inline-flex items-center gap-1 self-start rounded-md bg-primary px-2.5 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90">
+                  <FolderOpen className="h-3.5 w-3.5" />Fusionner
+                </button>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-3 flex justify-end">
+            <button type="button" onClick={() => setArchiveMatches([])} className="rounded-md border bg-card px-3 py-1.5 text-xs hover:bg-accent">Ignorer les archives</button>
+          </div>
+        </div>
+      )}
+
       {matches.length > 0 && renderMatchList(matches, "Patient(s) trouvé(s) avec un numéro similaire.", "primary")}
       {nameMatches.length > 0 && renderMatchList(nameMatches, "Patient(s) trouvé(s) avec un nom / prénom similaire.", "primary")}
       {phoneMatches.length > 0 && renderMatchList(phoneMatches, "Patient(s) trouvé(s) avec un téléphone similaire.", "warning")}
