@@ -10,6 +10,7 @@ type PatientRow = { id: string; prenom: string; nom: string; numero_dossier: str
 type Visit = { kind: "consultation" | "hospitalisation" | "vpa"; date: string; statut: string };
 type Match = PatientRow & { visit: Visit | null };
 type Doublon = { id: string; prenom: string; nom: string; numero_dossier: string; personne_a_contacter: string | null; telephone_parent: string | null };
+type ArchiveMatch = { id: string; numero_dossier: string | null; nom: string | null; prenom: string | null; sexe: string | null; adresse: string | null; telephone: string | null; age_texte: string | null; age_mois: number | null; age_unite: string | null; diagnostic: string | null; annee: number | null; mois_cs: string | null };
 
 const STRUCTURES_AVEC_DETAIL = new Set(["poste_sante", "centre_sante", "hopital"]);
 
@@ -24,6 +25,7 @@ export function PatientForm({ mode = "route", onCreated, onCancel }: {
   const [matches, setMatches] = useState<Match[]>([]);
   const [phoneMatches, setPhoneMatches] = useState<Match[]>([]);
   const [nameMatches, setNameMatches] = useState<Match[]>([]);
+  const [archiveMatches, setArchiveMatches] = useState<ArchiveMatch[]>([]);
   const [ageMode, setAgeMode] = useState<"ddn" | "tranche" | "num">("ddn");
   const [ageAns, setAgeAns] = useState<string>("");
   const [ageMois, setAgeMois] = useState<string>("");
@@ -139,6 +141,50 @@ export function PatientForm({ mode = "route", onCreated, onCancel }: {
     return () => { cancelled = true; clearTimeout(t); };
   }, [form.prenom, form.nom]);
 
+  // Doublons dans le registre des archives (base historique)
+  useEffect(() => {
+    const prenom = form.prenom.trim();
+    const nom = form.nom.trim();
+    const tel = form.telephone_parent.replace(/\s+/g, "").trim() || form.telephone_urgence.replace(/\s+/g, "").trim();
+    const num = form.ancien_numero_dossier.trim();
+    const byName = nom.length >= 2 && prenom.length >= 2;
+    if (!byName && tel.length < 6 && num.length < 2) { setArchiveMatches([]); return; }
+    let cancelled = false;
+    const t = setTimeout(async () => {
+      let req = supabase.from("archives_consultations")
+        .select("id,numero_dossier,nom,prenom,sexe,adresse,telephone,age_texte,age_mois,age_unite,diagnostic,annee,mois_cs")
+        .limit(10);
+      if (byName) req = req.ilike("nom", `%${nom}%`).ilike("prenom", `%${prenom}%`);
+      else if (num.length >= 2) req = req.ilike("numero_dossier", `%${num}%`);
+      else req = req.ilike("telephone", `%${tel}%`);
+      const { data } = await req;
+      if (!cancelled) setArchiveMatches((data ?? []) as ArchiveMatch[]);
+    }, 350);
+    return () => { cancelled = true; clearTimeout(t); };
+  }, [form.prenom, form.nom, form.telephone_parent, form.telephone_urgence, form.ancien_numero_dossier]);
+
+  // Fusion : on conserve une seule identité en complétant les champs vides avec l'archive
+  const fusionnerArchive = (a: ArchiveMatch) => {
+    setForm((f) => ({
+      ...f,
+      prenom: f.prenom.trim() || (a.prenom ?? ""),
+      nom: f.nom.trim() || (a.nom ?? ""),
+      sexe: (a.sexe === "M" || a.sexe === "F" || a.sexe === "I") && !f.prenom.trim() ? a.sexe : f.sexe,
+      adresse: f.adresse.trim() || (a.adresse ?? ""),
+      telephone_parent: f.telephone_parent.trim() || (a.telephone ?? ""),
+      ancien_numero_dossier: f.ancien_numero_dossier.trim() || (a.numero_dossier ?? ""),
+    }));
+    if (a.age_mois != null) {
+      const total = Math.round(Number(a.age_mois));
+      setAgeMode("num");
+      setAgeInconnu(false);
+      setAgeAns(String(Math.floor(total / 12)));
+      setAgeMois(String(total % 12));
+    }
+    setArchiveMatches([]);
+    toast.success("Informations de l'archive fusionnées dans la fiche");
+  };
+
   const pickExistingOrNavigate = (m: Match) => {
     if (mode === "dialog") {
       onCreated({
@@ -150,6 +196,7 @@ export function PatientForm({ mode = "route", onCreated, onCancel }: {
       navigate({ to: "/patients/$id", params: { id: m.id } });
     }
   };
+
 
   const doInsert = async (forceBis: boolean) => {
     setSaving(true);
@@ -271,6 +318,32 @@ export function PatientForm({ mode = "route", onCreated, onCancel }: {
           <div className="mt-3 flex justify-end gap-2">
             <button type="button" onClick={() => setDoublons(null)} className="rounded-md border bg-card px-3 py-2 text-sm hover:bg-accent">Annuler</button>
             <button type="button" disabled={saving} onClick={() => doInsert(true)} className="rounded-md bg-warning px-3 py-2 text-sm font-medium text-warning-foreground hover:opacity-90 disabled:opacity-60">Forcer l'ajout (n° bis)</button>
+          </div>
+        </div>
+      )}
+
+      {archiveMatches.length > 0 && (
+        <div className="rounded-lg border border-primary/30 bg-primary/5 p-4">
+          <div className="mb-3 flex items-center gap-2 text-sm font-medium">
+            <AlertTriangle className="h-4 w-4 text-primary" />
+            Archives : {archiveMatches.length} dossier(s) historique(s) correspondant(s). Fusionner conserve une seule identité en complétant les informations manquantes.
+          </div>
+          <ul className="divide-y rounded-md border bg-card">
+            {archiveMatches.map((a) => (
+              <li key={a.id} className="flex flex-col gap-2 p-3 text-sm md:flex-row md:items-center md:justify-between">
+                <div className="min-w-0">
+                  <div className="font-medium">{a.prenom} {a.nom} <span className="ml-1 text-xs font-mono text-muted-foreground">Archive N° {a.numero_dossier ?? "—"}</span></div>
+                  <div className="text-xs text-muted-foreground">{sexeLabel(a.sexe)} · {a.age_texte || "Âge inconnu"}{a.telephone ? ` · ☎ ${a.telephone}` : ""}{a.adresse ? ` · ${a.adresse}` : ""}</div>
+                  <div className="text-xs text-muted-foreground">{a.diagnostic || "Diagnostic non renseigné"}{a.annee ? ` · ${a.mois_cs ?? ""} ${a.annee}` : ""}</div>
+                </div>
+                <button type="button" onClick={() => fusionnerArchive(a)} className="inline-flex items-center gap-1 self-start rounded-md bg-primary px-2.5 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90">
+                  <FolderOpen className="h-3.5 w-3.5" />Fusionner
+                </button>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-3 flex justify-end">
+            <button type="button" onClick={() => setArchiveMatches([])} className="rounded-md border bg-card px-3 py-1.5 text-xs hover:bg-accent">Ignorer les archives</button>
           </div>
         </div>
       )}
