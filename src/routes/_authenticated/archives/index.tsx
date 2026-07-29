@@ -57,6 +57,7 @@ function ArchivesPage() {
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(0);
+  const [selected, setSelected] = useState<Row | null>(null);
 
   useEffect(() => {
     if (!annee && years.length > 0) setAnnee(String(years[0].annee ?? "inconnu"));
