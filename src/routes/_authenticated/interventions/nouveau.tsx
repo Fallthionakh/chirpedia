@@ -9,10 +9,10 @@ import { PatientPicker, type PickedPatient } from "@/components/PatientPicker";
 import { PathologieCombobox } from "@/components/PathologieCombobox";
 import { BackButton } from "@/components/BackButton";
 
-const schema = z.object({ patient_id: z.string().optional() });
+const schema = z.object({ patient_id: z.string().optional(), id: z.string().optional() });
 
 export const Route = createFileRoute("/_authenticated/interventions/nouveau")({
-  head: () => ({ meta: [{ title: "Nouvelle intervention — CHIRPED" }] }),
+  head: () => ({ meta: [{ title: "Intervention — CHIRPED" }] }),
   validateSearch: zodValidator(schema),
   component: Page,
 });
@@ -22,14 +22,49 @@ type VpaInfo = { id: string; numero_vpa: number | null; date_realisation_vpa: st
 function Page() {
   const search = Route.useSearch();
   const navigate = useNavigate();
+  const editId = search.id ?? null;
   const [patient, setPatient] = useState<PickedPatient | null>(null);
   const [programmeIds, setProgrammeIds] = useState<string[] | null>(null);
   const [vpaInfo, setVpaInfo] = useState<VpaInfo | null>(null);
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
   const [f, setF] = useState({ date_operatoire: new Date().toISOString().slice(0, 10), diagnostic_preop: "", diagnostic_postop: "", type_intervention: "", chirurgien: "", aide_operatoire: "", anesthesiste: "", type_anesthesie: "", compte_rendu: "", evolution: "" as "" | "favorable" | "defavorable", complications: "", observation_postop: "" });
   const [saving, setSaving] = useState(false);
+  const [loadingEdit, setLoadingEdit] = useState(!!editId);
+
+  // Chargement de l'intervention existante (mode modification)
+  useEffect(() => {
+    if (!editId) return;
+    setLoadingEdit(true);
+    (async () => {
+      const { data, error } = await supabase
+        .from("interventions")
+        .select("*, patient:patients(id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent)")
+        .eq("id", editId)
+        .maybeSingle();
+      if (error || !data) { toast.error(error?.message ?? "Intervention introuvable"); setLoadingEdit(false); return; }
+      setF({
+        date_operatoire: data.date_operatoire,
+        diagnostic_preop: data.diagnostic_preop ?? "",
+        diagnostic_postop: data.diagnostic_postop ?? "",
+        type_intervention: data.type_intervention ?? "",
+        chirurgien: data.chirurgien ?? "",
+        aide_operatoire: data.aide_operatoire ?? "",
+        anesthesiste: data.anesthesiste ?? "",
+        type_anesthesie: data.type_anesthesie ?? "",
+        compte_rendu: data.compte_rendu ?? "",
+        evolution: (data.evolution ?? "") as "" | "favorable" | "defavorable",
+        complications: data.complications ?? "",
+        observation_postop: data.observation_postop ?? "",
+      });
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const p = (data as any).patient;
+      if (p) setPatient(p as PickedPatient);
+      setLoadingEdit(false);
+    })();
+  }, [editId]);
 
   useEffect(() => {
+    if (editId) return;
     (async () => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { data } = await (supabase.from("vpa_requests") as any).select("patient_id").eq("decision", "validee");
