@@ -9,10 +9,10 @@ import { PatientPicker, type PickedPatient } from "@/components/PatientPicker";
 import { PathologieCombobox } from "@/components/PathologieCombobox";
 import { BackButton } from "@/components/BackButton";
 
-const schema = z.object({ patient_id: z.string().optional() });
+const schema = z.object({ patient_id: z.string().optional(), id: z.string().optional() });
 
 export const Route = createFileRoute("/_authenticated/interventions/nouveau")({
-  head: () => ({ meta: [{ title: "Nouvelle intervention — CHIRPED" }] }),
+  head: () => ({ meta: [{ title: "Intervention — CHIRPED" }] }),
   validateSearch: zodValidator(schema),
   component: Page,
 });
@@ -22,32 +22,67 @@ type VpaInfo = { id: string; numero_vpa: number | null; date_realisation_vpa: st
 function Page() {
   const search = Route.useSearch();
   const navigate = useNavigate();
+  const editId = search.id ?? null;
   const [patient, setPatient] = useState<PickedPatient | null>(null);
   const [programmeIds, setProgrammeIds] = useState<string[] | null>(null);
   const [vpaInfo, setVpaInfo] = useState<VpaInfo | null>(null);
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
   const [f, setF] = useState({ date_operatoire: new Date().toISOString().slice(0, 10), diagnostic_preop: "", diagnostic_postop: "", type_intervention: "", chirurgien: "", aide_operatoire: "", anesthesiste: "", type_anesthesie: "", compte_rendu: "", evolution: "" as "" | "favorable" | "defavorable", complications: "", observation_postop: "" });
   const [saving, setSaving] = useState(false);
+  const [loadingEdit, setLoadingEdit] = useState(!!editId);
+
+  // Chargement de l'intervention existante (mode modification)
+  useEffect(() => {
+    if (!editId) return;
+    setLoadingEdit(true);
+    (async () => {
+      const { data, error } = await supabase
+        .from("interventions")
+        .select("*, patient:patients(id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent)")
+        .eq("id", editId)
+        .maybeSingle();
+      if (error || !data) { toast.error(error?.message ?? "Intervention introuvable"); setLoadingEdit(false); return; }
+      setF({
+        date_operatoire: data.date_operatoire,
+        diagnostic_preop: data.diagnostic_preop ?? "",
+        diagnostic_postop: data.diagnostic_postop ?? "",
+        type_intervention: data.type_intervention ?? "",
+        chirurgien: data.chirurgien ?? "",
+        aide_operatoire: data.aide_operatoire ?? "",
+        anesthesiste: data.anesthesiste ?? "",
+        type_anesthesie: data.type_anesthesie ?? "",
+        compte_rendu: data.compte_rendu ?? "",
+        evolution: (data.evolution ?? "") as "" | "favorable" | "defavorable",
+        complications: data.complications ?? "",
+        observation_postop: data.observation_postop ?? "",
+      });
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const p = (data as any).patient;
+      if (p) setPatient(p as PickedPatient);
+      setLoadingEdit(false);
+    })();
+  }, [editId]);
 
   useEffect(() => {
+    if (editId) return;
     (async () => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { data } = await (supabase.from("vpa_requests") as any).select("patient_id").eq("decision", "validee");
       const ids = Array.from(new Set(((data ?? []) as { patient_id: string }[]).map((r) => r.patient_id)));
       setProgrammeIds(ids);
     })();
-  }, []);
+  }, [editId]);
 
   useEffect(() => {
-    if (!search.patient_id) return;
+    if (editId || !search.patient_id) return;
     (async () => {
       const { data } = await supabase.from("patients").select("id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent").eq("id", search.patient_id!).maybeSingle();
       if (data) setPatient(data as PickedPatient);
     })();
-  }, [search.patient_id]);
+  }, [search.patient_id, editId]);
 
   useEffect(() => {
-    if (!patient) return;
+    if (editId || !patient) return;
     (async () => {
       // Pré-remplissage depuis la VPA validée la plus récente
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -89,17 +124,47 @@ function Page() {
         compte_rendu: prev.compte_rendu || (data?.examen_clinique ? `Examen clinique préopératoire :\n${data.examen_clinique}` : ""),
       }));
     })();
-  }, [patient]);
+  }, [patient, editId]);
+
+  const uploadFiles = async (interventionId: string, patientId: string, userId?: string) => {
+    for (const file of pendingFiles) {
+      const path = `interventions/${interventionId}/${Date.now()}-${file.name}`;
+      const { error: upErr } = await supabase.storage.from("examens").upload(path, file);
+      if (upErr) { toast.error(`Fichier ${file.name} : ${upErr.message}`); continue; }
+      await supabase.from("intervention_files").insert({
+        intervention_id: interventionId,
+        patient_id: patientId,
+        file_name: file.name,
+        file_type: file.type || null,
+        file_path: path,
+        uploaded_by: userId,
+      });
+    }
+    setPendingFiles([]);
+  };
 
   const save = async () => {
     if (!patient) return toast.error("Sélectionnez un patient");
     setSaving(true);
     try {
       const { data: u } = await supabase.auth.getUser();
-      const { data: inserted, error } = await supabase.from("interventions").insert({
+      const payload = {
         ...f,
         evolution: (f.evolution || null) as "favorable" | "defavorable" | null,
         patient_id: patient.id,
+      };
+
+      if (editId) {
+        const { error } = await supabase.from("interventions").update(payload).eq("id", editId);
+        if (error) throw error;
+        await uploadFiles(editId, patient.id, u.user?.id);
+        toast.success("Intervention mise à jour");
+        navigate({ to: "/interventions" });
+        return;
+      }
+
+      const { data: inserted, error } = await supabase.from("interventions").insert({
+        ...payload,
         created_by: u.user?.id,
       }).select("id").maybeSingle();
       if (error) throw error;
@@ -111,20 +176,7 @@ function Page() {
           .eq("patient_id", patient.id)
           .in("statut", ["programme", "reporte"]);
 
-        // Upload des pièces jointes
-        for (const file of pendingFiles) {
-          const path = `interventions/${inserted.id}/${Date.now()}-${file.name}`;
-          const { error: upErr } = await supabase.storage.from("examens").upload(path, file);
-          if (upErr) { toast.error(`Fichier ${file.name} : ${upErr.message}`); continue; }
-          await supabase.from("intervention_files").insert({
-            intervention_id: inserted.id,
-            patient_id: patient.id,
-            file_name: file.name,
-            file_type: file.type || null,
-            file_path: path,
-            uploaded_by: u.user?.id,
-          });
-        }
+        await uploadFiles(inserted.id, patient.id, u.user?.id);
       }
       toast.success("Intervention ajoutée");
       navigate({ to: "/interventions" });
@@ -132,6 +184,7 @@ function Page() {
       toast.error(e instanceof Error ? e.message : "Erreur");
     } finally { setSaving(false); }
   };
+
 
   const addFiles = (list: FileList | null) => {
     if (!list) return;
@@ -146,11 +199,25 @@ function Page() {
     <div className="mx-auto max-w-4xl space-y-5">
       <div className="flex items-center gap-3">
         <BackButton fallback="/interventions" />
-        <h1 className="text-2xl font-semibold tracking-tight">Nouvelle intervention</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{editId ? "Modifier l'intervention" : "Nouvelle intervention"}</h1>
       </div>
       <div className="rounded-lg border bg-card p-5 shadow-sm">
-        <p className="mb-2 text-xs text-muted-foreground">Seuls les patients avec une VPA validée sont proposés.</p>
-        <PatientPicker value={patient} onChange={setPatient} includeIds={programmeIds ?? []} />
+        {editId ? (
+          <div>
+            <span className="mb-1.5 block text-sm font-medium">Patient</span>
+            {loadingEdit ? <p className="text-sm text-muted-foreground">Chargement…</p> : patient ? (
+              <div className="rounded-md border bg-background px-3 py-2 text-sm">
+                <span className="font-medium">{patient.prenom} {patient.nom}</span>
+                <span className="ml-2 font-mono text-xs text-muted-foreground">{patient.numero_dossier}</span>
+              </div>
+            ) : <p className="text-sm text-muted-foreground">—</p>}
+          </div>
+        ) : (
+          <>
+            <p className="mb-2 text-xs text-muted-foreground">Seuls les patients avec une VPA validée sont proposés.</p>
+            <PatientPicker value={patient} onChange={setPatient} includeIds={programmeIds ?? []} />
+          </>
+        )}
       </div>
       {patient && vpaInfo && (
         <div className="rounded-lg border border-primary/30 bg-primary/5 p-4 shadow-sm">
@@ -175,7 +242,7 @@ function Page() {
         </div>
       )}
       <div className="rounded-lg border bg-card p-5 shadow-sm">
-        {patient && <p className="mb-3 text-xs text-muted-foreground">Pré-remplissage depuis la dernière consultation (modifiable).</p>}
+        {patient && !editId && <p className="mb-3 text-xs text-muted-foreground">Pré-remplissage depuis la dernière consultation (modifiable).</p>}
         <div className="grid gap-4 md:grid-cols-2">
           <Input label="Date opératoire *" type="date" value={f.date_operatoire} onChange={(v) => setF({ ...f, date_operatoire: v })} />
           <Input label="Type d'intervention" value={f.type_intervention} onChange={(v) => setF({ ...f, type_intervention: v })} />
@@ -215,7 +282,7 @@ function Page() {
         </div>
         <div className="mt-5 flex justify-end gap-2">
           <Link to="/interventions" className="rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent">Annuler</Link>
-          <button onClick={save} disabled={saving || !patient} className="inline-flex items-center gap-2 rounded-md bg-primary px-5 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60"><Save className="h-4 w-4" />{saving ? "…" : "Enregistrer"}</button>
+          <button onClick={save} disabled={saving || !patient || loadingEdit} className="inline-flex items-center gap-2 rounded-md bg-primary px-5 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60"><Save className="h-4 w-4" />{saving ? "…" : editId ? "Mettre à jour" : "Enregistrer"}</button>
         </div>
       </div>
     </div>

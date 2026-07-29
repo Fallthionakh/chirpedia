@@ -249,16 +249,36 @@ function List() {
                       </td>
                       <td className="px-4 py-3 text-right">
                         {!isSecretaire && !isDeleted && (
-                          <button
-                            onClick={() => askDelete(isExp ? "programmation_interventions" : "interventions", i.id, {
-                              label: `${isExp ? "Programmation Express" : "Intervention"} du ${formatDate(i.date_operatoire)}${i.patient ? " — " + i.patient.prenom + " " + i.patient.nom : ""}`,
-                              onDone: () => setReload((x) => x + 1),
-                            })}
-                            title="Supprimer"
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-md text-destructive hover:bg-destructive/10"
-                          ><Trash2 className="h-4 w-4" /></button>
+                          <div className="inline-flex items-center gap-1">
+                            <button
+                              onClick={async () => {
+                                if (isExp) {
+                                  const { data } = await supabase
+                                    .from("programmation_interventions")
+                                    .select("id,patient_id,date_prevue,heure_prevue,type_intervention,chirurgien,salle,statut,commentaire,numero_vpa,numero_vpa_texte,date_vpa,responsable_vpa,note,diagnostic,indication,express,deleted_at,deletion_reason,patient:patients(id,prenom,nom,numero_dossier,ancien_numero_dossier,date_naissance,tranche_age)")
+                                    .eq("id", i.id)
+                                    .maybeSingle();
+                                  if (data) { setExpressEdit(data as unknown as Prog); setExpressDialog(true); }
+                                  else toast.error("Programmation Express introuvable");
+                                } else {
+                                  navigate({ to: "/interventions/nouveau", search: { id: i.id } });
+                                }
+                              }}
+                              title="Modifier"
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-md text-primary hover:bg-primary/10"
+                            ><Pencil className="h-4 w-4" /></button>
+                            <button
+                              onClick={() => askDelete(isExp ? "programmation_interventions" : "interventions", i.id, {
+                                label: `${isExp ? "Programmation Express" : "Intervention"} du ${formatDate(i.date_operatoire)}${i.patient ? " — " + i.patient.prenom + " " + i.patient.nom : ""}`,
+                                onDone: () => setReload((x) => x + 1),
+                              })}
+                              title="Supprimer"
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-md text-destructive hover:bg-destructive/10"
+                            ><Trash2 className="h-4 w-4" /></button>
+                          </div>
                         )}
                       </td>
+
                     </tr>
                   );
                 })}
