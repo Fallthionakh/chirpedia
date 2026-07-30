@@ -16,11 +16,15 @@ export function PatientsCellDialog({
   onOpenChange,
   title,
   patients,
+  loading,
+  footer,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   title: string;
   patients: CellPatient[];
+  loading?: boolean;
+  footer?: React.ReactNode;
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
