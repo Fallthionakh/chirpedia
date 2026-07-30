@@ -14,6 +14,7 @@ import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { useSoftDeleteCtx } from "@/components/DeleteReasonDialog";
 import { telechargerTicketRdv, imprimerTicketRdv, telechargerPlancheTickets, imprimerPlancheTickets, type RdvTicket } from "@/lib/rdv-ticket-pdf";
+import { PatientsCellDialog, type CellPatient } from "@/components/PatientsCellDialog";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({ meta: [{ title: "Tableau de bord — CHIRPED" }] }),
