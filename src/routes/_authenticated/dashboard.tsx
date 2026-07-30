@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { Users, Stethoscope, BedDouble, Scissors, ChevronLeft, ChevronRight, Plus, X, CalendarPlus, Download, UserPlus, Printer, Ticket } from "lucide-react";
+import { Users, Stethoscope, BedDouble, Scissors, ChevronLeft, ChevronRight, Plus, X, CalendarPlus, Download, UserPlus, Printer, Ticket, Pencil } from "lucide-react";
 import { SmartSearch } from "@/components/SmartSearch";
 import { searchAndScore, type FieldSpec } from "@/lib/smart-search";
 import { formatDate } from "@/lib/medical";
@@ -15,6 +15,7 @@ import autoTable from "jspdf-autotable";
 import { useSoftDeleteCtx } from "@/components/DeleteReasonDialog";
 import { telechargerTicketRdv, imprimerTicketRdv, telechargerPlancheTickets, imprimerPlancheTickets, type RdvTicket } from "@/lib/rdv-ticket-pdf";
 import { PatientsCellDialog, type CellPatient } from "@/components/PatientsCellDialog";
+import { RdvActionsDialog } from "@/components/RdvActionsDialog";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({ meta: [{ title: "Tableau de bord — CHIRPED" }] }),
@@ -158,6 +159,7 @@ function Dashboard() {
 
   const rdvJour = useMemo(() => rdvMois.filter((r) => r.date_rdv === dateSel), [rdvMois, dateSel]);
   const [imprGroup, setImprGroup] = useState(false);
+  const [rdvAction, setRdvAction] = useState<Rdv | null>(null);
 
   // Jours de la semaine ancrée (lundi-dimanche)
   const joursSemaine = useMemo(() => {
@@ -500,6 +502,7 @@ function Dashboard() {
 
       {dateSel && <DialogJour dateISO={dateSel} rdvs={rdvJour} nbActifsJour={compteParJour.get(dateSel) ?? 0} onClose={() => setDateSel(null)} onChange={() => setReload((x) => x + 1)} />}
       {imprGroup && <ImpressionGroupeeDialog onClose={() => setImprGroup(false)} />}
+      <RdvActionsDialog rdv={rdvAction} onClose={() => setRdvAction(null)} onChange={() => setReload((x) => x + 1)} />
     </div>
   );
 }
