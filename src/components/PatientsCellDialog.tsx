@@ -66,6 +66,7 @@ export function PatientsCellDialog({
             </table>
           )}
         </div>
+        {footer ? <div className="border-t pt-3 text-sm">{footer}</div> : null}
       </DialogContent>
     </Dialog>
   );
