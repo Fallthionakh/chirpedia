@@ -16,11 +16,15 @@ export function PatientsCellDialog({
   onOpenChange,
   title,
   patients,
+  loading,
+  footer,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   title: string;
   patients: CellPatient[];
+  loading?: boolean;
+  footer?: React.ReactNode;
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -33,7 +37,9 @@ export function PatientsCellDialog({
           </DialogTitle>
         </DialogHeader>
         <div className="max-h-[60vh] overflow-y-auto">
-          {patients.length === 0 ? (
+          {loading ? (
+            <p className="p-6 text-center text-sm text-muted-foreground">Chargement…</p>
+          ) : patients.length === 0 ? (
             <p className="p-6 text-center text-sm text-muted-foreground">Aucun patient.</p>
           ) : (
             <table className="w-full text-sm">
@@ -60,6 +66,7 @@ export function PatientsCellDialog({
             </table>
           )}
         </div>
+        {footer ? <div className="border-t pt-3 text-sm">{footer}</div> : null}
       </DialogContent>
     </Dialog>
   );
