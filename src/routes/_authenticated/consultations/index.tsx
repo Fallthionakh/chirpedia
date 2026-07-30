@@ -61,6 +61,7 @@ function ConsultationsList() {
       let req = supabase.from("consultations")
         .select("id,date_consultation,motif,diagnostic_principal,statut,modifie_le,deleted_at,deletion_reason,patient:patients!inner(id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent)")
         .order("date_consultation", { ascending: false })
+        .order("created_at", { ascending: false })
         .limit(150);
       if (filtreStatut !== "tous") req = req.eq("statut", filtreStatut);
       if (filtreSup === "actifs") req = req.is("deleted_at", null);

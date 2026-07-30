@@ -42,7 +42,7 @@ function PatientsList() {
   useEffect(() => {
     setLoading(true);
     const t = setTimeout(async () => {
-      let req = supabase.from("patients").select("id,numero_dossier,ancien_numero_dossier,prenom,nom,sexe,date_naissance,tranche_age,date_enregistrement,deleted_at,deletion_reason,telephone_parent,telephone_urgence,adresse,personne_a_contacter,couverture_medicale,structure_reference,atcd_medicaux,atcd_chirurgicaux,atcd_allergiques,atcd_medicamenteux,atcd_familiaux_malformations,atcd_familiaux_hereditaires,atcd_familiaux_autres,devenir_commentaire").order("date_enregistrement", { ascending: false }).limit(500);
+      let req = supabase.from("patients").select("id,numero_dossier,ancien_numero_dossier,prenom,nom,sexe,date_naissance,tranche_age,date_enregistrement,deleted_at,deletion_reason,telephone_parent,telephone_urgence,adresse,personne_a_contacter,couverture_medicale,structure_reference,atcd_medicaux,atcd_chirurgicaux,atcd_allergiques,atcd_medicamenteux,atcd_familiaux_malformations,atcd_familiaux_hereditaires,atcd_familiaux_autres,devenir_commentaire").order("date_enregistrement", { ascending: false }).order("created_at", { ascending: false }).limit(500);
       if (sexe !== "tous") req = req.eq("sexe", sexe);
       if (tranche !== "toutes") req = req.eq("tranche_age", tranche);
       if (debut) req = req.gte("date_enregistrement", debut);

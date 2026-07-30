@@ -59,6 +59,7 @@ function List() {
         .eq("type_sejour", "observation")
         .is("deleted_at", null)
         .order("date_entree", { ascending: false })
+        .order("created_at", { ascending: false })
         .limit(500);
       setItems(((data ?? []) as unknown) as Row[]);
       setLoading(false);
