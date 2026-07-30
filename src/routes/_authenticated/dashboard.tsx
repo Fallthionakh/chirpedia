@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { Users, Stethoscope, BedDouble, Scissors, ChevronLeft, ChevronRight, Plus, X, CalendarPlus, Download, UserPlus, Printer, Ticket } from "lucide-react";
+import { Users, Stethoscope, BedDouble, Scissors, ChevronLeft, ChevronRight, Plus, X, CalendarPlus, Download, UserPlus, Printer, Ticket, Pencil } from "lucide-react";
 import { SmartSearch } from "@/components/SmartSearch";
 import { searchAndScore, type FieldSpec } from "@/lib/smart-search";
 import { formatDate } from "@/lib/medical";
@@ -15,6 +15,7 @@ import autoTable from "jspdf-autotable";
 import { useSoftDeleteCtx } from "@/components/DeleteReasonDialog";
 import { telechargerTicketRdv, imprimerTicketRdv, telechargerPlancheTickets, imprimerPlancheTickets, type RdvTicket } from "@/lib/rdv-ticket-pdf";
 import { PatientsCellDialog, type CellPatient } from "@/components/PatientsCellDialog";
+import { RdvActionsDialog } from "@/components/RdvActionsDialog";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({ meta: [{ title: "Tableau de bord — CHIRPED" }] }),
@@ -158,6 +159,7 @@ function Dashboard() {
 
   const rdvJour = useMemo(() => rdvMois.filter((r) => r.date_rdv === dateSel), [rdvMois, dateSel]);
   const [imprGroup, setImprGroup] = useState(false);
+  const [rdvAction, setRdvAction] = useState<Rdv | null>(null);
 
   // Jours de la semaine ancrée (lundi-dimanche)
   const joursSemaine = useMemo(() => {
@@ -450,18 +452,29 @@ function Dashboard() {
                       <div className="rounded-2xl border border-dashed border-[#064e3b]/15 py-6 text-center text-xs text-[#0d7a5f]/60 dark:border-white/10 dark:text-white/50">Aucun rendez-vous ce jour</div>
                     )}
                     {rdvJourAnc.slice(0, 6).map((r) => (
-                      <button key={r.id} onClick={() => setDateSel(ancrage)} className="group flex w-full items-center gap-3 rounded-2xl p-2.5 text-left transition hover:bg-[#f5f0e0] dark:hover:bg-white/5">
-                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0d7a5f]/10 text-xs font-bold text-[#0d7a5f]">{initiales(r.patient)}</div>
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-xs font-bold text-[#064e3b] dark:text-emerald-100">{r.patient ? `${r.patient.prenom} ${r.patient.nom}` : "—"}</p>
-                          <p className="truncate text-[10px] text-[#0d7a5f]/70 dark:text-white/50">{r.type}</p>
-                        </div>
-                        <div className="text-right">
-                          <p className="text-[11px] font-bold text-[#064e3b] dark:text-emerald-100">{r.heure_rdv?.slice(0, 5) ?? "—"}</p>
-                          <p className="text-[9px] font-medium capitalize text-[#c9a84c]">{r.statut}</p>
-                        </div>
-                      </button>
+                      <div key={r.id} className="group flex w-full items-center gap-3 rounded-2xl p-2.5 text-left transition hover:bg-[#f5f0e0] dark:hover:bg-white/5">
+                        <button onClick={() => setDateSel(ancrage)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0d7a5f]/10 text-xs font-bold text-[#0d7a5f]">{initiales(r.patient)}</div>
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-xs font-bold text-[#064e3b] dark:text-emerald-100">{r.patient ? `${r.patient.prenom} ${r.patient.nom}` : "—"}</p>
+                            <p className="truncate text-[10px] text-[#0d7a5f]/70 dark:text-white/50">{r.type}</p>
+                          </div>
+                          <div className="text-right">
+                            <p className="text-[11px] font-bold text-[#064e3b] dark:text-emerald-100">{r.heure_rdv?.slice(0, 5) ?? "—"}</p>
+                            <p className="text-[9px] font-medium capitalize text-[#c9a84c]">{r.statut}</p>
+                          </div>
+                        </button>
+                        <button
+                          type="button"
+                          title="Modifier (valider, reporter, annuler, supprimer)"
+                          onClick={(e) => { e.stopPropagation(); setRdvAction(r); }}
+                          className="shrink-0 rounded-lg border border-[#064e3b]/15 p-1.5 text-[#0d7a5f] transition hover:bg-white dark:border-white/10 dark:text-emerald-200 dark:hover:bg-white/10"
+                        >
+                          <Pencil className="h-3.5 w-3.5" strokeWidth={2.5} />
+                        </button>
+                      </div>
                     ))}
+
                     {rdvJourAnc.length > 6 && (
                       <button onClick={() => setDateSel(ancrage)} className="w-full rounded-xl py-2 text-[11px] font-semibold text-[#0d7a5f] hover:bg-[#f5f0e0] dark:hover:bg-white/5">Voir les {rdvJourAnc.length - 6} autres →</button>
                     )}
@@ -489,6 +502,7 @@ function Dashboard() {
 
       {dateSel && <DialogJour dateISO={dateSel} rdvs={rdvJour} nbActifsJour={compteParJour.get(dateSel) ?? 0} onClose={() => setDateSel(null)} onChange={() => setReload((x) => x + 1)} />}
       {imprGroup && <ImpressionGroupeeDialog onClose={() => setImprGroup(false)} />}
+      <RdvActionsDialog rdv={rdvAction} onClose={() => setRdvAction(null)} onChange={() => setReload((x) => x + 1)} />
     </div>
   );
 }
