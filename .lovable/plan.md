@@ -1,24 +1,21 @@
 ## Objectif
-Permettre de modifier une intervention déjà enregistrée, via un bouton « Modifier » (crayon) placé à côté du bouton « Supprimer » dans la liste des interventions réalisées.
 
-## Ce qui sera fait
+Dans le tableau de bord, cliquer sur une pastille (Patients enregistrés, Consultations, Hospitalisations, Interventions) doit afficher **uniquement les patients comptés dans ce chiffre**, pour la période sélectionnée (Jour / Semaine / Mois / Année) — au lieu d'ouvrir la liste complète du module.
 
-### 1. Bouton Modifier dans la liste (`interventions/index.tsx`)
-- Dans la colonne Actions de l'onglet « Interventions réalisées », ajouter une icône crayon avant la corbeille (masquée pour la secrétaire et pour les lignes supprimées).
-- Ligne normale : ouvre le formulaire d'intervention en mode édition.
-- Ligne Express (badge éclair) : ouvre le dialogue Express existant déjà utilisé dans l'onglet Programme, pré-rempli avec la programmation.
+## Comportement attendu
 
-### 2. Mode édition du formulaire (`interventions/nouveau.tsx`)
-- Accepter un paramètre `id` dans l'URL de la page.
-- Si `id` présent : charger l'intervention existante (patient, date, diagnostics pré/post-op, type, chirurgien, aide opératoire, anesthésiste, type d'anesthésie, compte rendu, évolution, complications, observation post-op) et désactiver le pré-remplissage automatique VPA/consultation pour ne pas écraser les valeurs saisies.
-- Le patient n'est pas modifiable en édition (affiché en lecture seule) afin de préserver la cohérence du dossier.
-- Enregistrement : mise à jour de l'enregistrement existant au lieu d'une création ; les fichiers ajoutés sont rattachés à la même intervention.
-- Titre, texte du bouton et message de confirmation adaptés (« Modifier l'intervention » / « Intervention mise à jour »), puis retour à la liste.
-
-### 3. Cohérence
-- Même bouton Modifier ajouté dans l'onglet Interventions du dossier patient, pour éviter deux comportements différents.
+- Clic sur une pastille → ouverture d'une fenêtre listant les enregistrements exacts qui composent le chiffre affiché.
+- Titre de la fenêtre : intitulé de la pastille + période (ex. « Consultations — mois »), avec le compteur.
+- Colonnes : Patient (lien cliquable vers le dossier), N° dossier, Date de l'enregistrement.
+- Si le chiffre est 0, la pastille reste non cliquable (message « Aucun patient » sinon).
+- Depuis la fenêtre, un lien « Voir la liste complète » conserve l'accès actuel au module correspondant.
 
 ## Détails techniques
-- Schéma de recherche de la route étendu avec `id: z.string().optional()`.
-- Chargement via `supabase.from("interventions").select("*").eq("id", id)`, sauvegarde via `update(...).eq("id", id)`.
-- Aucune modification de base de données requise ; les politiques d'accès existantes couvrent déjà la mise à jour.
+
+- Fichier principal : `src/routes/_authenticated/dashboard.tsx`.
+- Réutilisation du composant existant `src/components/PatientsCellDialog.tsx` (déjà utilisé pour le drill-down des rapports) ; ajout optionnel d'un lien « liste complète » en pied de dialogue.
+- Les 4 requêtes de comptage actuelles (`count: exact, head: true`) restent inchangées. Au clic, une requête de détail est lancée avec **exactement les mêmes filtres** (`deleted_at is null` + `created_at >= début de période`) :
+  - patients : `id, prenom, nom, numero_dossier, created_at`
+  - consultations / hospitalisations / interventions : `created_at` + jointure `patient:patients(id, prenom, nom, numero_dossier)`
+  - tri décroissant sur `created_at`, chargement à la demande (pas au montage) pour ne pas ralentir la page.
+- Les cartes passent de `<Link>` à `<button>` avec le même style visuel (hover/bordure conservés).
