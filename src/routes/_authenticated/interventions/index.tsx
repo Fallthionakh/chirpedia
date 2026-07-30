@@ -105,6 +105,7 @@ function List() {
       let req = supabase.from("interventions")
         .select("id,date_operatoire,type_intervention,chirurgien,evolution,deleted_at,deletion_reason,patient:patients!inner(id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent)")
         .order("date_operatoire", { ascending: false })
+        .order("created_at", { ascending: false })
         .limit(500);
       if (debut) req = req.gte("date_operatoire", debut);
       if (fin) req = req.lte("date_operatoire", fin);
@@ -120,6 +121,7 @@ function List() {
         .eq("express", true)
         .in("statut", ["realise", "refuse"])
         .order("date_prevue", { ascending: false })
+        .order("created_at", { ascending: false })
         .limit(500);
       if (debut) reqExp = reqExp.gte("date_prevue", debut);
       if (fin) reqExp = reqExp.lte("date_prevue", fin);
@@ -339,7 +341,7 @@ function ProgrammeSection({ reload, onReload, onEdit }: { reload: number; onRelo
 
   useEffect(() => {
     (async () => {
-      let req = supabase.from("programmation_interventions").select("id,patient_id,date_prevue,heure_prevue,type_intervention,chirurgien,salle,statut,commentaire,numero_vpa,numero_vpa_texte,date_vpa,responsable_vpa,note,diagnostic,indication,express,deleted_at,deletion_reason,patient:patients(id,prenom,nom,numero_dossier,ancien_numero_dossier,date_naissance,tranche_age)").gte("date_prevue", debut).lte("date_prevue", fin).order("date_prevue").order("heure_prevue");
+      let req = supabase.from("programmation_interventions").select("id,patient_id,date_prevue,heure_prevue,type_intervention,chirurgien,salle,statut,commentaire,numero_vpa,numero_vpa_texte,date_vpa,responsable_vpa,note,diagnostic,indication,express,deleted_at,deletion_reason,patient:patients(id,prenom,nom,numero_dossier,ancien_numero_dossier,date_naissance,tranche_age)").gte("date_prevue", debut).lte("date_prevue", fin).order("date_prevue", { ascending: false }).order("heure_prevue", { ascending: false });
       if (statutF !== "tous") req = req.eq("statut", statutF as "programme" | "annule" | "reporte" | "realise" | "refuse");
       if (filtreSup === "actifs") req = req.is("deleted_at", null);
       if (filtreSup === "supprimes") req = req.not("deleted_at", "is", null);

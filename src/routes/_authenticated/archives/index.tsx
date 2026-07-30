@@ -70,8 +70,8 @@ function ArchivesPage() {
       let query = supabase
         .from("archives_consultations")
         .select("id,numero_dossier,nom,prenom,adresse,age_texte,sexe,telephone,revoyez_vous,diagnostic,mois_cs,frequence,annee,mois,age_mois")
-        .order("mois", { ascending: true, nullsFirst: false })
-        .order("numero_dossier", { ascending: true })
+        .order("mois", { ascending: false, nullsFirst: false })
+        .order("numero_dossier", { ascending: false })
         .range(0, 4999);
       query = annee === "inconnu" ? query.is("annee", null) : query.eq("annee", Number(annee));
       const { data } = await query;
