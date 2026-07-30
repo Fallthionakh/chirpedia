@@ -206,15 +206,36 @@ function Dashboard() {
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {cards.map((c) => (
-          <Link key={c.label} to={c.to} className="rounded-lg border bg-card p-5 shadow-sm transition hover:border-primary/50 hover:shadow-md">
+          <button
+            key={c.label}
+            type="button"
+            onClick={() => ouvrirDrill(c)}
+            disabled={c.value === 0}
+            className="rounded-lg border bg-card p-5 text-left shadow-sm transition hover:border-primary/50 hover:shadow-md disabled:cursor-default disabled:hover:border-border disabled:hover:shadow-sm"
+          >
             <div className="flex items-start justify-between">
               <div className={`flex h-10 w-10 items-center justify-center rounded-md ${c.color}`}><c.icon className="h-5 w-5" /></div>
             </div>
             <div className="mt-4 text-3xl font-semibold">{c.value}</div>
             <div className="text-sm text-muted-foreground">{c.label}</div>
-          </Link>
+          </button>
         ))}
       </div>
+
+      <PatientsCellDialog
+        open={drill.open}
+        onOpenChange={(v) => setDrill((d) => ({ ...d, open: v }))}
+        title={drill.title}
+        patients={drill.rows}
+        loading={drill.loading}
+        footer={drill.to ? (
+          <Link to={drill.to} className="text-primary hover:underline" onClick={() => setDrill((d) => ({ ...d, open: false }))}>
+            Voir la liste complète →
+          </Link>
+        ) : null}
+      />
+
+
 
       <div className="rounded-lg border bg-card p-5 shadow-sm">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
