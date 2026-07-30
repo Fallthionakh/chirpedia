@@ -88,12 +88,46 @@ function Dashboard() {
     };
   }, [activite]);
 
-  const cards = [
-    { label: "Patients enregistrés", value: stats.patients, icon: Users, color: "text-primary bg-primary/10", to: "/patients" as const },
-    { label: "Consultations", value: stats.consultations, icon: Stethoscope, color: "text-success bg-success/10", to: "/consultations" as const },
-    { label: "Hospitalisations", value: stats.hospitalisations, icon: BedDouble, color: "text-chart-3 bg-chart-3/10", to: "/hospitalisations" as const },
-    { label: "Interventions", value: stats.interventions, icon: Scissors, color: "text-chart-4 bg-chart-4/10", to: "/interventions" as const },
+  type CardKey = "patients" | "consultations" | "hospitalisations" | "interventions";
+  const cards: { key: CardKey; label: string; value: number; icon: typeof Users; color: string; to: "/patients" | "/consultations" | "/hospitalisations" | "/interventions" }[] = [
+    { key: "patients", label: "Patients enregistrés", value: stats.patients, icon: Users, color: "text-primary bg-primary/10", to: "/patients" },
+    { key: "consultations", label: "Consultations", value: stats.consultations, icon: Stethoscope, color: "text-success bg-success/10", to: "/consultations" },
+    { key: "hospitalisations", label: "Hospitalisations", value: stats.hospitalisations, icon: BedDouble, color: "text-chart-3 bg-chart-3/10", to: "/hospitalisations" },
+    { key: "interventions", label: "Interventions", value: stats.interventions, icon: Scissors, color: "text-chart-4 bg-chart-4/10", to: "/interventions" },
   ];
+
+  // Drill-down : liste des patients composant le chiffre d'une pastille
+  const [drill, setDrill] = useState<{ open: boolean; title: string; to: typeof cards[number]["to"] | null; loading: boolean; rows: CellPatient[] }>({ open: false, title: "", to: null, loading: false, rows: [] });
+
+  const libellePeriode = periode === "annee" ? "année" : periode;
+
+  const ouvrirDrill = async (c: typeof cards[number]) => {
+    if (c.value === 0) return;
+    setDrill({ open: true, title: `${c.label} — ${libellePeriode}`, to: c.to, loading: true, rows: [] });
+    const since = debutPeriode(periode).toISOString();
+    let rows: CellPatient[] = [];
+    if (c.key === "patients") {
+      const { data } = await supabase
+        .from("patients")
+        .select("id,prenom,nom,numero_dossier,created_at")
+        .is("deleted_at", null)
+        .gte("created_at", since)
+        .order("created_at", { ascending: false });
+      rows = (data ?? []).map((r) => ({ id: r.id, prenom: r.prenom, nom: r.nom, numero_dossier: r.numero_dossier, date: r.created_at }));
+    } else {
+      const { data } = await supabase
+        .from(c.key)
+        .select("created_at,patient:patients(id,prenom,nom,numero_dossier)")
+        .is("deleted_at", null)
+        .gte("created_at", since)
+        .order("created_at", { ascending: false });
+      rows = ((data ?? []) as unknown as { created_at: string; patient: { id: string; prenom: string; nom: string; numero_dossier: string } | null }[])
+        .filter((r) => r.patient)
+        .map((r) => ({ id: r.patient!.id, prenom: r.patient!.prenom, nom: r.patient!.nom, numero_dossier: r.patient!.numero_dossier, date: r.created_at }));
+    }
+    setDrill((d) => (d.open ? { ...d, loading: false, rows } : d));
+  };
+
 
   // Agenda
   const today = new Date();
