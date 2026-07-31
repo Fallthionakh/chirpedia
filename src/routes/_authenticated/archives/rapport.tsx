@@ -1,13 +1,17 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { BarChart3, FileSpreadsheet, FileText, Archive } from "lucide-react";
+import {
+  BarChart3, FileSpreadsheet, FileText, Archive, Calendar,
+  Users, Baby, Stethoscope, Activity,
+} from "lucide-react";
 import {
   moisLabel, trancheArchive, MOIS_LABELS,
   exportRapportArchivesPdf, exportRapportArchivesXlsx, type StatSection, type ArchiveRow,
 } from "@/lib/archives-export";
 import { RapportArchivesStandard } from "@/components/RapportArchivesStandard";
 import { useArchiveYears } from "./index";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/archives/rapport")({
   head: () => ({
@@ -32,6 +36,104 @@ function countBy<T>(rows: T[], key: (r: T) => string): { label: string; valeur: 
     map.set(k, (map.get(k) ?? 0) + 1);
   }
   return [...map.entries()].map(([label, valeur]) => ({ label, valeur })).sort((a, b) => b.valeur - a.valeur);
+}
+
+const CARD_THEMES = [
+  {
+    icon: Calendar,
+    ring: "ring-chart-1/40",
+    bg: "bg-chart-1/10",
+    text: "text-chart-1",
+    bar: "bg-chart-1",
+  },
+  {
+    icon: Activity,
+    ring: "ring-chart-2/40",
+    bg: "bg-chart-2/10",
+    text: "text-chart-2",
+    bar: "bg-chart-2",
+  },
+  {
+    icon: Users,
+    ring: "ring-chart-3/40",
+    bg: "bg-chart-3/10",
+    text: "text-chart-3",
+    bar: "bg-chart-3",
+  },
+  {
+    icon: Baby,
+    ring: "ring-chart-4/40",
+    bg: "bg-chart-4/10",
+    text: "text-chart-4",
+    bar: "bg-chart-4",
+  },
+  {
+    icon: Stethoscope,
+    ring: "ring-chart-5/40",
+    bg: "bg-chart-5/10",
+    text: "text-chart-5",
+    bar: "bg-chart-5",
+  },
+];
+
+function StatCard({
+  section,
+  total,
+  theme,
+}: {
+  section: StatSection;
+  total: number;
+  theme: (typeof CARD_THEMES)[number];
+}) {
+  const Icon = theme.icon;
+  const max = Math.max(...section.lignes.map((l) => l.valeur), 1);
+  return (
+    <div className={cn(
+      "group relative overflow-hidden rounded-xl border bg-card shadow-soft transition-all hover:shadow-elevated hover:-translate-y-0.5",
+      "ring-1",
+      theme.ring,
+    )}>
+      <div className={cn("absolute left-0 top-0 h-full w-1", theme.bar)} />
+      <div className="border-b bg-muted/30 px-4 py-2.5">
+        <div className="flex items-center gap-2">
+          <div className={cn("flex h-7 w-7 items-center justify-center rounded-lg", theme.bg, theme.text)}>
+            <Icon className="h-4 w-4" />
+          </div>
+          <span className="text-sm font-semibold">{section.titre}</span>
+        </div>
+      </div>
+      <div className="max-h-[320px] overflow-y-auto p-1">
+        {section.lignes.length === 0 ? (
+          <div className="px-3 py-6 text-center text-sm text-muted-foreground">Aucune donnée</div>
+        ) : (
+          <div className="divide-y">
+            {section.lignes.map((l) => {
+              const pct = total ? (l.valeur / total) * 100 : 0;
+              return (
+                <div key={l.label} className="relative px-3 py-2">
+                  <div
+                    className={cn("absolute bottom-0 left-0 top-0 opacity-10 transition-all", theme.bar)}
+                    style={{ width: `${(l.valeur / max) * 100}%` }}
+                  />
+                  <div className="relative flex items-center justify-between gap-3">
+                    <span className="truncate text-sm">{l.label}</span>
+                    <div className="flex shrink-0 items-center gap-3">
+                      <span className={cn("min-w-[2rem] text-right text-sm font-semibold tabular-nums", theme.text)}>
+                        {l.valeur}
+                      </span>
+                      <span className="w-12 text-right text-xs text-muted-foreground tabular-nums">
+                        {total ? `${pct.toFixed(1)}%` : "—"}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </div>
+  );
 }
 
 function RapportArchives() {
@@ -133,31 +235,27 @@ function RapportArchives() {
         <div className="rounded-lg border bg-card p-8 text-center text-muted-foreground shadow-sm">Chargement des archives…</div>
       ) : (
         <>
-        <RapportArchivesStandard rows={filtered} sousTitre={sousTitre} />
-
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          {sections.map((s) => (
-            <div key={s.titre} className="overflow-hidden rounded-lg border bg-card shadow-sm">
-              <div className="border-b bg-muted/40 px-4 py-2 text-sm font-semibold">{s.titre}</div>
-              <div className="max-h-[420px] overflow-y-auto">
-                <table className="w-full text-sm">
-                  <tbody className="divide-y">
-                    {s.lignes.length === 0 && <tr><td className="px-4 py-4 text-center text-muted-foreground">Aucune donnée</td></tr>}
-                    {s.lignes.map((l) => (
-                      <tr key={l.label} className="hover:bg-muted/30">
-                        <td className="px-4 py-1.5">{l.label}</td>
-                        <td className="px-4 py-1.5 text-right font-semibold tabular-nums">{l.valeur}</td>
-                        <td className="w-16 px-4 py-1.5 text-right text-xs text-muted-foreground tabular-nums">
-                          {total ? `${((l.valeur / total) * 100).toFixed(1)} %` : "—"}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+          {/* Total & breakdown cards at the top */}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="relative overflow-hidden rounded-xl border bg-gradient-to-br from-primary to-info p-5 text-primary-foreground shadow-soft sm:col-span-2 lg:col-span-3">
+              <div className="relative z-10 flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <p className="text-sm font-medium opacity-90">Total des consultations</p>
+                  <p className="text-4xl font-semibold tracking-tight">{total}</p>
+                  <p className="text-xs opacity-80">{sousTitre}</p>
+                </div>
+                <div className="flex h-14 w-14 items-center justify-center rounded-full bg-white/15 backdrop-blur-sm">
+                  <BarChart3 className="h-7 w-7" />
+                </div>
               </div>
+              <div className="pointer-events-none absolute -right-6 -top-6 h-40 w-40 rounded-full bg-white/10 blur-2xl" />
             </div>
-          ))}
-        </div>
+            {sections.map((s, i) => (
+              <StatCard key={s.titre} section={s} total={total} theme={CARD_THEMES[i % CARD_THEMES.length]} />
+            ))}
+          </div>
+
+          <RapportArchivesStandard rows={filtered} sousTitre={sousTitre} />
         </>
       )}
     </div>
