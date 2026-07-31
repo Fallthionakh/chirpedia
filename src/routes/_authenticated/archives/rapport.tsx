@@ -1,13 +1,17 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { BarChart3, FileSpreadsheet, FileText, Archive } from "lucide-react";
+import {
+  BarChart3, FileSpreadsheet, FileText, Archive, Calendar,
+  Users, Baby, Stethoscope, Activity,
+} from "lucide-react";
 import {
   moisLabel, trancheArchive, MOIS_LABELS,
   exportRapportArchivesPdf, exportRapportArchivesXlsx, type StatSection, type ArchiveRow,
 } from "@/lib/archives-export";
 import { RapportArchivesStandard } from "@/components/RapportArchivesStandard";
 import { useArchiveYears } from "./index";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/archives/rapport")({
   head: () => ({
