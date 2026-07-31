@@ -235,31 +235,27 @@ function RapportArchives() {
         <div className="rounded-lg border bg-card p-8 text-center text-muted-foreground shadow-sm">Chargement des archives…</div>
       ) : (
         <>
-        <RapportArchivesStandard rows={filtered} sousTitre={sousTitre} />
-
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          {sections.map((s) => (
-            <div key={s.titre} className="overflow-hidden rounded-lg border bg-card shadow-sm">
-              <div className="border-b bg-muted/40 px-4 py-2 text-sm font-semibold">{s.titre}</div>
-              <div className="max-h-[420px] overflow-y-auto">
-                <table className="w-full text-sm">
-                  <tbody className="divide-y">
-                    {s.lignes.length === 0 && <tr><td className="px-4 py-4 text-center text-muted-foreground">Aucune donnée</td></tr>}
-                    {s.lignes.map((l) => (
-                      <tr key={l.label} className="hover:bg-muted/30">
-                        <td className="px-4 py-1.5">{l.label}</td>
-                        <td className="px-4 py-1.5 text-right font-semibold tabular-nums">{l.valeur}</td>
-                        <td className="w-16 px-4 py-1.5 text-right text-xs text-muted-foreground tabular-nums">
-                          {total ? `${((l.valeur / total) * 100).toFixed(1)} %` : "—"}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+          {/* Total & breakdown cards at the top */}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="relative overflow-hidden rounded-xl border bg-gradient-to-br from-primary to-info p-5 text-primary-foreground shadow-soft sm:col-span-2 lg:col-span-3">
+              <div className="relative z-10 flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <p className="text-sm font-medium opacity-90">Total des consultations</p>
+                  <p className="text-4xl font-semibold tracking-tight">{total}</p>
+                  <p className="text-xs opacity-80">{sousTitre}</p>
+                </div>
+                <div className="flex h-14 w-14 items-center justify-center rounded-full bg-white/15 backdrop-blur-sm">
+                  <BarChart3 className="h-7 w-7" />
+                </div>
               </div>
+              <div className="pointer-events-none absolute -right-6 -top-6 h-40 w-40 rounded-full bg-white/10 blur-2xl" />
             </div>
-          ))}
-        </div>
+            {sections.map((s, i) => (
+              <StatCard key={s.titre} section={s} total={total} theme={CARD_THEMES[i % CARD_THEMES.length]} />
+            ))}
+          </div>
+
+          <RapportArchivesStandard rows={filtered} sousTitre={sousTitre} />
         </>
       )}
     </div>
