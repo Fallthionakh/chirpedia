@@ -60,7 +60,7 @@ type Prog = {
 
 function List() {
   const search = Route.useSearch();
-  const navigate = useNavigate({ from: "/interventions" });
+  const navigate = useNavigate({ from: "/interventions/" });
   const isSecretaire = useIsSecretaire();
   const tab = isSecretaire ? "programme" : search.tab;
   const q = search.q;
