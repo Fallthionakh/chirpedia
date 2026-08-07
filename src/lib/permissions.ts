@@ -146,9 +146,15 @@ export const ROLE_PERMISSIONS: Record<AppRole, Permission[]> = {
     "examens.read",
     "vpa.read",
     "rapports.view",
+    "archives.read",
+  ],
+  ssi: [
+    "rapports.view",
+    "archives.read",
   ],
 
 };
+
 
 export function hasPermission(roles: string[], perm: Permission): boolean {
   for (const r of roles) {
