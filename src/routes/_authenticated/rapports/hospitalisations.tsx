@@ -13,7 +13,7 @@ import {
   EMPTY_TRANCHES,
   trancheAtDate,
   joursEntre,
-  downloadCSV,
+  
   buildPathoGroupeIndex,
   resolvePathoGroupe,
   type TrancheCons,
