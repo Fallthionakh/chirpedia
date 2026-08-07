@@ -74,6 +74,7 @@ const ALL: Permission[] = [
   "programme.read","programme.write",
   "vpa.read","vpa.request","vpa.manage","vpa.exams",
   "rapports.view",
+  "archives.read",
   "admin.users","admin.settings","audit.view",
 ];
 
