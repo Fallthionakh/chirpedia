@@ -174,7 +174,8 @@ export function RapportSejour({ lockedType }: { lockedType: "hospitalisation" | 
     return { dms, tom, irl, pctDC, jours };
   }, [totals, from, to, lits]);
 
-  function exportCSV() {
+  function buildExport() {
+    const libelle = typeSejour === "observation" ? "mises en observation" : "hospitalisations";
     const header = [
       "Groupe / Affection",
       "Sexe M", "Sexe F",
@@ -202,21 +203,31 @@ export function RapportSejour({ lockedType }: { lockedType: "hospitalisation" | 
         ]);
       }
     }
-    const tot = [
+    const total = [
       totals.diag, totals.M, totals.F,
       ...TRANCHES_CONS.map((t) => totals.age[t.key]),
       totals.mldes, totals.journees,
       ...TRANCHES_CONS.map((t) => totals.deces[t.key]),
       totals.totDC,
     ];
-    const ind = [
-      ["DMS", indicateurs.dms.toFixed(2)],
-      ["IRL", indicateurs.irl.toFixed(2)],
-      ["TOM", (indicateurs.tom * 100).toFixed(2) + " %"],
-      ["% Décès", (indicateurs.pctDC * 100).toFixed(2) + " %"],
+    const indicateurs: (string | number)[][] = [
+      ["DMS (jours)", indicateurs0.dms.toFixed(2)],
+      ["IRL (jours)", indicateurs0.irl.toFixed(2)],
+      ["TOM", (indicateurs0.tom * 100).toFixed(2) + " %"],
+      ["% Décès", (indicateurs0.pctDC * 100).toFixed(2) + " %"],
+      ["Lits", lits],
     ];
-    downloadCSV(`rapport-hospitalisations_${from}_${to}.csv`, [header, ...body, tot, [], ...ind]);
+    return {
+      fichier: `rapport-${typeSejour === "observation" ? "observations" : "hospitalisations"}_${from}_${to}`,
+      titre: `Rapport des ${libelle}`,
+      sousTitre: `Période du ${from} au ${to}`,
+      header,
+      body,
+      total,
+      indicateurs,
+    };
   }
+
 
   const colSpan = 3 + TRANCHES_CONS.length + 2 + TRANCHES_CONS.length + 1;
 
