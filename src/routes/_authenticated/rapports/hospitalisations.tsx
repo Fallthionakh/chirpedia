@@ -248,7 +248,9 @@ export function RapportSejour({ lockedType }: { lockedType: "hospitalisation" | 
           <div><Label htmlFor="from" className="text-xs">Du</Label><Input id="from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="h-9" /></div>
           <div><Label htmlFor="to" className="text-xs">Au</Label><Input id="to" type="date" value={to} onChange={(e) => setTo(e.target.value)} className="h-9" /></div>
           <div><Label htmlFor="lits" className="text-xs">Lits</Label><Input id="lits" type="number" min={1} value={lits} onChange={(e) => setLits(Number(e.target.value) || 0)} className="h-9 w-20" /></div>
-          <Button variant="outline" size="sm" onClick={exportCSV}><Download className="mr-1 h-4 w-4" /> CSV</Button>
+          <Button variant="outline" size="sm" onClick={() => exportRapportXlsx(buildExport())}><FileSpreadsheet className="mr-1 h-4 w-4" /> Excel</Button>
+          <Button variant="outline" size="sm" onClick={() => exportRapportCsv(buildExport())}><Download className="mr-1 h-4 w-4" /> CSV</Button>
+          <Button variant="outline" size="sm" onClick={() => exportRapportPdf(buildExport())}><FileText className="mr-1 h-4 w-4" /> PDF</Button>
         </div>
       </div>
 
