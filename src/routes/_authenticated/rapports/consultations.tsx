@@ -144,7 +144,7 @@ function RapportConsultations() {
     setCell({ title: `${diag} — ${key}`, patients: list });
   };
 
-  function exportCSV() {
+  function buildExport() {
     const header = [
       "Groupe / Affection",
       "Sexe M", "Sexe F",
@@ -169,14 +169,22 @@ function RapportConsultations() {
         ]);
       }
     }
-    const tot = [
+    const total = [
       totals.diag, totals.M, totals.F,
       ...TRANCHES_CONS.map((t) => totals.age[t.key]),
       ...TRANCHES_NOUV.map((t) => totals.nouv[t.key]),
       totals.totNouv, totals.anciens, totals.deces, totals.total,
     ];
-    downloadCSV(`rapport-consultations_${from}_${to}.csv`, [header, ...body, tot]);
+    return {
+      fichier: `rapport-consultations_${from}_${to}`,
+      titre: "Rapport des consultations",
+      sousTitre: `Période du ${from} au ${to}`,
+      header,
+      body,
+      total,
+    };
   }
+
 
   const colSpan = 3 + TRANCHES_CONS.length + TRANCHES_NOUV.length + 4;
 
