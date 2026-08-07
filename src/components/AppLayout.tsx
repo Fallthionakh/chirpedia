@@ -32,7 +32,7 @@ const navItems: NavItem[] = [
   { to: "/rapports/consultations", label: "Rapport consultations", icon: ClipboardList, perm: "rapports.view", group: "Rapports" },
   { to: "/rapports/hospitalisations", label: "Rapport hospitalisations", icon: FileBarChart2, perm: "rapports.view", group: "Rapports" },
   { to: "/rapports/observations", label: "Rapport mises en observation", icon: FileBarChart2, perm: "rapports.view", group: "Rapports" },
-  { to: "/archives", label: "Registre des archives", icon: Archive, perm: "patients.read", group: "Archives" },
+  { to: "/archives", label: "Registre des archives", icon: Archive, perm: "archives.read", group: "Archives" },
   { to: "/archives/rapport", label: "Rapport archives", icon: FileBarChart2, perm: "rapports.view", group: "Archives" },
   { to: "/admin/utilisateurs", label: "Utilisateurs", icon: ShieldCheck, perm: "admin.users", group: "Administration" },
   { to: "/admin/audit", label: "Journal d'audit", icon: History, perm: "audit.view", group: "Administration" },
@@ -104,6 +104,15 @@ export function AppLayout({ children }: { children: ReactNode }) {
   };
 
   const visible = navItems.filter((i) => can(i.perm));
+  const homeTo = visible[0]?.to ?? "/dashboard";
+  // Profils sans tableau de bord (ex. SSI) : rediriger vers leur première page autorisée
+  useEffect(() => {
+    if (!roles.length) return;
+    if (can("dashboard.view")) return;
+    const allowed = visible.some((i) => pathname === i.to || pathname.startsWith(i.to + "/"));
+    if (!allowed && homeTo !== pathname) navigate({ to: homeTo, replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname, roles.join(",")]);
   const grouped = visible.reduce<Record<string, NavItem[]>>((acc, item) => {
     const g = item.group ?? "Autres";
     (acc[g] ||= []).push(item);

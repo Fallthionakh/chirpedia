@@ -6,7 +6,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { Download, FileSpreadsheet } from "lucide-react";
+import { Download, FileSpreadsheet, FileText } from "lucide-react";
+import { exportRapportCsv, exportRapportPdf, exportRapportXlsx } from "@/lib/rapports-export";
 import { PatientsCellDialog, type CellPatient } from "@/components/PatientsCellDialog";
 import {
   TRANCHES_CONS,
@@ -14,7 +15,7 @@ import {
   EMPTY_TRANCHES,
   trancheAtDate,
   trancheNouvAtDate,
-  downloadCSV,
+  
   buildPathoGroupeIndex,
   resolvePathoGroupe,
   type TrancheCons,
@@ -144,7 +145,7 @@ function RapportConsultations() {
     setCell({ title: `${diag} — ${key}`, patients: list });
   };
 
-  function exportCSV() {
+  function buildExport() {
     const header = [
       "Groupe / Affection",
       "Sexe M", "Sexe F",
@@ -169,14 +170,22 @@ function RapportConsultations() {
         ]);
       }
     }
-    const tot = [
+    const total = [
       totals.diag, totals.M, totals.F,
       ...TRANCHES_CONS.map((t) => totals.age[t.key]),
       ...TRANCHES_NOUV.map((t) => totals.nouv[t.key]),
       totals.totNouv, totals.anciens, totals.deces, totals.total,
     ];
-    downloadCSV(`rapport-consultations_${from}_${to}.csv`, [header, ...body, tot]);
+    return {
+      fichier: `rapport-consultations_${from}_${to}`,
+      titre: "Rapport des consultations",
+      sousTitre: `Période du ${from} au ${to}`,
+      header,
+      body,
+      total,
+    };
   }
+
 
   const colSpan = 3 + TRANCHES_CONS.length + TRANCHES_NOUV.length + 4;
 
@@ -196,7 +205,9 @@ function RapportConsultations() {
             <Label htmlFor="to" className="text-xs">Au</Label>
             <Input id="to" type="date" value={to} onChange={(e) => setTo(e.target.value)} className="h-9" />
           </div>
-          <Button variant="outline" size="sm" onClick={exportCSV}><Download className="mr-1 h-4 w-4" /> CSV</Button>
+          <Button variant="outline" size="sm" onClick={() => exportRapportXlsx(buildExport())}><FileSpreadsheet className="mr-1 h-4 w-4" /> Excel</Button>
+          <Button variant="outline" size="sm" onClick={() => exportRapportCsv(buildExport())}><Download className="mr-1 h-4 w-4" /> CSV</Button>
+          <Button variant="outline" size="sm" onClick={() => exportRapportPdf(buildExport())}><FileText className="mr-1 h-4 w-4" /> PDF</Button>
         </div>
       </div>
 

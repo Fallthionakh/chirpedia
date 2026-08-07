@@ -2471,6 +2471,7 @@ export type Database = {
         | "medecin_anesthesiste"
         | "technicien_radiologie"
         | "archiviste"
+        | "ssi"
       devenir_patient:
         | "gueri"
         | "ameliore"
@@ -2636,6 +2637,7 @@ export const Constants = {
         "medecin_anesthesiste",
         "technicien_radiologie",
         "archiviste",
+        "ssi",
       ],
       devenir_patient: [
         "gueri",

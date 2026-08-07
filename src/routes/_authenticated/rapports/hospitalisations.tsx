@@ -5,14 +5,15 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { Download, FileSpreadsheet } from "lucide-react";
+import { Download, FileSpreadsheet, FileText } from "lucide-react";
+import { exportRapportCsv, exportRapportPdf, exportRapportXlsx } from "@/lib/rapports-export";
 import { PatientsCellDialog, type CellPatient } from "@/components/PatientsCellDialog";
 import {
   TRANCHES_CONS,
   EMPTY_TRANCHES,
   trancheAtDate,
   joursEntre,
-  downloadCSV,
+  
   buildPathoGroupeIndex,
   resolvePathoGroupe,
   type TrancheCons,
@@ -174,7 +175,8 @@ export function RapportSejour({ lockedType }: { lockedType: "hospitalisation" | 
     return { dms, tom, irl, pctDC, jours };
   }, [totals, from, to, lits]);
 
-  function exportCSV() {
+  function buildExport() {
+    const libelle = typeSejour === "observation" ? "mises en observation" : "hospitalisations";
     const header = [
       "Groupe / Affection",
       "Sexe M", "Sexe F",
@@ -202,21 +204,31 @@ export function RapportSejour({ lockedType }: { lockedType: "hospitalisation" | 
         ]);
       }
     }
-    const tot = [
+    const total = [
       totals.diag, totals.M, totals.F,
       ...TRANCHES_CONS.map((t) => totals.age[t.key]),
       totals.mldes, totals.journees,
       ...TRANCHES_CONS.map((t) => totals.deces[t.key]),
       totals.totDC,
     ];
-    const ind = [
-      ["DMS", indicateurs.dms.toFixed(2)],
-      ["IRL", indicateurs.irl.toFixed(2)],
+    const lignesInd: (string | number)[][] = [
+      ["DMS (jours)", indicateurs.dms.toFixed(2)],
+      ["IRL (jours)", indicateurs.irl.toFixed(2)],
       ["TOM", (indicateurs.tom * 100).toFixed(2) + " %"],
       ["% Décès", (indicateurs.pctDC * 100).toFixed(2) + " %"],
+      ["Lits", lits],
     ];
-    downloadCSV(`rapport-hospitalisations_${from}_${to}.csv`, [header, ...body, tot, [], ...ind]);
+    return {
+      fichier: `rapport-${typeSejour === "observation" ? "observations" : "hospitalisations"}_${from}_${to}`,
+      titre: `Rapport des ${libelle}`,
+      sousTitre: `Période du ${from} au ${to}`,
+      header,
+      body,
+      total,
+      indicateurs: lignesInd,
+    };
   }
+
 
   const colSpan = 3 + TRANCHES_CONS.length + 2 + TRANCHES_CONS.length + 1;
 
@@ -237,7 +249,9 @@ export function RapportSejour({ lockedType }: { lockedType: "hospitalisation" | 
           <div><Label htmlFor="from" className="text-xs">Du</Label><Input id="from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="h-9" /></div>
           <div><Label htmlFor="to" className="text-xs">Au</Label><Input id="to" type="date" value={to} onChange={(e) => setTo(e.target.value)} className="h-9" /></div>
           <div><Label htmlFor="lits" className="text-xs">Lits</Label><Input id="lits" type="number" min={1} value={lits} onChange={(e) => setLits(Number(e.target.value) || 0)} className="h-9 w-20" /></div>
-          <Button variant="outline" size="sm" onClick={exportCSV}><Download className="mr-1 h-4 w-4" /> CSV</Button>
+          <Button variant="outline" size="sm" onClick={() => exportRapportXlsx(buildExport())}><FileSpreadsheet className="mr-1 h-4 w-4" /> Excel</Button>
+          <Button variant="outline" size="sm" onClick={() => exportRapportCsv(buildExport())}><Download className="mr-1 h-4 w-4" /> CSV</Button>
+          <Button variant="outline" size="sm" onClick={() => exportRapportPdf(buildExport())}><FileText className="mr-1 h-4 w-4" /> PDF</Button>
         </div>
       </div>
 

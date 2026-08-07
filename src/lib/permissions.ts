@@ -9,6 +9,7 @@ export const ROLES = [
   "technicien_radiologie",
   "secretaire",
   "archiviste",
+  "ssi",
 ] as const;
 export type AppRole = (typeof ROLES)[number];
 
@@ -20,6 +21,7 @@ export const ROLE_LABELS: Record<AppRole, string> = {
   technicien_radiologie: "Technicien de radiologie",
   secretaire: "Secrétaire médicale",
   archiviste: "Archiviste / Statisticien",
+  ssi: "SSI (Système d'information sanitaire)",
 };
 
 export const ROLE_DESCRIPTIONS: Record<AppRole, string> = {
@@ -30,7 +32,9 @@ export const ROLE_DESCRIPTIONS: Record<AppRole, string> = {
   technicien_radiologie: "Examens radiologiques et comptes rendus.",
   secretaire: "Création de dossiers, recherche patients, rendez-vous, admissions.",
   archiviste: "Consultation des dossiers, rapports et statistiques en lecture seule.",
+  ssi: "Rapports (consultations, hospitalisations, mises en observation) et archives en lecture seule, avec exports Excel, CSV et PDF.",
 };
+
 
 
 export type Permission =
@@ -50,6 +54,7 @@ export type Permission =
   | "programme.read" | "programme.write"
   | "vpa.read" | "vpa.request" | "vpa.manage" | "vpa.exams"
   | "rapports.view"
+  | "archives.read"
   | "admin.users" | "admin.settings" | "audit.view";
 
 const ALL: Permission[] = [
@@ -69,6 +74,7 @@ const ALL: Permission[] = [
   "programme.read","programme.write",
   "vpa.read","vpa.request","vpa.manage","vpa.exams",
   "rapports.view",
+  "archives.read",
   "admin.users","admin.settings","audit.view",
 ];
 
@@ -140,9 +146,15 @@ export const ROLE_PERMISSIONS: Record<AppRole, Permission[]> = {
     "examens.read",
     "vpa.read",
     "rapports.view",
+    "archives.read",
+  ],
+  ssi: [
+    "rapports.view",
+    "archives.read",
   ],
 
 };
+
 
 export function hasPermission(roles: string[], perm: Permission): boolean {
   for (const r of roles) {
