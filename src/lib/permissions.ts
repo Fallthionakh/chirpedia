@@ -9,6 +9,7 @@ export const ROLES = [
   "technicien_radiologie",
   "secretaire",
   "archiviste",
+  "ssi",
 ] as const;
 export type AppRole = (typeof ROLES)[number];
 
@@ -20,6 +21,7 @@ export const ROLE_LABELS: Record<AppRole, string> = {
   technicien_radiologie: "Technicien de radiologie",
   secretaire: "Secrétaire médicale",
   archiviste: "Archiviste / Statisticien",
+  ssi: "SSI (Système d'information sanitaire)",
 };
 
 export const ROLE_DESCRIPTIONS: Record<AppRole, string> = {
@@ -30,7 +32,9 @@ export const ROLE_DESCRIPTIONS: Record<AppRole, string> = {
   technicien_radiologie: "Examens radiologiques et comptes rendus.",
   secretaire: "Création de dossiers, recherche patients, rendez-vous, admissions.",
   archiviste: "Consultation des dossiers, rapports et statistiques en lecture seule.",
+  ssi: "Rapports (consultations, hospitalisations, mises en observation) et archives en lecture seule, avec exports Excel, CSV et PDF.",
 };
+
 
 
 export type Permission =
