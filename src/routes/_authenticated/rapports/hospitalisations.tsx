@@ -210,11 +210,11 @@ export function RapportSejour({ lockedType }: { lockedType: "hospitalisation" | 
       ...TRANCHES_CONS.map((t) => totals.deces[t.key]),
       totals.totDC,
     ];
-    const indicateurs: (string | number)[][] = [
-      ["DMS (jours)", indicateurs0.dms.toFixed(2)],
-      ["IRL (jours)", indicateurs0.irl.toFixed(2)],
-      ["TOM", (indicateurs0.tom * 100).toFixed(2) + " %"],
-      ["% Décès", (indicateurs0.pctDC * 100).toFixed(2) + " %"],
+    const lignesInd: (string | number)[][] = [
+      ["DMS (jours)", indicateurs.dms.toFixed(2)],
+      ["IRL (jours)", indicateurs.irl.toFixed(2)],
+      ["TOM", (indicateurs.tom * 100).toFixed(2) + " %"],
+      ["% Décès", (indicateurs.pctDC * 100).toFixed(2) + " %"],
       ["Lits", lits],
     ];
     return {
@@ -224,7 +224,7 @@ export function RapportSejour({ lockedType }: { lockedType: "hospitalisation" | 
       header,
       body,
       total,
-      indicateurs,
+      indicateurs: lignesInd,
     };
   }
 
