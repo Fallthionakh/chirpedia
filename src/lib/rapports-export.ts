@@ -89,7 +89,8 @@ export function exportRapportPdf(r: RapportExport) {
     alternateRowStyles: { fillColor: [239, 246, 255] },
     didParseCell: (data) => {
       if (data.section !== "body") return;
-      const first = String(data.row.raw?.[0] ?? "");
+      const raw = data.row.raw as unknown as string[] | undefined;
+      const first = String(raw?.[0] ?? "");
       if (r.total && data.row.index === lastIndex) {
         data.cell.styles.fontStyle = "bold";
         data.cell.styles.fillColor = [219, 234, 254];
