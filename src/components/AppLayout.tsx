@@ -104,6 +104,15 @@ export function AppLayout({ children }: { children: ReactNode }) {
   };
 
   const visible = navItems.filter((i) => can(i.perm));
+  const homeTo = visible[0]?.to ?? "/dashboard";
+  // Profils sans tableau de bord (ex. SSI) : rediriger vers leur première page autorisée
+  useEffect(() => {
+    if (!roles.length) return;
+    if (can("dashboard.view")) return;
+    const allowed = visible.some((i) => pathname === i.to || pathname.startsWith(i.to + "/"));
+    if (!allowed && homeTo !== pathname) navigate({ to: homeTo, replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname, roles.join(",")]);
   const grouped = visible.reduce<Record<string, NavItem[]>>((acc, item) => {
     const g = item.group ?? "Autres";
     (acc[g] ||= []).push(item);
