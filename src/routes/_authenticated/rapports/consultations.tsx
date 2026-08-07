@@ -204,7 +204,9 @@ function RapportConsultations() {
             <Label htmlFor="to" className="text-xs">Au</Label>
             <Input id="to" type="date" value={to} onChange={(e) => setTo(e.target.value)} className="h-9" />
           </div>
-          <Button variant="outline" size="sm" onClick={exportCSV}><Download className="mr-1 h-4 w-4" /> CSV</Button>
+          <Button variant="outline" size="sm" onClick={() => exportRapportXlsx(buildExport())}><FileSpreadsheet className="mr-1 h-4 w-4" /> Excel</Button>
+          <Button variant="outline" size="sm" onClick={() => exportRapportCsv(buildExport())}><Download className="mr-1 h-4 w-4" /> CSV</Button>
+          <Button variant="outline" size="sm" onClick={() => exportRapportPdf(buildExport())}><FileText className="mr-1 h-4 w-4" /> PDF</Button>
         </div>
       </div>
 
