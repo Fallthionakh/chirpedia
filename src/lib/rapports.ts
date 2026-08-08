@@ -57,9 +57,42 @@ export function trancheNouvAtDate(
   return trancheAtDate(dateNaissance, ref, trancheAge);
 }
 
-export function normalizeDiag(s: string | null | undefined): string {
-  return (s ?? "").trim().toUpperCase().replace(/\s+/g, " ") || "(non précisé)";
+/** Retire les accents et uniformise la ponctuation. */
+function stripAccents(s: string): string {
+  return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 }
+
+/**
+ * Normalise un diagnostic pour les rapports :
+ * majuscules, sans accents, sans mention de côté (droit / gauche / bilatéral),
+ * afin que les variantes latérales d'une même affection soient comptées ensemble.
+ */
+export function normalizeDiag(s: string | null | undefined): string {
+  let out = stripAccents((s ?? "").toUpperCase())
+    .replace(/[’`]/g, "'")
+    .replace(/[()]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!out) return "(non précisé)";
+
+  // Retrait des mentions de latéralité (mots entiers)
+  const LAT = /\b(DROITES?|DROITS?|DROITE|DROIT|GAUCHES?|GAUCHE|BILATERALES?|BILATERAUX|BILATERALE|BILATERAL|BILAT|DRTE?|DRT|DTS?|DT)\b/g;
+  let cleaned = out.replace(LAT, " ");
+  // Abréviations isolées D / G (jamais si c'est le seul mot restant)
+  cleaned = cleaned.replace(/\b[DG]\b/g, " ");
+  cleaned = cleaned.replace(/\s+/g, " ").trim();
+
+  // Nettoyage des articles/prépositions orphelins en fin de libellé
+  cleaned = cleaned
+    .replace(/\s*[-,;/]+\s*$/g, "")
+    .replace(/\b(DE\s+L'|DE\s+LA|DE\s+|DU\s+|DES\s+|D'|LE\s+|LA\s+|L'|LES\s+|AU\s+|AUX\s+)$/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (!cleaned) return out; // ex. diagnostic réduit à « GAUCHE » : on garde l'original
+  return cleaned;
+}
+
 
 export type PathoGroupeIndex = {
   pathoToGroupe: Map<string, string | null>; // normalized nom -> groupe_id
