@@ -6,9 +6,10 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { Download, FileSpreadsheet, FileText } from "lucide-react";
+import { Download, FileSpreadsheet, FileText, Users, UserPlus, History, HeartCrack, Baby, Activity } from "lucide-react";
 import { exportRapportCsv, exportRapportPdf, exportRapportXlsx } from "@/lib/rapports-export";
 import { PatientsCellDialog, type CellPatient } from "@/components/PatientsCellDialog";
+import { RapportPastilles, type Pastille } from "@/components/RapportPastilles";
 import {
   TRANCHES_CONS,
   TRANCHES_NOUV,
@@ -145,6 +146,25 @@ function RapportConsultations() {
     setCell({ title: `${diag} — ${key}`, patients: list });
   };
 
+  const pct = (v: number) => (totals.total ? (v / totals.total) * 100 : 0);
+  const pastillesCles: Pastille[] = [
+    { label: "Consultations (Nouv+Anc)", valeur: totals.total, hint: "Total période", icon: Activity, tone: 1, patients: totals.patients.total },
+    { label: "Total nouveaux", valeur: totals.totNouv, pct: pct(totals.totNouv), icon: UserPlus, tone: 2, patients: totals.patients.totNouv },
+    { label: "Anciens malades", valeur: totals.anciens, pct: pct(totals.anciens), icon: History, tone: 3, patients: totals.patients.anciens },
+    { label: "Décès", valeur: totals.deces, pct: pct(totals.deces), icon: HeartCrack, tone: 5, patients: totals.patients.deces },
+    { label: "Garçons / Filles", valeur: totals.M, hint: `${totals.M} M · ${totals.F} F`, icon: Users, tone: 4, patients: totals.patients.M },
+  ];
+  const pastillesAge: Pastille[] = TRANCHES_CONS.map((t, i) => ({
+    label: t.label,
+    valeur: totals.age[t.key],
+    pct: pct(totals.age[t.key]),
+    icon: Baby,
+    tone: ((i % 5) + 1) as 1 | 2 | 3 | 4 | 5,
+    patients: totals.patients[`age:${t.key}`],
+  }));
+
+
+
   function buildExport() {
     const header = [
       "Groupe / Affection",
@@ -210,6 +230,20 @@ function RapportConsultations() {
           <Button variant="outline" size="sm" onClick={() => exportRapportPdf(buildExport())}><FileText className="mr-1 h-4 w-4" /> PDF</Button>
         </div>
       </div>
+
+      <div className="space-y-3">
+        <RapportPastilles
+          items={pastillesCles}
+          loading={loading}
+          onSelect={(p) => setCell({ title: `TOTAL — ${p.label}`, patients: p.patients ?? [] })}
+        />
+        <RapportPastilles
+          items={pastillesAge}
+          loading={loading}
+          onSelect={(p) => setCell({ title: `TOTAL — ${p.label}`, patients: p.patients ?? [] })}
+        />
+      </div>
+
 
       <Card>
         <CardHeader className="flex flex-row items-center gap-2 pb-3">

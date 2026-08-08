@@ -5,9 +5,10 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { Download, FileSpreadsheet, FileText } from "lucide-react";
+import { Download, FileSpreadsheet, FileText, BedDouble, CalendarDays, HeartCrack, Users, Baby } from "lucide-react";
 import { exportRapportCsv, exportRapportPdf, exportRapportXlsx } from "@/lib/rapports-export";
 import { PatientsCellDialog, type CellPatient } from "@/components/PatientsCellDialog";
+import { RapportPastilles, type Pastille } from "@/components/RapportPastilles";
 import {
   TRANCHES_CONS,
   EMPTY_TRANCHES,
@@ -175,7 +176,26 @@ export function RapportSejour({ lockedType }: { lockedType: "hospitalisation" | 
     return { dms, tom, irl, pctDC, jours };
   }, [totals, from, to, lits]);
 
+  const pctT = (v: number) => (totals.mldes ? (v / totals.mldes) * 100 : 0);
+  const libelleSejour = typeSejour === "observation" ? "Mises en observation" : "Hospitalisations";
+  const pastillesCles: Pastille[] = [
+    { label: libelleSejour, valeur: totals.mldes, hint: "Total période", icon: BedDouble, tone: 1, patients: totals.patients.mldes },
+    { label: "Journées d'hospitalisation", valeur: totals.journees, hint: `${indicateurs.jours} jour(s)`, icon: CalendarDays, tone: 2 },
+    { label: "Décès", valeur: totals.totDC, pct: pctT(totals.totDC), icon: HeartCrack, tone: 5, patients: totals.patients.totDC },
+    { label: "Garçons / Filles", valeur: totals.M, hint: `${totals.M} M · ${totals.F} F`, icon: Users, tone: 4, patients: totals.patients.M },
+    { label: "DMS (jours)", valeur: Number(indicateurs.dms.toFixed(2)), hint: "Durée moyenne de séjour", icon: CalendarDays, tone: 3 },
+  ];
+  const pastillesAge: Pastille[] = TRANCHES_CONS.map((t, i) => ({
+    label: t.label,
+    valeur: totals.age[t.key],
+    pct: pctT(totals.age[t.key]),
+    icon: Baby,
+    tone: ((i % 5) + 1) as 1 | 2 | 3 | 4 | 5,
+    patients: totals.patients[`age:${t.key}`],
+  }));
+
   function buildExport() {
+
     const libelle = typeSejour === "observation" ? "mises en observation" : "hospitalisations";
     const header = [
       "Groupe / Affection",
@@ -255,6 +275,19 @@ export function RapportSejour({ lockedType }: { lockedType: "hospitalisation" | 
         </div>
       </div>
 
+      <div className="space-y-3">
+        <RapportPastilles
+          items={pastillesCles}
+          loading={loading}
+          onSelect={(p) => setCell({ title: `TOTAL — ${p.label}`, patients: p.patients ?? [] })}
+        />
+        <RapportPastilles
+          items={pastillesAge}
+          loading={loading}
+          onSelect={(p) => setCell({ title: `TOTAL — ${p.label}`, patients: p.patients ?? [] })}
+        />
+      </div>
+
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[
           { label: "DMS (jours)", value: indicateurs.dms.toFixed(2), hint: "Durée moyenne de séjour" },
@@ -269,6 +302,7 @@ export function RapportSejour({ lockedType }: { lockedType: "hospitalisation" | 
           </CardContent></Card>
         ))}
       </div>
+
 
       <Card>
         <CardHeader className="flex flex-row items-center gap-2 pb-3">
