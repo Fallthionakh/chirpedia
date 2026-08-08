@@ -231,6 +231,20 @@ function RapportConsultations() {
         </div>
       </div>
 
+      <div className="space-y-3">
+        <RapportPastilles
+          items={pastillesCles}
+          loading={loading}
+          onSelect={(p) => setCell({ title: `TOTAL — ${p.label}`, patients: p.patients ?? [] })}
+        />
+        <RapportPastilles
+          items={pastillesAge}
+          loading={loading}
+          onSelect={(p) => setCell({ title: `TOTAL — ${p.label}`, patients: p.patients ?? [] })}
+        />
+      </div>
+
+
       <Card>
         <CardHeader className="flex flex-row items-center gap-2 pb-3">
           <FileSpreadsheet className="h-4 w-4 text-primary" />
