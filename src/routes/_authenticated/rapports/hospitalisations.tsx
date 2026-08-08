@@ -275,6 +275,19 @@ export function RapportSejour({ lockedType }: { lockedType: "hospitalisation" | 
         </div>
       </div>
 
+      <div className="space-y-3">
+        <RapportPastilles
+          items={pastillesCles}
+          loading={loading}
+          onSelect={(p) => setCell({ title: `TOTAL — ${p.label}`, patients: p.patients ?? [] })}
+        />
+        <RapportPastilles
+          items={pastillesAge}
+          loading={loading}
+          onSelect={(p) => setCell({ title: `TOTAL — ${p.label}`, patients: p.patients ?? [] })}
+        />
+      </div>
+
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[
           { label: "DMS (jours)", value: indicateurs.dms.toFixed(2), hint: "Durée moyenne de séjour" },
@@ -289,6 +302,7 @@ export function RapportSejour({ lockedType }: { lockedType: "hospitalisation" | 
           </CardContent></Card>
         ))}
       </div>
+
 
       <Card>
         <CardHeader className="flex flex-row items-center gap-2 pb-3">
