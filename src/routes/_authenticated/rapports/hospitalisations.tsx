@@ -176,7 +176,26 @@ export function RapportSejour({ lockedType }: { lockedType: "hospitalisation" | 
     return { dms, tom, irl, pctDC, jours };
   }, [totals, from, to, lits]);
 
+  const pctT = (v: number) => (totals.mldes ? (v / totals.mldes) * 100 : 0);
+  const libelleSejour = typeSejour === "observation" ? "Mises en observation" : "Hospitalisations";
+  const pastillesCles: Pastille[] = [
+    { label: libelleSejour, valeur: totals.mldes, hint: "Total période", icon: BedDouble, tone: 1, patients: totals.patients.mldes },
+    { label: "Journées d'hospitalisation", valeur: totals.journees, hint: `${indicateurs.jours} jour(s)`, icon: CalendarDays, tone: 2 },
+    { label: "Décès", valeur: totals.totDC, pct: pctT(totals.totDC), icon: HeartCrack, tone: 5, patients: totals.patients.totDC },
+    { label: "Garçons / Filles", valeur: totals.M, hint: `${totals.M} M · ${totals.F} F`, icon: Users, tone: 4, patients: totals.patients.M },
+    { label: "DMS (jours)", valeur: Number(indicateurs.dms.toFixed(2)), hint: "Durée moyenne de séjour", icon: CalendarDays, tone: 3 },
+  ];
+  const pastillesAge: Pastille[] = TRANCHES_CONS.map((t, i) => ({
+    label: t.label,
+    valeur: totals.age[t.key],
+    pct: pctT(totals.age[t.key]),
+    icon: Baby,
+    tone: ((i % 5) + 1) as 1 | 2 | 3 | 4 | 5,
+    patients: totals.patients[`age:${t.key}`],
+  }));
+
   function buildExport() {
+
     const libelle = typeSejour === "observation" ? "mises en observation" : "hospitalisations";
     const header = [
       "Groupe / Affection",
