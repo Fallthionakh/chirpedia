@@ -12,6 +12,9 @@ export const Route = createFileRoute("/auth")({
   component: AuthPage,
 });
 
+const CONFIRM_MESSAGE =
+  "Un mail de réinitialisation de mot de passe a été envoyé à l'administrateur pour toute information veuillez vous rapprocher de Dr DANIEL. Merci";
+
 function AuthPage() {
   const navigate = useNavigate();
   const { next } = Route.useSearch();
@@ -19,6 +22,29 @@ function AuthPage() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [showPwd, setShowPwd] = useState(false);
+  const [forgotOpen, setForgotOpen] = useState(false);
+  const [forgotEmail, setForgotEmail] = useState("");
+  const [forgotSending, setForgotSending] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+
+  const submitForgot = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setForgotSending(true);
+    try {
+      await fetch("/api/public/password-reset-request", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email: forgotEmail.trim() }),
+      });
+    } catch {
+      /* message identique quoi qu'il arrive */
+    } finally {
+      setForgotSending(false);
+      setForgotOpen(false);
+      setConfirmOpen(true);
+    }
+  };
+
 
   const goNext = () => {
     if (next) {
