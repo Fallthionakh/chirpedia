@@ -3,6 +3,17 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Stethoscope, Eye, EyeOff } from "lucide-react";
 import { toast } from "sonner";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+
 
 export const Route = createFileRoute("/auth")({
   head: () => ({ meta: [{ title: "Connexion — CHIRPED" }] }),
@@ -12,6 +23,9 @@ export const Route = createFileRoute("/auth")({
   component: AuthPage,
 });
 
+const CONFIRM_MESSAGE =
+  "Un mail de réinitialisation de mot de passe a été envoyé à l'administrateur pour toute information veuillez vous rapprocher de Dr DANIEL. Merci";
+
 function AuthPage() {
   const navigate = useNavigate();
   const { next } = Route.useSearch();
@@ -19,6 +33,29 @@ function AuthPage() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [showPwd, setShowPwd] = useState(false);
+  const [forgotOpen, setForgotOpen] = useState(false);
+  const [forgotEmail, setForgotEmail] = useState("");
+  const [forgotSending, setForgotSending] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+
+  const submitForgot = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setForgotSending(true);
+    try {
+      await fetch("/api/public/password-reset-request", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email: forgotEmail.trim() }),
+      });
+    } catch {
+      /* message identique quoi qu'il arrive */
+    } finally {
+      setForgotSending(false);
+      setForgotOpen(false);
+      setConfirmOpen(true);
+    }
+  };
+
 
   const goNext = () => {
     if (next) {
@@ -93,6 +130,18 @@ function AuthPage() {
                 </button>
               </div>
             </label>
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => {
+                  setForgotEmail(email);
+                  setForgotOpen(true);
+                }}
+                className="text-sm font-medium text-primary hover:underline"
+              >
+                Mot de passe oublié ?
+              </button>
+            </div>
             <button
               type="submit"
               disabled={loading}
@@ -103,9 +152,44 @@ function AuthPage() {
           </form>
         </div>
       </div>
+
+      <Dialog open={forgotOpen} onOpenChange={setForgotOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Mot de passe oublié</DialogTitle>
+            <DialogDescription>
+              Indiquez l'adresse e-mail de votre compte. Une demande de réinitialisation sera
+              envoyée à l'administrateur.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={submitForgot} className="space-y-4">
+            <Field label="Email du compte" type="email" value={forgotEmail} onChange={setForgotEmail} required />
+            <button
+              type="submit"
+              disabled={forgotSending}
+              className="w-full rounded-md bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground transition hover:bg-primary/90 disabled:opacity-60"
+            >
+              {forgotSending ? "Envoi…" : "Envoyer la demande"}
+            </button>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Demande envoyée</AlertDialogTitle>
+            <AlertDialogDescription>{CONFIRM_MESSAGE}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogAction onClick={() => setConfirmOpen(false)}>OK</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
+
 
 function Field({ label, value, onChange, type = "text", required, minLength }: { label: string; value: string; onChange: (v: string) => void; type?: string; required?: boolean; minLength?: number }) {
   return (
