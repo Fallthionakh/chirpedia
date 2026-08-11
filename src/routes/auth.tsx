@@ -119,6 +119,18 @@ function AuthPage() {
                 </button>
               </div>
             </label>
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => {
+                  setForgotEmail(email);
+                  setForgotOpen(true);
+                }}
+                className="text-sm font-medium text-primary hover:underline"
+              >
+                Mot de passe oublié ?
+              </button>
+            </div>
             <button
               type="submit"
               disabled={loading}
@@ -129,9 +141,44 @@ function AuthPage() {
           </form>
         </div>
       </div>
+
+      <Dialog open={forgotOpen} onOpenChange={setForgotOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Mot de passe oublié</DialogTitle>
+            <DialogDescription>
+              Indiquez l'adresse e-mail de votre compte. Une demande de réinitialisation sera
+              envoyée à l'administrateur.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={submitForgot} className="space-y-4">
+            <Field label="Email du compte" type="email" value={forgotEmail} onChange={setForgotEmail} required />
+            <button
+              type="submit"
+              disabled={forgotSending}
+              className="w-full rounded-md bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground transition hover:bg-primary/90 disabled:opacity-60"
+            >
+              {forgotSending ? "Envoi…" : "Envoyer la demande"}
+            </button>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Demande envoyée</AlertDialogTitle>
+            <AlertDialogDescription>{CONFIRM_MESSAGE}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogAction onClick={() => setConfirmOpen(false)}>OK</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
+
 
 function Field({ label, value, onChange, type = "text", required, minLength }: { label: string; value: string; onChange: (v: string) => void; type?: string; required?: boolean; minLength?: number }) {
   return (
