@@ -29,6 +29,7 @@ import { Route as AuthenticatedInterventionsIndexRouteImport } from './routes/_a
 import { Route as AuthenticatedHospitalisationsIndexRouteImport } from './routes/_authenticated/hospitalisations/index'
 import { Route as AuthenticatedConsultationsIndexRouteImport } from './routes/_authenticated/consultations/index'
 import { Route as AuthenticatedArchivesIndexRouteImport } from './routes/_authenticated/archives/index'
+import { Route as ApiPublicPasswordResetRequestRouteImport } from './routes/api/public/password-reset-request'
 import { Route as AuthenticatedVpaIdRouteImport } from './routes/_authenticated/vpa/$id'
 import { Route as AuthenticatedRapportsObservationsRouteImport } from './routes/_authenticated/rapports/observations'
 import { Route as AuthenticatedRapportsHospitalisationsRouteImport } from './routes/_authenticated/rapports/hospitalisations'
@@ -157,6 +158,12 @@ const AuthenticatedArchivesIndexRoute =
     path: '/archives/',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const ApiPublicPasswordResetRequestRoute =
+  ApiPublicPasswordResetRequestRouteImport.update({
+    id: '/api/public/password-reset-request',
+    path: '/api/public/password-reset-request',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const AuthenticatedVpaIdRoute = AuthenticatedVpaIdRouteImport.update({
   id: '/vpa/$id',
   path: '/vpa/$id',
@@ -282,6 +289,7 @@ export interface FileRoutesByFullPath {
   '/rapports/hospitalisations': typeof AuthenticatedRapportsHospitalisationsRoute
   '/rapports/observations': typeof AuthenticatedRapportsObservationsRoute
   '/vpa/$id': typeof AuthenticatedVpaIdRoute
+  '/api/public/password-reset-request': typeof ApiPublicPasswordResetRequestRoute
   '/archives/': typeof AuthenticatedArchivesIndexRoute
   '/consultations/': typeof AuthenticatedConsultationsIndexRoute
   '/hospitalisations/': typeof AuthenticatedHospitalisationsIndexRoute
@@ -320,6 +328,7 @@ export interface FileRoutesByTo {
   '/rapports/hospitalisations': typeof AuthenticatedRapportsHospitalisationsRoute
   '/rapports/observations': typeof AuthenticatedRapportsObservationsRoute
   '/vpa/$id': typeof AuthenticatedVpaIdRoute
+  '/api/public/password-reset-request': typeof ApiPublicPasswordResetRequestRoute
   '/archives': typeof AuthenticatedArchivesIndexRoute
   '/consultations': typeof AuthenticatedConsultationsIndexRoute
   '/hospitalisations': typeof AuthenticatedHospitalisationsIndexRoute
@@ -360,6 +369,7 @@ export interface FileRoutesById {
   '/_authenticated/rapports/hospitalisations': typeof AuthenticatedRapportsHospitalisationsRoute
   '/_authenticated/rapports/observations': typeof AuthenticatedRapportsObservationsRoute
   '/_authenticated/vpa/$id': typeof AuthenticatedVpaIdRoute
+  '/api/public/password-reset-request': typeof ApiPublicPasswordResetRequestRoute
   '/_authenticated/archives/': typeof AuthenticatedArchivesIndexRoute
   '/_authenticated/consultations/': typeof AuthenticatedConsultationsIndexRoute
   '/_authenticated/hospitalisations/': typeof AuthenticatedHospitalisationsIndexRoute
@@ -400,6 +410,7 @@ export interface FileRouteTypes {
     | '/rapports/hospitalisations'
     | '/rapports/observations'
     | '/vpa/$id'
+    | '/api/public/password-reset-request'
     | '/archives/'
     | '/consultations/'
     | '/hospitalisations/'
@@ -438,6 +449,7 @@ export interface FileRouteTypes {
     | '/rapports/hospitalisations'
     | '/rapports/observations'
     | '/vpa/$id'
+    | '/api/public/password-reset-request'
     | '/archives'
     | '/consultations'
     | '/hospitalisations'
@@ -477,6 +489,7 @@ export interface FileRouteTypes {
     | '/_authenticated/rapports/hospitalisations'
     | '/_authenticated/rapports/observations'
     | '/_authenticated/vpa/$id'
+    | '/api/public/password-reset-request'
     | '/_authenticated/archives/'
     | '/_authenticated/consultations/'
     | '/_authenticated/hospitalisations/'
@@ -501,6 +514,7 @@ export interface RootRouteChildren {
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
   Char91DotmcpChar93InvokeToolToolRoute: typeof Char91DotmcpChar93InvokeToolToolRoute
+  ApiPublicPasswordResetRequestRoute: typeof ApiPublicPasswordResetRequestRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -644,6 +658,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/archives/'
       preLoaderRoute: typeof AuthenticatedArchivesIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/api/public/password-reset-request': {
+      id: '/api/public/password-reset-request'
+      path: '/api/public/password-reset-request'
+      fullPath: '/api/public/password-reset-request'
+      preLoaderRoute: typeof ApiPublicPasswordResetRequestRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/_authenticated/vpa/$id': {
       id: '/_authenticated/vpa/$id'
@@ -862,6 +883,7 @@ const rootRouteChildren: RootRouteChildren = {
     Char91DotwellKnownChar93OauthProtectedResourceRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
   Char91DotmcpChar93InvokeToolToolRoute: Char91DotmcpChar93InvokeToolToolRoute,
+  ApiPublicPasswordResetRequestRoute: ApiPublicPasswordResetRequestRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
