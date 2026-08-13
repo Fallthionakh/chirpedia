@@ -145,9 +145,17 @@ export function RapportArchivesStandard({ rows, sousTitre }: { rows: ArchiveRow[
             <p className="text-xs text-muted-foreground">{sousTitre} — répartition par groupe de pathologie puis par affection.</p>
           </div>
         </div>
-        <Button variant="outline" size="sm" onClick={exportCSV} disabled={groupsData.length === 0}>
-          <Download className="mr-1 h-4 w-4" /> CSV
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" onClick={() => exportRapportXlsx(buildExport())} disabled={groupsData.length === 0}>
+            <FileSpreadsheet className="mr-1 h-4 w-4" /> Excel
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => exportRapportCsv(buildExport())} disabled={groupsData.length === 0}>
+            <Download className="mr-1 h-4 w-4" /> CSV
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => exportRapportPdf(buildExport())} disabled={groupsData.length === 0}>
+            <FileText className="mr-1 h-4 w-4" /> PDF
+          </Button>
+        </div>
       </CardHeader>
       <CardContent className="overflow-x-auto p-0">
         <table className="w-full border-collapse text-xs">
