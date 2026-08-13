@@ -32,6 +32,7 @@ import { Route as AuthenticatedArchivesIndexRouteImport } from './routes/_authen
 import { Route as ApiPublicPasswordResetRequestRouteImport } from './routes/api/public/password-reset-request'
 import { Route as AuthenticatedVpaIdRouteImport } from './routes/_authenticated/vpa/$id'
 import { Route as AuthenticatedRapportsObservationsRouteImport } from './routes/_authenticated/rapports/observations'
+import { Route as AuthenticatedRapportsInterventionsRouteImport } from './routes/_authenticated/rapports/interventions'
 import { Route as AuthenticatedRapportsHospitalisationsRouteImport } from './routes/_authenticated/rapports/hospitalisations'
 import { Route as AuthenticatedRapportsConsultationsRouteImport } from './routes/_authenticated/rapports/consultations'
 import { Route as AuthenticatedPatientsNouveauRouteImport } from './routes/_authenticated/patients/nouveau'
@@ -175,6 +176,12 @@ const AuthenticatedRapportsObservationsRoute =
     path: '/rapports/observations',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedRapportsInterventionsRoute =
+  AuthenticatedRapportsInterventionsRouteImport.update({
+    id: '/rapports/interventions',
+    path: '/rapports/interventions',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedRapportsHospitalisationsRoute =
   AuthenticatedRapportsHospitalisationsRouteImport.update({
     id: '/rapports/hospitalisations',
@@ -287,6 +294,7 @@ export interface FileRoutesByFullPath {
   '/patients/nouveau': typeof AuthenticatedPatientsNouveauRoute
   '/rapports/consultations': typeof AuthenticatedRapportsConsultationsRoute
   '/rapports/hospitalisations': typeof AuthenticatedRapportsHospitalisationsRoute
+  '/rapports/interventions': typeof AuthenticatedRapportsInterventionsRoute
   '/rapports/observations': typeof AuthenticatedRapportsObservationsRoute
   '/vpa/$id': typeof AuthenticatedVpaIdRoute
   '/api/public/password-reset-request': typeof ApiPublicPasswordResetRequestRoute
@@ -326,6 +334,7 @@ export interface FileRoutesByTo {
   '/patients/nouveau': typeof AuthenticatedPatientsNouveauRoute
   '/rapports/consultations': typeof AuthenticatedRapportsConsultationsRoute
   '/rapports/hospitalisations': typeof AuthenticatedRapportsHospitalisationsRoute
+  '/rapports/interventions': typeof AuthenticatedRapportsInterventionsRoute
   '/rapports/observations': typeof AuthenticatedRapportsObservationsRoute
   '/vpa/$id': typeof AuthenticatedVpaIdRoute
   '/api/public/password-reset-request': typeof ApiPublicPasswordResetRequestRoute
@@ -367,6 +376,7 @@ export interface FileRoutesById {
   '/_authenticated/patients/nouveau': typeof AuthenticatedPatientsNouveauRoute
   '/_authenticated/rapports/consultations': typeof AuthenticatedRapportsConsultationsRoute
   '/_authenticated/rapports/hospitalisations': typeof AuthenticatedRapportsHospitalisationsRoute
+  '/_authenticated/rapports/interventions': typeof AuthenticatedRapportsInterventionsRoute
   '/_authenticated/rapports/observations': typeof AuthenticatedRapportsObservationsRoute
   '/_authenticated/vpa/$id': typeof AuthenticatedVpaIdRoute
   '/api/public/password-reset-request': typeof ApiPublicPasswordResetRequestRoute
@@ -408,6 +418,7 @@ export interface FileRouteTypes {
     | '/patients/nouveau'
     | '/rapports/consultations'
     | '/rapports/hospitalisations'
+    | '/rapports/interventions'
     | '/rapports/observations'
     | '/vpa/$id'
     | '/api/public/password-reset-request'
@@ -447,6 +458,7 @@ export interface FileRouteTypes {
     | '/patients/nouveau'
     | '/rapports/consultations'
     | '/rapports/hospitalisations'
+    | '/rapports/interventions'
     | '/rapports/observations'
     | '/vpa/$id'
     | '/api/public/password-reset-request'
@@ -487,6 +499,7 @@ export interface FileRouteTypes {
     | '/_authenticated/patients/nouveau'
     | '/_authenticated/rapports/consultations'
     | '/_authenticated/rapports/hospitalisations'
+    | '/_authenticated/rapports/interventions'
     | '/_authenticated/rapports/observations'
     | '/_authenticated/vpa/$id'
     | '/api/public/password-reset-request'
@@ -680,6 +693,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedRapportsObservationsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/rapports/interventions': {
+      id: '/_authenticated/rapports/interventions'
+      path: '/rapports/interventions'
+      fullPath: '/rapports/interventions'
+      preLoaderRoute: typeof AuthenticatedRapportsInterventionsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/rapports/hospitalisations': {
       id: '/_authenticated/rapports/hospitalisations'
       path: '/rapports/hospitalisations'
@@ -817,6 +837,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedPatientsNouveauRoute: typeof AuthenticatedPatientsNouveauRoute
   AuthenticatedRapportsConsultationsRoute: typeof AuthenticatedRapportsConsultationsRoute
   AuthenticatedRapportsHospitalisationsRoute: typeof AuthenticatedRapportsHospitalisationsRoute
+  AuthenticatedRapportsInterventionsRoute: typeof AuthenticatedRapportsInterventionsRoute
   AuthenticatedRapportsObservationsRoute: typeof AuthenticatedRapportsObservationsRoute
   AuthenticatedVpaIdRoute: typeof AuthenticatedVpaIdRoute
   AuthenticatedArchivesIndexRoute: typeof AuthenticatedArchivesIndexRoute
@@ -851,6 +872,8 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
     AuthenticatedRapportsConsultationsRoute,
   AuthenticatedRapportsHospitalisationsRoute:
     AuthenticatedRapportsHospitalisationsRoute,
+  AuthenticatedRapportsInterventionsRoute:
+    AuthenticatedRapportsInterventionsRoute,
   AuthenticatedRapportsObservationsRoute:
     AuthenticatedRapportsObservationsRoute,
   AuthenticatedVpaIdRoute: AuthenticatedVpaIdRoute,
