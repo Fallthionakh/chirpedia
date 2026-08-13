@@ -205,25 +205,16 @@ export function RapportSejour({ lockedType }: { lockedType: "hospitalisation" | 
       ...TRANCHES_CONS.map((t) => "Décès " + t.label),
       "Total DC",
     ];
-    const body: (string | number)[][] = [];
-    for (const g of groupsData) {
-      body.push([
-        `▸ ${g.name}`, g.total.M, g.total.F,
-        ...TRANCHES_CONS.map((t) => g.total.age[t.key]),
-        g.total.mldes, g.total.journees,
-        ...TRANCHES_CONS.map((t) => g.total.deces[t.key]),
-        g.total.totDC,
-      ]);
-      for (const r of g.children) {
-        body.push([
-          `    ${r.diag}`, r.M, r.F,
-          ...TRANCHES_CONS.map((t) => r.age[t.key]),
-          r.mldes, r.journees,
-          ...TRANCHES_CONS.map((t) => r.deces[t.key]),
-          r.totDC,
-        ]);
-      }
-    }
+    const sections = groupsData.map((g) => ({
+      nom: g.name,
+      lignes: g.children.map((r) => [
+        r.diag, r.M, r.F,
+        ...TRANCHES_CONS.map((t) => r.age[t.key]),
+        r.mldes, r.journees,
+        ...TRANCHES_CONS.map((t) => r.deces[t.key]),
+        r.totDC,
+      ] as (string | number)[]),
+    }));
     const total = [
       totals.diag, totals.M, totals.F,
       ...TRANCHES_CONS.map((t) => totals.age[t.key]),
