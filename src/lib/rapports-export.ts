@@ -1,8 +1,13 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
-import * as XLSX from "xlsx";
 
 export type Cell = string | number;
+
+/** Un groupe de pathologies : libellé + lignes détail (1re colonne = affection). */
+export type RapportSection = {
+  nom: string;
+  lignes: Cell[][];
+};
 
 export type RapportExport = {
   /** Nom de fichier sans extension */
@@ -12,8 +17,11 @@ export type RapportExport = {
   /** Sous-titre (période, filtres) */
   sousTitre?: string;
   header: Cell[];
+  /** Corps « à plat » (rétro-compatibilité) — ignoré si `sections` est fourni */
   body: Cell[][];
-  /** Ligne de total mise en évidence */
+  /** Structure groupe → affections, avec sous-totaux automatiques */
+  sections?: RapportSection[];
+  /** Ligne de total général mise en évidence */
   total?: Cell[];
   /** Lignes complémentaires (indicateurs) : [libellé, valeur] */
   indicateurs?: Cell[][];
@@ -23,8 +31,28 @@ function horodatage() {
   return new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
 }
 
+const num = (v: Cell | undefined) => (typeof v === "number" ? v : Number(v) || 0);
+
+function sousTotal(nom: string, lignes: Cell[][], nbCols: number): Cell[] {
+  const row: Cell[] = [`TOTAL ${nom}`];
+  for (let c = 1; c < nbCols; c++) row.push(lignes.reduce((s, l) => s + num(l[c]), 0));
+  return row;
+}
+
+/** Corps mis en forme « modèle validé » : groupe, détails, sous-total. */
+export function corpsAvecSousTotaux(r: RapportExport): Cell[][] {
+  if (!r.sections?.length) return r.body;
+  const out: Cell[][] = [];
+  for (const s of r.sections) {
+    out.push([`▸ ${s.nom}`]);
+    for (const l of s.lignes) out.push([`    ${l[0]}`, ...l.slice(1)]);
+    out.push(sousTotal(s.nom, s.lignes, r.header.length));
+  }
+  return out;
+}
+
 function toMatrix(r: RapportExport): Cell[][] {
-  const rows: Cell[][] = [r.header, ...r.body];
+  const rows: Cell[][] = [r.header, ...corpsAvecSousTotaux(r)];
   if (r.total) rows.push(r.total);
   if (r.indicateurs?.length) {
     rows.push([]);
@@ -54,18 +82,109 @@ export function exportRapportCsv(r: RapportExport) {
   URL.revokeObjectURL(url);
 }
 
-export function exportRapportXlsx(r: RapportExport) {
-  const entete: Cell[][] = [[r.titre]];
-  if (r.sousTitre) entete.push([r.sousTitre]);
-  entete.push([]);
-  const data = [...entete, ...toMatrix(r)];
-  const ws = XLSX.utils.aoa_to_sheet(data);
-  ws["!cols"] = r.header.map((_, i) => ({
-    wch: Math.min(40, Math.max(10, ...data.map((row) => String(row[i] ?? "").length))),
-  }));
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, "Rapport");
-  XLSX.writeFile(wb, `${r.fichier}_${horodatage()}.xlsx`);
+/**
+ * Export Excel reprenant la mise en forme du modèle validé :
+ * titre, période, en-tête gris encadré, lignes de groupe centrées,
+ * sous-totaux en rouge calculés par formule SUM, total général en gras.
+ */
+export async function exportRapportXlsx(r: RapportExport) {
+  const ExcelJS = (await import("exceljs")).default;
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet("Rapport");
+  const nbCols = r.header.length;
+
+  const colLetter = (i: number) => {
+    let n = i + 1, s = "";
+    while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - m) / 26); }
+    return s;
+  };
+  const border = { top: { style: "thin" as const }, left: { style: "thin" as const }, bottom: { style: "thin" as const }, right: { style: "thin" as const } };
+  const fill = (argb: string) => ({ type: "pattern" as const, pattern: "solid" as const, fgColor: { argb } });
+
+  ws.addRow([r.titre]).getCell(1).font = { size: 20, bold: true };
+  if (r.sousTitre) ws.addRow([r.sousTitre]).getCell(1).font = { size: 12, italic: true };
+  ws.addRow([]);
+
+  const headerRow = ws.addRow(r.header.map((c) => String(c)));
+  headerRow.eachCell((c) => {
+    c.font = { bold: true, size: 12 };
+    c.fill = fill("FFE7EDF7");
+    c.border = border;
+    c.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
+  });
+
+  const styleData = (row: import("exceljs").Row) => {
+    row.eachCell({ includeEmpty: true }, (c, i) => {
+      c.border = border;
+      if (i > 1) c.alignment = { horizontal: "center" };
+    });
+  };
+
+  const sections = r.sections?.length
+    ? r.sections
+    : [{ nom: "", lignes: r.body }];
+
+  for (const s of sections) {
+    if (s.nom) {
+      const gr = ws.addRow([`▸ ${s.nom}`]);
+      gr.getCell(1).font = { size: 14, bold: true, color: { argb: "FF1D4ED8" } };
+      gr.getCell(1).alignment = { horizontal: "left" };
+      for (let i = 1; i <= nbCols; i++) {
+        gr.getCell(i).fill = fill("FFDDE8FA");
+        gr.getCell(i).border = border;
+      }
+    }
+    const first = ws.rowCount + 1;
+    for (const l of s.lignes) styleData(ws.addRow([String(l[0] ?? ""), ...l.slice(1).map((c) => num(c))]));
+    const last = ws.rowCount;
+    if (s.nom) {
+      const values: Cell[] = [`TOTAL ${s.nom}`];
+      for (let c = 1; c < nbCols; c++) {
+        const L = colLetter(c);
+        values.push(s.lignes.length ? ({ formula: `SUM(${L}${first}:${L}${last})` } as unknown as Cell) : 0);
+      }
+      const st = ws.addRow(values);
+      st.eachCell({ includeEmpty: true }, (c, i) => {
+        c.font = { bold: true, color: { argb: "FFFF0000" } };
+        c.fill = fill("FFF3F6FB");
+        c.border = border;
+        if (i > 1) c.alignment = { horizontal: "center" };
+      });
+    }
+  }
+
+  if (r.total) {
+    const tr = ws.addRow([String(r.total[0] ?? "TOTAL"), ...r.total.slice(1).map((c) => num(c))]);
+    tr.eachCell({ includeEmpty: true }, (c, i) => {
+      c.font = { bold: true, size: 12 };
+      c.fill = fill("FFBFD5F5");
+      c.border = border;
+      if (i > 1) c.alignment = { horizontal: "center" };
+    });
+  }
+
+  if (r.indicateurs?.length) {
+    ws.addRow([]);
+    const t = ws.addRow(["Indicateur", "Valeur"]);
+    t.eachCell((c) => { c.font = { bold: true }; c.fill = fill("FFE7EDF7"); c.border = border; });
+    for (const row of r.indicateurs) {
+      const ir = ws.addRow(row.map((c) => c));
+      ir.eachCell((c) => (c.border = border));
+    }
+  }
+
+  ws.getColumn(1).width = 42.4;
+  for (let i = 2; i <= nbCols; i++) ws.getColumn(i).width = 7.75;
+  ws.views = [{ state: "frozen", xSplit: 1, ySplit: r.sousTitre ? 4 : 3 }];
+
+  const buf = await wb.xlsx.writeBuffer();
+  const blob = new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `${r.fichier}_${horodatage()}.xlsx`;
+  a.click();
+  URL.revokeObjectURL(url);
 }
 
 export function exportRapportPdf(r: RapportExport) {
@@ -76,7 +195,7 @@ export function exportRapportPdf(r: RapportExport) {
   if (r.sousTitre) doc.text(r.sousTitre, 14, 20);
   doc.text(`Généré le ${new Date().toLocaleString("fr-FR")}`, 14, r.sousTitre ? 25 : 20);
 
-  const body = r.body.map((row) => row.map((c) => String(c ?? "")));
+  const body = corpsAvecSousTotaux(r).map((row) => row.map((c) => String(c ?? "")));
   if (r.total) body.push(r.total.map((c) => String(c ?? "")));
   const lastIndex = body.length - 1;
 
@@ -96,6 +215,11 @@ export function exportRapportPdf(r: RapportExport) {
         data.cell.styles.fillColor = [219, 234, 254];
       } else if (first.startsWith("▸")) {
         data.cell.styles.fontStyle = "bold";
+        data.cell.styles.fillColor = [221, 232, 250];
+      } else if (first.startsWith("TOTAL ")) {
+        data.cell.styles.fontStyle = "bold";
+        data.cell.styles.textColor = [200, 0, 0];
+        data.cell.styles.fillColor = [243, 246, 251];
       }
     },
   });
