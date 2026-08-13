@@ -3,12 +3,13 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Download, FileSpreadsheet } from "lucide-react";
+import { Download, FileSpreadsheet, FileText } from "lucide-react";
 import {
-  TRANCHES_CONS, TRANCHES_NOUV, EMPTY_TRANCHES, downloadCSV,
+  TRANCHES_CONS, TRANCHES_NOUV, EMPTY_TRANCHES,
   buildPathoGroupeIndex, resolvePathoGroupe,
   type TrancheCons,
 } from "@/lib/rapports";
+import { exportRapportCsv, exportRapportPdf, exportRapportXlsx } from "@/lib/rapports-export";
 import type { ArchiveRow } from "@/lib/archives-export";
 
 /** Tranche d'âge à partir de l'âge archivé exprimé en mois. */
