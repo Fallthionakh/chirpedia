@@ -184,11 +184,7 @@ export function RapportArchivesStandard({ rows, sousTitre }: { rows: ArchiveRow[
             {groupsData.map((g) => (
               <Fragment key={g.name}>
                 <tr className="bg-primary/5">
-                  <td className="sticky left-0 z-10 border bg-primary/5 px-3 py-1.5 text-left text-[13px] font-semibold uppercase tracking-wide text-primary">{g.name}</td>
-                  {cell(g.total.M)}{cell(g.total.F)}
-                  {TRANCHES_CONS.map((t) => <Fragment key={t.key}>{cell(g.total.age[t.key])}</Fragment>)}
-                  {TRANCHES_NOUV.map((t) => <Fragment key={"n" + t.key}>{cell(g.total.nouv[t.key])}</Fragment>)}
-                  {cell(g.total.totNouv)}{cell(g.total.anciens)}{cell(g.total.total)}
+                  <td colSpan={colSpan} className="border px-3 py-1.5 text-left text-[13px] font-semibold uppercase tracking-wide text-primary">{g.name}</td>
                 </tr>
                 {g.children.map((r) => (
                   <tr key={g.name + "|" + r.diag} className="hover:bg-muted/30">
