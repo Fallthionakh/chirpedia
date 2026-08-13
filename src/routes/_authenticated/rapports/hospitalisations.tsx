@@ -234,7 +234,8 @@ export function RapportSejour({ lockedType }: { lockedType: "hospitalisation" | 
       titre: `Rapport des ${libelle}`,
       sousTitre: `Période du ${from} au ${to}`,
       header,
-      body,
+      body: [],
+      sections,
       total,
       indicateurs: lignesInd,
     };
