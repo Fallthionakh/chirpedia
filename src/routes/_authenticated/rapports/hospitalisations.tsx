@@ -205,25 +205,16 @@ export function RapportSejour({ lockedType }: { lockedType: "hospitalisation" | 
       ...TRANCHES_CONS.map((t) => "Décès " + t.label),
       "Total DC",
     ];
-    const body: (string | number)[][] = [];
-    for (const g of groupsData) {
-      body.push([
-        `▸ ${g.name}`, g.total.M, g.total.F,
-        ...TRANCHES_CONS.map((t) => g.total.age[t.key]),
-        g.total.mldes, g.total.journees,
-        ...TRANCHES_CONS.map((t) => g.total.deces[t.key]),
-        g.total.totDC,
-      ]);
-      for (const r of g.children) {
-        body.push([
-          `    ${r.diag}`, r.M, r.F,
-          ...TRANCHES_CONS.map((t) => r.age[t.key]),
-          r.mldes, r.journees,
-          ...TRANCHES_CONS.map((t) => r.deces[t.key]),
-          r.totDC,
-        ]);
-      }
-    }
+    const sections = groupsData.map((g) => ({
+      nom: g.name,
+      lignes: g.children.map((r) => [
+        r.diag, r.M, r.F,
+        ...TRANCHES_CONS.map((t) => r.age[t.key]),
+        r.mldes, r.journees,
+        ...TRANCHES_CONS.map((t) => r.deces[t.key]),
+        r.totDC,
+      ] as (string | number)[]),
+    }));
     const total = [
       totals.diag, totals.M, totals.F,
       ...TRANCHES_CONS.map((t) => totals.age[t.key]),
@@ -243,7 +234,8 @@ export function RapportSejour({ lockedType }: { lockedType: "hospitalisation" | 
       titre: `Rapport des ${libelle}`,
       sousTitre: `Période du ${from} au ${to}`,
       header,
-      body,
+      body: [],
+      sections,
       total,
       indicateurs: lignesInd,
     };
@@ -342,14 +334,7 @@ export function RapportSejour({ lockedType }: { lockedType: "hospitalisation" | 
                 return (
                   <Fragment key={g.name}>
                     <tr className="bg-primary/5">
-                      <td className="sticky left-0 z-10 border bg-primary/5 px-3 py-1.5 text-left text-[13px] font-semibold uppercase tracking-wide text-primary">{g.name}</td>
-                      <GCell k="M" val={g.total.M} />
-                      <GCell k="F" val={g.total.F} />
-                      {TRANCHES_CONS.map((t) => <GCell key={"a"+t.key} k={`age:${t.key}`} val={g.total.age[t.key]} />)}
-                      <GCell k="mldes" val={g.total.mldes} />
-                      <td className="border px-2 py-1 text-center">{g.total.journees || ""}</td>
-                      {TRANCHES_CONS.map((t) => <GCell key={"d"+t.key} k={`deces:${t.key}`} val={g.total.deces[t.key]} />)}
-                      <GCell k="totDC" val={g.total.totDC} />
+                      <td colSpan={colSpan} className="border px-3 py-1.5 text-left text-[13px] font-semibold uppercase tracking-wide text-primary">{g.name}</td>
                     </tr>
                     {g.children.map((r) => {
                       const Cell = ({ k, val, className = "" }: { k: string; val: number; className?: string }) => (
@@ -372,6 +357,16 @@ export function RapportSejour({ lockedType }: { lockedType: "hospitalisation" | 
                         </tr>
                       );
                     })}
+                    <tr className="bg-muted/40 font-semibold text-destructive">
+                      <td className="sticky left-0 z-10 border bg-muted/40 px-3 py-1.5 text-left">TOTAL {g.name}</td>
+                      <GCell k="M" val={g.total.M} />
+                      <GCell k="F" val={g.total.F} />
+                      {TRANCHES_CONS.map((t) => <GCell key={"a"+t.key} k={`age:${t.key}`} val={g.total.age[t.key]} />)}
+                      <GCell k="mldes" val={g.total.mldes} />
+                      <td className="border px-2 py-1 text-center">{g.total.journees || ""}</td>
+                      {TRANCHES_CONS.map((t) => <GCell key={"d"+t.key} k={`deces:${t.key}`} val={g.total.deces[t.key]} />)}
+                      <GCell k="totDC" val={g.total.totDC} />
+                    </tr>
                   </Fragment>
                 );
               })}

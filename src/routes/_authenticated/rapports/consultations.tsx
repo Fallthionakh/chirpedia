@@ -173,23 +173,15 @@ function RapportConsultations() {
       ...TRANCHES_NOUV.map((t) => "Nouv " + t.label),
       "Total nouveaux", "Anciens malades", "Décès", "Total consultations",
     ];
-    const body: (string | number)[][] = [];
-    for (const g of groupsData) {
-      body.push([
-        `▸ ${g.name}`, g.total.M, g.total.F,
-        ...TRANCHES_CONS.map((t) => g.total.age[t.key]),
-        ...TRANCHES_NOUV.map((t) => g.total.nouv[t.key]),
-        g.total.totNouv, g.total.anciens, g.total.deces, g.total.total,
-      ]);
-      for (const r of g.children) {
-        body.push([
-          `    ${r.diag}`, r.M, r.F,
-          ...TRANCHES_CONS.map((t) => r.age[t.key]),
-          ...TRANCHES_NOUV.map((t) => r.nouv[t.key]),
-          r.totNouv, r.anciens, r.deces, r.total,
-        ]);
-      }
-    }
+    const sections = groupsData.map((g) => ({
+      nom: g.name,
+      lignes: g.children.map((r) => [
+        r.diag, r.M, r.F,
+        ...TRANCHES_CONS.map((t) => r.age[t.key]),
+        ...TRANCHES_NOUV.map((t) => r.nouv[t.key]),
+        r.totNouv, r.anciens, r.deces, r.total,
+      ] as (string | number)[]),
+    }));
     const total = [
       totals.diag, totals.M, totals.F,
       ...TRANCHES_CONS.map((t) => totals.age[t.key]),
@@ -201,7 +193,8 @@ function RapportConsultations() {
       titre: "Rapport des consultations",
       sousTitre: `Période du ${from} au ${to}`,
       header,
-      body,
+      body: [],
+      sections,
       total,
     };
   }
@@ -284,15 +277,7 @@ function RapportConsultations() {
                 return (
                   <Fragment key={g.name}>
                     <tr className="bg-primary/5">
-                      <td className="sticky left-0 z-10 border bg-primary/5 px-3 py-1.5 text-left text-[13px] font-semibold uppercase tracking-wide text-primary">{g.name}</td>
-                      <GCell k="M" val={g.total.M} />
-                      <GCell k="F" val={g.total.F} />
-                      {TRANCHES_CONS.map((t) => <GCell key={t.key} k={`age:${t.key}`} val={g.total.age[t.key]} />)}
-                      {TRANCHES_NOUV.map((t) => <GCell key={t.key} k={`nouv:${t.key}`} val={g.total.nouv[t.key]} />)}
-                      <GCell k="totNouv" val={g.total.totNouv} />
-                      <GCell k="anciens" val={g.total.anciens} />
-                      <GCell k="deces" val={g.total.deces} />
-                      <GCell k="total" val={g.total.total} />
+                      <td colSpan={colSpan} className="border px-3 py-1.5 text-left text-[13px] font-semibold uppercase tracking-wide text-primary">{g.name}</td>
                     </tr>
                     {g.children.map((r) => {
                       const Cell = ({ k, val, className = "" }: { k: string; val: number; className?: string }) => (
@@ -316,6 +301,17 @@ function RapportConsultations() {
                         </tr>
                       );
                     })}
+                    <tr className="bg-muted/40 font-semibold text-destructive">
+                      <td className="sticky left-0 z-10 border bg-muted/40 px-3 py-1.5 text-left">TOTAL {g.name}</td>
+                      <GCell k="M" val={g.total.M} />
+                      <GCell k="F" val={g.total.F} />
+                      {TRANCHES_CONS.map((t) => <GCell key={t.key} k={`age:${t.key}`} val={g.total.age[t.key]} />)}
+                      {TRANCHES_NOUV.map((t) => <GCell key={t.key} k={`nouv:${t.key}`} val={g.total.nouv[t.key]} />)}
+                      <GCell k="totNouv" val={g.total.totNouv} />
+                      <GCell k="anciens" val={g.total.anciens} />
+                      <GCell k="deces" val={g.total.deces} />
+                      <GCell k="total" val={g.total.total} />
+                    </tr>
                   </Fragment>
                 );
               })}

@@ -3,12 +3,13 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Download, FileSpreadsheet } from "lucide-react";
+import { Download, FileSpreadsheet, FileText } from "lucide-react";
 import {
-  TRANCHES_CONS, TRANCHES_NOUV, EMPTY_TRANCHES, downloadCSV,
+  TRANCHES_CONS, TRANCHES_NOUV, EMPTY_TRANCHES,
   buildPathoGroupeIndex, resolvePathoGroupe,
   type TrancheCons,
 } from "@/lib/rapports";
+import { exportRapportCsv, exportRapportPdf, exportRapportXlsx } from "@/lib/rapports-export";
 import type { ArchiveRow } from "@/lib/archives-export";
 
 /** Tranche d'âge à partir de l'âge archivé exprimé en mois. */
@@ -99,37 +100,37 @@ export function RapportArchivesStandard({ rows, sousTitre }: { rows: ArchiveRow[
     return t;
   }, [groupsData]);
 
-  function exportCSV() {
+  function buildExport() {
     const header = [
       "Groupe / Affection", "Sexe M", "Sexe F",
       ...TRANCHES_CONS.map((t) => "Age " + t.label),
       ...TRANCHES_NOUV.map((t) => "Nouv " + t.label),
       "Total nouveaux", "Anciens malades", "Total consultations",
     ];
-    const body: (string | number)[][] = [];
-    for (const g of groupsData) {
-      body.push([
-        `▸ ${g.name}`, g.total.M, g.total.F,
-        ...TRANCHES_CONS.map((t) => g.total.age[t.key]),
-        ...TRANCHES_NOUV.map((t) => g.total.nouv[t.key]),
-        g.total.totNouv, g.total.anciens, g.total.total,
-      ]);
-      for (const r of g.children) {
-        body.push([
-          `    ${r.diag}`, r.M, r.F,
-          ...TRANCHES_CONS.map((t) => r.age[t.key]),
-          ...TRANCHES_NOUV.map((t) => r.nouv[t.key]),
-          r.totNouv, r.anciens, r.total,
-        ]);
-      }
-    }
-    const tot = [
+    const sections = groupsData.map((g) => ({
+      nom: g.name,
+      lignes: g.children.map((r) => [
+        r.diag, r.M, r.F,
+        ...TRANCHES_CONS.map((t) => r.age[t.key]),
+        ...TRANCHES_NOUV.map((t) => r.nouv[t.key]),
+        r.totNouv, r.anciens, r.total,
+      ] as (string | number)[]),
+    }));
+    const total = [
       totals.diag, totals.M, totals.F,
       ...TRANCHES_CONS.map((t) => totals.age[t.key]),
       ...TRANCHES_NOUV.map((t) => totals.nouv[t.key]),
       totals.totNouv, totals.anciens, totals.total,
     ];
-    downloadCSV(`rapport-archives-standard_${new Date().toISOString().slice(0, 10)}.csv`, [header, ...body, tot]);
+    return {
+      fichier: `rapport-archives-standard_${new Date().toISOString().slice(0, 10)}`,
+      titre: "Rapport des consultations (archives)",
+      sousTitre,
+      header,
+      body: [],
+      sections,
+      total,
+    };
   }
 
   const colSpan = 3 + TRANCHES_CONS.length + TRANCHES_NOUV.length + 3;
@@ -145,9 +146,17 @@ export function RapportArchivesStandard({ rows, sousTitre }: { rows: ArchiveRow[
             <p className="text-xs text-muted-foreground">{sousTitre} — répartition par groupe de pathologie puis par affection.</p>
           </div>
         </div>
-        <Button variant="outline" size="sm" onClick={exportCSV} disabled={groupsData.length === 0}>
-          <Download className="mr-1 h-4 w-4" /> CSV
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" onClick={() => exportRapportXlsx(buildExport())} disabled={groupsData.length === 0}>
+            <FileSpreadsheet className="mr-1 h-4 w-4" /> Excel
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => exportRapportCsv(buildExport())} disabled={groupsData.length === 0}>
+            <Download className="mr-1 h-4 w-4" /> CSV
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => exportRapportPdf(buildExport())} disabled={groupsData.length === 0}>
+            <FileText className="mr-1 h-4 w-4" /> PDF
+          </Button>
+        </div>
       </CardHeader>
       <CardContent className="overflow-x-auto p-0">
         <table className="w-full border-collapse text-xs">
@@ -175,11 +184,7 @@ export function RapportArchivesStandard({ rows, sousTitre }: { rows: ArchiveRow[
             {groupsData.map((g) => (
               <Fragment key={g.name}>
                 <tr className="bg-primary/5">
-                  <td className="sticky left-0 z-10 border bg-primary/5 px-3 py-1.5 text-left text-[13px] font-semibold uppercase tracking-wide text-primary">{g.name}</td>
-                  {cell(g.total.M)}{cell(g.total.F)}
-                  {TRANCHES_CONS.map((t) => <Fragment key={t.key}>{cell(g.total.age[t.key])}</Fragment>)}
-                  {TRANCHES_NOUV.map((t) => <Fragment key={"n" + t.key}>{cell(g.total.nouv[t.key])}</Fragment>)}
-                  {cell(g.total.totNouv)}{cell(g.total.anciens)}{cell(g.total.total)}
+                  <td colSpan={colSpan} className="border px-3 py-1.5 text-left text-[13px] font-semibold uppercase tracking-wide text-primary">{g.name}</td>
                 </tr>
                 {g.children.map((r) => (
                   <tr key={g.name + "|" + r.diag} className="hover:bg-muted/30">
@@ -190,6 +195,13 @@ export function RapportArchivesStandard({ rows, sousTitre }: { rows: ArchiveRow[
                     {cell(r.totNouv)}{cell(r.anciens)}{cell(r.total)}
                   </tr>
                 ))}
+                <tr className="bg-muted/40 font-semibold text-destructive">
+                  <td className="sticky left-0 z-10 border bg-muted/40 px-3 py-1.5 text-left">TOTAL {g.name}</td>
+                  {cell(g.total.M)}{cell(g.total.F)}
+                  {TRANCHES_CONS.map((t) => <Fragment key={t.key}>{cell(g.total.age[t.key])}</Fragment>)}
+                  {TRANCHES_NOUV.map((t) => <Fragment key={"n" + t.key}>{cell(g.total.nouv[t.key])}</Fragment>)}
+                  {cell(g.total.totNouv)}{cell(g.total.anciens)}{cell(g.total.total)}
+                </tr>
               </Fragment>
             ))}
             {groupsData.length > 0 && (
