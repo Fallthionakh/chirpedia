@@ -357,6 +357,16 @@ export function RapportSejour({ lockedType }: { lockedType: "hospitalisation" | 
                         </tr>
                       );
                     })}
+                    <tr className="bg-muted/40 font-semibold text-destructive">
+                      <td className="sticky left-0 z-10 border bg-muted/40 px-3 py-1.5 text-left">TOTAL {g.name}</td>
+                      <GCell k="M" val={g.total.M} />
+                      <GCell k="F" val={g.total.F} />
+                      {TRANCHES_CONS.map((t) => <GCell key={"a"+t.key} k={`age:${t.key}`} val={g.total.age[t.key]} />)}
+                      <GCell k="mldes" val={g.total.mldes} />
+                      <td className="border px-2 py-1 text-center">{g.total.journees || ""}</td>
+                      {TRANCHES_CONS.map((t) => <GCell key={"d"+t.key} k={`deces:${t.key}`} val={g.total.deces[t.key]} />)}
+                      <GCell k="totDC" val={g.total.totDC} />
+                    </tr>
                   </Fragment>
                 );
               })}
