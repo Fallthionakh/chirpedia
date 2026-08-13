@@ -195,6 +195,13 @@ export function RapportArchivesStandard({ rows, sousTitre }: { rows: ArchiveRow[
                     {cell(r.totNouv)}{cell(r.anciens)}{cell(r.total)}
                   </tr>
                 ))}
+                <tr className="bg-muted/40 font-semibold text-destructive">
+                  <td className="sticky left-0 z-10 border bg-muted/40 px-3 py-1.5 text-left">TOTAL {g.name}</td>
+                  {cell(g.total.M)}{cell(g.total.F)}
+                  {TRANCHES_CONS.map((t) => <Fragment key={t.key}>{cell(g.total.age[t.key])}</Fragment>)}
+                  {TRANCHES_NOUV.map((t) => <Fragment key={"n" + t.key}>{cell(g.total.nouv[t.key])}</Fragment>)}
+                  {cell(g.total.totNouv)}{cell(g.total.anciens)}{cell(g.total.total)}
+                </tr>
               </Fragment>
             ))}
             {groupsData.length > 0 && (
