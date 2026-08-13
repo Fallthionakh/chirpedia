@@ -99,37 +99,37 @@ export function RapportArchivesStandard({ rows, sousTitre }: { rows: ArchiveRow[
     return t;
   }, [groupsData]);
 
-  function exportCSV() {
+  function buildExport() {
     const header = [
       "Groupe / Affection", "Sexe M", "Sexe F",
       ...TRANCHES_CONS.map((t) => "Age " + t.label),
       ...TRANCHES_NOUV.map((t) => "Nouv " + t.label),
       "Total nouveaux", "Anciens malades", "Total consultations",
     ];
-    const body: (string | number)[][] = [];
-    for (const g of groupsData) {
-      body.push([
-        `▸ ${g.name}`, g.total.M, g.total.F,
-        ...TRANCHES_CONS.map((t) => g.total.age[t.key]),
-        ...TRANCHES_NOUV.map((t) => g.total.nouv[t.key]),
-        g.total.totNouv, g.total.anciens, g.total.total,
-      ]);
-      for (const r of g.children) {
-        body.push([
-          `    ${r.diag}`, r.M, r.F,
-          ...TRANCHES_CONS.map((t) => r.age[t.key]),
-          ...TRANCHES_NOUV.map((t) => r.nouv[t.key]),
-          r.totNouv, r.anciens, r.total,
-        ]);
-      }
-    }
-    const tot = [
+    const sections = groupsData.map((g) => ({
+      nom: g.name,
+      lignes: g.children.map((r) => [
+        r.diag, r.M, r.F,
+        ...TRANCHES_CONS.map((t) => r.age[t.key]),
+        ...TRANCHES_NOUV.map((t) => r.nouv[t.key]),
+        r.totNouv, r.anciens, r.total,
+      ] as (string | number)[]),
+    }));
+    const total = [
       totals.diag, totals.M, totals.F,
       ...TRANCHES_CONS.map((t) => totals.age[t.key]),
       ...TRANCHES_NOUV.map((t) => totals.nouv[t.key]),
       totals.totNouv, totals.anciens, totals.total,
     ];
-    downloadCSV(`rapport-archives-standard_${new Date().toISOString().slice(0, 10)}.csv`, [header, ...body, tot]);
+    return {
+      fichier: `rapport-archives-standard_${new Date().toISOString().slice(0, 10)}`,
+      titre: "Rapport des consultations (archives)",
+      sousTitre,
+      header,
+      body: [],
+      sections,
+      total,
+    };
   }
 
   const colSpan = 3 + TRANCHES_CONS.length + TRANCHES_NOUV.length + 3;
