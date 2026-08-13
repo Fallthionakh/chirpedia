@@ -34,17 +34,29 @@ function firstOfMonth() {
 }
 const today = () => new Date().toISOString().slice(0, 10);
 
+const MARQUEURS = new Set(["express", "a definir", "à définir", "a définir", "à definir", "non precise", "non précisé"]);
+
+function libelleActe(type: string | null, indication: string | null, diagnostic: string | null): string {
+  const t = (type ?? "").trim();
+  if (t && !MARQUEURS.has(t.toLowerCase())) return t;
+  const i = (indication ?? "").trim();
+  if (i) return i;
+  const d = (diagnostic ?? "").trim();
+  if (d) return d;
+  return "(non précisé)";
+}
+
 async function fetchInterventions(from: string, to: string): Promise<Ligne[]> {
   const [interRes, progRes] = await Promise.all([
     supabase
       .from("interventions")
-      .select("id, type_intervention, date_operatoire, patient_id, patients(prenom, nom, numero_dossier, sexe)")
+      .select("id, type_intervention, diagnostic_postop, diagnostic_preop, date_operatoire, patient_id, patients(prenom, nom, numero_dossier, sexe)")
       .is("deleted_at", null)
       .gte("date_operatoire", from)
       .lte("date_operatoire", to),
     supabase
       .from("programmation_interventions")
-      .select("id, type_intervention, date_prevue, intervention_id, patient_id, patients(prenom, nom, numero_dossier, sexe)")
+      .select("id, type_intervention, indication, diagnostic, date_prevue, intervention_id, patient_id, patients(prenom, nom, numero_dossier, sexe)")
       .is("deleted_at", null)
       .eq("statut", "realise")
       .is("intervention_id", null)
@@ -54,9 +66,20 @@ async function fetchInterventions(from: string, to: string): Promise<Ligne[]> {
 
   type Src = { type: string | null; date: string; patient_id: string; p: any };
   const src: Src[] = [
-    ...((interRes.data ?? []) as any[]).map((r) => ({ type: r.type_intervention, date: r.date_operatoire, patient_id: r.patient_id, p: r.patients })),
-    ...((progRes.data ?? []) as any[]).map((r) => ({ type: r.type_intervention, date: r.date_prevue, patient_id: r.patient_id, p: r.patients })),
+    ...((interRes.data ?? []) as any[]).map((r) => ({
+      type: libelleActe(r.type_intervention, null, r.diagnostic_postop ?? r.diagnostic_preop),
+      date: r.date_operatoire,
+      patient_id: r.patient_id,
+      p: r.patients,
+    })),
+    ...((progRes.data ?? []) as any[]).map((r) => ({
+      type: libelleActe(r.type_intervention, r.indication, r.diagnostic),
+      date: r.date_prevue,
+      patient_id: r.patient_id,
+      p: r.patients,
+    })),
   ];
+
 
   const map = new Map<string, Ligne>();
   for (const s of src) {
