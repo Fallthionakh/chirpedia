@@ -277,15 +277,7 @@ function RapportConsultations() {
                 return (
                   <Fragment key={g.name}>
                     <tr className="bg-primary/5">
-                      <td className="sticky left-0 z-10 border bg-primary/5 px-3 py-1.5 text-left text-[13px] font-semibold uppercase tracking-wide text-primary">{g.name}</td>
-                      <GCell k="M" val={g.total.M} />
-                      <GCell k="F" val={g.total.F} />
-                      {TRANCHES_CONS.map((t) => <GCell key={t.key} k={`age:${t.key}`} val={g.total.age[t.key]} />)}
-                      {TRANCHES_NOUV.map((t) => <GCell key={t.key} k={`nouv:${t.key}`} val={g.total.nouv[t.key]} />)}
-                      <GCell k="totNouv" val={g.total.totNouv} />
-                      <GCell k="anciens" val={g.total.anciens} />
-                      <GCell k="deces" val={g.total.deces} />
-                      <GCell k="total" val={g.total.total} />
+                      <td colSpan={colSpan} className="border px-3 py-1.5 text-left text-[13px] font-semibold uppercase tracking-wide text-primary">{g.name}</td>
                     </tr>
                     {g.children.map((r) => {
                       const Cell = ({ k, val, className = "" }: { k: string; val: number; className?: string }) => (
