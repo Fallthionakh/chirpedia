@@ -173,23 +173,15 @@ function RapportConsultations() {
       ...TRANCHES_NOUV.map((t) => "Nouv " + t.label),
       "Total nouveaux", "Anciens malades", "Décès", "Total consultations",
     ];
-    const body: (string | number)[][] = [];
-    for (const g of groupsData) {
-      body.push([
-        `▸ ${g.name}`, g.total.M, g.total.F,
-        ...TRANCHES_CONS.map((t) => g.total.age[t.key]),
-        ...TRANCHES_NOUV.map((t) => g.total.nouv[t.key]),
-        g.total.totNouv, g.total.anciens, g.total.deces, g.total.total,
-      ]);
-      for (const r of g.children) {
-        body.push([
-          `    ${r.diag}`, r.M, r.F,
-          ...TRANCHES_CONS.map((t) => r.age[t.key]),
-          ...TRANCHES_NOUV.map((t) => r.nouv[t.key]),
-          r.totNouv, r.anciens, r.deces, r.total,
-        ]);
-      }
-    }
+    const sections = groupsData.map((g) => ({
+      nom: g.name,
+      lignes: g.children.map((r) => [
+        r.diag, r.M, r.F,
+        ...TRANCHES_CONS.map((t) => r.age[t.key]),
+        ...TRANCHES_NOUV.map((t) => r.nouv[t.key]),
+        r.totNouv, r.anciens, r.deces, r.total,
+      ] as (string | number)[]),
+    }));
     const total = [
       totals.diag, totals.M, totals.F,
       ...TRANCHES_CONS.map((t) => totals.age[t.key]),
@@ -201,7 +193,8 @@ function RapportConsultations() {
       titre: "Rapport des consultations",
       sousTitre: `Période du ${from} au ${to}`,
       header,
-      body,
+      body: [],
+      sections,
       total,
     };
   }
