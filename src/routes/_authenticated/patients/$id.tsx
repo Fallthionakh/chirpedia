@@ -231,8 +231,8 @@ function HistoriqueCard({ patientId }: { patientId: string }) {
   useEffect(() => {
     (async () => {
       const [c, h] = await Promise.all([
-        supabase.from("consultations").select("id,date_consultation,motif,diagnostic_principal,statut").eq("patient_id", patientId).order("date_consultation", { ascending: false }).limit(20),
-        supabase.from("hospitalisations").select("id,date_entree,service,diagnostic_entree,hospitalization_status").eq("patient_id", patientId).order("date_entree", { ascending: false }).limit(20),
+        supabase.from("consultations").select("id,date_consultation,motif,diagnostic_principal,statut").eq("patient_id", patientId).is("deleted_at", null).order("date_consultation", { ascending: false }).limit(20),
+        supabase.from("hospitalisations").select("id,date_entree,service,diagnostic_entree,hospitalization_status").eq("patient_id", patientId).is("deleted_at", null).order("date_entree", { ascending: false }).limit(20),
       ]);
       const all: Item[] = [];
       (c.data ?? []).forEach((x) => all.push({ kind: "consultation", id: x.id as string, date: x.date_consultation as string, label: (x.diagnostic_principal as string) || (x.motif as string) || "Consultation", statut: x.statut as string }));
