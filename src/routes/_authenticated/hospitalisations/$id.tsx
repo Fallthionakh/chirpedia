@@ -80,7 +80,7 @@ function HospiDetail() {
     setLoading(true);
     const [{ data: hd }, { data: sd }] = await Promise.all([
       supabase.from("hospitalisations").select("*,patient:patients!inner(id,prenom,nom,numero_dossier)").eq("id", id).maybeSingle(),
-      supabase.from("hospital_surveillance" as never).select("*").eq("hospitalisation_id", id).order("observation_date"),
+      supabase.from("hospital_surveillance" as never).select("*").eq("hospitalisation_id", id).is("deleted_at", null).order("observation_date"),
     ]);
     setH(hd as unknown as Hospi);
     setItems((sd ?? []) as unknown as Surveillance[]);
