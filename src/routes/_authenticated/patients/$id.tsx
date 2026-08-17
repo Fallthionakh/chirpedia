@@ -90,7 +90,7 @@ function PatientDetail() {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       (supabase.from("vpa_requests") as any).select("id", { count: "exact", head: true }).eq("patient_id", id),
       supabase.from("programmation_interventions").select("id", { count: "exact", head: true }).eq("patient_id", id),
-      supabase.from("interventions").select("id", { count: "exact", head: true }).eq("patient_id", id),
+      supabase.from("interventions").select("id", { count: "exact", head: true }).eq("patient_id", id).is("deleted_at", null),
       supabase.from("examens").select("id", { count: "exact", head: true }).eq("patient_id", id).is("deleted_at", null),
       supabase.from("prescriptions").select("id", { count: "exact", head: true }).eq("patient_id", id).neq("type", "vpa").is("deleted_at", null),
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
