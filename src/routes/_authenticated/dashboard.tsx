@@ -445,7 +445,20 @@ function Dashboard() {
                 <div className="flex-1 rounded-3xl border border-[#064e3b]/10 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-card">
                   <div className="mb-4 flex items-center justify-between">
                     <h4 className="text-base font-bold text-[#064e3b] [font-family:'Urbanist',sans-serif] dark:text-emerald-200">Prochains RDV</h4>
-                    <span className="rounded-lg bg-[#f5f0e0] px-2 py-1 text-[10px] font-semibold text-[#0d7a5f] dark:bg-white/5 dark:text-emerald-200">{formatDate(ancrage)}</span>
+                    <div className="flex items-center gap-2">
+                      <span className="rounded-lg bg-[#f5f0e0] px-2 py-1 text-[10px] font-semibold text-[#0d7a5f] dark:bg-white/5 dark:text-emerald-200">{formatDate(ancrage)}</span>
+                      <button
+                        type="button"
+                        title="Exporter ticket de caisse"
+                        onClick={() => {
+                          if (!rdvJourAnc.length) { toast.info("Aucun rendez-vous ce jour"); return; }
+                          telechargerPlancheTickets(rdvJourAnc.map((r) => ({ id: r.id, date_rdv: r.date_rdv, heure_rdv: r.heure_rdv, motif: r.motif, type: r.type, patient: r.patient })), ancrage);
+                        }}
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#0d7a5f]/20 bg-[#0d7a5f]/10 px-2 py-1 text-[10px] font-semibold text-[#0d7a5f] transition hover:bg-[#0d7a5f]/20 dark:border-emerald-400/20 dark:text-emerald-200"
+                      >
+                        <Ticket className="h-3 w-3" />Exporter ticket de caisse
+                      </button>
+                    </div>
                   </div>
                   <div className="space-y-2">
                     {rdvJourAnc.length === 0 && (
@@ -957,7 +970,7 @@ function ListeRendezVous({ rdvsMois, annee, mois, onChange }: { rdvsMois: Rdv[];
         <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-primary/5 px-5 py-2">
           <span className="text-xs font-medium">{selected.size} sélectionné{selected.size > 1 ? "s" : ""}</span>
           <div className="flex flex-wrap gap-2">
-            <button onClick={exportPdfSelection} className="inline-flex items-center gap-1 rounded border bg-background px-2 py-1 text-xs hover:bg-accent"><Download className="h-3 w-3" />Exporter</button>
+            <button onClick={exportPdfSelection} className="inline-flex items-center gap-1 rounded border bg-background px-2 py-1 text-xs hover:bg-accent"><Ticket className="h-3 w-3" />Exporter ticket de caisse</button>
             <button onClick={() => setReprogOpen(true)} className="inline-flex items-center gap-1 rounded border bg-background px-2 py-1 text-xs hover:bg-accent"><CalendarPlus className="h-3 w-3" />Reprogrammer</button>
             <button onClick={() => setConfirmCancel(true)} className="inline-flex items-center gap-1 rounded border bg-background px-2 py-1 text-xs text-destructive hover:bg-destructive/10"><X className="h-3 w-3" />Annuler</button>
             <button onClick={() => setSelected(new Set())} className="rounded border bg-background px-2 py-1 text-xs hover:bg-accent">Désélectionner</button>
