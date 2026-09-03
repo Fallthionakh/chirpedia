@@ -73,8 +73,12 @@ function AdminUsersPage() {
   });
   const editMut = useMutation({
     mutationFn: async (vars: { userId: string; email?: string; password?: string; prenom?: string; nom?: string; roles?: AppRole[]; permissions?: PermissionMap }) => {
-      await updUser({ data: { userId: vars.userId, email: vars.email, password: vars.password, prenom: vars.prenom, nom: vars.nom, roles: vars.roles } });
-      if (vars.permissions) {
+      const isSelf = vars.userId === user?.id;
+      await updUser({ data: isSelf
+        ? { userId: vars.userId, prenom: vars.prenom, nom: vars.nom }
+        : { userId: vars.userId, email: vars.email, password: vars.password, prenom: vars.prenom, nom: vars.nom, roles: vars.roles }
+      });
+      if (vars.permissions && !isSelf) {
         const entries = Object.entries(vars.permissions).map(([feature_key, access]) => ({ feature_key, access }));
         await savePerms({ data: { userId: vars.userId, entries } });
       }
@@ -325,6 +329,11 @@ function AdminUsersPage() {
                 });
               }}
             >
+              {editing.id === user?.id && (
+                <div className="mb-4 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-foreground">
+                  Protection du compte administrateur : vos identifiants, rôles et permissions ne peuvent pas être modifiés ici.
+                </div>
+              )}
               <Tabs defaultValue="infos">
                 <TabsList>
                   <TabsTrigger value="infos">Informations</TabsTrigger>
@@ -335,8 +344,8 @@ function AdminUsersPage() {
                 <TabsContent value="infos" className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
                   <Field label="Prénom" value={editing.prenom} onChange={(v) => setEditing({ ...editing, prenom: v })} />
                   <Field label="Nom" value={editing.nom} onChange={(v) => setEditing({ ...editing, nom: v })} />
-                  <Field label="Email" type="email" value={editing.email} onChange={(v) => setEditing({ ...editing, email: v })} required />
-                  <label className="block">
+                  <Field label="Email" type="email" value={editing.email} onChange={(v) => setEditing({ ...editing, email: v })} required disabled={editing.id === user?.id} />
+                  {editing.id !== user?.id && <label className="block">
                     <span className="mb-1.5 block text-sm font-medium">Nouveau mot de passe (optionnel)</span>
                     <div className="relative">
                       <input
@@ -351,22 +360,26 @@ function AdminUsersPage() {
                         {editing.showPwd ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                       </button>
                     </div>
-                  </label>
+                  </label>}
                 </TabsContent>
 
                 <TabsContent value="roles" className="mt-4">
-                  <RolesPicker
-                    value={editing.roles}
-                    onChange={(rs) => setEditing({ ...editing, roles: rs, permissions: deriveFromRoles(rs) })}
-                  />
+                  {editing.id === user?.id
+                    ? <p className="text-sm text-muted-foreground">Vos rôles administratifs sont protégés.</p>
+                    : <RolesPicker
+                        value={editing.roles}
+                        onChange={(rs) => setEditing({ ...editing, roles: rs, permissions: deriveFromRoles(rs) })}
+                      />}
                 </TabsContent>
 
                 <TabsContent value="perms" className="mt-4">
-                  <FeaturePermissionsMatrix
-                    value={editing.permissions}
-                    onChange={(v) => setEditing({ ...editing, permissions: v })}
-                    roles={editing.roles}
-                  />
+                  {editing.id === user?.id
+                    ? <p className="text-sm text-muted-foreground">Vos permissions administratives sont protégées.</p>
+                    : <FeaturePermissionsMatrix
+                        value={editing.permissions}
+                        onChange={(v) => setEditing({ ...editing, permissions: v })}
+                        roles={editing.roles}
+                      />}
                 </TabsContent>
               </Tabs>
 

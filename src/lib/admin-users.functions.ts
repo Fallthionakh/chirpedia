@@ -89,6 +89,9 @@ export const createAppUser = createServerFn({ method: "POST" })
   })
   .handler(async ({ context, data }) => {
     await assertAdmin(context);
+    if (data.userId === context.userId && (data.email !== undefined || data.password !== undefined || data.roles !== undefined)) {
+      throw new Error("Par sécurité, vos propres identifiants et rôles ne peuvent pas être modifiés depuis la gestion des utilisateurs");
+    }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: created, error } = await supabaseAdmin.auth.admin.createUser({
       email: data.email,
@@ -121,6 +124,9 @@ export const updateUserRoles = createServerFn({ method: "POST" })
   .inputValidator((input: { userId: string; roles: AppRole[] }) => { validRoles(input.roles); return input; })
   .handler(async ({ context, data }) => {
     await assertAdmin(context);
+    if (data.userId === context.userId) {
+      throw new Error("Vous ne pouvez pas modifier vos propres permissions administratives");
+    }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const roles = validRoles(data.roles);
     await supabaseAdmin.from("user_roles").delete().eq("user_id", data.userId);
