@@ -5,6 +5,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Eye, EyeOff, Trash2, UserPlus, ShieldAlert, Pencil, Power, PowerOff, Circle, UserCircle2, Lock, Edit3 } from "lucide-react";
 import { useAuth, useRoles } from "@/hooks/use-auth";
+import { supabase } from "@/integrations/supabase/client";
 import {
   listAppUsers, createAppUser, updateAppUser, deleteAppUser,
   setUserActive, listFeaturePermissions, setFeaturePermissions,
