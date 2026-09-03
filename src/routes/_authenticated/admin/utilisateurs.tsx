@@ -5,6 +5,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Eye, EyeOff, Trash2, UserPlus, ShieldAlert, Pencil, Power, PowerOff, Circle, UserCircle2, Lock, Edit3 } from "lucide-react";
 import { useAuth, useRoles } from "@/hooks/use-auth";
+import { supabase } from "@/integrations/supabase/client";
 import {
   listAppUsers, createAppUser, updateAppUser, deleteAppUser,
   setUserActive, listFeaturePermissions, setFeaturePermissions,
@@ -51,9 +52,16 @@ function AdminUsersPage() {
 
   const { data: users, isLoading } = useQuery({
     queryKey: ["admin-users"],
-    queryFn: () => list(),
-    enabled: allowed,
+    queryFn: async () => {
+      // N'appelle la fonction serveur protégée que si un jeton est disponible
+      const { data: s } = await supabase.auth.getSession();
+      if (!s.session?.access_token) return [];
+      return await list();
+    },
+    enabled: allowed && !!user?.id,
+    retry: false,
     refetchInterval: 30_000,
+    refetchIntervalInBackground: false,
   });
 
   const createMut = useMutation({
