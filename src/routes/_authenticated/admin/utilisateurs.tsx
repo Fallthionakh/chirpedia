@@ -51,9 +51,16 @@ function AdminUsersPage() {
 
   const { data: users, isLoading } = useQuery({
     queryKey: ["admin-users"],
-    queryFn: () => list(),
-    enabled: allowed,
+    queryFn: async () => {
+      // N'appelle la fonction serveur protégée que si un jeton est disponible
+      const { data: s } = await supabase.auth.getSession();
+      if (!s.session?.access_token) return [];
+      return await list();
+    },
+    enabled: allowed && !!user?.id,
+    retry: false,
     refetchInterval: 30_000,
+    refetchIntervalInBackground: false,
   });
 
   const createMut = useMutation({
