@@ -8,6 +8,8 @@ import { searchAndScore, type FieldSpec } from "@/lib/smart-search";
 import { toast } from "sonner";
 import { PatientPicker, type PickedPatient } from "@/components/PatientPicker";
 import { InterventionsMultiSelect, serializeInterventions } from "@/components/InterventionsMultiSelect";
+import { useServerFn } from "@tanstack/react-start";
+import { creerDemandeVpa, fixerRdvVpa } from "@/lib/vpa.functions";
 
 import { downloadCsv } from "@/lib/csv-export";
 import jsPDF from "jspdf";
