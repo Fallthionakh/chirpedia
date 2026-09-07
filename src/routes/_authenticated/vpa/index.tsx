@@ -781,6 +781,7 @@ function PickerDialog({ sansRdv, existingActive, onClose, onPickExisting, onCrea
 
 
 function RdvDialog({ row, onClose, onSaved, resetDecision }: { row: VpaRow; onClose: () => void; onSaved: () => void | Promise<void>; resetDecision?: boolean }) {
+  const fixerRdvFn = useServerFn(fixerRdvVpa);
   const [date, setDate] = useState(resetDecision ? "" : (row.rdv_date ?? ""));
   const [heure, setHeure] = useState(resetDecision ? "" : (row.rdv_heure ?? ""));
   const [lieu, setLieu] = useState(row.rdv_lieu ?? "");
@@ -789,6 +790,7 @@ function RdvDialog({ row, onClose, onSaved, resetDecision }: { row: VpaRow; onCl
 
   const submit = async () => {
     if (!date) { toast.error("Date requise"); return; }
+    if (!row.patient?.id) { toast.error("Patient non identifiable"); return; }
     // Vérif capacité du jour (10 RDV max, forçable)
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { count } = await (supabase.from("vpa_requests") as any)
@@ -802,39 +804,28 @@ function RdvDialog({ row, onClose, onSaved, resetDecision }: { row: VpaRow; onCl
       if (!ok) return;
     }
     setSaving(true);
-    const updatePayload: Record<string, unknown> = {
-      rdv_date: date, rdv_heure: heure || null, rdv_lieu: lieu || null,
-      anesthesiste_nom: anes.trim() || null, rdv_statut: "fixe",
-    };
-    if (resetDecision) {
-      updatePayload.decision = null;
-      updatePayload.motif = null;
-      updatePayload.motif_categorie = null;
-      updatePayload.nouvelle_date_proposee = null;
-      updatePayload.date_realisation_vpa = null;
-      updatePayload.statut = "rdv_fixe";
-    }
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { error } = await (supabase.from("vpa_requests") as any).update(updatePayload).eq("id", row.id);
-    if (error) { setSaving(false); toast.error(error.message); return; }
     try {
-      const { data: u } = await supabase.auth.getUser();
-      const motif = `VPA${row.intervention_prevue ? " — " + row.intervention_prevue : ""}${lieu ? " (" + lieu + ")" : ""}`;
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      await (supabase.from("rendez_vous") as any).insert({
-        patient_id: row.patient?.id,
-        date_rdv: date,
-        heure_rdv: heure || null,
-        type: "autre",
-        motif,
-        statut: "prevu",
-        commentaire: anes.trim() ? `Anesthésiste : ${anes.trim()}` : null,
-        created_by: u.user?.id,
+      await fixerRdvFn({
+        data: {
+          vpa_id: row.id,
+          patient_id: row.patient.id,
+          rdv_date: date,
+          previous_rdv_date: resetDecision ? null : (row.rdv_date || null),
+          rdv_heure: heure || null,
+          rdv_lieu: lieu || null,
+          anesthesiste_nom: anes.trim() || null,
+          reset_decision: !!resetDecision,
+          intervention_prevue: row.intervention_prevue,
+        },
       });
-    } catch { /* non bloquant */ }
-    setSaving(false);
-    toast.success("Rendez-vous fixé et ajouté au calendrier");
-    await onSaved();
+      setSaving(false);
+      toast.success("Rendez-vous fixé et ajouté au calendrier");
+      await onSaved();
+    } catch (err: unknown) {
+      setSaving(false);
+      const message = err instanceof Error ? err.message : "Erreur lors de l'enregistrement";
+      toast.error(message);
+    }
   };
 
   return (
