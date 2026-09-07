@@ -34,7 +34,7 @@ const navItems: NavItem[] = [
   { to: "/rapports/observations", label: "Rapport mises en observation", icon: FileBarChart2, perm: "rapports.view", group: "Rapports" },
   { to: "/rapports/interventions", label: "Rapport interventions", icon: Scissors, perm: "rapports.view", group: "Rapports" },
   { to: "/archives", label: "Registre des archives", icon: Archive, perm: "archives.read", group: "Archives" },
-  { to: "/archives/rapport", label: "Rapport archives", icon: FileBarChart2, perm: "rapports.view", group: "Archives" },
+  { to: "/archives/rapport", label: "Rapport archives", icon: FileBarChart2, perm: "archives.read", group: "Archives" },
   { to: "/admin/utilisateurs", label: "Utilisateurs", icon: ShieldCheck, perm: "admin.users", group: "Administration" },
   { to: "/admin/audit", label: "Journal d'audit", icon: History, perm: "audit.view", group: "Administration" },
   { to: "/suppressions", label: "Corbeille", icon: Trash2, perm: "audit.view", group: "Administration" },
