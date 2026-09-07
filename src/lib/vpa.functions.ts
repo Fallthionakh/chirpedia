@@ -65,7 +65,7 @@ export const creerDemandeVpa = createServerFn({ method: "POST" })
     if (hasRdv) {
       const { error: rdvErr } = await supabase.from("rendez_vous").insert({
         patient_id: data.patient_id,
-        date_rdv: data.rdv_date,
+        date_rdv: data.rdv_date!,
         heure_rdv: data.rdv_heure || null,
         type: "autre",
         motif: buildMotif(interventionStr, data.rdv_lieu),
