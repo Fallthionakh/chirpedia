@@ -104,7 +104,9 @@ export const fixerRdvVpa = createServerFn({ method: "POST" })
       updatePayload.statut = "rdv_fixe";
     }
 
-    const { error: vpaErr } = await supabase.from("vpa_requests").update(updatePayload).eq("id", data.vpa_id);
+    const { error: vpaErr } = await supabase.from("vpa_requests")
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      .update(updatePayload as any).eq("id", data.vpa_id);
     if (vpaErr) throw new Error(vpaErr.message);
 
     const motif = buildMotif(data.intervention_prevue, data.rdv_lieu);
