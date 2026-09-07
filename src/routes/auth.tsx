@@ -76,17 +76,30 @@ function AuthPage() {
     return () => { cancelled = true; };
   }, [navigate, next]);
 
+  const toFrError = (message: string) => {
+    if (message.toLowerCase().includes("invalid login credentials")) return "Email ou mot de passe incorrect.";
+    if (message.toLowerCase().includes("email not confirmed")) return "L'adresse email n'est pas encore confirmée.";
+    if (message.toLowerCase().includes("user banned")) return "Ce compte est suspendu.";
+    return message;
+  };
+
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
+    const normalizedEmail = email.trim().toLowerCase();
     try {
-      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      const { error, data: loginData } = await supabase.auth.signInWithPassword({ email: normalizedEmail, password });
       if (error) throw error;
+      // Attendre explicitement que la session soit reconnue avant d'ouvrir une page protégée
+      if (!loginData.session) {
+        const { data: sessionData } = await supabase.auth.getSession();
+        if (!sessionData.session) throw new Error("Session non établie");
+      }
       toast.success("Connexion réussie");
       goNext();
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : "Une erreur est survenue";
-      toast.error(message);
+      const raw = err instanceof Error ? err.message : "Une erreur est survenue";
+      toast.error(toFrError(raw));
     } finally {
       setLoading(false);
     }
