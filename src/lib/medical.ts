@@ -119,6 +119,7 @@ export const STRUCTURES_REFERENCE = [
   { value: "poste_sante", label: "Poste de santé" },
   { value: "centre_sante", label: "Centre de santé" },
   { value: "hopital", label: "Hôpital" },
+  { value: "sau", label: "SAU" },
   { value: "lui_meme", label: "Venu de lui-même" },
 ] as const;
 

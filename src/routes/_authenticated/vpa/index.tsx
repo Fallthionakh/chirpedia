@@ -8,6 +8,8 @@ import { searchAndScore, type FieldSpec } from "@/lib/smart-search";
 import { toast } from "sonner";
 import { PatientPicker, type PickedPatient } from "@/components/PatientPicker";
 import { InterventionsMultiSelect, serializeInterventions } from "@/components/InterventionsMultiSelect";
+import { useServerFn } from "@tanstack/react-start";
+import { creerDemandeVpa, fixerRdvVpa } from "@/lib/vpa.functions";
 
 import { downloadCsv } from "@/lib/csv-export";
 import jsPDF from "jspdf";
@@ -296,10 +298,12 @@ function VpaList() {
   const openDemande = (id: string) => navigate({ to: "/vpa/$id", params: { id }, search: { tab: "demande" } });
 
   const recevoirUrgence = async (r: VpaRow) => {
+    // "tres_urgente" correspond au niveau d'urgence maximal autorisé par la base.
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    await (supabase.from("vpa_requests") as any)
-      .update({ niveau_urgence: "urgence", rdv_statut: "venu" })
+    const { error } = await (supabase.from("vpa_requests") as any)
+      .update({ niveau_urgence: "tres_urgente", rdv_statut: "venu" })
       .eq("id", r.id);
+    if (error) { toast.error(error.message); return; }
     toast.success("Patient reçu en urgence");
     navigate({ to: "/vpa/$id", params: { id: r.id }, search: { tab: "demande" } });
   };
@@ -639,10 +643,11 @@ function PickerDialog({ sansRdv, existingActive, onClose, onPickExisting, onCrea
   onPickExisting: (r: VpaRow) => void;
   onCreated: (r: VpaRow) => void | Promise<void>;
 }) {
+  const createVpaFn = useServerFn(creerDemandeVpa);
   const [tab, setTab] = useState<"existing" | "new">("existing");
   const [patient, setPatient] = useState<PickedPatient | null>(null);
   const [interventions, setInterventions] = useState<string[]>([]);
-  const [urgence, setUrgence] = useState<"programme" | "urgent" | "urgence">("programme");
+  const [urgence, setUrgence] = useState<"programmee" | "urgente" | "tres_urgente">("programmee");
   const [rdvDate, setRdvDate] = useState("");
   const [rdvHeure, setRdvHeure] = useState("");
   const [rdvLieu, setRdvLieu] = useState("");
@@ -668,44 +673,26 @@ function PickerDialog({ sansRdv, existingActive, onClose, onPickExisting, onCrea
       }
     }
     setCreating(true);
-    const { data: u } = await supabase.auth.getUser();
-    const hasRdv = !!rdvDate;
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data, error } = await (supabase.from("vpa_requests") as any).insert({
-      patient_id: patient.id,
-      intervention_prevue: serializeInterventions(interventions) || null,
-      niveau_urgence: urgence,
-      chirurgien_id: u.user?.id ?? null,
-      statut: hasRdv ? "rdv_fixe" : "rdv_non_fixe",
-      rdv_date: rdvDate || null,
-      rdv_heure: rdvHeure || null,
-      rdv_lieu: rdvLieu.trim() || null,
-      rdv_statut: hasRdv ? "fixe" : null,
-      anesthesiste_nom: anes.trim() || null,
-    }).select("id,statut,rdv_date,rdv_heure,rdv_lieu,rdv_statut,intervention_prevue,niveau_urgence,decision,anesthesiste_nom,created_at,date_realisation_vpa,deleted_at,deletion_reason,patient:patients(id,prenom,nom,numero_dossier,sexe,date_naissance,telephone_parent,telephone_urgence)").single();
-    if (error) { setCreating(false); toast.error(error.message); return; }
-    // Ajout au calendrier si RDV fixé
-    if (hasRdv) {
-      try {
-        const interventionsStr = serializeInterventions(interventions);
-        const motif = `VPA${interventionsStr ? " — " + interventionsStr : ""}${rdvLieu.trim() ? " (" + rdvLieu.trim() + ")" : ""}`;
-
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        await (supabase.from("rendez_vous") as any).insert({
+    try {
+      const data = await createVpaFn({
+        data: {
           patient_id: patient.id,
-          date_rdv: rdvDate,
-          heure_rdv: rdvHeure || null,
-          type: "autre",
-          motif,
-          statut: "prevu",
-          commentaire: anes.trim() ? `Anesthésiste : ${anes.trim()}` : null,
-          created_by: u.user?.id,
-        });
-      } catch { /* non bloquant */ }
+          intervention_prevue: serializeInterventions(interventions) || null,
+          niveau_urgence: urgence,
+          rdv_date: rdvDate || null,
+          rdv_heure: rdvHeure || null,
+          rdv_lieu: rdvLieu.trim() || null,
+          anesthesiste_nom: anes.trim() || null,
+        },
+      });
+      setCreating(false);
+      toast.success(rdvDate ? "Demande VPA créée et rendez-vous fixé" : "Demande VPA créée");
+      await onCreated(data as VpaRow);
+    } catch (err: unknown) {
+      setCreating(false);
+      const message = err instanceof Error ? err.message : "Erreur lors de la création";
+      toast.error(message);
     }
-    setCreating(false);
-    toast.success(hasRdv ? "Demande VPA créée et rendez-vous fixé" : "Demande VPA créée");
-    await onCreated(data as VpaRow);
   };
 
   return (
@@ -756,9 +743,9 @@ function PickerDialog({ sansRdv, existingActive, onClose, onPickExisting, onCrea
             <label className="block">
               <span className="mb-1 block text-xs font-medium text-muted-foreground">Niveau d'urgence</span>
               <select value={urgence} onChange={(e) => setUrgence(e.target.value as typeof urgence)} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
-                <option value="programme">Programmé</option>
-                <option value="urgent">Urgent</option>
-                <option value="urgence">Urgence</option>
+                <option value="programmee">Programmée</option>
+                <option value="urgente">Urgente</option>
+                <option value="tres_urgente">Très urgente</option>
               </select>
             </label>
             <div className="grid gap-3 sm:grid-cols-2">
@@ -794,6 +781,7 @@ function PickerDialog({ sansRdv, existingActive, onClose, onPickExisting, onCrea
 
 
 function RdvDialog({ row, onClose, onSaved, resetDecision }: { row: VpaRow; onClose: () => void; onSaved: () => void | Promise<void>; resetDecision?: boolean }) {
+  const fixerRdvFn = useServerFn(fixerRdvVpa);
   const [date, setDate] = useState(resetDecision ? "" : (row.rdv_date ?? ""));
   const [heure, setHeure] = useState(resetDecision ? "" : (row.rdv_heure ?? ""));
   const [lieu, setLieu] = useState(row.rdv_lieu ?? "");
@@ -802,6 +790,7 @@ function RdvDialog({ row, onClose, onSaved, resetDecision }: { row: VpaRow; onCl
 
   const submit = async () => {
     if (!date) { toast.error("Date requise"); return; }
+    if (!row.patient?.id) { toast.error("Patient non identifiable"); return; }
     // Vérif capacité du jour (10 RDV max, forçable)
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { count } = await (supabase.from("vpa_requests") as any)
@@ -815,39 +804,28 @@ function RdvDialog({ row, onClose, onSaved, resetDecision }: { row: VpaRow; onCl
       if (!ok) return;
     }
     setSaving(true);
-    const updatePayload: Record<string, unknown> = {
-      rdv_date: date, rdv_heure: heure || null, rdv_lieu: lieu || null,
-      anesthesiste_nom: anes.trim() || null, rdv_statut: "fixe",
-    };
-    if (resetDecision) {
-      updatePayload.decision = null;
-      updatePayload.motif = null;
-      updatePayload.motif_categorie = null;
-      updatePayload.nouvelle_date_proposee = null;
-      updatePayload.date_realisation_vpa = null;
-      updatePayload.statut = "rdv_fixe";
-    }
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { error } = await (supabase.from("vpa_requests") as any).update(updatePayload).eq("id", row.id);
-    if (error) { setSaving(false); toast.error(error.message); return; }
     try {
-      const { data: u } = await supabase.auth.getUser();
-      const motif = `VPA${row.intervention_prevue ? " — " + row.intervention_prevue : ""}${lieu ? " (" + lieu + ")" : ""}`;
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      await (supabase.from("rendez_vous") as any).insert({
-        patient_id: row.patient?.id,
-        date_rdv: date,
-        heure_rdv: heure || null,
-        type: "autre",
-        motif,
-        statut: "prevu",
-        commentaire: anes.trim() ? `Anesthésiste : ${anes.trim()}` : null,
-        created_by: u.user?.id,
+      await fixerRdvFn({
+        data: {
+          vpa_id: row.id,
+          patient_id: row.patient.id,
+          rdv_date: date,
+          previous_rdv_date: resetDecision ? null : (row.rdv_date || null),
+          rdv_heure: heure || null,
+          rdv_lieu: lieu || null,
+          anesthesiste_nom: anes.trim() || null,
+          reset_decision: !!resetDecision,
+          intervention_prevue: row.intervention_prevue,
+        },
       });
-    } catch { /* non bloquant */ }
-    setSaving(false);
-    toast.success("Rendez-vous fixé et ajouté au calendrier");
-    await onSaved();
+      setSaving(false);
+      toast.success("Rendez-vous fixé et ajouté au calendrier");
+      await onSaved();
+    } catch (err: unknown) {
+      setSaving(false);
+      const message = err instanceof Error ? err.message : "Erreur lors de l'enregistrement";
+      toast.error(message);
+    }
   };
 
   return (

@@ -1,0 +1,1 @@
+ALTER TYPE public.structure_reference ADD VALUE IF NOT EXISTS 'sau';
