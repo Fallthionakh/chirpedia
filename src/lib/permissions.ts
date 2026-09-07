@@ -28,7 +28,7 @@ export const ROLE_DESCRIPTIONS: Record<AppRole, string> = {
   administrateur: "Accès complet à toutes les fonctionnalités.",
   chirurgien: "Consultations, dossiers patients, hospitalisations, interventions, comptes rendus, prescriptions, demandes VPA.",
   medecin_anesthesiste: "Demandes VPA (rendez-vous, examens, réalisation, décision), dossiers patients, bloc opératoire, interventions, surveillance.",
-  infirmier: "Dossiers patients, hospitalisations, surveillance, lits, prescriptions (lecture), examens VPA.",
+  infirmier: "Dossiers patients, hospitalisations, surveillance, lits, prescriptions (lecture), examens VPA, rapports en lecture.",
   technicien_radiologie: "Examens radiologiques et comptes rendus.",
   secretaire: "Création de dossiers, recherche patients, rendez-vous, admissions.",
   archiviste: "Consultation des dossiers, rapports et statistiques en lecture seule.",
