@@ -27,7 +27,11 @@ Rétablir l’accès au compte administrateur concerné, sécuriser le passage d
 - Ne plus masquer les erreurs : afficher le motif réel de l’échec et ne montrer le message de réussite qu’après confirmation des deux enregistrements.
 - Éviter la création d’un doublon de calendrier lors d’un nouvel enregistrement ou d’un double-clic.
 
-### 3. Vérifications anti-régression
+### 3. Ajouter « SAU » aux structures de référence
+- Ajouter la valeur « SAU » (Service d’accueil des urgences) à la liste déroulante des structures de référence lors de la création/modification d’un patient.
+- Vérifier que la valeur est bien acceptée par la base et s’affiche dans les fiches et rapports.
+
+### 4. Vérifications anti-régression
 - Tester une connexion réelle avec le compte administrateur jusqu’au tableau de bord.
 - Vérifier qu’une session expirée retourne proprement à la connexion sans écran blanc ni appel protégé sans autorisation.
 - Créer une demande VPA avec chacun des trois niveaux d’urgence autorisés.
