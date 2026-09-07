@@ -38,7 +38,7 @@ export const creerDemandeVpa = createServerFn({ method: "POST" })
     const hasRdv = !!data.rdv_date;
     const interventionStr = data.intervention_prevue ?? null;
 
-    const payload: Record<string, unknown> = {
+    const payload = {
       patient_id: data.patient_id,
       intervention_prevue: interventionStr,
       niveau_urgence: data.niveau_urgence,
@@ -53,7 +53,8 @@ export const creerDemandeVpa = createServerFn({ method: "POST" })
 
     const { data: vpa, error: vpaErr } = await supabase
       .from("vpa_requests")
-      .insert(payload)
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      .insert(payload as any)
       .select(
         "id,statut,rdv_date,rdv_heure,rdv_lieu,rdv_statut,intervention_prevue,niveau_urgence,decision,anesthesiste_nom,created_at,date_realisation_vpa,deleted_at,deletion_reason,patient:patients(id,prenom,nom,numero_dossier,sexe,date_naissance,telephone_parent,telephone_urgence)"
       )
