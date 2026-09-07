@@ -114,12 +114,15 @@ export const ROLE_PERMISSIONS: Record<AppRole, Permission[]> = {
   infirmier: [
     "dashboard.view",
     "patients.read",
+    "consultations.read",
     "hospitalisations.read","hospitalisations.write",
     "surveillance.read","surveillance.write",
     "prescriptions.read",
     "lits.read","lits.manage",
     "examens.read",
+    "interventions.read",
     "vpa.read","vpa.exams",
+    "rapports.view",
   ],
   technicien_radiologie: [
     "dashboard.view",
