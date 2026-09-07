@@ -298,10 +298,12 @@ function VpaList() {
   const openDemande = (id: string) => navigate({ to: "/vpa/$id", params: { id }, search: { tab: "demande" } });
 
   const recevoirUrgence = async (r: VpaRow) => {
+    // "tres_urgente" correspond au niveau d'urgence maximal autorisé par la base.
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    await (supabase.from("vpa_requests") as any)
-      .update({ niveau_urgence: "urgence", rdv_statut: "venu" })
+    const { error } = await (supabase.from("vpa_requests") as any)
+      .update({ niveau_urgence: "tres_urgente", rdv_statut: "venu" })
       .eq("id", r.id);
+    if (error) { toast.error(error.message); return; }
     toast.success("Patient reçu en urgence");
     navigate({ to: "/vpa/$id", params: { id: r.id }, search: { tab: "demande" } });
   };
