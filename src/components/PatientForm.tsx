@@ -218,7 +218,7 @@ export function PatientForm({ mode = "route", onCreated, onCancel }: {
         couverture_medicale: form.couverture_medicale,
         date_naissance: ageMode === "ddn" ? form.date_naissance : null,
         tranche_age: tranche_final,
-        structure_reference: (form.structure_reference || null) as "poste_sante" | "centre_sante" | "hopital" | "lui_meme" | null,
+        structure_reference: (form.structure_reference || null) as "poste_sante" | "centre_sante" | "hopital" | "sau" | "lui_meme" | null,
         structure_nom: structActive ? (form.structure_nom || null) : null,
         structure_adresse: structActive ? (form.structure_adresse || null) : null,
         structure_telephone: structActive ? (form.structure_telephone || null) : null,
