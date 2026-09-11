@@ -16,7 +16,7 @@ type Props = {
 };
 
 export function TraitementHospitalisationDialog({ open, onClose, patientId, patientLabel, hospitalisationId, onSaved }: Props) {
-  const [tab, setTab] = useState<"executer" | "prescrire">("executer");
+  const [tab, setTab] = useState<"executer" | "prescrire" | "fiche">("executer");
   const [reloadKey, setReloadKey] = useState(0);
 
   return (
