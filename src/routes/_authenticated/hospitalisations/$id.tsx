@@ -442,6 +442,19 @@ function ExeatDialog({ open, onClose, hospitalisation, onSaved }: { open: boolea
           <button onClick={save} disabled={saving} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60"><LogOut className="h-4 w-4" />{saving ? "…" : "Valider l'exéat"}</button>
         </DialogFooter>
       </DialogContent>
+      <Dialog open={prescrireOpen} onOpenChange={(o) => !o && setPrescrireOpen(false)}>
+        <DialogContent className="max-h-[92vh] max-w-5xl overflow-y-auto">
+          <DialogHeader><DialogTitle>Traitement de sortie</DialogTitle></DialogHeader>
+          <TraitementPrescriptionForm
+            patientId={hospitalisation.patient_id}
+            hospitalisationId={hospitalisation.id}
+            instructionsTag={DISCHARGE_TAG}
+            submitLabel="Ajouter à l'ordonnance"
+            onCancel={() => setPrescrireOpen(false)}
+            onSaved={() => { setPrescrireOpen(false); void loadLignes(); }}
+          />
+        </DialogContent>
+      </Dialog>
       {hospitalisation.patient && (
         <RendezVousDialog
           open={rdvOpen}
