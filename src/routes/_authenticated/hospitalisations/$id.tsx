@@ -320,7 +320,35 @@ function ExeatDialog({ open, onClose, hospitalisation, onSaved }: { open: boolea
   const [f, setF] = useState({ discharge_date: new Date().toISOString().slice(0, 10), discharge_time: new Date().toTimeString().slice(0, 5), discharge_reason: "Guérison" as DischargeReason, discharge_detail: "", discharge_summary: "", discharge_treatment: "" });
   const [saving, setSaving] = useState(false);
   const [rdvOpen, setRdvOpen] = useState(false);
+  const [prescrireOpen, setPrescrireOpen] = useState(false);
+  const [lignes, setLignes] = useState<TreatmentRow[]>([]);
   const cfg = detailConfig(f.discharge_reason);
+
+  const loadLignes = useCallback(async () => {
+    try {
+      setLignes(await fetchTreatments({ patientId: hospitalisation.patient_id, hospitalisationId: hospitalisation.id, dischargeOnly: true }));
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Erreur"); }
+  }, [hospitalisation.patient_id, hospitalisation.id]);
+  useEffect(() => { if (open) void loadLignes(); }, [open, loadLignes]);
+
+  const retirerLigne = async (id: string) => {
+    const { data } = await supabase.auth.getUser();
+    const { error } = await supabase.from("traitements").update({ deleted_at: new Date().toISOString(), deletion_reason: "Retiré de l'ordonnance de sortie", deleted_by: data.user?.id ?? null }).eq("id", id);
+    if (error) return toast.error(error.message);
+    void loadLignes();
+  };
+
+  const ordonnance = async (print: boolean) => {
+    const doc = await generateOrdonnanceSortiePdf({
+      patientId: hospitalisation.patient_id,
+      treatments: lignes,
+      dischargeDate: f.discharge_date,
+      diagnostic: hospitalisation.diagnostic_sortie ?? hospitalisation.diagnostic_entree,
+      consignes: f.discharge_treatment,
+    });
+    print ? printPdf(doc) : openPdf(doc);
+  };
+
   const save = async () => {
     if (cfg?.required && !f.discharge_detail.trim()) {
       toast.error(`Veuillez renseigner : ${cfg.label}`);
