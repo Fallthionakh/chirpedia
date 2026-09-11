@@ -54,7 +54,7 @@ export function SurveillanceTraitements({ patientId, hospitalisationId }: { pati
   const [, setTick] = useState(0);
   const load = useCallback(async () => {
     let query = supabase.from("traitements").select("id").eq("patient_id", patientId).is("deleted_at", null);
-    query = hospitalisationId ? query.eq("hospitalisation_id", hospitalisationId) : query.is("hospitalisation_id", null);
+    query = hospitalisationId ? query.or(`hospitalisation_id.eq.${hospitalisationId},hospitalisation_id.is.null`) : query.is("hospitalisation_id", null);
     const { data: treatments } = await query;
     const ids = (treatments ?? []).map((item) => item.id);
     if (!ids.length) return setItems([]);
