@@ -152,6 +152,15 @@ function HospiDetail() {
               <KV k="Motif" v={h.discharge_reason} />
               <KV k="Résumé de sortie" v={h.discharge_summary} />
               <KV k={h.discharge_reason === "Décès" ? "Circonstances du décès" : "Traitement de sortie"} v={h.discharge_treatment} />
+              {h.discharge_reason !== "Décès" && (
+                <div className="pt-2">
+                  <Button size="sm" variant="outline" onClick={async () => {
+                    const treatments = await fetchTreatments({ patientId: h.patient_id, hospitalisationId: h.id, dischargeOnly: true });
+                    const doc = await generateOrdonnanceSortiePdf({ patientId: h.patient_id, treatments, dischargeDate: h.discharge_date, diagnostic: h.diagnostic_sortie ?? h.diagnostic_entree, consignes: h.discharge_treatment });
+                    openPdf(doc);
+                  }}>Ordonnance de sortie</Button>
+                </div>
+              )}
             </>
           ) : <p className="text-sm italic text-muted-foreground">Hospitalisation en cours.</p>}
         </Card>
