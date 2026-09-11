@@ -50,13 +50,14 @@ export function TraitementDialog({ open, onClose, patientId, patientLabel, consu
   );
 }
 
-export function TraitementPrescriptionForm({ patientId, consultationId, hospitalisationId, onSaved, onCancel, submitLabel = "Prescrire" }: {
+export function TraitementPrescriptionForm({ patientId, consultationId, hospitalisationId, onSaved, onCancel, submitLabel = "Prescrire", instructionsTag }: {
   patientId: string;
   consultationId?: string | null;
   hospitalisationId?: string | null;
   onSaved?: () => void;
   onCancel?: () => void;
   submitLabel?: string;
+  instructionsTag?: string;
 }) {
   const [tab, setTab] = useState<PrescriptionType>("medicament");
   const [formes, setFormes] = useState<Option[]>([]);
