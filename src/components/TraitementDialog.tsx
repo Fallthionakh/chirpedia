@@ -129,7 +129,7 @@ export function TraitementPrescriptionForm({ patientId, consultationId, hospital
       if (!medicine.trim()) throw new Error("Renseignez le nom du médicament");
       if (!effectiveDose || effectiveDose <= 0) throw new Error("Renseignez un dosage valide");
       if (dosePerKg && Number(weight) <= 0) throw new Error("Renseignez le poids actuel du patient");
-      if (selectedPreset?.min !== null && selectedPreset?.max !== null && dosePerKg && (Number(dosePerKg) < selectedPreset.min || Number(dosePerKg) > selectedPreset.max)) throw new Error(`La dose doit être comprise entre ${selectedPreset.min} et ${selectedPreset.max} mg/kg`);
+      if (selectedPreset && selectedPreset.min !== null && selectedPreset.max !== null && dosePerKg && (Number(dosePerKg) < selectedPreset.min || Number(dosePerKg) > selectedPreset.max)) throw new Error(`La dose doit être comprise entre ${selectedPreset.min} et ${selectedPreset.max} mg/kg`);
     }
     if (tab === "perfusion" && (!infusionType.trim() || Number(infusionVolume) <= 0 || Number(infusionDuration) <= 0 || Number(infusionFlow) <= 0)) throw new Error("Complétez le sérum, son volume, sa durée et son débit");
     if (relayEnabled && (!relay.medicine.trim() || !relay.dosage.trim() || relay.frequencyValue <= 0 || relay.durationDays <= 0)) throw new Error("Complétez toutes les informations du relais oral");
@@ -150,7 +150,7 @@ export function TraitementPrescriptionForm({ patientId, consultationId, hospital
       const payload = tab === "acte" ? { ...common, type: "acte", acte_id: actId }
         : tab === "perfusion" ? { ...common, type: "perfusion", medicament: infusionType.trim(), dosage_valeur: Number(infusionVolume), dosage_unite: "ml", perfusion_volume_ml: Number(infusionVolume), perfusion_duree_minutes: Number(infusionDuration), perfusion_debit_gouttes_min: Number(infusionFlow), perfusion_ajouts: additives, posologie: `${infusionVolume} ml sur ${infusionDuration} min · ${infusionFlow} gouttes/min` }
         : { ...common, type: "medicament", medicament: medicine.trim(), forme_id: formId || null, voie_id: routeId || null, dosage_valeur: effectiveDose, dosage_unite: doseUnit, poids_prescription: weight ? Number(weight) : null, dose_par_kg: dosePerKg ? Number(dosePerKg) : null, dose_calculee: calculatedDose, posologie: `${effectiveDose} ${doseUnit} par prise · ${dailyDoses} prise(s)/jour`, relais_oral: relayEnabled ? relay : null, relais_statut: relayEnabled ? "planifie" : "aucun" };
-      const { data: treatment, error } = await supabase.from("traitements").insert(payload).select("id").single();
+      const { data: treatment, error } = await supabase.from("traitements").insert(payload as never).select("id").single();
       if (error) throw error;
       const { error: scheduleError } = await supabase.from("traitement_executions").insert(schedule.map((scheduledAt) => ({ traitement_id: treatment.id, scheduled_at: scheduledAt })));
       if (scheduleError) throw scheduleError;
