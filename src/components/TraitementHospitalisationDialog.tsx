@@ -26,7 +26,7 @@ export function TraitementHospitalisationDialog({ open, onClose, patientId, pati
           <DialogTitle>Traitements{patientLabel ? ` — ${patientLabel}` : ""}</DialogTitle>
         </DialogHeader>
 
-        <Tabs value={tab} onValueChange={(v) => setTab(v as "executer" | "prescrire")} className="mt-2">
+        <Tabs value={tab} onValueChange={(v) => setTab(v as "executer" | "prescrire" | "fiche")} className="mt-2">
           <TabsList>
             <TabsTrigger value="executer" className="inline-flex items-center gap-1.5">
               <ClipboardList className="h-4 w-4" />Exécuter
@@ -34,10 +34,17 @@ export function TraitementHospitalisationDialog({ open, onClose, patientId, pati
             <TabsTrigger value="prescrire" className="inline-flex items-center gap-1.5">
               <Pill className="h-4 w-4" />Prescrire
             </TabsTrigger>
+            <TabsTrigger value="fiche" className="inline-flex items-center gap-1.5">
+              <FileText className="h-4 w-4" />Fiche de traitement
+            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="executer" className="mt-4">
             <SurveillanceTraitements key={reloadKey} patientId={patientId} hospitalisationId={hospitalisationId} />
+          </TabsContent>
+
+          <TabsContent value="fiche" className="mt-4">
+            <FicheTraitement key={`fiche-${reloadKey}`} patientId={patientId} hospitalisationId={hospitalisationId} />
           </TabsContent>
 
           <TabsContent value="prescrire" className="mt-4">
