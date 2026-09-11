@@ -364,7 +364,7 @@ function ExeatDialog({ open, onClose, hospitalisation, onSaved }: { open: boolea
         discharge_time: f.discharge_time,
         discharge_reason: reasonWithDetail,
         discharge_summary: f.discharge_summary,
-        discharge_treatment: f.discharge_treatment,
+        discharge_treatment: [lignes.map((t) => `${treatmentName(t)} — ${treatmentDosage(t)} — ${treatmentRhythm(t)}`).join("\n"), f.discharge_treatment.trim()].filter(Boolean).join("\n"),
         hospitalization_status: "cloturee",
         closed_at: new Date().toISOString(),
         date_sortie: f.discharge_date,
