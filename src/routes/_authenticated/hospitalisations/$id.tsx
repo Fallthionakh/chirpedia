@@ -11,6 +11,9 @@ import { TraitementHospitalisationDialog } from "@/components/TraitementHospital
 import { SurveillanceTraitements } from "@/components/SurveillanceTraitements";
 import { BackButton } from "@/components/BackButton";
 import { RendezVousDialog } from "@/components/RendezVousDialog";
+import { TraitementPrescriptionForm } from "@/components/TraitementDialog";
+import { Button } from "@/components/ui/button";
+import { DISCHARGE_TAG, fetchTreatments, generateOrdonnanceSortiePdf, openPdf, printPdf, treatmentDosage, treatmentName, treatmentRhythm, treatmentRoute, type TreatmentRow } from "@/lib/ordonnance-sortie-pdf";
 
 
 export const Route = createFileRoute("/_authenticated/hospitalisations/$id")({
@@ -149,6 +152,15 @@ function HospiDetail() {
               <KV k="Motif" v={h.discharge_reason} />
               <KV k="Résumé de sortie" v={h.discharge_summary} />
               <KV k={h.discharge_reason === "Décès" ? "Circonstances du décès" : "Traitement de sortie"} v={h.discharge_treatment} />
+              {h.discharge_reason !== "Décès" && (
+                <div className="pt-2">
+                  <Button size="sm" variant="outline" onClick={async () => {
+                    const treatments = await fetchTreatments({ patientId: h.patient_id, hospitalisationId: h.id, dischargeOnly: true });
+                    const doc = await generateOrdonnanceSortiePdf({ patientId: h.patient_id, treatments, dischargeDate: h.discharge_date, diagnostic: h.diagnostic_sortie ?? h.diagnostic_entree, consignes: h.discharge_treatment });
+                    openPdf(doc);
+                  }}>Ordonnance de sortie</Button>
+                </div>
+              )}
             </>
           ) : <p className="text-sm italic text-muted-foreground">Hospitalisation en cours.</p>}
         </Card>
@@ -317,7 +329,35 @@ function ExeatDialog({ open, onClose, hospitalisation, onSaved }: { open: boolea
   const [f, setF] = useState({ discharge_date: new Date().toISOString().slice(0, 10), discharge_time: new Date().toTimeString().slice(0, 5), discharge_reason: "Guérison" as DischargeReason, discharge_detail: "", discharge_summary: "", discharge_treatment: "" });
   const [saving, setSaving] = useState(false);
   const [rdvOpen, setRdvOpen] = useState(false);
+  const [prescrireOpen, setPrescrireOpen] = useState(false);
+  const [lignes, setLignes] = useState<TreatmentRow[]>([]);
   const cfg = detailConfig(f.discharge_reason);
+
+  const loadLignes = useCallback(async () => {
+    try {
+      setLignes(await fetchTreatments({ patientId: hospitalisation.patient_id, hospitalisationId: hospitalisation.id, dischargeOnly: true }));
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Erreur"); }
+  }, [hospitalisation.patient_id, hospitalisation.id]);
+  useEffect(() => { if (open) void loadLignes(); }, [open, loadLignes]);
+
+  const retirerLigne = async (id: string) => {
+    const { data } = await supabase.auth.getUser();
+    const { error } = await supabase.from("traitements").update({ deleted_at: new Date().toISOString(), deletion_reason: "Retiré de l'ordonnance de sortie", deleted_by: data.user?.id ?? null }).eq("id", id);
+    if (error) return toast.error(error.message);
+    void loadLignes();
+  };
+
+  const ordonnance = async (print: boolean) => {
+    const doc = await generateOrdonnanceSortiePdf({
+      patientId: hospitalisation.patient_id,
+      treatments: lignes,
+      dischargeDate: f.discharge_date,
+      diagnostic: hospitalisation.diagnostic_sortie ?? hospitalisation.diagnostic_entree,
+      consignes: f.discharge_treatment,
+    });
+    print ? printPdf(doc) : openPdf(doc);
+  };
+
   const save = async () => {
     if (cfg?.required && !f.discharge_detail.trim()) {
       toast.error(`Veuillez renseigner : ${cfg.label}`);
@@ -333,7 +373,7 @@ function ExeatDialog({ open, onClose, hospitalisation, onSaved }: { open: boolea
         discharge_time: f.discharge_time,
         discharge_reason: reasonWithDetail,
         discharge_summary: f.discharge_summary,
-        discharge_treatment: f.discharge_treatment,
+        discharge_treatment: [lignes.map((t) => `${treatmentName(t)} — ${treatmentDosage(t)} — ${treatmentRhythm(t)}`).join("\n"), f.discharge_treatment.trim()].filter(Boolean).join("\n"),
         hospitalization_status: "cloturee",
         closed_at: new Date().toISOString(),
         date_sortie: f.discharge_date,
@@ -377,8 +417,32 @@ function ExeatDialog({ open, onClose, hospitalisation, onSaved }: { open: boolea
             </div>
           )}
           <label className="block md:col-span-2"><span className="mb-1.5 block text-sm font-medium">Résumé de sortie</span><textarea value={f.discharge_summary} onChange={(e) => setF({ ...f, discharge_summary: e.target.value })} rows={4} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
+          {f.discharge_reason !== "Décès" && (
+            <div className="md:col-span-2 rounded-md border p-3">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <span className="text-sm font-medium">Traitement de sortie ({lignes.length})</span>
+                <div className="flex gap-2">
+                  <Button type="button" size="sm" variant="outline" onClick={() => setPrescrireOpen(true)}><Plus className="h-4 w-4" />Ajouter un traitement</Button>
+                  <Button type="button" size="sm" variant="outline" onClick={() => void ordonnance(false)}>Ordonnance</Button>
+                  <Button type="button" size="sm" variant="outline" onClick={() => void ordonnance(true)}>Imprimer</Button>
+                </div>
+              </div>
+              {lignes.length === 0 ? (
+                <p className="text-xs italic text-muted-foreground">Aucun traitement de sortie prescrit.</p>
+              ) : (
+                <ul className="space-y-1.5">
+                  {lignes.map((t) => (
+                    <li key={t.id} className="flex items-start justify-between gap-2 rounded bg-secondary/50 px-3 py-2 text-xs">
+                      <span><b>{treatmentName(t)}</b> · {treatmentDosage(t)} · {treatmentRoute(t)} · {treatmentRhythm(t)}</span>
+                      <button type="button" onClick={() => void retirerLigne(t.id)} className="text-destructive hover:underline" aria-label="Retirer"><Trash2 className="h-4 w-4" /></button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
           <label className="block md:col-span-2">
-            <span className="mb-1.5 block text-sm font-medium">{f.discharge_reason === "Décès" ? "Circonstances du décès" : "Traitement de sortie"}</span>
+            <span className="mb-1.5 block text-sm font-medium">{f.discharge_reason === "Décès" ? "Circonstances du décès" : "Consignes complémentaires"}</span>
             <textarea value={f.discharge_treatment} onChange={(e) => setF({ ...f, discharge_treatment: e.target.value })} rows={4} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
           </label>
         </div>
@@ -387,6 +451,19 @@ function ExeatDialog({ open, onClose, hospitalisation, onSaved }: { open: boolea
           <button onClick={save} disabled={saving} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60"><LogOut className="h-4 w-4" />{saving ? "…" : "Valider l'exéat"}</button>
         </DialogFooter>
       </DialogContent>
+      <Dialog open={prescrireOpen} onOpenChange={(o) => !o && setPrescrireOpen(false)}>
+        <DialogContent className="max-h-[92vh] max-w-5xl overflow-y-auto">
+          <DialogHeader><DialogTitle>Traitement de sortie</DialogTitle></DialogHeader>
+          <TraitementPrescriptionForm
+            patientId={hospitalisation.patient_id}
+            hospitalisationId={hospitalisation.id}
+            instructionsTag={DISCHARGE_TAG}
+            submitLabel="Ajouter à l'ordonnance"
+            onCancel={() => setPrescrireOpen(false)}
+            onSaved={() => { setPrescrireOpen(false); void loadLignes(); }}
+          />
+        </DialogContent>
+      </Dialog>
       {hospitalisation.patient && (
         <RendezVousDialog
           open={rdvOpen}

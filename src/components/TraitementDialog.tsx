@@ -50,13 +50,14 @@ export function TraitementDialog({ open, onClose, patientId, patientLabel, consu
   );
 }
 
-export function TraitementPrescriptionForm({ patientId, consultationId, hospitalisationId, onSaved, onCancel, submitLabel = "Prescrire" }: {
+export function TraitementPrescriptionForm({ patientId, consultationId, hospitalisationId, onSaved, onCancel, submitLabel = "Prescrire", instructionsTag }: {
   patientId: string;
   consultationId?: string | null;
   hospitalisationId?: string | null;
   onSaved?: () => void;
   onCancel?: () => void;
   submitLabel?: string;
+  instructionsTag?: string;
 }) {
   const [tab, setTab] = useState<PrescriptionType>("medicament");
   const [formes, setFormes] = useState<Option[]>([]);
@@ -145,7 +146,7 @@ export function TraitementPrescriptionForm({ patientId, consultationId, hospital
         debut_at: new Date(startAt).toISOString(), duree_jours: Number(durationDays), retard_valeur: Number(delayValue) || 30,
         retard_unite: delayUnit, frequence_valeur: Number(frequencyValue), frequence_unite: frequencyUnit,
         frequence_heures: frequencyUnit === "heure" ? Number(frequencyValue) : frequencyUnit === "jour" ? 24 / Number(dailyDoses) : Number(frequencyValue) / 60,
-        nombre_prises: Number(dailyDoses), instructions: notes.trim() || null, cree_par: userData.user?.id,
+        nombre_prises: Number(dailyDoses), instructions: [instructionsTag, notes.trim()].filter(Boolean).join(" — ") || null, cree_par: userData.user?.id,
       };
       const payload = tab === "acte" ? { ...common, type: "acte", acte_id: actId }
         : tab === "perfusion" ? { ...common, type: "perfusion", medicament: infusionType.trim(), dosage_valeur: Number(infusionVolume), dosage_unite: "ml", perfusion_volume_ml: Number(infusionVolume), perfusion_duree_minutes: Number(infusionDuration), perfusion_debit_gouttes_min: Number(infusionFlow), perfusion_ajouts: additives, posologie: `${infusionVolume} ml sur ${infusionDuration} min · ${infusionFlow} gouttes/min` }
