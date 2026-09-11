@@ -1598,17 +1598,35 @@ export type Database = {
           deleted_at: string | null
           deleted_by: string | null
           deletion_reason: string | null
+          dosage_unite: string | null
+          dosage_valeur: number | null
+          dose_calculee: number | null
+          dose_par_kg: number | null
           duree_jours: number | null
           forme_id: string | null
           frequence_heures: number | null
+          frequence_unite: string | null
+          frequence_valeur: number | null
           hospitalisation_id: string | null
           id: string
           instructions: string | null
           medicament: string | null
+          nombre_prises: number | null
           patient_id: string
+          perfusion_ajouts: Json
+          perfusion_debit_gouttes_min: number | null
+          perfusion_duree_minutes: number | null
+          perfusion_volume_ml: number | null
+          poids_prescription: number | null
           posologie: string | null
+          relais_oral: Json | null
+          relais_statut: string
           retard_unite: string
           retard_valeur: number
+          suspended_at: string | null
+          suspended_by: string | null
+          suspension_reason: string | null
+          traitement_parent_id: string | null
           type: string
           updated_at: string
           voie_id: string | null
@@ -1622,17 +1640,35 @@ export type Database = {
           deleted_at?: string | null
           deleted_by?: string | null
           deletion_reason?: string | null
+          dosage_unite?: string | null
+          dosage_valeur?: number | null
+          dose_calculee?: number | null
+          dose_par_kg?: number | null
           duree_jours?: number | null
           forme_id?: string | null
           frequence_heures?: number | null
+          frequence_unite?: string | null
+          frequence_valeur?: number | null
           hospitalisation_id?: string | null
           id?: string
           instructions?: string | null
           medicament?: string | null
+          nombre_prises?: number | null
           patient_id: string
+          perfusion_ajouts?: Json
+          perfusion_debit_gouttes_min?: number | null
+          perfusion_duree_minutes?: number | null
+          perfusion_volume_ml?: number | null
+          poids_prescription?: number | null
           posologie?: string | null
+          relais_oral?: Json | null
+          relais_statut?: string
           retard_unite?: string
           retard_valeur?: number
+          suspended_at?: string | null
+          suspended_by?: string | null
+          suspension_reason?: string | null
+          traitement_parent_id?: string | null
           type: string
           updated_at?: string
           voie_id?: string | null
@@ -1646,17 +1682,35 @@ export type Database = {
           deleted_at?: string | null
           deleted_by?: string | null
           deletion_reason?: string | null
+          dosage_unite?: string | null
+          dosage_valeur?: number | null
+          dose_calculee?: number | null
+          dose_par_kg?: number | null
           duree_jours?: number | null
           forme_id?: string | null
           frequence_heures?: number | null
+          frequence_unite?: string | null
+          frequence_valeur?: number | null
           hospitalisation_id?: string | null
           id?: string
           instructions?: string | null
           medicament?: string | null
+          nombre_prises?: number | null
           patient_id?: string
+          perfusion_ajouts?: Json
+          perfusion_debit_gouttes_min?: number | null
+          perfusion_duree_minutes?: number | null
+          perfusion_volume_ml?: number | null
+          poids_prescription?: number | null
           posologie?: string | null
+          relais_oral?: Json | null
+          relais_statut?: string
           retard_unite?: string
           retard_valeur?: number
+          suspended_at?: string | null
+          suspended_by?: string | null
+          suspension_reason?: string | null
+          traitement_parent_id?: string | null
           type?: string
           updated_at?: string
           voie_id?: string | null
@@ -1695,6 +1749,13 @@ export type Database = {
             columns: ["patient_id"]
             isOneToOne: false
             referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "traitements_traitement_parent_id_fkey"
+            columns: ["traitement_parent_id"]
+            isOneToOne: false
+            referencedRelation: "traitements"
             referencedColumns: ["id"]
           },
           {
