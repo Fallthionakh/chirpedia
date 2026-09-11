@@ -1,281 +1,121 @@
-import { useEffect, useState, useCallback } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { CheckCircle2, Clock, AlertTriangle, Activity } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Activity, AlertTriangle, CheckCircle2, CirclePause, Clock3, Play, RotateCcw } from "lucide-react";
+import { buildTreatmentSchedule, type FrequencyUnit, type InfusionAdditive, type OralRelay } from "@/lib/treatment-schedule";
 
-type Exec = {
-  id: string;
-  scheduled_at: string;
-  done_at: string | null;
-  observation: string | null;
-  traitement: {
-    id: string;
-    type: string;
-    medicament: string | null;
-    posologie: string | null;
-    instructions: string | null;
-    retard_valeur: number;
-    retard_unite: "minute" | "heure" | "jour";
-    forme: { libelle: string } | null;
-    voie: { libelle: string } | null;
-    acte: { libelle: string } | null;
-  } | null;
+type Treatment = {
+  id: string; type: string; medicament: string | null; posologie: string | null; instructions: string | null;
+  retard_valeur: number; retard_unite: "minute" | "heure" | "jour"; suspended_at: string | null; suspension_reason: string | null;
+  perfusion_debit_gouttes_min: number | null; perfusion_ajouts: InfusionAdditive[] | null; relais_oral: OralRelay | null; relais_statut: string;
+  patient_id: string; consultation_id: string | null; hospitalisation_id: string | null; forme: { libelle: string } | null;
+  voie: { libelle: string } | null; acte: { libelle: string } | null;
 };
+type Exec = { id: string; scheduled_at: string; done_at: string | null; observation: string | null; traitement: Treatment | null };
+type Status = "fait" | "a_faire" | "en_retard" | "suspendu";
 
-function formatDelta(ms: number): string {
-  const abs = Math.abs(ms);
-  const min = Math.floor(abs / 60_000);
-  if (min < 1) return "moins d'1 mn";
-  if (min < 60) return `${min} mn`;
-  const h = Math.floor(min / 60);
-  const restM = min % 60;
-  if (h < 24) return restM ? `${h} h ${restM} mn` : `${h} h`;
-  const j = Math.floor(h / 24);
-  const restH = h % 24;
-  return restH ? `${j} j ${restH} h` : `${j} j`;
+function formatDelta(milliseconds: number) {
+  const minutes = Math.floor(Math.abs(milliseconds) / 60_000);
+  if (minutes < 60) return `${Math.max(1, minutes)} min`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} h${minutes % 60 ? ` ${minutes % 60} min` : ""}`;
+  return `${Math.floor(hours / 24)} j${hours % 24 ? ` ${hours % 24} h` : ""}`;
 }
-
-type StatusInfo = { status: "fait" | "a_faire" | "en_retard"; deltaMs: number };
-
-function deriveStatus(e: Exec, now: number, seuilMinOverride: number | null, forceGlobal: boolean): StatusInfo {
-  const sched = new Date(e.scheduled_at).getTime();
-  if (e.done_at) {
-    return { status: "fait", deltaMs: new Date(e.done_at).getTime() - sched };
-  }
-  let toleranceMs: number;
-  if (forceGlobal && seuilMinOverride !== null) {
-    toleranceMs = seuilMinOverride * 60_000;
-  } else {
-    const t = e.traitement;
-    const mult = t ? (t.retard_unite === "minute" ? 60_000 : t.retard_unite === "heure" ? 3_600_000 : 86_400_000) : 60_000;
-    const perTrait = (t?.retard_valeur ?? 0) * mult;
-    toleranceMs = perTrait > 0 || seuilMinOverride === null ? perTrait : seuilMinOverride * 60_000;
-  }
-  const limite = sched + toleranceMs;
-  if (now > limite) return { status: "en_retard", deltaMs: now - sched };
-  if (sched > now) return { status: "a_faire", deltaMs: sched - now };
-  return { status: "a_faire", deltaMs: 0 };
+function thresholdMs(treatment: Treatment | null) {
+  const multiplier = treatment?.retard_unite === "jour" ? 86_400_000 : treatment?.retard_unite === "heure" ? 3_600_000 : 60_000;
+  return (treatment?.retard_valeur ?? 30) * multiplier;
 }
-
-const SEUIL_KEY = "surveillance.seuil_retard_min";
-const FORCE_KEY = "surveillance.seuil_force_global";
-
-function labelExec(t: Exec["traitement"]): string {
-  if (!t) return "—";
-  if (t.type === "medicament") {
-    const parts = [t.medicament, t.forme?.libelle, t.voie?.libelle, t.posologie].filter(Boolean);
-    return parts.join(" · ") || "Médicament";
+function statusOf(item: Exec, now: number): { status: Status; detail: string } {
+  if (item.traitement?.suspended_at) return { status: "suspendu", detail: item.traitement.suspension_reason || "Traitement suspendu" };
+  const scheduled = new Date(item.scheduled_at).getTime();
+  if (item.done_at) {
+    const delta = new Date(item.done_at).getTime() - scheduled;
+    return { status: "fait", detail: Math.abs(delta) < 60_000 ? "À l’heure" : delta > 0 ? `Retard ${formatDelta(delta)}` : `Avance ${formatDelta(delta)}` };
   }
-  return [t.acte?.libelle, t.instructions].filter(Boolean).join(" · ") || "Acte";
+  if (now > scheduled + thresholdMs(item.traitement)) return { status: "en_retard", detail: `Depuis ${formatDelta(now - scheduled)}` };
+  return { status: "a_faire", detail: scheduled <= now ? "Maintenant" : `Dans ${formatDelta(scheduled - now)}` };
+}
+function treatmentLabel(treatment: Treatment | null) {
+  if (!treatment) return "—";
+  if (treatment.type === "acte") return [treatment.acte?.libelle, treatment.instructions].filter(Boolean).join(" · ") || "Acte infirmier";
+  const additions = treatment.type === "perfusion" && treatment.perfusion_ajouts?.length ? ` + ${treatment.perfusion_ajouts.map((item) => `${item.product} ${item.amount} ${item.unit}`).join(", ")}` : "";
+  const flow = treatment.perfusion_debit_gouttes_min ? ` · ${treatment.perfusion_debit_gouttes_min} gouttes/min` : "";
+  return [treatment.medicament, treatment.forme?.libelle, treatment.voie?.libelle, treatment.posologie].filter(Boolean).join(" · ") + additions + flow;
 }
 
 export function SurveillanceTraitements({ patientId, hospitalisationId }: { patientId: string; hospitalisationId?: string | null }) {
   const [items, setItems] = useState<Exec[]>([]);
   const [editing, setEditing] = useState<Exec | null>(null);
+  const [suspending, setSuspending] = useState<Treatment | null>(null);
+  const [relayTreatment, setRelayTreatment] = useState<Treatment | null>(null);
+  const [filter, setFilter] = useState<"tous" | Status>("tous");
   const [, setTick] = useState(0);
-  const [seuilMin, setSeuilMin] = useState<number | null>(() => {
-    if (typeof window === "undefined") return null;
-    const raw = window.localStorage.getItem(SEUIL_KEY);
-    if (raw === null || raw === "") return null;
-    const n = Number(raw);
-    return Number.isFinite(n) && n >= 0 ? n : null;
-  });
-
-  const updateSeuil = (val: string) => {
-    if (val === "") {
-      setSeuilMin(null);
-      window.localStorage.removeItem(SEUIL_KEY);
-    } else {
-      const n = Math.max(0, Math.floor(Number(val)));
-      if (Number.isFinite(n)) {
-        setSeuilMin(n);
-        window.localStorage.setItem(SEUIL_KEY, String(n));
-      }
-    }
-  };
-
-  const [forceGlobal, setForceGlobal] = useState<boolean>(() => {
-    if (typeof window === "undefined") return false;
-    return window.localStorage.getItem(FORCE_KEY) === "1";
-  });
-  const updateForce = (v: boolean) => {
-    setForceGlobal(v);
-    window.localStorage.setItem(FORCE_KEY, v ? "1" : "0");
-  };
-
   const load = useCallback(async () => {
-    let q = supabase
-      .from("traitements")
-      .select("id")
-      .eq("patient_id", patientId)
-      .is("deleted_at", null);
-    if (hospitalisationId) {
-      q = q.or(`hospitalisation_id.eq.${hospitalisationId},hospitalisation_id.is.null`);
-    } else {
-      q = q.is("hospitalisation_id", null);
-    }
-    const { data: trts } = await q;
-    const ids = (trts ?? []).map((t: { id: string }) => t.id);
-    if (ids.length === 0) { setItems([]); return; }
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data } = await (supabase.from("traitement_executions") as any)
-      .select("id,scheduled_at,done_at,observation,traitement:traitements!inner(id,type,medicament,posologie,instructions,retard_valeur,retard_unite,forme:formes_pharmaceutiques(libelle),voie:voies_administration(libelle),acte:actes_infirmiers(libelle))")
-      .in("traitement_id", ids)
-      .order("scheduled_at");
-    setItems((data ?? []) as Exec[]);
+    let query = supabase.from("traitements").select("id").eq("patient_id", patientId).is("deleted_at", null);
+    query = hospitalisationId ? query.eq("hospitalisation_id", hospitalisationId) : query.is("hospitalisation_id", null);
+    const { data: treatments } = await query;
+    const ids = (treatments ?? []).map((item) => item.id);
+    if (!ids.length) return setItems([]);
+    const { data, error } = await supabase.from("traitement_executions").select("id,scheduled_at,done_at,observation,traitement:traitements!inner(id,type,medicament,posologie,instructions,retard_valeur,retard_unite,suspended_at,suspension_reason,perfusion_debit_gouttes_min,perfusion_ajouts,relais_oral,relais_statut,patient_id,consultation_id,hospitalisation_id,forme:formes_pharmaceutiques(libelle),voie:voies_administration(libelle),acte:actes_infirmiers(libelle))").in("traitement_id", ids).order("scheduled_at");
+    if (error) return toast.error(error.message);
+    setItems((data ?? []) as unknown as Exec[]);
   }, [patientId, hospitalisationId]);
-
-  useEffect(() => { load(); }, [load]);
-  useEffect(() => {
-    const t = setInterval(() => setTick((n) => n + 1), 60_000);
-    return () => clearInterval(t);
-  }, []);
-
-  if (items.length === 0) {
-    return (
-      <div className="rounded-md border border-dashed bg-secondary/30 p-4 text-center text-sm text-muted-foreground">
-        Aucun traitement prescrit pour ce patient.
-      </div>
-    );
-  }
+  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { const timer = window.setInterval(() => setTick((value) => value + 1), 60_000); return () => window.clearInterval(timer); }, []);
 
   const now = Date.now();
-  return (
-    <div className="space-y-2">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-sm font-semibold text-primary">
-          <Activity className="h-4 w-4" />Traitements à exécuter
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <label className="flex items-center gap-2 text-xs text-muted-foreground">
-            Seuil « En retard »
-            <input
-              type="number"
-              min={0}
-              step={1}
-              value={seuilMin ?? ""}
-              onChange={(ev) => updateSeuil(ev.target.value)}
-              placeholder="par traitement"
-              className="w-24 rounded-md border bg-background px-2 py-1 text-xs"
-            />
-            mn
-          </label>
-          <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <input
-              type="checkbox"
-              checked={forceGlobal}
-              disabled={seuilMin === null}
-              onChange={(ev) => updateForce(ev.target.checked)}
-            />
-            Forcer pour tous les traitements
-          </label>
-        </div>
-      </div>
-      <div className="overflow-hidden rounded-md border">
-        <table className="w-full text-xs">
-          <thead className="bg-secondary/60 text-left uppercase text-muted-foreground">
+  const counts = useMemo(() => items.reduce((result, item) => { result[statusOf(item, now).status] += 1; return result; }, { fait: 0, a_faire: 0, en_retard: 0, suspendu: 0 }), [items, now]);
+  const visible = filter === "tous" ? items : items.filter((item) => statusOf(item, now).status === filter);
 
-            <tr>
-              <th className="px-2 py-2">Heure prévue</th>
-              <th className="px-2 py-2">Traitement</th>
-              <th className="px-2 py-2">Statut</th>
-              <th className="px-2 py-2"></th>
-            </tr>
-          </thead>
-          <tbody className="divide-y">
-            {items.map((e) => {
-              const info = deriveStatus(e, now, seuilMin, forceGlobal);
-              const st = info.status;
-              const badge = st === "fait"
-                ? { cls: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400", icon: <CheckCircle2 className="h-3 w-3" />, label: "Fait" }
-                : st === "en_retard"
-                ? { cls: "bg-destructive/15 text-destructive", icon: <AlertTriangle className="h-3 w-3" />, label: "En retard" }
-                : { cls: "bg-amber-500/15 text-amber-700 dark:text-amber-400", icon: <Clock className="h-3 w-3" />, label: "À faire" };
-              const sub = st === "fait"
-                ? (Math.abs(info.deltaMs) < 60_000 ? "à l'heure" : info.deltaMs >= 0 ? `retard ${formatDelta(info.deltaMs)}` : `avance ${formatDelta(info.deltaMs)}`)
-                : st === "en_retard"
-                ? `dépassement : ${formatDelta(info.deltaMs)}`
-                : (info.deltaMs <= 0 ? "maintenant" : `dans ${formatDelta(info.deltaMs)}`);
-              const subCls = st === "en_retard" ? "text-destructive" : "text-muted-foreground";
-              return (
-                <tr key={e.id} className={e.done_at ? "opacity-70" : ""}>
-                  <td className="px-2 py-2 whitespace-nowrap">{new Date(e.scheduled_at).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</td>
-                  <td className="px-2 py-2">{labelExec(e.traitement)}</td>
-                  <td className="px-2 py-2">
-                    <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 ${badge.cls}`}>{badge.icon}{badge.label}</span>
-                    <div className={`mt-0.5 text-[11px] ${subCls}`}>{sub}</div>
-                  </td>
-                  <td className="px-2 py-2 text-right">
-                    <button onClick={() => setEditing(e)} className="rounded border px-2 py-1 hover:bg-accent">
-                      {e.done_at ? "Voir" : "Marquer"}
-                    </button>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-      {editing && <ExecDialog exec={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} />}
-    </div>
-  );
-}
-
-function ExecDialog({ exec, onClose, onSaved }: { exec: Exec; onClose: () => void; onSaved: () => void }) {
-  const initial = exec.done_at ? new Date(exec.done_at) : new Date();
-  initial.setMinutes(initial.getMinutes() - initial.getTimezoneOffset());
-  const [done, setDone] = useState(!!exec.done_at);
-  const [dt, setDt] = useState(initial.toISOString().slice(0, 16));
-  const [obs, setObs] = useState(exec.observation ?? "");
-  const [saving, setSaving] = useState(false);
-
-  const save = async () => {
-    setSaving(true);
-    try {
-      const { data: u } = await supabase.auth.getUser();
-      const payload = done
-        ? { done_at: new Date(dt).toISOString(), done_by: u.user?.id ?? null, observation: obs || null }
-        : { done_at: null, done_by: null, observation: obs || null };
-      const { error } = await supabase.from("traitement_executions").update(payload).eq("id", exec.id);
-      if (error) throw error;
-      toast.success(done ? "Exécution enregistrée" : "Exécution annulée");
-      onSaved();
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Erreur");
-    } finally {
-      setSaving(false);
+  const toggleSuspension = async (treatment: Treatment) => {
+    if (treatment.suspended_at) {
+      const { error } = await supabase.from("traitements").update({ suspended_at: null, suspended_by: null, suspension_reason: null }).eq("id", treatment.id);
+      if (error) return toast.error(error.message);
+      toast.success("Traitement repris"); void load(); return;
     }
+    setSuspending(treatment);
+  };
+  const maybeOfferRelay = (item: Exec) => {
+    const treatment = item.traitement;
+    if (!treatment?.relais_oral || treatment.relais_statut !== "planifie") return;
+    const pendingForTreatment = items.filter((other) => other.traitement?.id === treatment.id && !other.done_at && other.id !== item.id);
+    if (pendingForTreatment.length === 0) setRelayTreatment(treatment);
   };
 
-  return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-lg">
-        <DialogHeader>
-          <DialogTitle>{labelExec(exec.traitement)}</DialogTitle>
-        </DialogHeader>
-        <div className="space-y-3">
-          <div className="text-sm text-muted-foreground">Heure prévue : {new Date(exec.scheduled_at).toLocaleString("fr-FR")}</div>
-          <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={done} onChange={(e) => setDone(e.target.checked)} />
-            Effectué
-          </label>
-          {done && (
-            <label className="block">
-              <span className="mb-1.5 block text-sm font-medium">Date et heure d'exécution</span>
-              <input type="datetime-local" value={dt} onChange={(e) => setDt(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
-            </label>
-          )}
-          <label className="block">
-            <span className="mb-1.5 block text-sm font-medium">Observation</span>
-            <textarea value={obs} onChange={(e) => setObs(e.target.value)} rows={3} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
-          </label>
-        </div>
-        <DialogFooter>
-          <button onClick={onClose} className="rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent">Annuler</button>
-          <button onClick={save} disabled={saving} className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60">{saving ? "…" : "Enregistrer"}</button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
+  if (!items.length) return <div className="rounded-md border border-dashed bg-secondary/30 p-5 text-center text-sm text-muted-foreground">Aucun traitement prescrit pour ce patient.</div>;
+  return <div className="space-y-4">
+    <div className="flex items-center gap-2 text-sm font-semibold text-primary"><Activity className="h-4 w-4" />Tableau de contrôle des traitements</div>
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+      <FilterButton active={filter === "tous"} onClick={() => setFilter("tous")} label="Tous" count={items.length} />
+      <FilterButton active={filter === "a_faire"} onClick={() => setFilter("a_faire")} label="À faire" count={counts.a_faire} tone="warning" />
+      <FilterButton active={filter === "en_retard"} onClick={() => setFilter("en_retard")} label="En retard" count={counts.en_retard} tone="danger" />
+      <FilterButton active={filter === "fait"} onClick={() => setFilter("fait")} label="Fait" count={counts.fait} tone="success" />
+      <FilterButton active={filter === "suspendu"} onClick={() => setFilter("suspendu")} label="Suspendu" count={counts.suspendu} />
+    </div>
+    {counts.en_retard > 0 && <div role="alert" className="flex items-center gap-2 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive"><AlertTriangle className="h-5 w-5" /><b>{counts.en_retard} administration{counts.en_retard > 1 ? "s" : ""} en retard</b></div>}
+    <div className="overflow-x-auto rounded-md border"><table className="w-full min-w-[760px] text-sm"><thead className="bg-secondary/60 text-left text-xs uppercase text-muted-foreground"><tr><th className="px-3 py-2">Heure prévue</th><th className="px-3 py-2">Traitement</th><th className="px-3 py-2">État</th><th className="px-3 py-2 text-right">Actions</th></tr></thead>
+      <tbody className="divide-y">{visible.map((item) => { const info = statusOf(item, now); const treatment = item.traitement; return <tr key={item.id} className={info.status === "en_retard" ? "bg-destructive/5" : info.status === "suspendu" ? "bg-muted/50" : ""}><td className="whitespace-nowrap px-3 py-3">{new Date(item.scheduled_at).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</td><td className="max-w-md px-3 py-3"><div className="font-medium">{treatmentLabel(treatment)}</div>{treatment?.instructions && <div className="mt-1 text-xs text-muted-foreground">{treatment.instructions}</div>}</td><td className="px-3 py-3"><StatusBadge status={info.status} /><div className="mt-1 text-xs text-muted-foreground">{info.detail}</div></td><td className="px-3 py-3"><div className="flex justify-end gap-1"><Button size="sm" variant="outline" onClick={() => setEditing(item)}>{item.done_at ? "Voir" : "Marquer"}</Button>{treatment && <Button size="icon" variant="ghost" onClick={() => void toggleSuspension(treatment)} title={treatment.suspended_at ? "Reprendre" : "Suspendre"}>{treatment.suspended_at ? <Play /> : <CirclePause />}</Button>}</div></td></tr>; })}</tbody>
+    </table></div>
+    {editing && <ExecutionDialog item={editing} onClose={() => setEditing(null)} onSaved={() => { maybeOfferRelay(editing); setEditing(null); void load(); }} />}
+    {suspending && <SuspensionDialog treatment={suspending} onClose={() => setSuspending(null)} onSaved={() => { setSuspending(null); void load(); }} />}
+    {relayTreatment && <RelayDialog treatment={relayTreatment} onClose={() => setRelayTreatment(null)} onSaved={() => { setRelayTreatment(null); void load(); }} />}
+  </div>;
 }
+
+function StatusBadge({ status }: { status: Status }) {
+  const content = status === "fait" ? { icon: <CheckCircle2 />, label: "Fait", cls: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400" } : status === "en_retard" ? { icon: <AlertTriangle />, label: "En retard", cls: "bg-destructive/15 text-destructive" } : status === "suspendu" ? { icon: <CirclePause />, label: "Suspendu", cls: "bg-muted text-muted-foreground" } : { icon: <Clock3 />, label: "À faire", cls: "bg-amber-500/15 text-amber-700 dark:text-amber-400" };
+  return <span className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium [&_svg]:h-3 [&_svg]:w-3 ${content.cls}`}>{content.icon}{content.label}</span>;
+}
+function FilterButton({ active, onClick, label, count, tone }: { active: boolean; onClick: () => void; label: string; count: number; tone?: "warning" | "danger" | "success" }) { const color = tone === "danger" ? "text-destructive" : tone === "success" ? "text-emerald-700 dark:text-emerald-400" : tone === "warning" ? "text-amber-700 dark:text-amber-400" : "text-foreground"; return <Button variant={active ? "secondary" : "outline"} onClick={onClick} className="h-auto justify-between px-3 py-2"><span>{label}</span><b className={color}>{count}</b></Button>; }
+
+function ExecutionDialog({ item, onClose, onSaved }: { item: Exec; onClose: () => void; onSaved: () => void }) {
+  const initial = item.done_at ? new Date(item.done_at) : new Date(); initial.setMinutes(initial.getMinutes() - initial.getTimezoneOffset());
+  const [done, setDone] = useState(Boolean(item.done_at)); const [date, setDate] = useState(initial.toISOString().slice(0, 16)); const [observation, setObservation] = useState(item.observation ?? ""); const [saving, setSaving] = useState(false);
+  const save = async () => { setSaving(true); const { data } = await supabase.auth.getUser(); const { error } = await supabase.from("traitement_executions").update(done ? { done_at: new Date(date).toISOString(), done_by: data.user?.id ?? null, observation: observation.trim() || null } : { done_at: null, done_by: null, observation: observation.trim() || null }).eq("id", item.id); setSaving(false); if (error) return toast.error(error.message); toast.success(done ? "Administration enregistrée" : "Administration remise à faire"); onSaved(); };
+  return <Dialog open onOpenChange={(open) => !open && onClose()}><DialogContent><DialogHeader><DialogTitle>{treatmentLabel(item.traitement)}</DialogTitle></DialogHeader><div className="space-y-3"><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={done} onChange={(e) => setDone(e.target.checked)} />Administration effectuée</label>{done && <Field label="Date et heure réelles" type="datetime-local" value={date} onChange={setDate} />}<label className="block"><span className="mb-1 block text-sm font-medium">Observation</span><textarea maxLength={1000} value={observation} onChange={(e) => setObservation(e.target.value)} rows={3} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label></div><DialogFooter><Button variant="outline" onClick={onClose}>Annuler</Button><Button onClick={save} disabled={saving}>{saving ? "Enregistrement…" : "Enregistrer"}</Button></DialogFooter></DialogContent></Dialog>;
+}
+function SuspensionDialog({ treatment, onClose, onSaved }: { treatment: Treatment; onClose: () => void; onSaved: () => void }) { const [reason, setReason] = useState(""); const [saving, setSaving] = useState(false); const save = async () => { if (!reason.trim()) return toast.error("Le motif est obligatoire"); setSaving(true); const { data } = await supabase.auth.getUser(); const { error } = await supabase.from("traitements").update({ suspended_at: new Date().toISOString(), suspended_by: data.user?.id ?? null, suspension_reason: reason.trim() }).eq("id", treatment.id); setSaving(false); if (error) return toast.error(error.message); toast.success("Traitement suspendu"); onSaved(); }; return <Dialog open onOpenChange={(open) => !open && onClose()}><DialogContent><DialogHeader><DialogTitle>Suspendre le traitement</DialogTitle></DialogHeader><p className="text-sm text-muted-foreground">{treatmentLabel(treatment)}</p><label className="block"><span className="mb-1 block text-sm font-medium">Motif de suspension *</span><textarea value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} rows={3} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label><DialogFooter><Button variant="outline" onClick={onClose}>Annuler</Button><Button variant="destructive" onClick={save} disabled={saving}><CirclePause />Suspendre</Button></DialogFooter></DialogContent></Dialog>; }
+function RelayDialog({ treatment, onClose, onSaved }: { treatment: Treatment; onClose: () => void; onSaved: () => void }) { const relay = treatment.relais_oral; const [saving, setSaving] = useState(false); if (!relay) return null; const decide = async (confirm: boolean) => { setSaving(true); try { if (!confirm) { const { error } = await supabase.from("traitements").update({ relais_statut: "refuse" }).eq("id", treatment.id); if (error) throw error; toast.success("Relais oral refusé"); onSaved(); return; } const start = new Date(); const schedule = buildTreatmentSchedule(start.toISOString(), relay.frequencyValue, relay.frequencyUnit as FrequencyUnit, relay.frequencyUnit === "jour" ? relay.frequencyValue : 1, relay.durationDays); const { data: user } = await supabase.auth.getUser(); const { data: created, error } = await supabase.from("traitements").insert({ patient_id: treatment.patient_id, consultation_id: treatment.consultation_id, hospitalisation_id: treatment.hospitalisation_id, traitement_parent_id: treatment.id, type: "medicament", medicament: relay.medicine, posologie: relay.dosage, debut_at: start.toISOString(), frequence_valeur: relay.frequencyValue, frequence_unite: relay.frequencyUnit, frequence_heures: relay.frequencyUnit === "jour" ? 24 / relay.frequencyValue : relay.frequencyUnit === "heure" ? relay.frequencyValue : relay.frequencyValue / 60, nombre_prises: relay.frequencyUnit === "jour" ? relay.frequencyValue : 1, duree_jours: relay.durationDays, retard_valeur: 30, retard_unite: "minute", cree_par: user.user?.id }).select("id").single(); if (error) throw error; const { error: executionError } = await supabase.from("traitement_executions").insert(schedule.map((scheduled_at) => ({ traitement_id: created.id, scheduled_at }))); if (executionError) throw executionError; const { error: statusError } = await supabase.from("traitements").update({ relais_statut: "confirme" }).eq("id", treatment.id); if (statusError) throw statusError; toast.success("Relais oral démarré"); onSaved(); } catch (error) { toast.error(error instanceof Error ? error.message : "Erreur"); } finally { setSaving(false); } }; return <Dialog open onOpenChange={(open) => !open && onClose()}><DialogContent><DialogHeader><DialogTitle>Relais oral proposé</DialogTitle></DialogHeader><div className="rounded-md border bg-primary/5 p-4 text-sm"><b>{relay.medicine}</b><div>{relay.dosage}</div><div className="text-muted-foreground">{relay.frequencyUnit === "jour" ? `${relay.frequencyValue} fois par jour` : `toutes les ${relay.frequencyValue} ${relay.frequencyUnit}(s)`} pendant {relay.durationDays} jour(s)</div></div><DialogFooter><Button variant="outline" onClick={() => void decide(false)} disabled={saving}>Refuser</Button><Button onClick={() => void decide(true)} disabled={saving}><RotateCcw />Confirmer le relais</Button></DialogFooter></DialogContent></Dialog>; }
+function Field({ label, type, value, onChange }: { label: string; type: string; value: string; onChange: (value: string) => void }) { return <label className="block"><span className="mb-1 block text-sm font-medium">{label}</span><input type={type} value={value} onChange={(e) => onChange(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>; }
