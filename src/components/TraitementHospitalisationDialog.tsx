@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { Pill, ClipboardList } from "lucide-react";
+import { Pill, ClipboardList, FileText } from "lucide-react";
 import { TraitementPrescriptionForm } from "@/components/TraitementDialog";
 import { SurveillanceTraitements } from "@/components/SurveillanceTraitements";
+import { FicheTraitement } from "@/components/FicheTraitement";
 
 type Props = {
   open: boolean;
