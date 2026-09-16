@@ -40,7 +40,24 @@ export function buildTreatmentSchedule(
   return output;
 }
 
+/**
+ * Recale les administrations encore à venir en conservant le rythme prescrit :
+ * chaque prise postérieure est décalée du même écart que la prise régularisée.
+ */
+export function shiftPendingSchedule(
+  pending: { id: string; scheduled_at: string }[],
+  originalScheduledAt: string,
+  actualAt: string,
+): { id: string; scheduled_at: string }[] {
+  const delta = new Date(actualAt).getTime() - new Date(originalScheduledAt).getTime();
+  if (!Number.isFinite(delta) || delta === 0) return [];
+  return pending
+    .filter((item) => new Date(item.scheduled_at).getTime() > new Date(originalScheduledAt).getTime())
+    .map((item) => ({ id: item.id, scheduled_at: new Date(new Date(item.scheduled_at).getTime() + delta).toISOString() }));
+}
+
 export function formatTreatmentDate(value: string): string {
+
   return new Date(value).toLocaleString("fr-FR", {
     day: "2-digit",
     month: "2-digit",

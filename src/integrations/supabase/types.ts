@@ -1592,8 +1592,13 @@ export type Database = {
           done_at: string | null
           done_by: string | null
           id: string
+          motif_retard: string | null
           observation: string | null
+          rattrapage_de: string | null
+          regularise_le: string | null
+          regularise_par: string | null
           scheduled_at: string
+          statut: string
           traitement_id: string
           updated_at: string
         }
@@ -1602,8 +1607,13 @@ export type Database = {
           done_at?: string | null
           done_by?: string | null
           id?: string
+          motif_retard?: string | null
           observation?: string | null
+          rattrapage_de?: string | null
+          regularise_le?: string | null
+          regularise_par?: string | null
           scheduled_at: string
+          statut?: string
           traitement_id: string
           updated_at?: string
         }
@@ -1612,8 +1622,13 @@ export type Database = {
           done_at?: string | null
           done_by?: string | null
           id?: string
+          motif_retard?: string | null
           observation?: string | null
+          rattrapage_de?: string | null
+          regularise_le?: string | null
+          regularise_par?: string | null
           scheduled_at?: string
+          statut?: string
           traitement_id?: string
           updated_at?: string
         }

@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Activity, AlertTriangle, CheckCircle2, CirclePause, Clock3, Play, RotateCcw } from "lucide-react";
-import { buildTreatmentSchedule, type FrequencyUnit, type InfusionAdditive, type OralRelay } from "@/lib/treatment-schedule";
+import { buildTreatmentSchedule, formatTreatmentDate, shiftPendingSchedule, type FrequencyUnit, type InfusionAdditive, type OralRelay } from "@/lib/treatment-schedule";
 
 type Treatment = {
   id: string; type: string; medicament: string | null; posologie: string | null; instructions: string | null;
@@ -13,8 +13,10 @@ type Treatment = {
   patient_id: string; consultation_id: string | null; hospitalisation_id: string | null; forme: { libelle: string } | null;
   voie: { libelle: string } | null; acte: { libelle: string } | null;
 };
-type Exec = { id: string; scheduled_at: string; done_at: string | null; observation: string | null; traitement: Treatment | null };
-type Status = "fait" | "a_faire" | "en_retard" | "suspendu";
+type ExecStatut = "planifiee" | "faite" | "faite_en_retard" | "rattrapee" | "non_administree";
+type Exec = { id: string; scheduled_at: string; done_at: string | null; observation: string | null; statut: ExecStatut; motif_retard: string | null; rattrapage_de: string | null; traitement: Treatment | null };
+type Status = "fait" | "a_faire" | "en_retard" | "suspendu" | "non_administree";
+
 
 function formatDelta(milliseconds: number) {
   const minutes = Math.floor(Math.abs(milliseconds) / 60_000);
@@ -28,15 +30,18 @@ function thresholdMs(treatment: Treatment | null) {
   return (treatment?.retard_valeur ?? 30) * multiplier;
 }
 function statusOf(item: Exec, now: number): { status: Status; detail: string } {
+  if (item.statut === "non_administree") return { status: "non_administree", detail: item.motif_retard ? `Non administrée — ${item.motif_retard}` : "Non administrée" };
   if (item.traitement?.suspended_at) return { status: "suspendu", detail: item.traitement.suspension_reason || "Traitement suspendu" };
-  const scheduled = new Date(item.scheduled_at).getTime();
+  const scheduled = new Date(item.rattrapage_de ?? item.scheduled_at).getTime();
   if (item.done_at) {
     const delta = new Date(item.done_at).getTime() - scheduled;
-    return { status: "fait", detail: Math.abs(delta) < 60_000 ? "À l’heure" : delta > 0 ? `Retard ${formatDelta(delta)}` : `Avance ${formatDelta(delta)}` };
+    const base = item.statut === "rattrapee" ? `Rattrapée le ${new Date(item.done_at).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}` : Math.abs(delta) < 60_000 ? "À l’heure" : delta > 0 ? `Retard ${formatDelta(delta)}` : `Avance ${formatDelta(delta)}`;
+    return { status: "fait", detail: item.motif_retard ? `${base} — ${item.motif_retard}` : base };
   }
   if (now > scheduled + thresholdMs(item.traitement)) return { status: "en_retard", detail: `Depuis ${formatDelta(now - scheduled)}` };
   return { status: "a_faire", detail: scheduled <= now ? "Maintenant" : `Dans ${formatDelta(scheduled - now)}` };
 }
+
 function treatmentLabel(treatment: Treatment | null) {
   if (!treatment) return "—";
   if (treatment.type === "acte") return [treatment.acte?.libelle, treatment.instructions].filter(Boolean).join(" · ") || "Acte infirmier";
@@ -58,7 +63,7 @@ export function SurveillanceTraitements({ patientId, hospitalisationId }: { pati
     const { data: treatments } = await query;
     const ids = (treatments ?? []).map((item) => item.id);
     if (!ids.length) return setItems([]);
-    const { data, error } = await supabase.from("traitement_executions").select("id,scheduled_at,done_at,observation,traitement:traitements!inner(id,type,medicament,posologie,instructions,retard_valeur,retard_unite,suspended_at,suspension_reason,perfusion_debit_gouttes_min,perfusion_ajouts,relais_oral,relais_statut,patient_id,consultation_id,hospitalisation_id,forme:formes_pharmaceutiques(libelle),voie:voies_administration(libelle),acte:actes_infirmiers(libelle))").in("traitement_id", ids).order("scheduled_at");
+    const { data, error } = await supabase.from("traitement_executions").select("id,scheduled_at,done_at,observation,statut,motif_retard,rattrapage_de,traitement:traitements!inner(id,type,medicament,posologie,instructions,retard_valeur,retard_unite,suspended_at,suspension_reason,perfusion_debit_gouttes_min,perfusion_ajouts,relais_oral,relais_statut,patient_id,consultation_id,hospitalisation_id,forme:formes_pharmaceutiques(libelle),voie:voies_administration(libelle),acte:actes_infirmiers(libelle))").in("traitement_id", ids).order("scheduled_at");
     if (error) return toast.error(error.message);
     setItems((data ?? []) as unknown as Exec[]);
   }, [patientId, hospitalisationId]);
@@ -66,8 +71,28 @@ export function SurveillanceTraitements({ patientId, hospitalisationId }: { pati
   useEffect(() => { const timer = window.setInterval(() => setTick((value) => value + 1), 60_000); return () => window.clearInterval(timer); }, []);
 
   const now = Date.now();
-  const counts = useMemo(() => items.reduce((result, item) => { result[statusOf(item, now).status] += 1; return result; }, { fait: 0, a_faire: 0, en_retard: 0, suspendu: 0 }), [items, now]);
+  const counts = useMemo(() => items.reduce((result, item) => { result[statusOf(item, now).status] += 1; return result; }, { fait: 0, a_faire: 0, en_retard: 0, suspendu: 0, non_administree: 0 } as Record<Status, number>), [items, now]);
   const visible = filter === "tous" ? items : items.filter((item) => statusOf(item, now).status === filter);
+  // Une prise en retard non régularisée bloque les prises suivantes du même traitement.
+  const blockedBy = useMemo(() => {
+    const earliestLate = new Map<string, Exec>();
+    for (const item of items) {
+      const treatmentId = item.traitement?.id;
+      if (!treatmentId) continue;
+      if (statusOf(item, now).status !== "en_retard") continue;
+      const current = earliestLate.get(treatmentId);
+      if (!current || new Date(item.scheduled_at) < new Date(current.scheduled_at)) earliestLate.set(treatmentId, item);
+    }
+    const map = new Map<string, Exec>();
+    for (const item of items) {
+      const treatmentId = item.traitement?.id;
+      if (!treatmentId || item.done_at) continue;
+      const late = earliestLate.get(treatmentId);
+      if (late && late.id !== item.id && new Date(item.scheduled_at) > new Date(late.scheduled_at)) map.set(item.id, late);
+    }
+    return map;
+  }, [items, now]);
+
 
   const toggleSuspension = async (treatment: Treatment) => {
     if (treatment.suspended_at) {
@@ -87,33 +112,92 @@ export function SurveillanceTraitements({ patientId, hospitalisationId }: { pati
   if (!items.length) return <div className="rounded-md border border-dashed bg-secondary/30 p-5 text-center text-sm text-muted-foreground">Aucun traitement prescrit pour ce patient.</div>;
   return <div className="space-y-4">
     <div className="flex items-center gap-2 text-sm font-semibold text-primary"><Activity className="h-4 w-4" />Tableau de contrôle des traitements</div>
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-6">
       <FilterButton active={filter === "tous"} onClick={() => setFilter("tous")} label="Tous" count={items.length} />
       <FilterButton active={filter === "a_faire"} onClick={() => setFilter("a_faire")} label="À faire" count={counts.a_faire} tone="warning" />
       <FilterButton active={filter === "en_retard"} onClick={() => setFilter("en_retard")} label="En retard" count={counts.en_retard} tone="danger" />
       <FilterButton active={filter === "fait"} onClick={() => setFilter("fait")} label="Fait" count={counts.fait} tone="success" />
+      <FilterButton active={filter === "non_administree"} onClick={() => setFilter("non_administree")} label="Non administrée" count={counts.non_administree} tone="danger" />
       <FilterButton active={filter === "suspendu"} onClick={() => setFilter("suspendu")} label="Suspendu" count={counts.suspendu} />
     </div>
-    {counts.en_retard > 0 && <div role="alert" className="flex items-center gap-2 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive"><AlertTriangle className="h-5 w-5" /><b>{counts.en_retard} administration{counts.en_retard > 1 ? "s" : ""} en retard</b></div>}
+    {counts.en_retard > 0 && <div role="alert" className="flex items-center gap-2 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive"><AlertTriangle className="h-5 w-5" /><b>{counts.en_retard} administration{counts.en_retard > 1 ? "s" : ""} en retard</b> — régularisez-la avant la prise suivante.</div>}
     <div className="overflow-x-auto rounded-md border"><table className="w-full min-w-[760px] text-sm"><thead className="bg-secondary/60 text-left text-xs uppercase text-muted-foreground"><tr><th className="px-3 py-2">Heure prévue</th><th className="px-3 py-2">Traitement</th><th className="px-3 py-2">État</th><th className="px-3 py-2 text-right">Actions</th></tr></thead>
-      <tbody className="divide-y">{visible.map((item) => { const info = statusOf(item, now); const treatment = item.traitement; return <tr key={item.id} className={info.status === "en_retard" ? "bg-destructive/5" : info.status === "suspendu" ? "bg-muted/50" : ""}><td className="whitespace-nowrap px-3 py-3">{new Date(item.scheduled_at).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</td><td className="max-w-md px-3 py-3"><div className="font-medium">{treatmentLabel(treatment)}</div>{treatment?.instructions && <div className="mt-1 text-xs text-muted-foreground">{treatment.instructions}</div>}</td><td className="px-3 py-3"><StatusBadge status={info.status} /><div className="mt-1 text-xs text-muted-foreground">{info.detail}</div></td><td className="px-3 py-3"><div className="flex justify-end gap-1"><Button size="sm" variant="outline" onClick={() => setEditing(item)}>{item.done_at ? "Voir" : "Marquer"}</Button>{treatment && <Button size="icon" variant="ghost" onClick={() => void toggleSuspension(treatment)} title={treatment.suspended_at ? "Reprendre" : "Suspendre"}>{treatment.suspended_at ? <Play /> : <CirclePause />}</Button>}</div></td></tr>; })}</tbody>
+      <tbody className="divide-y">{visible.map((item) => { const info = statusOf(item, now); const treatment = item.traitement; const blocker = blockedBy.get(item.id); return <tr key={item.id} className={info.status === "en_retard" ? "bg-destructive/5" : info.status === "suspendu" ? "bg-muted/50" : ""}><td className="whitespace-nowrap px-3 py-3">{new Date(item.scheduled_at).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</td><td className="max-w-md px-3 py-3"><div className="font-medium">{treatmentLabel(treatment)}</div>{treatment?.instructions && <div className="mt-1 text-xs text-muted-foreground">{treatment.instructions}</div>}</td><td className="px-3 py-3"><StatusBadge status={info.status} /><div className="mt-1 text-xs text-muted-foreground">{info.detail}</div>{blocker && <div className="mt-1 text-xs text-destructive">Régularisez d’abord l’administration du {new Date(blocker.scheduled_at).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</div>}</td><td className="px-3 py-3"><div className="flex justify-end gap-1"><Button size="sm" variant="outline" disabled={Boolean(blocker)} title={blocker ? `Régularisez d’abord l’administration du ${new Date(blocker.scheduled_at).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}` : undefined} onClick={() => setEditing(item)}>{item.done_at || item.statut === "non_administree" ? "Voir" : info.status === "en_retard" ? "Régulariser" : "Marquer"}</Button>{treatment && <Button size="icon" variant="ghost" onClick={() => void toggleSuspension(treatment)} title={treatment.suspended_at ? "Reprendre" : "Suspendre"}>{treatment.suspended_at ? <Play /> : <CirclePause />}</Button>}</div></td></tr>; })}</tbody>
+
     </table></div>
-    {editing && <ExecutionDialog item={editing} onClose={() => setEditing(null)} onSaved={() => { maybeOfferRelay(editing); setEditing(null); void load(); }} />}
+    {editing && (statusOf(editing, now).status === "en_retard"
+      ? <LateExecutionDialog item={editing} pending={items.filter((other) => other.traitement?.id === editing.traitement?.id && !other.done_at && other.statut !== "non_administree")} onClose={() => setEditing(null)} onSaved={() => { maybeOfferRelay(editing); setEditing(null); void load(); }} />
+      : <ExecutionDialog item={editing} onClose={() => setEditing(null)} onSaved={() => { maybeOfferRelay(editing); setEditing(null); void load(); }} />)}
+
     {suspending && <SuspensionDialog treatment={suspending} onClose={() => setSuspending(null)} onSaved={() => { setSuspending(null); void load(); }} />}
     {relayTreatment && <RelayDialog treatment={relayTreatment} onClose={() => setRelayTreatment(null)} onSaved={() => { setRelayTreatment(null); void load(); }} />}
   </div>;
 }
 
 function StatusBadge({ status }: { status: Status }) {
-  const content = status === "fait" ? { icon: <CheckCircle2 />, label: "Fait", cls: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400" } : status === "en_retard" ? { icon: <AlertTriangle />, label: "En retard", cls: "bg-destructive/15 text-destructive" } : status === "suspendu" ? { icon: <CirclePause />, label: "Suspendu", cls: "bg-muted text-muted-foreground" } : { icon: <Clock3 />, label: "À faire", cls: "bg-amber-500/15 text-amber-700 dark:text-amber-400" };
+  const content = status === "fait" ? { icon: <CheckCircle2 />, label: "Fait", cls: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400" } : status === "en_retard" ? { icon: <AlertTriangle />, label: "En retard", cls: "bg-destructive/15 text-destructive" } : status === "non_administree" ? { icon: <AlertTriangle />, label: "Non administrée", cls: "bg-destructive/15 text-destructive" } : status === "suspendu" ? { icon: <CirclePause />, label: "Suspendu", cls: "bg-muted text-muted-foreground" } : { icon: <Clock3 />, label: "À faire", cls: "bg-amber-500/15 text-amber-700 dark:text-amber-400" };
   return <span className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium [&_svg]:h-3 [&_svg]:w-3 ${content.cls}`}>{content.icon}{content.label}</span>;
 }
+
+// Régularisation d'une administration dépassée : confirmation, rattrapage ou non-administration.
+function LateExecutionDialog({ item, pending, onClose, onSaved }: { item: Exec; pending: Exec[]; onClose: () => void; onSaved: () => void }) {
+  const local = (value: Date) => { const copy = new Date(value); copy.setMinutes(copy.getMinutes() - copy.getTimezoneOffset()); return copy.toISOString().slice(0, 16); };
+  const [choice, setChoice] = useState<"faite_en_retard" | "rattrapee" | "non_administree">("faite_en_retard");
+  const [date, setDate] = useState(local(new Date()));
+  const [reason, setReason] = useState("");
+  const [saving, setSaving] = useState(false);
+  const original = item.rattrapage_de ?? item.scheduled_at;
+  const shifts = choice === "non_administree" ? [] : shiftPendingSchedule(pending.map((other) => ({ id: other.id, scheduled_at: other.scheduled_at })), original, new Date(date).toISOString());
+
+  const save = async () => {
+    if (!reason.trim()) return toast.error("Le motif est obligatoire");
+    setSaving(true);
+    try {
+      const { data: user } = await supabase.auth.getUser();
+      const { error } = await supabase.from("traitement_executions").update({
+        statut: choice,
+        done_at: choice === "non_administree" ? null : new Date(date).toISOString(),
+        done_by: choice === "non_administree" ? null : user.user?.id ?? null,
+        motif_retard: reason.trim(),
+        rattrapage_de: original,
+        regularise_par: user.user?.id ?? null,
+        regularise_le: new Date().toISOString(),
+      } as never).eq("id", item.id);
+      if (error) throw error;
+      for (const shift of shifts) {
+        const { error: shiftError } = await supabase.from("traitement_executions").update({ scheduled_at: shift.scheduled_at } as never).eq("id", shift.id);
+        if (shiftError) throw shiftError;
+      }
+      toast.success(shifts.length ? `Administration régularisée · ${shifts.length} prise(s) décalée(s)` : "Administration régularisée");
+      onSaved();
+    } catch (error) { toast.error(error instanceof Error ? error.message : "Erreur"); }
+    finally { setSaving(false); }
+  };
+
+  return <Dialog open onOpenChange={(open) => !open && onClose()}><DialogContent className="max-h-[90vh] overflow-y-auto"><DialogHeader><DialogTitle>Administration en retard</DialogTitle></DialogHeader>
+    <p className="text-sm text-muted-foreground">{treatmentLabel(item.traitement)} · prévue le {formatTreatmentDate(original)}</p>
+    <div className="space-y-2">
+      <Choice checked={choice === "faite_en_retard"} onSelect={() => setChoice("faite_en_retard")} title="Oui, elle a bien été faite" description="Indiquez l’heure réelle d’administration." />
+      <Choice checked={choice === "rattrapee"} onSelect={() => setChoice("rattrapee")} title="Non, je la rattrape maintenant" description="Indiquez la date et l’heure du rattrapage." />
+      <Choice checked={choice === "non_administree"} onSelect={() => setChoice("non_administree")} title="Non administrée" description="La prise est manquée et ne sera pas rattrapée." />
+    </div>
+    {choice !== "non_administree" && <Field label={choice === "rattrapee" ? "Date et heure du rattrapage" : "Date et heure réelles"} type="datetime-local" value={date} onChange={setDate} />}
+    <label className="block"><span className="mb-1 block text-sm font-medium">Motif *</span><textarea value={reason} onChange={(event) => setReason(event.target.value)} maxLength={500} rows={3} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
+    {shifts.length > 0 && <div className="rounded-md border border-primary/30 bg-primary/5 p-3 text-sm">Les {shifts.length} prochaine(s) administration(s) seront décalées, la suivante le {formatTreatmentDate(shifts[0].scheduled_at)}.</div>}
+    <DialogFooter><Button variant="outline" onClick={onClose}>Annuler</Button><Button onClick={() => void save()} disabled={saving}>{saving ? "Enregistrement…" : "Valider la régularisation"}</Button></DialogFooter>
+  </DialogContent></Dialog>;
+}
+
+function Choice({ checked, onSelect, title, description }: { checked: boolean; onSelect: () => void; title: string; description: string }) {
+  return <button type="button" onClick={onSelect} className={`w-full rounded-md border p-3 text-left text-sm transition ${checked ? "border-primary bg-primary/5" : "hover:bg-secondary/50"}`}><div className="font-medium">{title}</div><div className="text-xs text-muted-foreground">{description}</div></button>;
+}
+
 function FilterButton({ active, onClick, label, count, tone }: { active: boolean; onClick: () => void; label: string; count: number; tone?: "warning" | "danger" | "success" }) { const color = tone === "danger" ? "text-destructive" : tone === "success" ? "text-emerald-700 dark:text-emerald-400" : tone === "warning" ? "text-amber-700 dark:text-amber-400" : "text-foreground"; return <Button variant={active ? "secondary" : "outline"} onClick={onClick} className="h-auto justify-between px-3 py-2"><span>{label}</span><b className={color}>{count}</b></Button>; }
 
 function ExecutionDialog({ item, onClose, onSaved }: { item: Exec; onClose: () => void; onSaved: () => void }) {
   const initial = item.done_at ? new Date(item.done_at) : new Date(); initial.setMinutes(initial.getMinutes() - initial.getTimezoneOffset());
   const [done, setDone] = useState(Boolean(item.done_at)); const [date, setDate] = useState(initial.toISOString().slice(0, 16)); const [observation, setObservation] = useState(item.observation ?? ""); const [saving, setSaving] = useState(false);
-  const save = async () => { setSaving(true); const { data } = await supabase.auth.getUser(); const { error } = await supabase.from("traitement_executions").update(done ? { done_at: new Date(date).toISOString(), done_by: data.user?.id ?? null, observation: observation.trim() || null } : { done_at: null, done_by: null, observation: observation.trim() || null }).eq("id", item.id); setSaving(false); if (error) return toast.error(error.message); toast.success(done ? "Administration enregistrée" : "Administration remise à faire"); onSaved(); };
+  const save = async () => { setSaving(true); const { data } = await supabase.auth.getUser(); const { error } = await supabase.from("traitement_executions").update((done ? { statut: "faite", done_at: new Date(date).toISOString(), done_by: data.user?.id ?? null, observation: observation.trim() || null } : { statut: "planifiee", done_at: null, done_by: null, observation: observation.trim() || null }) as never).eq("id", item.id); setSaving(false); if (error) return toast.error(error.message); toast.success(done ? "Administration enregistrée" : "Administration remise à faire"); onSaved(); };
   return <Dialog open onOpenChange={(open) => !open && onClose()}><DialogContent><DialogHeader><DialogTitle>{treatmentLabel(item.traitement)}</DialogTitle></DialogHeader><div className="space-y-3"><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={done} onChange={(e) => setDone(e.target.checked)} />Administration effectuée</label>{done && <Field label="Date et heure réelles" type="datetime-local" value={date} onChange={setDate} />}<label className="block"><span className="mb-1 block text-sm font-medium">Observation</span><textarea maxLength={1000} value={observation} onChange={(e) => setObservation(e.target.value)} rows={3} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label></div><DialogFooter><Button variant="outline" onClick={onClose}>Annuler</Button><Button onClick={save} disabled={saving}>{saving ? "Enregistrement…" : "Enregistrer"}</Button></DialogFooter></DialogContent></Dialog>;
 }
 function SuspensionDialog({ treatment, onClose, onSaved }: { treatment: Treatment; onClose: () => void; onSaved: () => void }) { const [reason, setReason] = useState(""); const [saving, setSaving] = useState(false); const save = async () => { if (!reason.trim()) return toast.error("Le motif est obligatoire"); setSaving(true); const { data } = await supabase.auth.getUser(); const { error } = await supabase.from("traitements").update({ suspended_at: new Date().toISOString(), suspended_by: data.user?.id ?? null, suspension_reason: reason.trim() }).eq("id", treatment.id); setSaving(false); if (error) return toast.error(error.message); toast.success("Traitement suspendu"); onSaved(); }; return <Dialog open onOpenChange={(open) => !open && onClose()}><DialogContent><DialogHeader><DialogTitle>Suspendre le traitement</DialogTitle></DialogHeader><p className="text-sm text-muted-foreground">{treatmentLabel(treatment)}</p><label className="block"><span className="mb-1 block text-sm font-medium">Motif de suspension *</span><textarea value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} rows={3} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label><DialogFooter><Button variant="outline" onClick={onClose}>Annuler</Button><Button variant="destructive" onClick={save} disabled={saving}><CirclePause />Suspendre</Button></DialogFooter></DialogContent></Dialog>; }

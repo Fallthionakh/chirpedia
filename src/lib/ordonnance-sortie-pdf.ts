@@ -155,7 +155,7 @@ export async function generateOrdonnanceSortiePdf(input: {
   return doc;
 }
 
-export type ExecutionRow = { id: string; traitement_id: string; scheduled_at: string; done_at: string | null; observation: string | null };
+export type ExecutionRow = { id: string; traitement_id: string; scheduled_at: string; done_at: string | null; observation: string | null; statut?: string | null; motif_retard?: string | null };
 
 export async function generateFicheTraitementPdf(input: {
   patientId: string;
@@ -167,16 +167,23 @@ export async function generateFicheTraitementPdf(input: {
   const body = input.treatments.map((t, i) => {
     const execs = input.executions.filter((e) => e.traitement_id === t.id);
     const done = execs.filter((e) => e.done_at).length;
-    return [String(i + 1), treatmentName(t), treatmentDosage(t), treatmentRhythm(t), fmt(t.debut_at), `${done}/${execs.length}`];
+    const late = execs.filter((e) => e.statut === "faite_en_retard" || e.statut === "rattrapee");
+    const missed = execs.filter((e) => e.statut === "non_administree");
+    const notes = [
+      late.length ? `${late.length} régularisée(s) : ${late.map((e) => `${fmt(e.scheduled_at)} — ${e.motif_retard ?? ""}`).join(" ; ")}` : "",
+      missed.length ? `${missed.length} non administrée(s) : ${missed.map((e) => `${fmt(e.scheduled_at)} — ${e.motif_retard ?? ""}`).join(" ; ")}` : "",
+    ].filter(Boolean).join("\n");
+    return [String(i + 1), treatmentName(t), treatmentDosage(t), treatmentRhythm(t), fmt(t.debut_at), `${done}/${execs.length}`, notes || "—"];
   });
   autoTable(doc, {
     startY: y,
-    head: [["#", "Traitement", "Dosage", "Rythme et durée", "Début", "Administré"]],
-    body: body.length ? body : [["—", "Aucun traitement", "", "", "", ""]],
-    styles: { fontSize: 9, cellPadding: 3 },
+    head: [["#", "Traitement", "Dosage", "Rythme et durée", "Début", "Administré", "Retards et motifs"]],
+    body: body.length ? body : [["—", "Aucun traitement", "", "", "", "", ""]],
+    styles: { fontSize: 8, cellPadding: 2.5 },
     headStyles: { fillColor: [30, 64, 175] },
-    columnStyles: { 0: { cellWidth: 10, halign: "center" } },
+    columnStyles: { 0: { cellWidth: 8, halign: "center" } },
   });
+
   footer(doc, fmt(new Date().toISOString()));
   return doc;
 }
