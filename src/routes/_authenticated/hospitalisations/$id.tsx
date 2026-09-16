@@ -227,13 +227,15 @@ function HospiDetail() {
       {last && (
         <Card title="Dernières constantes">
           <p className="text-sm text-muted-foreground">{new Date(last.observation_date).toLocaleString("fr-FR")}</p>
-          <div className="mt-2 grid grid-cols-2 gap-2 text-sm md:grid-cols-5">
+          <div className="mt-2 grid grid-cols-2 gap-2 text-sm md:grid-cols-6">
             <Stat label="TA" v={`${last.systolic_bp ?? "—"}/${last.diastolic_bp ?? "—"}`} />
             <Stat label="T°" v={last.temperature ?? "—"} />
             <Stat label="Pouls" v={last.pulse ?? "—"} />
             <Stat label="FR" v={last.respiratory_rate ?? "—"} />
             <Stat label="Diurèse" v={last.urine_output ?? "—"} />
+            <Stat label="Poids" v={last.poids ?? "—"} />
           </div>
+
         </Card>
       )}
 
