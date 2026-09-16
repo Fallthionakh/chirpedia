@@ -299,11 +299,13 @@ function SurveillanceDialog({ open, onClose, hospitalisationId, patientId, onSav
         systolic_bp: num(f.systolic_bp), diastolic_bp: num(f.diastolic_bp),
         temperature: num(f.temperature), pulse: num(f.pulse),
         respiratory_rate: num(f.respiratory_rate), urine_output: num(f.urine_output),
+        poids: num(f.poids),
         observations: f.observations || null, created_by: u.user?.id,
       } as never);
       if (error) throw error;
       toast.success("Surveillance enregistrée");
-      setF({ observation_date: new Date().toISOString().slice(0, 16), systolic_bp: "", diastolic_bp: "", temperature: "", pulse: "", respiratory_rate: "", urine_output: "", observations: "" });
+      setF({ observation_date: new Date().toISOString().slice(0, 16), systolic_bp: "", diastolic_bp: "", temperature: "", pulse: "", respiratory_rate: "", urine_output: "", poids: "", observations: "" });
+
       onSaved(); onClose();
     } catch (e) { toast.error(e instanceof Error ? e.message : "Erreur"); }
     finally { setSaving(false); }
