@@ -262,7 +262,26 @@ export function TraitementPrescriptionForm({ patientId, consultationId, hospital
         <label className="block"><span className="mb-1.5 block text-sm font-medium">Instructions / observations</span><textarea value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000} rows={2} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
         <div className="rounded-md border bg-secondary/30 p-3"><div className="text-sm font-semibold">Aperçu · {schedule.length} administration{schedule.length > 1 ? "s" : ""}</div><div className="mt-2 flex flex-wrap gap-2">{schedule.slice(0, 8).map((date) => <span key={date} className="rounded-full border bg-background px-2.5 py-1 text-xs">{formatTreatmentDate(date)}</span>)}{schedule.length > 8 && <span className="px-2 py-1 text-xs text-muted-foreground">+ {schedule.length - 8} autres</span>}</div></div>
       </section>
-      <DialogFooter>{onCancel && <Button type="button" variant="outline" onClick={onCancel}>Annuler</Button>}<Button type="button" onClick={save} disabled={saving}><Plus />{saving ? "Enregistrement…" : submitLabel}</Button></DialogFooter>
+      {queue.length > 0 && (
+        <section className="rounded-md border border-primary/30 bg-primary/5 p-3">
+          <div className="mb-2 text-sm font-semibold text-primary">Ordonnance en préparation · {queue.length} prescription{queue.length > 1 ? "s" : ""}</div>
+          <ul className="space-y-2">
+            {queue.map((item, index) => (
+              <li key={`${item.summary}-${index}`} className="flex items-center justify-between rounded bg-background px-3 py-2 text-sm">
+                <span>{item.summary}</span>
+                <Button type="button" variant="ghost" size="icon" aria-label="Retirer" onClick={() => setQueue((current) => current.filter((_, i) => i !== index))}><Trash2 /></Button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <DialogFooter>
+        {onCancel && <Button type="button" variant="outline" onClick={onCancel}>Annuler</Button>}
+        <Button type="button" variant="outline" onClick={() => void addToQueue()} disabled={saving}><ListPlus />Ajouter à l'ordonnance</Button>
+        <Button type="button" onClick={save} disabled={saving}><Plus />{saving ? "Enregistrement…" : queue.length > 0 ? `${submitLabel} (${queue.length})` : submitLabel}</Button>
+      </DialogFooter>
+
     </div>
   );
 }
