@@ -30,15 +30,18 @@ function thresholdMs(treatment: Treatment | null) {
   return (treatment?.retard_valeur ?? 30) * multiplier;
 }
 function statusOf(item: Exec, now: number): { status: Status; detail: string } {
+  if (item.statut === "non_administree") return { status: "non_administree", detail: item.motif_retard ? `Non administrée — ${item.motif_retard}` : "Non administrée" };
   if (item.traitement?.suspended_at) return { status: "suspendu", detail: item.traitement.suspension_reason || "Traitement suspendu" };
-  const scheduled = new Date(item.scheduled_at).getTime();
+  const scheduled = new Date(item.rattrapage_de ?? item.scheduled_at).getTime();
   if (item.done_at) {
     const delta = new Date(item.done_at).getTime() - scheduled;
-    return { status: "fait", detail: Math.abs(delta) < 60_000 ? "À l’heure" : delta > 0 ? `Retard ${formatDelta(delta)}` : `Avance ${formatDelta(delta)}` };
+    const base = item.statut === "rattrapee" ? `Rattrapée le ${new Date(item.done_at).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}` : Math.abs(delta) < 60_000 ? "À l’heure" : delta > 0 ? `Retard ${formatDelta(delta)}` : `Avance ${formatDelta(delta)}`;
+    return { status: "fait", detail: item.motif_retard ? `${base} — ${item.motif_retard}` : base };
   }
   if (now > scheduled + thresholdMs(item.traitement)) return { status: "en_retard", detail: `Depuis ${formatDelta(now - scheduled)}` };
   return { status: "a_faire", detail: scheduled <= now ? "Maintenant" : `Dans ${formatDelta(scheduled - now)}` };
 }
+
 function treatmentLabel(treatment: Treatment | null) {
   if (!treatment) return "—";
   if (treatment.type === "acte") return [treatment.acte?.libelle, treatment.instructions].filter(Boolean).join(" · ") || "Acte infirmier";
