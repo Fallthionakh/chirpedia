@@ -38,7 +38,9 @@ type Surveillance = {
   id: string; hospitalisation_id: string; observation_date: string;
   systolic_bp: number | null; diastolic_bp: number | null; temperature: number | null;
   pulse: number | null; respiratory_rate: number | null; urine_output: number | null;
+  poids: number | null;
   observations: string | null;
+
 };
 
 const DISCHARGE_REASONS = ["Guérison", "Amélioration", "État stable", "Référence", "Transfert", "Sortie contre avis médical", "Décès", "Rendez-vous", "Autres"] as const;
