@@ -96,6 +96,8 @@ function Page() {
         motif: cc.motif ?? "",
         plaintes: cc.plaintes ?? "",
         examen_clinique: cc.examen_clinique ?? "",
+        poids: cc.poids != null ? String(cc.poids) : "",
+
         conduite_a_tenir: cc.conduite_a_tenir ?? "",
         statut: (cc.statut ?? "") as typeof f.statut,
       });
