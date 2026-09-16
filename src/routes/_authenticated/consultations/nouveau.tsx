@@ -336,6 +336,8 @@ function Page() {
             {prefilled.premierSoin && <span className="mt-1 block text-xs text-muted-foreground">Pré-rempli depuis l'historique</span>}
           </div>
           <Input label="Motif" value={f.motif} onChange={(v) => setF({ ...f, motif: v })} className="md:col-span-2" />
+          <Input label="Poids (kg)" type="number" value={f.poids} onChange={(v) => setF({ ...f, poids: v })} />
+
           <div className="md:col-span-2 grid gap-2 rounded-md bg-secondary/40 p-3 text-sm sm:grid-cols-2">
             <div><b>Délai de consultation :</b> {delaiConsult == null ? "—" : `${delaiConsult} jour${Math.abs(delaiConsult) > 1 ? "s" : ""}`} <span className="text-xs text-muted-foreground">(survenue → 1ère consultation)</span></div>
             <div><b>Délai de prise en charge :</b> {delaiPriseEnCharge == null ? "—" : `${delaiPriseEnCharge} jour${Math.abs(delaiPriseEnCharge) > 1 ? "s" : ""}`} <span className="text-xs text-muted-foreground">(1ère consultation → premier soin)</span></div>
