@@ -181,8 +181,10 @@ function HospiDetail() {
                   <th className="px-2 py-2">T° (°C)</th>
                   <th className="px-2 py-2">Pouls</th>
                   <th className="px-2 py-2">FR</th>
+                  <th className="px-2 py-2">Diurèse (ml)</th>
                   <th className="px-2 py-2">Poids (kg)</th>
                   <th className="px-2 py-2">Observations</th>
+
 
                   <th className="px-2 py-2"></th>
                 </tr>
