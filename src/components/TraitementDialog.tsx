@@ -103,6 +103,20 @@ export function TraitementPrescriptionForm({ patientId, consultationId, hospital
 
   useEffect(() => { void loadReferences(); }, [loadReferences]);
 
+  // Report automatique du poids le plus récent du patient.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      if (!patientId) return;
+      const latest = await getLatestWeight(patientId);
+      if (cancelled || !latest) return;
+      setWeightHint(describeWeight(latest));
+      setWeight((current) => (current ? current : String(latest.value)));
+    })();
+    return () => { cancelled = true; };
+  }, [patientId]);
+
+
   // Création d'un élément de référence avec contrôle de ressemblance côté base.
   const createReference = async (table: "formes_pharmaceutiques" | "voies_administration" | "actes_infirmiers", libelle: string): Promise<string | null> => {
     const { data, error } = await supabase.from(table).insert({ libelle } as never).select("id,libelle").single();
