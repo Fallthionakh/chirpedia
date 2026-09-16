@@ -71,6 +71,8 @@ export function TraitementPrescriptionForm({ patientId, consultationId, hospital
   const [formId, setFormId] = useState("");
   const [routeId, setRouteId] = useState("");
   const [weight, setWeight] = useState("");
+  const [weightHint, setWeightHint] = useState<string | null>(null);
+
   const [dosePerKg, setDosePerKg] = useState("");
   const [doseValue, setDoseValue] = useState("");
   const [doseUnit, setDoseUnit] = useState("mg");
