@@ -54,6 +54,8 @@ function Page() {
     motif: "",
     plaintes: "",
     examen_clinique: "",
+    poids: "",
+
     conduite_a_tenir: "",
     statut: "" as "" | "en_cours" | "termine" | "arrive_decede" | "hospitalise" | "observation" | "rdv",
   });
