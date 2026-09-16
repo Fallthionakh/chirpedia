@@ -233,12 +233,13 @@ export function TraitementPrescriptionForm({ patientId, consultationId, hospital
       {tab === "medicament" && <div className="space-y-4">
         <section className="space-y-3"><SectionTitle icon={<FlaskConical />} title="Médicament et dosage" />
           <div className="grid gap-3 md:grid-cols-2">
-            <SelectField label="Molécule proposée" value={medicinePreset} onChange={choosePreset} options={MEDICINES.map((item) => ({ id: item.value, libelle: item.label }))} empty="Autre médicament" />
+            <CreatableSelect label="Molécule proposée" value={medicinePreset} onChange={choosePreset} options={medicines.map((item) => ({ id: item.id, libelle: item.nom }))} empty="Autre médicament" onCreate={createMedicine} placeholder="Rechercher ou ajouter une molécule…" />
             <TextField label="Nom du médicament *" value={medicine} onChange={setMedicine} placeholder="Nom et présentation" />
             <TextField label="Poids actuel (kg)" value={weight} onChange={setWeight} type="number" step="0.1" placeholder="Obligatoire pour mg/kg" />
             <div className="grid grid-cols-2 gap-2"><TextField label="Dose (mg/kg)" value={dosePerKg} onChange={setDosePerKg} type="number" step="0.1" /><TextField label="Dose par prise" value={doseValue || (calculatedDose ? String(Math.round(calculatedDose * 100) / 100) : "")} onChange={setDoseValue} type="number" step="0.01" /></div>
             <SelectField label="Unité" value={doseUnit} onChange={setDoseUnit} options={["mg", "g", "ml", "UI", "comprimé"].map((v) => ({ id: v, libelle: v }))} />
-            <div className="grid grid-cols-2 gap-2"><SelectField label="Forme" value={formId} onChange={setFormId} options={formes} /><SelectField label="Voie" value={routeId} onChange={setRouteId} options={voies} /></div>
+            <div className="grid grid-cols-2 gap-2"><CreatableSelect label="Forme" value={formId} onChange={setFormId} options={formes} onCreate={(libelle) => createReference("formes_pharmaceutiques", libelle)} /><CreatableSelect label="Voie" value={routeId} onChange={setRouteId} options={voies} onCreate={(libelle) => createReference("voies_administration", libelle)} /></div>
+
           </div>
           {calculatedDose && <div className="flex items-center gap-3 rounded-md border border-primary/30 bg-primary/5 p-3 text-sm"><Calculator className="h-5 w-5 text-primary" /><div><b>Dose calculée : {Math.round(calculatedDose * 100) / 100} {doseUnit} par prise</b><div className="text-muted-foreground">À confirmer ou ajuster avant prescription.</div></div></div>}
         </section>
