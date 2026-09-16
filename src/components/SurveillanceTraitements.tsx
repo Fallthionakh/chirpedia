@@ -135,9 +135,63 @@ export function SurveillanceTraitements({ patientId, hospitalisationId }: { pati
 }
 
 function StatusBadge({ status }: { status: Status }) {
-  const content = status === "fait" ? { icon: <CheckCircle2 />, label: "Fait", cls: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400" } : status === "en_retard" ? { icon: <AlertTriangle />, label: "En retard", cls: "bg-destructive/15 text-destructive" } : status === "suspendu" ? { icon: <CirclePause />, label: "Suspendu", cls: "bg-muted text-muted-foreground" } : { icon: <Clock3 />, label: "À faire", cls: "bg-amber-500/15 text-amber-700 dark:text-amber-400" };
+  const content = status === "fait" ? { icon: <CheckCircle2 />, label: "Fait", cls: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400" } : status === "en_retard" ? { icon: <AlertTriangle />, label: "En retard", cls: "bg-destructive/15 text-destructive" } : status === "non_administree" ? { icon: <AlertTriangle />, label: "Non administrée", cls: "bg-destructive/15 text-destructive" } : status === "suspendu" ? { icon: <CirclePause />, label: "Suspendu", cls: "bg-muted text-muted-foreground" } : { icon: <Clock3 />, label: "À faire", cls: "bg-amber-500/15 text-amber-700 dark:text-amber-400" };
   return <span className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium [&_svg]:h-3 [&_svg]:w-3 ${content.cls}`}>{content.icon}{content.label}</span>;
 }
+
+// Régularisation d'une administration dépassée : confirmation, rattrapage ou non-administration.
+function LateExecutionDialog({ item, pending, onClose, onSaved }: { item: Exec; pending: Exec[]; onClose: () => void; onSaved: () => void }) {
+  const local = (value: Date) => { const copy = new Date(value); copy.setMinutes(copy.getMinutes() - copy.getTimezoneOffset()); return copy.toISOString().slice(0, 16); };
+  const [choice, setChoice] = useState<"faite_en_retard" | "rattrapee" | "non_administree">("faite_en_retard");
+  const [date, setDate] = useState(local(new Date()));
+  const [reason, setReason] = useState("");
+  const [saving, setSaving] = useState(false);
+  const original = item.rattrapage_de ?? item.scheduled_at;
+  const shifts = choice === "non_administree" ? [] : shiftPendingSchedule(pending.map((other) => ({ id: other.id, scheduled_at: other.scheduled_at })), original, new Date(date).toISOString());
+
+  const save = async () => {
+    if (!reason.trim()) return toast.error("Le motif est obligatoire");
+    setSaving(true);
+    try {
+      const { data: user } = await supabase.auth.getUser();
+      const { error } = await supabase.from("traitement_executions").update({
+        statut: choice,
+        done_at: choice === "non_administree" ? null : new Date(date).toISOString(),
+        done_by: choice === "non_administree" ? null : user.user?.id ?? null,
+        motif_retard: reason.trim(),
+        rattrapage_de: original,
+        regularise_par: user.user?.id ?? null,
+        regularise_le: new Date().toISOString(),
+      } as never).eq("id", item.id);
+      if (error) throw error;
+      for (const shift of shifts) {
+        const { error: shiftError } = await supabase.from("traitement_executions").update({ scheduled_at: shift.scheduled_at } as never).eq("id", shift.id);
+        if (shiftError) throw shiftError;
+      }
+      toast.success(shifts.length ? `Administration régularisée · ${shifts.length} prise(s) décalée(s)` : "Administration régularisée");
+      onSaved();
+    } catch (error) { toast.error(error instanceof Error ? error.message : "Erreur"); }
+    finally { setSaving(false); }
+  };
+
+  return <Dialog open onOpenChange={(open) => !open && onClose()}><DialogContent className="max-h-[90vh] overflow-y-auto"><DialogHeader><DialogTitle>Administration en retard</DialogTitle></DialogHeader>
+    <p className="text-sm text-muted-foreground">{treatmentLabel(item.traitement)} · prévue le {formatTreatmentDate(original)}</p>
+    <div className="space-y-2">
+      <Choice checked={choice === "faite_en_retard"} onSelect={() => setChoice("faite_en_retard")} title="Oui, elle a bien été faite" description="Indiquez l’heure réelle d’administration." />
+      <Choice checked={choice === "rattrapee"} onSelect={() => setChoice("rattrapee")} title="Non, je la rattrape maintenant" description="Indiquez la date et l’heure du rattrapage." />
+      <Choice checked={choice === "non_administree"} onSelect={() => setChoice("non_administree")} title="Non administrée" description="La prise est manquée et ne sera pas rattrapée." />
+    </div>
+    {choice !== "non_administree" && <Field label={choice === "rattrapee" ? "Date et heure du rattrapage" : "Date et heure réelles"} type="datetime-local" value={date} onChange={setDate} />}
+    <label className="block"><span className="mb-1 block text-sm font-medium">Motif *</span><textarea value={reason} onChange={(event) => setReason(event.target.value)} maxLength={500} rows={3} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
+    {shifts.length > 0 && <div className="rounded-md border border-primary/30 bg-primary/5 p-3 text-sm">Les {shifts.length} prochaine(s) administration(s) seront décalées, la suivante le {formatTreatmentDate(shifts[0].scheduled_at)}.</div>}
+    <DialogFooter><Button variant="outline" onClick={onClose}>Annuler</Button><Button onClick={() => void save()} disabled={saving}>{saving ? "Enregistrement…" : "Valider la régularisation"}</Button></DialogFooter>
+  </DialogContent></Dialog>;
+}
+
+function Choice({ checked, onSelect, title, description }: { checked: boolean; onSelect: () => void; title: string; description: string }) {
+  return <button type="button" onClick={onSelect} className={`w-full rounded-md border p-3 text-left text-sm transition ${checked ? "border-primary bg-primary/5" : "hover:bg-secondary/50"}`}><div className="font-medium">{title}</div><div className="text-xs text-muted-foreground">{description}</div></button>;
+}
+
 function FilterButton({ active, onClick, label, count, tone }: { active: boolean; onClick: () => void; label: string; count: number; tone?: "warning" | "danger" | "success" }) { const color = tone === "danger" ? "text-destructive" : tone === "success" ? "text-emerald-700 dark:text-emerald-400" : tone === "warning" ? "text-amber-700 dark:text-amber-400" : "text-foreground"; return <Button variant={active ? "secondary" : "outline"} onClick={onClick} className="h-auto justify-between px-3 py-2"><span>{label}</span><b className={color}>{count}</b></Button>; }
 
 function ExecutionDialog({ item, onClose, onSaved }: { item: Exec; onClose: () => void; onSaved: () => void }) {
