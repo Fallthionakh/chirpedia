@@ -63,7 +63,7 @@ export function SurveillanceTraitements({ patientId, hospitalisationId }: { pati
     const { data: treatments } = await query;
     const ids = (treatments ?? []).map((item) => item.id);
     if (!ids.length) return setItems([]);
-    const { data, error } = await supabase.from("traitement_executions").select("id,scheduled_at,done_at,observation,traitement:traitements!inner(id,type,medicament,posologie,instructions,retard_valeur,retard_unite,suspended_at,suspension_reason,perfusion_debit_gouttes_min,perfusion_ajouts,relais_oral,relais_statut,patient_id,consultation_id,hospitalisation_id,forme:formes_pharmaceutiques(libelle),voie:voies_administration(libelle),acte:actes_infirmiers(libelle))").in("traitement_id", ids).order("scheduled_at");
+    const { data, error } = await supabase.from("traitement_executions").select("id,scheduled_at,done_at,observation,statut,motif_retard,rattrapage_de,traitement:traitements!inner(id,type,medicament,posologie,instructions,retard_valeur,retard_unite,suspended_at,suspension_reason,perfusion_debit_gouttes_min,perfusion_ajouts,relais_oral,relais_statut,patient_id,consultation_id,hospitalisation_id,forme:formes_pharmaceutiques(libelle),voie:voies_administration(libelle),acte:actes_infirmiers(libelle))").in("traitement_id", ids).order("scheduled_at");
     if (error) return toast.error(error.message);
     setItems((data ?? []) as unknown as Exec[]);
   }, [patientId, hospitalisationId]);
@@ -71,8 +71,28 @@ export function SurveillanceTraitements({ patientId, hospitalisationId }: { pati
   useEffect(() => { const timer = window.setInterval(() => setTick((value) => value + 1), 60_000); return () => window.clearInterval(timer); }, []);
 
   const now = Date.now();
-  const counts = useMemo(() => items.reduce((result, item) => { result[statusOf(item, now).status] += 1; return result; }, { fait: 0, a_faire: 0, en_retard: 0, suspendu: 0 }), [items, now]);
+  const counts = useMemo(() => items.reduce((result, item) => { result[statusOf(item, now).status] += 1; return result; }, { fait: 0, a_faire: 0, en_retard: 0, suspendu: 0, non_administree: 0 } as Record<Status, number>), [items, now]);
   const visible = filter === "tous" ? items : items.filter((item) => statusOf(item, now).status === filter);
+  // Une prise en retard non régularisée bloque les prises suivantes du même traitement.
+  const blockedBy = useMemo(() => {
+    const earliestLate = new Map<string, Exec>();
+    for (const item of items) {
+      const treatmentId = item.traitement?.id;
+      if (!treatmentId) continue;
+      if (statusOf(item, now).status !== "en_retard") continue;
+      const current = earliestLate.get(treatmentId);
+      if (!current || new Date(item.scheduled_at) < new Date(current.scheduled_at)) earliestLate.set(treatmentId, item);
+    }
+    const map = new Map<string, Exec>();
+    for (const item of items) {
+      const treatmentId = item.traitement?.id;
+      if (!treatmentId || item.done_at) continue;
+      const late = earliestLate.get(treatmentId);
+      if (late && late.id !== item.id && new Date(item.scheduled_at) > new Date(late.scheduled_at)) map.set(item.id, late);
+    }
+    return map;
+  }, [items, now]);
+
 
   const toggleSuspension = async (treatment: Treatment) => {
     if (treatment.suspended_at) {
