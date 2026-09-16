@@ -6,6 +6,8 @@ import { toast } from "sonner";
 import { Activity, Calculator, Clock3, Droplets, FlaskConical, ListPlus, Plus, Stethoscope, Trash2 } from "lucide-react";
 import { CreatableSelect } from "@/components/CreatableSelect";
 import { findSimilar } from "@/lib/similarity";
+import { describeWeight, getLatestWeight } from "@/lib/patient-weight";
+
 import {
   buildTreatmentSchedule,
   formatTreatmentDate,
