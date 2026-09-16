@@ -13,8 +13,10 @@ type Treatment = {
   patient_id: string; consultation_id: string | null; hospitalisation_id: string | null; forme: { libelle: string } | null;
   voie: { libelle: string } | null; acte: { libelle: string } | null;
 };
-type Exec = { id: string; scheduled_at: string; done_at: string | null; observation: string | null; traitement: Treatment | null };
-type Status = "fait" | "a_faire" | "en_retard" | "suspendu";
+type ExecStatut = "planifiee" | "faite" | "faite_en_retard" | "rattrapee" | "non_administree";
+type Exec = { id: string; scheduled_at: string; done_at: string | null; observation: string | null; statut: ExecStatut; motif_retard: string | null; rattrapage_de: string | null; traitement: Treatment | null };
+type Status = "fait" | "a_faire" | "en_retard" | "suspendu" | "non_administree";
+
 
 function formatDelta(milliseconds: number) {
   const minutes = Math.floor(Math.abs(milliseconds) / 60_000);
