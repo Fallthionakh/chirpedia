@@ -61,7 +61,9 @@ export function TraitementPrescriptionForm({ patientId, consultationId, hospital
   const [formes, setFormes] = useState<Option[]>([]);
   const [voies, setVoies] = useState<Option[]>([]);
   const [actes, setActes] = useState<Option[]>([]);
+  const [medicines, setMedicines] = useState<Medicine[]>([]);
   const [saving, setSaving] = useState(false);
+  const [queue, setQueue] = useState<QueuedPrescription[]>([]);
   const [medicinePreset, setMedicinePreset] = useState("");
   const [medicine, setMedicine] = useState("");
   const [formId, setFormId] = useState("");
@@ -88,34 +90,59 @@ export function TraitementPrescriptionForm({ patientId, consultationId, hospital
   const [newAdditive, setNewAdditive] = useState({ product: "", amount: "", unit: "g" });
   const [actId, setActId] = useState("");
 
-  useEffect(() => {
-    void (async () => {
-      const [{ data: f }, { data: v }, { data: a }] = await Promise.all([
-        supabase.from("formes_pharmaceutiques").select("id,libelle").order("libelle"),
-        supabase.from("voies_administration").select("id,libelle").order("libelle"),
-        supabase.from("actes_infirmiers").select("id,libelle").order("libelle"),
-      ]);
-      setFormes((f ?? []) as Option[]); setVoies((v ?? []) as Option[]); setActes((a ?? []) as Option[]);
-    })();
+  const loadReferences = useCallback(async () => {
+    const [{ data: f }, { data: v }, { data: a }, { data: m }] = await Promise.all([
+      supabase.from("formes_pharmaceutiques").select("id,libelle").order("libelle"),
+      supabase.from("voies_administration").select("id,libelle").order("libelle"),
+      supabase.from("actes_infirmiers").select("id,libelle").order("libelle"),
+      supabase.from("medicaments_catalogue").select("id,nom,dose_min,dose_max,prises_par_jour").order("nom"),
+    ]);
+    setFormes((f ?? []) as Option[]); setVoies((v ?? []) as Option[]); setActes((a ?? []) as Option[]);
+    setMedicines((m ?? []) as Medicine[]);
   }, []);
 
-  const selectedPreset = MEDICINES.find((item) => item.value === medicinePreset);
+  useEffect(() => { void loadReferences(); }, [loadReferences]);
+
+  // Création d'un élément de référence avec contrôle de ressemblance côté base.
+  const createReference = async (table: "formes_pharmaceutiques" | "voies_administration" | "actes_infirmiers", libelle: string): Promise<string | null> => {
+    const { data, error } = await supabase.from(table).insert({ libelle } as never).select("id,libelle").single();
+    if (error) { toast.error(error.message); return null; }
+    const created = data as unknown as Option;
+    const setter = table === "formes_pharmaceutiques" ? setFormes : table === "voies_administration" ? setVoies : setActes;
+    setter((current) => [...current, created].sort((x, y) => x.libelle.localeCompare(y.libelle)));
+    toast.success("Ajouté à la liste");
+    return created.id;
+  };
+
+  const createMedicine = async (nom: string): Promise<string | null> => {
+    const { data, error } = await supabase.from("medicaments_catalogue").insert({ nom } as never).select("id,nom,dose_min,dose_max,prises_par_jour").single();
+    if (error) { toast.error(error.message); return null; }
+    const created = data as unknown as Medicine;
+    setMedicines((current) => [...current, created].sort((x, y) => x.nom.localeCompare(y.nom)));
+    setMedicine(created.nom);
+    toast.success("Médicament ajouté à la liste");
+    return created.id;
+  };
+
+  const selectedPreset = medicines.find((item) => item.id === medicinePreset);
   const calculatedDose = Number(weight) > 0 && Number(dosePerKg) > 0 ? Number(weight) * Number(dosePerKg) : null;
   const effectiveDose = Number(doseValue) > 0 ? Number(doseValue) : calculatedDose;
   const schedule = useMemo(() => buildTreatmentSchedule(startAt, Number(frequencyValue), frequencyUnit, Number(dailyDoses), Number(durationDays)), [startAt, frequencyValue, frequencyUnit, dailyDoses, durationDays]);
 
   const choosePreset = (value: string) => {
     setMedicinePreset(value);
-    const preset = MEDICINES.find((item) => item.value === value);
+    const preset = medicines.find((item) => item.id === value);
     if (!preset) return;
-    setMedicine(preset.label); setDosePerKg(preset.dose ? String(preset.dose) : ""); setDoseValue(""); setDailyDoses(String(preset.doses));
+    setMedicine(preset.nom); setDosePerKg(preset.dose_min ? String(preset.dose_min) : ""); setDoseValue(""); setDailyDoses(String(preset.prises_par_jour || 1));
     setFrequencyUnit("jour"); setFrequencyValue("1");
   };
 
   const addAdditive = () => {
     const amount = Number(newAdditive.amount);
-    if (!newAdditive.product.trim() || amount <= 0) return toast.error("Renseignez le produit et une quantité valide");
-    setAdditives((current) => [...current, { product: newAdditive.product.trim(), amount, unit: newAdditive.unit }]);
+    const product = newAdditive.product.trim();
+    if (!product || amount <= 0) return toast.error("Renseignez le produit et une quantité valide");
+    const similar = findSimilar(additives, (item) => item.product, product);
+    setAdditives((current) => [...current, { product: similar ? similar.item.product : product, amount, unit: newAdditive.unit }]);
     setNewAdditive({ product: "", amount: "", unit: "g" });
   };
 
@@ -128,36 +155,72 @@ export function TraitementPrescriptionForm({ patientId, consultationId, hospital
       if (!medicine.trim()) throw new Error("Renseignez le nom du médicament");
       if (!effectiveDose || effectiveDose <= 0) throw new Error("Renseignez un dosage valide");
       if (dosePerKg && Number(weight) <= 0) throw new Error("Renseignez le poids actuel du patient");
-      if (selectedPreset && selectedPreset.min !== null && selectedPreset.max !== null && dosePerKg && (Number(dosePerKg) < selectedPreset.min || Number(dosePerKg) > selectedPreset.max)) throw new Error(`La dose doit être comprise entre ${selectedPreset.min} et ${selectedPreset.max} mg/kg`);
+      if (selectedPreset && selectedPreset.dose_min !== null && selectedPreset.dose_max !== null && dosePerKg && (Number(dosePerKg) < selectedPreset.dose_min || Number(dosePerKg) > selectedPreset.dose_max)) throw new Error(`La dose doit être comprise entre ${selectedPreset.dose_min} et ${selectedPreset.dose_max} mg/kg`);
     }
     if (tab === "perfusion" && (!infusionType.trim() || Number(infusionVolume) <= 0 || Number(infusionDuration) <= 0 || Number(infusionFlow) <= 0)) throw new Error("Complétez le sérum, son volume, sa durée et son débit");
     if (relayEnabled && (!relay.medicine.trim() || !relay.dosage.trim() || relay.frequencyValue <= 0 || relay.durationDays <= 0)) throw new Error("Complétez toutes les informations du relais oral");
   };
 
+  const buildPrescription = async (): Promise<QueuedPrescription> => {
+    validate();
+    const { data: userData } = await supabase.auth.getUser();
+    const common = {
+      patient_id: patientId, consultation_id: consultationId ?? null, hospitalisation_id: hospitalisationId ?? null,
+      debut_at: new Date(startAt).toISOString(), duree_jours: Number(durationDays), retard_valeur: Number(delayValue) || 30,
+      retard_unite: delayUnit, frequence_valeur: Number(frequencyValue), frequence_unite: frequencyUnit,
+      frequence_heures: frequencyUnit === "heure" ? Number(frequencyValue) : frequencyUnit === "jour" ? 24 / Number(dailyDoses) : Number(frequencyValue) / 60,
+      nombre_prises: Number(dailyDoses), instructions: [instructionsTag, notes.trim()].filter(Boolean).join(" — ") || null, cree_par: userData.user?.id,
+    };
+    const payload = tab === "acte" ? { ...common, type: "acte", acte_id: actId }
+      : tab === "perfusion" ? { ...common, type: "perfusion", medicament: infusionType.trim(), dosage_valeur: Number(infusionVolume), dosage_unite: "ml", perfusion_volume_ml: Number(infusionVolume), perfusion_duree_minutes: Number(infusionDuration), perfusion_debit_gouttes_min: Number(infusionFlow), perfusion_ajouts: additives, posologie: `${infusionVolume} ml sur ${infusionDuration} min · ${infusionFlow} gouttes/min` }
+      : { ...common, type: "medicament", medicament: medicine.trim(), forme_id: formId || null, voie_id: routeId || null, dosage_valeur: effectiveDose, dosage_unite: doseUnit, poids_prescription: weight ? Number(weight) : null, dose_par_kg: dosePerKg ? Number(dosePerKg) : null, dose_calculee: calculatedDose, posologie: `${effectiveDose} ${doseUnit} par prise · ${dailyDoses} prise(s)/jour`, relais_oral: relayEnabled ? relay : null, relais_statut: relayEnabled ? "planifie" : "aucun" };
+    const summary = tab === "acte" ? `Acte : ${actes.find((item) => item.id === actId)?.libelle ?? "—"} · ${schedule.length} passage(s)`
+      : tab === "perfusion" ? `${infusionType.trim()} · ${infusionVolume} ml / ${infusionDuration} min · ${infusionFlow} gttes/min`
+      : `${medicine.trim()} · ${effectiveDose} ${doseUnit} × ${dailyDoses}/jour · ${durationDays} j`;
+    return { payload: payload as Record<string, unknown>, schedule, summary };
+  };
+
+  const resetForm = () => {
+    setMedicinePreset(""); setMedicine(""); setFormId(""); setRouteId(""); setDosePerKg(""); setDoseValue("");
+    setDailyDoses("1"); setFrequencyValue("1"); setFrequencyUnit("jour"); setDurationDays("1"); setNotes("");
+    setRelayEnabled(false); setRelay({ medicine: "", dosage: "", frequencyValue: 1, frequencyUnit: "jour", durationDays: 1 });
+    setInfusionFlow(""); setAdditives([]); setNewAdditive({ product: "", amount: "", unit: "g" }); setActId("");
+  };
+
+  const persist = async (items: QueuedPrescription[]) => {
+    let total = 0;
+    for (const item of items) {
+      const { data: treatment, error } = await supabase.from("traitements").insert(item.payload as never).select("id").single();
+      if (error) throw error;
+      const { error: scheduleError } = await supabase.from("traitement_executions").insert(item.schedule.map((scheduledAt) => ({ traitement_id: treatment.id, scheduled_at: scheduledAt })));
+      if (scheduleError) throw scheduleError;
+      total += item.schedule.length;
+    }
+    return total;
+  };
+
+  const addToQueue = async () => {
+    try {
+      const item = await buildPrescription();
+      setQueue((current) => [...current, item]);
+      resetForm();
+      toast.success("Prescription ajoutée à l'ordonnance");
+    } catch (error) { toast.error(error instanceof Error ? error.message : "Erreur"); }
+  };
+
   const save = async () => {
     setSaving(true);
     try {
-      validate();
-      const { data: userData } = await supabase.auth.getUser();
-      const common = {
-        patient_id: patientId, consultation_id: consultationId ?? null, hospitalisation_id: hospitalisationId ?? null,
-        debut_at: new Date(startAt).toISOString(), duree_jours: Number(durationDays), retard_valeur: Number(delayValue) || 30,
-        retard_unite: delayUnit, frequence_valeur: Number(frequencyValue), frequence_unite: frequencyUnit,
-        frequence_heures: frequencyUnit === "heure" ? Number(frequencyValue) : frequencyUnit === "jour" ? 24 / Number(dailyDoses) : Number(frequencyValue) / 60,
-        nombre_prises: Number(dailyDoses), instructions: [instructionsTag, notes.trim()].filter(Boolean).join(" — ") || null, cree_par: userData.user?.id,
-      };
-      const payload = tab === "acte" ? { ...common, type: "acte", acte_id: actId }
-        : tab === "perfusion" ? { ...common, type: "perfusion", medicament: infusionType.trim(), dosage_valeur: Number(infusionVolume), dosage_unite: "ml", perfusion_volume_ml: Number(infusionVolume), perfusion_duree_minutes: Number(infusionDuration), perfusion_debit_gouttes_min: Number(infusionFlow), perfusion_ajouts: additives, posologie: `${infusionVolume} ml sur ${infusionDuration} min · ${infusionFlow} gouttes/min` }
-        : { ...common, type: "medicament", medicament: medicine.trim(), forme_id: formId || null, voie_id: routeId || null, dosage_valeur: effectiveDose, dosage_unite: doseUnit, poids_prescription: weight ? Number(weight) : null, dose_par_kg: dosePerKg ? Number(dosePerKg) : null, dose_calculee: calculatedDose, posologie: `${effectiveDose} ${doseUnit} par prise · ${dailyDoses} prise(s)/jour`, relais_oral: relayEnabled ? relay : null, relais_statut: relayEnabled ? "planifie" : "aucun" };
-      const { data: treatment, error } = await supabase.from("traitements").insert(payload as never).select("id").single();
-      if (error) throw error;
-      const { error: scheduleError } = await supabase.from("traitement_executions").insert(schedule.map((scheduledAt) => ({ traitement_id: treatment.id, scheduled_at: scheduledAt })));
-      if (scheduleError) throw scheduleError;
-      toast.success(`${schedule.length} administration${schedule.length > 1 ? "s" : ""} planifiée${schedule.length > 1 ? "s" : ""}`);
+      const items = [...queue];
+      if (items.length === 0) items.push(await buildPrescription());
+      const total = await persist(items);
+      toast.success(`${items.length} traitement${items.length > 1 ? "s" : ""} · ${total} administration${total > 1 ? "s" : ""} planifiée${total > 1 ? "s" : ""}`);
+      setQueue([]);
       onSaved?.();
     } catch (error) { toast.error(error instanceof Error ? error.message : "Erreur lors de la prescription"); }
     finally { setSaving(false); }
   };
+
 
   return (
     <div className="space-y-5">
