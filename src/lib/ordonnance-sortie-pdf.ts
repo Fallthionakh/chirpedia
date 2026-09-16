@@ -155,7 +155,7 @@ export async function generateOrdonnanceSortiePdf(input: {
   return doc;
 }
 
-export type ExecutionRow = { id: string; traitement_id: string; scheduled_at: string; done_at: string | null; observation: string | null };
+export type ExecutionRow = { id: string; traitement_id: string; scheduled_at: string; done_at: string | null; observation: string | null; statut?: string | null; motif_retard?: string | null };
 
 export async function generateFicheTraitementPdf(input: {
   patientId: string;
