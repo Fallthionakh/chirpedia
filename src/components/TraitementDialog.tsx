@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { Activity, Calculator, Clock3, Droplets, FlaskConical, Plus, Stethoscope, Trash2 } from "lucide-react";
+import { Activity, Calculator, Clock3, Droplets, FlaskConical, ListPlus, Plus, Stethoscope, Trash2 } from "lucide-react";
+import { CreatableSelect } from "@/components/CreatableSelect";
+import { findSimilar } from "@/lib/similarity";
 import {
   buildTreatmentSchedule,
   formatTreatmentDate,
@@ -14,6 +16,7 @@ import {
 } from "@/lib/treatment-schedule";
 
 type Option = { id: string; libelle: string };
+type Medicine = { id: string; nom: string; dose_min: number | null; dose_max: number | null; prises_par_jour: number };
 type Props = {
   open: boolean;
   onClose: () => void;
@@ -25,19 +28,14 @@ type Props = {
 };
 type Unite = "minute" | "heure" | "jour";
 type PrescriptionType = "medicament" | "perfusion" | "acte";
-
-const MEDICINES = [
-  { value: "Ceftriaxone", label: "Ceftriaxone injectable", dose: 50, min: 50, max: 200, doses: 1 },
-  { value: "Amoxicilline–acide clavulanique", label: "Amoxicilline–acide clavulanique injectable", dose: 80, min: 80, max: 80, doses: 3 },
-  { value: "Gentamicine", label: "Gentamicine injectable", dose: 3, min: 3, max: 5, doses: 1 },
-  { value: "Paracétamol", label: "Paracétamol injectable", dose: null, min: null, max: null, doses: 1 },
-] as const;
+type QueuedPrescription = { payload: Record<string, unknown>; schedule: string[]; summary: string };
 
 function nowLocal() {
   const date = new Date();
   date.setMinutes(date.getMinutes() - date.getTimezoneOffset());
   return date.toISOString().slice(0, 16);
 }
+
 
 export function TraitementDialog({ open, onClose, patientId, patientLabel, consultationId, hospitalisationId, onSaved }: Props) {
   return (
