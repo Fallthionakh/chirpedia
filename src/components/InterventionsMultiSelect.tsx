@@ -63,14 +63,14 @@ export function InterventionsMultiSelect({
     const nom = q.trim();
     if (!nom) return;
     const similar = findSimilar(items, (n) => n, nom);
-    if (similar) {
-      if (!similar.identical && !confirm(`Un libellé proche existe déjà : « ${similar.item} ». Utiliser l'existant ?`) === false) {
-        toggle(similar.item);
-        return;
-      }
-      if (similar.identical) { toggle(similar.item); return; }
+    if (similar?.identical) { toggle(similar.item); return; }
+    if (similar && confirm(`Un libellé proche existe déjà : « ${similar.item} ». Utiliser l'existant ?`)) {
+      toggle(similar.item);
+      return;
     }
     setAdding(true);
+    try {
+
 
       const { error } = await supabase.from("types_interventions").insert({ nom });
       if (error && !/duplicate|unique/i.test(error.message)) throw error;
