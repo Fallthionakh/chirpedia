@@ -254,7 +254,7 @@ export function TraitementPrescriptionForm({ patientId, consultationId, hospital
         </div>
       </section>}
 
-      {tab === "acte" && <section className="space-y-3"><SectionTitle icon={<Stethoscope />} title="Acte infirmier" /><SelectField label="Acte *" value={actId} onChange={setActId} options={actes} /></section>}
+      {tab === "acte" && <section className="space-y-3"><SectionTitle icon={<Stethoscope />} title="Acte infirmier" /><CreatableSelect label="Acte *" value={actId} onChange={setActId} options={actes} onCreate={(libelle) => createReference("actes_infirmiers", libelle)} placeholder="Rechercher ou ajouter un acte…" /></section>}
 
       <section className="space-y-3 border-t pt-4"><SectionTitle icon={<Clock3 />} title="Rythme et calendrier" />
         <div className="grid gap-3 md:grid-cols-4"><TextField label="Nombre de prises" value={dailyDoses} onChange={setDailyDoses} type="number" /><TextField label="Fréquence" value={frequencyValue} onChange={setFrequencyValue} type="number" step="0.1" /><SelectField label="Unité de fréquence" value={frequencyUnit} onChange={(v) => setFrequencyUnit(v as FrequencyUnit)} options={[{ id: "jour", libelle: "par jour" }, { id: "heure", libelle: "toutes les heures" }, { id: "minute", libelle: "toutes les minutes" }]} /><TextField label="Durée (jours)" value={durationDays} onChange={setDurationDays} type="number" /></div>
