@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Activity, AlertTriangle, CheckCircle2, CirclePause, Clock3, Play, RotateCcw } from "lucide-react";
-import { buildTreatmentSchedule, type FrequencyUnit, type InfusionAdditive, type OralRelay } from "@/lib/treatment-schedule";
+import { buildTreatmentSchedule, formatTreatmentDate, shiftPendingSchedule, type FrequencyUnit, type InfusionAdditive, type OralRelay } from "@/lib/treatment-schedule";
 
 type Treatment = {
   id: string; type: string; medicament: string | null; posologie: string | null; instructions: string | null;
