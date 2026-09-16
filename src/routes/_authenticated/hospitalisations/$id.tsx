@@ -327,6 +327,8 @@ function SurveillanceDialog({ open, onClose, hospitalisationId, patientId, onSav
           <Field label="Pouls (bpm)" type="number" value={f.pulse} onChange={(v) => setF({ ...f, pulse: v })} />
           <Field label="Fréquence respiratoire (cyc/min)" type="number" value={f.respiratory_rate} onChange={(v) => setF({ ...f, respiratory_rate: v })} />
           <Field label="Diurèse (ml)" type="number" value={f.urine_output} onChange={(v) => setF({ ...f, urine_output: v })} />
+          <Field label="Poids (kg)" type="number" step="0.1" value={f.poids} onChange={(v) => setF({ ...f, poids: v })} />
+
           <label className="block md:col-span-2"><span className="mb-1.5 block text-sm font-medium">Observations</span><textarea value={f.observations} onChange={(e) => setF({ ...f, observations: e.target.value })} rows={3} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
         </div>
         <DialogFooter>
