@@ -35,7 +35,7 @@ export function FicheTraitement({ patientId, hospitalisationId }: { patientId: s
       if (rows.length) {
         const { data, error } = await supabase
           .from("traitement_executions")
-          .select("id,traitement_id,scheduled_at,done_at,observation")
+          .select("id,traitement_id,scheduled_at,done_at,observation,statut,motif_retard")
           .in("traitement_id", rows.map((r) => r.id))
           .order("scheduled_at");
         if (error) throw error;
