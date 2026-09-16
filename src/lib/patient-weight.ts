@@ -7,15 +7,15 @@ function fmt(date: string): string {
   return Number.isNaN(d.getTime()) ? date : d.toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" });
 }
 
+type SurvRow = { poids: number | null; observation_date: string };
+type ConsRow = { poids: number | null; date_consultation: string };
+type TrtRow = { poids_prescription: number | null; created_at: string };
+
 // Renvoie le poids le plus récent du patient, quelle que soit sa provenance.
 export async function getLatestWeight(patientId: string): Promise<LatestWeight | null> {
   if (!patientId) return null;
-  const [surv, cons, trt] = await Promise.all([
-    supabase
-      .from("hospital_surveillance")
-      .select("poids, observation_date")
-      .eq("hospitalisation_id", "00000000-0000-0000-0000-000000000000")
-      .limit(0),
+
+  const [cons, trt, hospis] = await Promise.all([
     supabase
       .from("consultations")
       .select("poids, date_consultation")
@@ -32,17 +32,12 @@ export async function getLatestWeight(patientId: string): Promise<LatestWeight |
       .not("poids_prescription", "is", null)
       .order("created_at", { ascending: false })
       .limit(1),
+    supabase.from("hospitalisations").select("id").eq("patient_id", patientId).is("deleted_at", null),
   ]);
-  void surv;
 
   // Les constantes ne portent pas le patient : on passe par ses hospitalisations.
-  const { data: hospis } = await supabase
-    .from("hospitalisations")
-    .select("id")
-    .eq("patient_id", patientId)
-    .is("deleted_at", null);
-  let survRow: { poids: number | null; observation_date: string } | null = null;
-  const ids = (hospis ?? []).map((h: { id: string }) => h.id);
+  let survRow: SurvRow | null = null;
+  const ids = (hospis.data ?? []).map((h: { id: string }) => h.id);
   if (ids.length > 0) {
     const { data } = await supabase
       .from("hospital_surveillance")
@@ -52,14 +47,14 @@ export async function getLatestWeight(patientId: string): Promise<LatestWeight |
       .not("poids", "is", null)
       .order("observation_date", { ascending: false })
       .limit(1);
-    survRow = (data?.[0] as typeof survRow) ?? null;
+    survRow = (data?.[0] as SurvRow | undefined) ?? null;
   }
 
   const candidates: LatestWeight[] = [];
   if (survRow?.poids) candidates.push({ value: Number(survRow.poids), source: "constantes", date: survRow.observation_date });
-  const consRow = cons.data?.[0] as { poids: number | null; date_consultation: string } | undefined;
+  const consRow = cons.data?.[0] as ConsRow | undefined;
   if (consRow?.poids) candidates.push({ value: Number(consRow.poids), source: "consultation", date: consRow.date_consultation });
-  const trtRow = trt.data?.[0] as { poids_prescription: number | null; created_at: string } | undefined;
+  const trtRow = trt.data?.[0] as TrtRow | undefined;
   if (trtRow?.poids_prescription) candidates.push({ value: Number(trtRow.poids_prescription), source: "prescription", date: trtRow.created_at });
 
   if (candidates.length === 0) return null;
