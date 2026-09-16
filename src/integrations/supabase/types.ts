@@ -810,6 +810,39 @@ export type Database = {
           },
         ]
       }
+      medicaments_catalogue: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          dose_max: number | null
+          dose_min: number | null
+          id: string
+          nom: string
+          prises_par_jour: number
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          dose_max?: number | null
+          dose_min?: number | null
+          id?: string
+          nom: string
+          prises_par_jour?: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          dose_max?: number | null
+          dose_min?: number | null
+          id?: string
+          nom?: string
+          prises_par_jour?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       operative_reports: {
         Row: {
           anesthetist: string | null

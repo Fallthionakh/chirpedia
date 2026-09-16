@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Plus, Search, X } from "lucide-react";
 import { toast } from "sonner";
+import { findSimilar } from "@/lib/similarity";
+
 
 export function parseInterventions(text: string | null | undefined): string[] {
   if (!text) return [];
@@ -62,8 +64,16 @@ export function InterventionsMultiSelect({
   const addNew = async () => {
     const nom = q.trim();
     if (!nom) return;
+    const similar = findSimilar(items, (n) => n, nom);
+    if (similar?.identical) { toggle(similar.item); return; }
+    if (similar && confirm(`Un libellé proche existe déjà : « ${similar.item} ». Utiliser l'existant ?`)) {
+      toggle(similar.item);
+      return;
+    }
     setAdding(true);
     try {
+
+
       const { error } = await supabase.from("types_interventions").insert({ nom });
       if (error && !/duplicate|unique/i.test(error.message)) throw error;
       setItems((s) => (s.some((n) => n.toLowerCase() === nom.toLowerCase()) ? s : [...s, nom].sort()));
