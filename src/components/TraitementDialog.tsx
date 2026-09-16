@@ -6,6 +6,8 @@ import { toast } from "sonner";
 import { Activity, Calculator, Clock3, Droplets, FlaskConical, ListPlus, Plus, Stethoscope, Trash2 } from "lucide-react";
 import { CreatableSelect } from "@/components/CreatableSelect";
 import { findSimilar } from "@/lib/similarity";
+import { describeWeight, getLatestWeight } from "@/lib/patient-weight";
+
 import {
   buildTreatmentSchedule,
   formatTreatmentDate,
@@ -69,6 +71,8 @@ export function TraitementPrescriptionForm({ patientId, consultationId, hospital
   const [formId, setFormId] = useState("");
   const [routeId, setRouteId] = useState("");
   const [weight, setWeight] = useState("");
+  const [weightHint, setWeightHint] = useState<string | null>(null);
+
   const [dosePerKg, setDosePerKg] = useState("");
   const [doseValue, setDoseValue] = useState("");
   const [doseUnit, setDoseUnit] = useState("mg");
@@ -102,6 +106,20 @@ export function TraitementPrescriptionForm({ patientId, consultationId, hospital
   }, []);
 
   useEffect(() => { void loadReferences(); }, [loadReferences]);
+
+  // Report automatique du poids le plus récent du patient.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      if (!patientId) return;
+      const latest = await getLatestWeight(patientId);
+      if (cancelled || !latest) return;
+      setWeightHint(describeWeight(latest));
+      setWeight((current) => (current ? current : String(latest.value)));
+    })();
+    return () => { cancelled = true; };
+  }, [patientId]);
+
 
   // Création d'un élément de référence avec contrôle de ressemblance côté base.
   const createReference = async (table: "formes_pharmaceutiques" | "voies_administration" | "actes_infirmiers", libelle: string): Promise<string | null> => {
@@ -235,7 +253,7 @@ export function TraitementPrescriptionForm({ patientId, consultationId, hospital
           <div className="grid gap-3 md:grid-cols-2">
             <CreatableSelect label="Molécule proposée" value={medicinePreset} onChange={choosePreset} options={medicines.map((item) => ({ id: item.id, libelle: item.nom }))} empty="Autre médicament" onCreate={createMedicine} placeholder="Rechercher ou ajouter une molécule…" />
             <TextField label="Nom du médicament *" value={medicine} onChange={setMedicine} placeholder="Nom et présentation" />
-            <TextField label="Poids actuel (kg)" value={weight} onChange={setWeight} type="number" step="0.1" placeholder="Obligatoire pour mg/kg" />
+            <div><TextField label="Poids actuel (kg)" value={weight} onChange={setWeight} type="number" step="0.1" placeholder="Obligatoire pour mg/kg" />{weightHint && <p className="mt-1 text-xs text-muted-foreground">{weightHint}</p>}</div>
             <div className="grid grid-cols-2 gap-2"><TextField label="Dose (mg/kg)" value={dosePerKg} onChange={setDosePerKg} type="number" step="0.1" /><TextField label="Dose par prise" value={doseValue || (calculatedDose ? String(Math.round(calculatedDose * 100) / 100) : "")} onChange={setDoseValue} type="number" step="0.01" /></div>
             <SelectField label="Unité" value={doseUnit} onChange={setDoseUnit} options={["mg", "g", "ml", "UI", "comprimé"].map((v) => ({ id: v, libelle: v }))} />
             <div className="grid grid-cols-2 gap-2"><CreatableSelect label="Forme" value={formId} onChange={setFormId} options={formes} onCreate={(libelle) => createReference("formes_pharmaceutiques", libelle)} /><CreatableSelect label="Voie" value={routeId} onChange={setRouteId} options={voies} onCreate={(libelle) => createReference("voies_administration", libelle)} /></div>

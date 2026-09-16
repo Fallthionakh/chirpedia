@@ -54,6 +54,8 @@ function Page() {
     motif: "",
     plaintes: "",
     examen_clinique: "",
+    poids: "",
+
     conduite_a_tenir: "",
     statut: "" as "" | "en_cours" | "termine" | "arrive_decede" | "hospitalise" | "observation" | "rdv",
   });
@@ -94,6 +96,8 @@ function Page() {
         motif: cc.motif ?? "",
         plaintes: cc.plaintes ?? "",
         examen_clinique: cc.examen_clinique ?? "",
+        poids: cc.poids != null ? String(cc.poids) : "",
+
         conduite_a_tenir: cc.conduite_a_tenir ?? "",
         statut: (cc.statut ?? "") as typeof f.statut,
       });
@@ -184,6 +188,8 @@ function Page() {
         motif: f.motif,
         plaintes: f.plaintes,
         examen_clinique: f.examen_clinique,
+        poids: f.poids ? Number(f.poids) : null,
+
         conduite_a_tenir: f.conduite_a_tenir,
         statut: f.statut === "rdv" ? "termine" : (f.statut === "observation" ? "hospitalise" : f.statut),
         patient_id: patient.id,
@@ -330,6 +336,8 @@ function Page() {
             {prefilled.premierSoin && <span className="mt-1 block text-xs text-muted-foreground">Pré-rempli depuis l'historique</span>}
           </div>
           <Input label="Motif" value={f.motif} onChange={(v) => setF({ ...f, motif: v })} className="md:col-span-2" />
+          <Input label="Poids (kg)" type="number" value={f.poids} onChange={(v) => setF({ ...f, poids: v })} />
+
           <div className="md:col-span-2 grid gap-2 rounded-md bg-secondary/40 p-3 text-sm sm:grid-cols-2">
             <div><b>Délai de consultation :</b> {delaiConsult == null ? "—" : `${delaiConsult} jour${Math.abs(delaiConsult) > 1 ? "s" : ""}`} <span className="text-xs text-muted-foreground">(survenue → 1ère consultation)</span></div>
             <div><b>Délai de prise en charge :</b> {delaiPriseEnCharge == null ? "—" : `${delaiPriseEnCharge} jour${Math.abs(delaiPriseEnCharge) > 1 ? "s" : ""}`} <span className="text-xs text-muted-foreground">(1ère consultation → premier soin)</span></div>

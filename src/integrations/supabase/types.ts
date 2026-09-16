@@ -253,6 +253,7 @@ export type Database = {
           motif_modification: string | null
           patient_id: string
           plaintes: string | null
+          poids: number | null
           statut: string
           updated_at: string
         }
@@ -281,6 +282,7 @@ export type Database = {
           motif_modification?: string | null
           patient_id: string
           plaintes?: string | null
+          poids?: number | null
           statut?: string
           updated_at?: string
         }
@@ -309,6 +311,7 @@ export type Database = {
           motif_modification?: string | null
           patient_id?: string
           plaintes?: string | null
+          poids?: number | null
           statut?: string
           updated_at?: string
         }
@@ -506,6 +509,7 @@ export type Database = {
           id: string
           observation_date: string
           observations: string | null
+          poids: number | null
           pulse: number | null
           respiratory_rate: number | null
           systolic_bp: number | null
@@ -523,6 +527,7 @@ export type Database = {
           id?: string
           observation_date?: string
           observations?: string | null
+          poids?: number | null
           pulse?: number | null
           respiratory_rate?: number | null
           systolic_bp?: number | null
@@ -540,6 +545,7 @@ export type Database = {
           id?: string
           observation_date?: string
           observations?: string | null
+          poids?: number | null
           pulse?: number | null
           respiratory_rate?: number | null
           systolic_bp?: number | null

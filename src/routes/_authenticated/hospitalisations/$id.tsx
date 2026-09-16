@@ -38,7 +38,9 @@ type Surveillance = {
   id: string; hospitalisation_id: string; observation_date: string;
   systolic_bp: number | null; diastolic_bp: number | null; temperature: number | null;
   pulse: number | null; respiratory_rate: number | null; urine_output: number | null;
+  poids: number | null;
   observations: string | null;
+
 };
 
 const DISCHARGE_REASONS = ["Guérison", "Amélioration", "État stable", "Référence", "Transfert", "Sortie contre avis médical", "Décès", "Rendez-vous", "Autres"] as const;
@@ -180,7 +182,10 @@ function HospiDetail() {
                   <th className="px-2 py-2">Pouls</th>
                   <th className="px-2 py-2">FR</th>
                   <th className="px-2 py-2">Diurèse (ml)</th>
+                  <th className="px-2 py-2">Poids (kg)</th>
                   <th className="px-2 py-2">Observations</th>
+
+
                   <th className="px-2 py-2"></th>
                 </tr>
               </thead>
@@ -193,6 +198,8 @@ function HospiDetail() {
                     <td className="px-2 py-2">{s.pulse ?? "—"}</td>
                     <td className="px-2 py-2">{s.respiratory_rate ?? "—"}</td>
                     <td className="px-2 py-2">{s.urine_output ?? "—"}</td>
+                    <td className="px-2 py-2">{s.poids ?? "—"}</td>
+
                     <td className="px-2 py-2 max-w-xs truncate">{s.observations ?? "—"}</td>
                     <td className="px-2 py-2">
                       {!closed && <button onClick={() => removeSurv(s.id, formatDate(s.observation_date))} className="text-destructive hover:underline"><Trash2 className="h-4 w-4" /></button>}
@@ -212,19 +219,23 @@ function HospiDetail() {
           <Chart title="Pouls (bpm)" data={items} keys={[{ k: "pulse", c: "hsl(280,70%,55%)", label: "Pouls" }]} />
           <Chart title="Fréquence respiratoire (cyc/min)" data={items} keys={[{ k: "respiratory_rate", c: "hsl(160,70%,40%)", label: "FR" }]} />
           <Chart title="Diurèse (ml)" data={items} keys={[{ k: "urine_output", c: "hsl(40,90%,50%)", label: "Diurèse" }]} />
+          <Chart title="Poids (kg)" data={items} keys={[{ k: "poids", c: "hsl(200,70%,45%)", label: "Poids" }]} />
+
         </div>
       )}
 
       {last && (
         <Card title="Dernières constantes">
           <p className="text-sm text-muted-foreground">{new Date(last.observation_date).toLocaleString("fr-FR")}</p>
-          <div className="mt-2 grid grid-cols-2 gap-2 text-sm md:grid-cols-5">
+          <div className="mt-2 grid grid-cols-2 gap-2 text-sm md:grid-cols-6">
             <Stat label="TA" v={`${last.systolic_bp ?? "—"}/${last.diastolic_bp ?? "—"}`} />
             <Stat label="T°" v={last.temperature ?? "—"} />
             <Stat label="Pouls" v={last.pulse ?? "—"} />
             <Stat label="FR" v={last.respiratory_rate ?? "—"} />
             <Stat label="Diurèse" v={last.urine_output ?? "—"} />
+            <Stat label="Poids" v={last.poids ?? "—"} />
           </div>
+
         </Card>
       )}
 
@@ -275,7 +286,7 @@ function Chart({ title, data, keys }: { title: string; data: Surveillance[]; key
 }
 
 function SurveillanceDialog({ open, onClose, hospitalisationId, patientId, onSaved }: { open: boolean; onClose: () => void; hospitalisationId: string; patientId: string; onSaved: () => void }) {
-  const [f, setF] = useState({ observation_date: new Date().toISOString().slice(0, 16), systolic_bp: "", diastolic_bp: "", temperature: "", pulse: "", respiratory_rate: "", urine_output: "", observations: "" });
+  const [f, setF] = useState({ observation_date: new Date().toISOString().slice(0, 16), systolic_bp: "", diastolic_bp: "", temperature: "", pulse: "", respiratory_rate: "", urine_output: "", poids: "", observations: "" });
   const [saving, setSaving] = useState(false);
   const save = async () => {
     setSaving(true);
@@ -288,11 +299,13 @@ function SurveillanceDialog({ open, onClose, hospitalisationId, patientId, onSav
         systolic_bp: num(f.systolic_bp), diastolic_bp: num(f.diastolic_bp),
         temperature: num(f.temperature), pulse: num(f.pulse),
         respiratory_rate: num(f.respiratory_rate), urine_output: num(f.urine_output),
+        poids: num(f.poids),
         observations: f.observations || null, created_by: u.user?.id,
       } as never);
       if (error) throw error;
       toast.success("Surveillance enregistrée");
-      setF({ observation_date: new Date().toISOString().slice(0, 16), systolic_bp: "", diastolic_bp: "", temperature: "", pulse: "", respiratory_rate: "", urine_output: "", observations: "" });
+      setF({ observation_date: new Date().toISOString().slice(0, 16), systolic_bp: "", diastolic_bp: "", temperature: "", pulse: "", respiratory_rate: "", urine_output: "", poids: "", observations: "" });
+
       onSaved(); onClose();
     } catch (e) { toast.error(e instanceof Error ? e.message : "Erreur"); }
     finally { setSaving(false); }
@@ -314,6 +327,8 @@ function SurveillanceDialog({ open, onClose, hospitalisationId, patientId, onSav
           <Field label="Pouls (bpm)" type="number" value={f.pulse} onChange={(v) => setF({ ...f, pulse: v })} />
           <Field label="Fréquence respiratoire (cyc/min)" type="number" value={f.respiratory_rate} onChange={(v) => setF({ ...f, respiratory_rate: v })} />
           <Field label="Diurèse (ml)" type="number" value={f.urine_output} onChange={(v) => setF({ ...f, urine_output: v })} />
+          <Field label="Poids (kg)" type="number" step="0.1" value={f.poids} onChange={(v) => setF({ ...f, poids: v })} />
+
           <label className="block md:col-span-2"><span className="mb-1.5 block text-sm font-medium">Observations</span><textarea value={f.observations} onChange={(e) => setF({ ...f, observations: e.target.value })} rows={3} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
         </div>
         <DialogFooter>
