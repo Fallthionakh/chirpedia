@@ -219,6 +219,8 @@ function HospiDetail() {
           <Chart title="Pouls (bpm)" data={items} keys={[{ k: "pulse", c: "hsl(280,70%,55%)", label: "Pouls" }]} />
           <Chart title="Fréquence respiratoire (cyc/min)" data={items} keys={[{ k: "respiratory_rate", c: "hsl(160,70%,40%)", label: "FR" }]} />
           <Chart title="Diurèse (ml)" data={items} keys={[{ k: "urine_output", c: "hsl(40,90%,50%)", label: "Diurèse" }]} />
+          <Chart title="Poids (kg)" data={items} keys={[{ k: "poids", c: "hsl(200,70%,45%)", label: "Poids" }]} />
+
         </div>
       )}
 
