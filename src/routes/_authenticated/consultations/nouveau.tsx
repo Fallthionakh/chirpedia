@@ -188,6 +188,8 @@ function Page() {
         motif: f.motif,
         plaintes: f.plaintes,
         examen_clinique: f.examen_clinique,
+        poids: f.poids ? Number(f.poids) : null,
+
         conduite_a_tenir: f.conduite_a_tenir,
         statut: f.statut === "rdv" ? "termine" : (f.statut === "observation" ? "hospitalise" : f.statut),
         patient_id: patient.id,
