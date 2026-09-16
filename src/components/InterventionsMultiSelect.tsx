@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Plus, Search, X } from "lucide-react";
 import { toast } from "sonner";
+import { findSimilar } from "@/lib/similarity";
+
 
 export function parseInterventions(text: string | null | undefined): string[] {
   if (!text) return [];
