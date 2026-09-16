@@ -198,6 +198,8 @@ function HospiDetail() {
                     <td className="px-2 py-2">{s.pulse ?? "—"}</td>
                     <td className="px-2 py-2">{s.respiratory_rate ?? "—"}</td>
                     <td className="px-2 py-2">{s.urine_output ?? "—"}</td>
+                    <td className="px-2 py-2">{s.poids ?? "—"}</td>
+
                     <td className="px-2 py-2 max-w-xs truncate">{s.observations ?? "—"}</td>
                     <td className="px-2 py-2">
                       {!closed && <button onClick={() => removeSurv(s.id, formatDate(s.observation_date))} className="text-destructive hover:underline"><Trash2 className="h-4 w-4" /></button>}
