@@ -7,6 +7,7 @@ import { Activity, AlertTriangle, CheckCircle2, CirclePause, Clock3, Play, Rotat
 import { buildTreatmentSchedule, formatTreatmentDate, shiftPendingSchedule, type FrequencyUnit } from "@/lib/treatment-schedule";
 import { EXECUTION_SELECT, statusOf, treatmentLabel, type Exec, type Status, type Treatment } from "@/lib/treatment-status";
 import { ExecutionDetailDialog, fetchStaffNames } from "@/components/TimelineTraitements";
+import { getCurrentUserName } from "@/lib/current-user";
 
 export function SurveillanceTraitements({ patientId, hospitalisationId }: { patientId: string; hospitalisationId?: string | null }) {
   const [items, setItems] = useState<Exec[]>([]);
