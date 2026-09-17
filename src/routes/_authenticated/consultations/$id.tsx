@@ -12,6 +12,7 @@ import { downloadPrescriptionRecord, printPrescriptionRecord, viewPrescriptionRe
 import { downloadSpecialtyPrescription, printSpecialtyPrescription, viewSpecialtyPrescription, KIND_LABELS, type SpecialtyKind, type SpecialtyPrescription } from "@/lib/specialty-prescription-pdf";
 import { useSoftDeleteCtx } from "@/components/DeleteReasonDialog";
 import { BackButton } from "@/components/BackButton";
+import { buildConsultationSummary, downloadConsultationSummary, fetchConsultationSummary, printConsultationSummary, viewConsultationSummary } from "@/lib/encounter-summary";
 
 export const Route = createFileRoute("/_authenticated/consultations/$id")({
   head: () => ({ meta: [{ title: "Consultation — CHIRPED" }] }),
