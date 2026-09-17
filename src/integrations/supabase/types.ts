@@ -2572,6 +2572,14 @@ export type Database = {
           tranche_age: string
         }[]
       }
+      staff_names: {
+        Args: { _ids: string[] }
+        Returns: {
+          id: string
+          nom: string
+          prenom: string
+        }[]
+      }
       user_has_care_relation: {
         Args: { _patient: string; _user: string }
         Returns: boolean
