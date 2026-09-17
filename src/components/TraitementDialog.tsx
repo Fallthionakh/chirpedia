@@ -3,10 +3,13 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { Activity, Calculator, Clock3, Droplets, FlaskConical, ListPlus, Plus, Stethoscope, Trash2 } from "lucide-react";
+import { Activity, Calculator, Clock3, Droplets, FileText, FlaskConical, ListPlus, Plus, Printer, Stethoscope, Trash2, UserRound } from "lucide-react";
 import { CreatableSelect } from "@/components/CreatableSelect";
 import { findSimilar } from "@/lib/similarity";
 import { describeWeight, getLatestWeight } from "@/lib/patient-weight";
+import { getCurrentUserName } from "@/lib/current-user";
+import { fetchTreatmentsByIds, generateOrdonnancePdf } from "@/lib/ordonnance-pdf";
+import { openPdf, printPdf } from "@/lib/ordonnance-sortie-pdf";
 
 import {
   buildTreatmentSchedule,
