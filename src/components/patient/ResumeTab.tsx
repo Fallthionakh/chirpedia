@@ -221,7 +221,7 @@ export function ResumeTab({ patientId }: { patientId: string }) {
           </div>
           {summary.length > 0 && (
             <div className="space-y-1 text-sm">
-              {summary.map((line, index) => <p key={index}>{line}</p>}
+              {summary.map((line, index) => <p key={index}>{line}</p>)}
             </div>
           )}
           <div className="mt-4">
