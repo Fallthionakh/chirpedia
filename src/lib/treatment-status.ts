@@ -6,7 +6,7 @@ export type Treatment = {
   perfusion_debit_gouttes_min: number | null; perfusion_ajouts: InfusionAdditive[] | null; relais_oral: OralRelay | null; relais_statut: string;
   patient_id: string; consultation_id: string | null; hospitalisation_id: string | null; forme: { libelle: string } | null;
   voie: { libelle: string } | null; acte: { libelle: string } | null;
-  cree_par?: string | null; created_at?: string | null; debut_at?: string | null;
+  cree_par?: string | null; created_at?: string | null; debut_at?: string | null; prescripteur_nom?: string | null;
   frequence_valeur?: number | null; frequence_unite?: string | null; nombre_prises?: number | null; duree_jours?: number | null;
   dosage_valeur?: number | null; dosage_unite?: string | null; dose_par_kg?: number | null; poids_prescription?: number | null;
 };
@@ -16,16 +16,26 @@ export type ExecStatut = "planifiee" | "faite" | "faite_en_retard" | "rattrapee"
 export type Exec = {
   id: string; scheduled_at: string; done_at: string | null; observation: string | null;
   statut: ExecStatut; motif_retard: string | null; rattrapage_de: string | null;
-  done_by?: string | null; regularise_par?: string | null; regularise_le?: string | null;
+  done_by?: string | null; regularise_par?: string | null; regularise_le?: string | null; executant_nom?: string | null;
   traitement: Treatment | null;
 };
 
 export type Status = "fait" | "a_faire" | "en_retard" | "suspendu" | "non_administree";
 
 export const TREATMENT_SELECT =
-  "id,type,medicament,posologie,instructions,retard_valeur,retard_unite,suspended_at,suspension_reason,perfusion_debit_gouttes_min,perfusion_ajouts,relais_oral,relais_statut,patient_id,consultation_id,hospitalisation_id,cree_par,created_at,debut_at,frequence_valeur,frequence_unite,nombre_prises,duree_jours,dosage_valeur,dosage_unite,dose_par_kg,poids_prescription,forme:formes_pharmaceutiques(libelle),voie:voies_administration(libelle),acte:actes_infirmiers(libelle)";
+  "id,type,medicament,posologie,instructions,retard_valeur,retard_unite,suspended_at,suspension_reason,perfusion_debit_gouttes_min,perfusion_ajouts,relais_oral,relais_statut,patient_id,consultation_id,hospitalisation_id,cree_par,prescripteur_nom,created_at,debut_at,frequence_valeur,frequence_unite,nombre_prises,duree_jours,dosage_valeur,dosage_unite,dose_par_kg,poids_prescription,forme:formes_pharmaceutiques(libelle),voie:voies_administration(libelle),acte:actes_infirmiers(libelle)";
 
-export const EXECUTION_SELECT = `id,scheduled_at,done_at,observation,statut,motif_retard,rattrapage_de,done_by,regularise_par,regularise_le,traitement:traitements!inner(${TREATMENT_SELECT})`;
+export const EXECUTION_SELECT = `id,scheduled_at,done_at,observation,statut,motif_retard,rattrapage_de,done_by,regularise_par,regularise_le,executant_nom,traitement:traitements!inner(${TREATMENT_SELECT})`;
+
+/** Nom du prescripteur saisi, sinon nom du compte auteur. */
+export function prescriberName(treatment: Treatment | null, staff: Record<string, string>) {
+  return treatment?.prescripteur_nom || (treatment?.cree_par ? staff[treatment.cree_par] : "") || "—";
+}
+
+/** Nom de l'exécutant saisi, sinon nom du compte auteur. */
+export function performerName(item: Exec, staff: Record<string, string>) {
+  return item.executant_nom || (item.done_by ? staff[item.done_by] : "") || "—";
+}
 
 export function formatDelta(milliseconds: number) {
   const minutes = Math.floor(Math.abs(milliseconds) / 60_000);
