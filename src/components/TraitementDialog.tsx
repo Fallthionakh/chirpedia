@@ -69,6 +69,8 @@ export function TraitementPrescriptionForm({ patientId, consultationId, hospital
   const [medicines, setMedicines] = useState<Medicine[]>([]);
   const [saving, setSaving] = useState(false);
   const [queue, setQueue] = useState<QueuedPrescription[]>([]);
+  const [prescriber, setPrescriber] = useState("");
+  const [savedIds, setSavedIds] = useState<string[]>([]);
   const [medicinePreset, setMedicinePreset] = useState("");
   const [medicine, setMedicine] = useState("");
   const [formId, setFormId] = useState("");
@@ -122,6 +124,16 @@ export function TraitementPrescriptionForm({ patientId, consultationId, hospital
     })();
     return () => { cancelled = true; };
   }, [patientId]);
+
+  // Pré-remplissage du prescripteur avec l'utilisateur connecté.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const name = await getCurrentUserName();
+      if (!cancelled && name) setPrescriber((current) => current || name);
+    })();
+    return () => { cancelled = true; };
+  }, []);
 
 
   // Création d'un élément de référence avec contrôle de ressemblance côté base.
