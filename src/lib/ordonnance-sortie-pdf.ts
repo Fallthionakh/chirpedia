@@ -29,13 +29,16 @@ export type TreatmentRow = {
   suspended_at: string | null;
   suspension_reason: string | null;
   created_at: string;
+  prescripteur_nom: string | null;
   forme: { libelle: string } | null;
   voie: { libelle: string } | null;
   acte: { libelle: string } | null;
 };
 
-const SELECT =
-  "id,type,medicament,posologie,instructions,debut_at,duree_jours,nombre_prises,frequence_valeur,frequence_unite,dosage_valeur,dosage_unite,poids_prescription,dose_par_kg,perfusion_volume_ml,perfusion_duree_minutes,perfusion_debit_gouttes_min,perfusion_ajouts,relais_oral,relais_statut,suspended_at,suspension_reason,created_at,forme:formes_pharmaceutiques(libelle),voie:voies_administration(libelle),acte:actes_infirmiers(libelle)";
+export const TREATMENT_PDF_SELECT =
+  "id,type,medicament,posologie,instructions,debut_at,duree_jours,nombre_prises,frequence_valeur,frequence_unite,dosage_valeur,dosage_unite,poids_prescription,dose_par_kg,perfusion_volume_ml,perfusion_duree_minutes,perfusion_debit_gouttes_min,perfusion_ajouts,relais_oral,relais_statut,suspended_at,suspension_reason,created_at,prescripteur_nom,forme:formes_pharmaceutiques(libelle),voie:voies_administration(libelle),acte:actes_infirmiers(libelle)";
+
+const SELECT = TREATMENT_PDF_SELECT;
 
 export async function fetchTreatments(opts: { patientId: string; hospitalisationId?: string | null; dischargeOnly?: boolean }) {
   let query = supabase.from("traitements").select(SELECT).eq("patient_id", opts.patientId).is("deleted_at", null);
