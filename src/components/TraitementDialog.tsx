@@ -341,3 +341,38 @@ function TypeButton({ active, onClick, icon, label }: { active: boolean; onClick
 function SectionTitle({ icon, title }: { icon: React.ReactNode; title: string }) { return <h3 className="flex items-center gap-2 text-sm font-semibold text-primary">{icon}{title}</h3>; }
 function TextField({ label, value, onChange, type = "text", step, placeholder }: { label: string; value: string; onChange: (value: string) => void; type?: string; step?: string; placeholder?: string }) { return <label className="block"><span className="mb-1.5 block text-sm font-medium">{label}</span><input type={type} min={type === "number" ? 0 : undefined} step={step} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>; }
 function SelectField({ label, value, onChange, options, empty }: { label: string; value: string; onChange: (value: string) => void; options: Option[]; empty?: string }) { return <label className="block"><span className="mb-1.5 block text-sm font-medium">{label}</span><select value={value} onChange={(e) => onChange(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm"><option value="">{empty ?? "—"}</option>{options.map((option) => <option key={option.id} value={option.id}>{option.libelle}</option>)}</select></label>; }
+function OrdonnanceDialog({ patientId, treatmentIds, prescripteur, onClose }: { patientId: string; treatmentIds: string[]; prescripteur: string; onClose: () => void }) {
+  const [busy, setBusy] = useState(false);
+
+  const build = async () => {
+    const treatments = await fetchTreatmentsByIds(treatmentIds);
+    return generateOrdonnancePdf({ patientId, treatments, prescripteur });
+  };
+
+  const run = async (mode: "open" | "print") => {
+    setBusy(true);
+    try {
+      const doc = await build();
+      if (mode === "print") printPdf(doc); else openPdf(doc);
+    } catch (error) { toast.error(error instanceof Error ? error.message : "Impossible de générer l'ordonnance"); }
+    finally { setBusy(false); }
+  };
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Prescription enregistrée</DialogTitle>
+        </DialogHeader>
+        <p className="text-sm text-muted-foreground">
+          {treatmentIds.length} traitement{treatmentIds.length > 1 ? "s" : ""} enregistré{treatmentIds.length > 1 ? "s" : ""}. Vous pouvez éditer l'ordonnance correspondante.
+        </p>
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={onClose}>Fermer</Button>
+          <Button type="button" variant="outline" disabled={busy} onClick={() => void run("open")}><FileText />Télécharger l'ordonnance</Button>
+          <Button type="button" disabled={busy} onClick={() => void run("print")}><Printer />Imprimer</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
