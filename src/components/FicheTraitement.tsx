@@ -35,7 +35,7 @@ export function FicheTraitement({ patientId, hospitalisationId }: { patientId: s
       if (rows.length) {
         const { data, error } = await supabase
           .from("traitement_executions")
-          .select("id,traitement_id,scheduled_at,done_at,observation,statut,motif_retard")
+          .select("id,traitement_id,scheduled_at,done_at,observation,statut,motif_retard,executant_nom")
           .in("traitement_id", rows.map((r) => r.id))
           .order("scheduled_at");
         if (error) throw error;
@@ -88,6 +88,7 @@ export function FicheTraitement({ patientId, hospitalisationId }: { patientId: s
                   <div className="mt-1 pl-6 text-xs text-muted-foreground">
                     {treatmentDosage(t)} · {treatmentRoute(t)} · {treatmentRhythm(t)}
                   </div>
+                  <div className="mt-1 pl-6 text-xs text-muted-foreground">Prescripteur : {t.prescripteur_nom || "—"} · le {fmtDateTime(t.created_at)}</div>
                   {t.instructions && <div className="mt-1 pl-6 text-xs italic text-muted-foreground">{t.instructions}</div>}
                   {t.suspended_at && <div className="mt-1 pl-6 text-xs text-muted-foreground">Suspendu le {fmtDateTime(t.suspended_at)} — {t.suspension_reason}</div>}
                   {t.relais_oral && <div className="mt-1 pl-6 text-xs text-primary">Relais oral ({t.relais_statut}) : {t.relais_oral.medicine} · {t.relais_oral.dosage}</div>}
