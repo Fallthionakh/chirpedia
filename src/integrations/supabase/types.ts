@@ -1196,6 +1196,7 @@ export type Database = {
           notes: string | null
           numero_vpa: string | null
           patient_id: string
+          prescripteur_nom: string | null
           type: string
           updated_at: string
         }
@@ -1217,6 +1218,7 @@ export type Database = {
           notes?: string | null
           numero_vpa?: string | null
           patient_id: string
+          prescripteur_nom?: string | null
           type: string
           updated_at?: string
         }
@@ -1238,6 +1240,7 @@ export type Database = {
           notes?: string | null
           numero_vpa?: string | null
           patient_id?: string
+          prescripteur_nom?: string | null
           type?: string
           updated_at?: string
         }
@@ -1591,6 +1594,7 @@ export type Database = {
           created_at: string
           done_at: string | null
           done_by: string | null
+          executant_nom: string | null
           id: string
           motif_retard: string | null
           observation: string | null
@@ -1606,6 +1610,7 @@ export type Database = {
           created_at?: string
           done_at?: string | null
           done_by?: string | null
+          executant_nom?: string | null
           id?: string
           motif_retard?: string | null
           observation?: string | null
@@ -1621,6 +1626,7 @@ export type Database = {
           created_at?: string
           done_at?: string | null
           done_by?: string | null
+          executant_nom?: string | null
           id?: string
           motif_retard?: string | null
           observation?: string | null
@@ -1673,6 +1679,7 @@ export type Database = {
           perfusion_volume_ml: number | null
           poids_prescription: number | null
           posologie: string | null
+          prescripteur_nom: string | null
           relais_oral: Json | null
           relais_statut: string
           retard_unite: string
@@ -1715,6 +1722,7 @@ export type Database = {
           perfusion_volume_ml?: number | null
           poids_prescription?: number | null
           posologie?: string | null
+          prescripteur_nom?: string | null
           relais_oral?: Json | null
           relais_statut?: string
           retard_unite?: string
@@ -1757,6 +1765,7 @@ export type Database = {
           perfusion_volume_ml?: number | null
           poids_prescription?: number | null
           posologie?: string | null
+          prescripteur_nom?: string | null
           relais_oral?: Json | null
           relais_statut?: string
           retard_unite?: string
