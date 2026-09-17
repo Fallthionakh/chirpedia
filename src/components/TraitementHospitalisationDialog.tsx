@@ -17,7 +17,7 @@ type Props = {
 };
 
 export function TraitementHospitalisationDialog({ open, onClose, patientId, patientLabel, hospitalisationId, onSaved }: Props) {
-  const [tab, setTab] = useState<"executer" | "prescrire" | "fiche">("executer");
+  const [tab, setTab] = useState<"executer" | "chronologie" | "prescrire" | "fiche">("executer");
   const [reloadKey, setReloadKey] = useState(0);
 
   return (
@@ -27,10 +27,13 @@ export function TraitementHospitalisationDialog({ open, onClose, patientId, pati
           <DialogTitle>Traitements{patientLabel ? ` — ${patientLabel}` : ""}</DialogTitle>
         </DialogHeader>
 
-        <Tabs value={tab} onValueChange={(v) => setTab(v as "executer" | "prescrire" | "fiche")} className="mt-2">
+        <Tabs value={tab} onValueChange={(v) => setTab(v as "executer" | "chronologie" | "prescrire" | "fiche")} className="mt-2">
           <TabsList>
             <TabsTrigger value="executer" className="inline-flex items-center gap-1.5">
               <ClipboardList className="h-4 w-4" />Exécuter
+            </TabsTrigger>
+            <TabsTrigger value="chronologie" className="inline-flex items-center gap-1.5">
+              <CalendarClock className="h-4 w-4" />Chronologie
             </TabsTrigger>
             <TabsTrigger value="prescrire" className="inline-flex items-center gap-1.5">
               <Pill className="h-4 w-4" />Prescrire
@@ -42,6 +45,10 @@ export function TraitementHospitalisationDialog({ open, onClose, patientId, pati
 
           <TabsContent value="executer" className="mt-4">
             <SurveillanceTraitements key={reloadKey} patientId={patientId} hospitalisationId={hospitalisationId} />
+          </TabsContent>
+
+          <TabsContent value="chronologie" className="mt-4">
+            <TimelineTraitements key={`timeline-${reloadKey}`} patientId={patientId} hospitalisationId={hospitalisationId} />
           </TabsContent>
 
           <TabsContent value="fiche" className="mt-4">
