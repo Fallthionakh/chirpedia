@@ -1087,6 +1087,9 @@ export type Database = {
           numero_dossier: string
           personne_a_contacter: string | null
           prenom: string
+          resume_medical: string | null
+          resume_medical_maj_le: string | null
+          resume_medical_par: string | null
           sexe: Database["public"]["Enums"]["sexe_type"]
           structure_adresse: string | null
           structure_nom: string | null
@@ -1125,6 +1128,9 @@ export type Database = {
           numero_dossier?: string
           personne_a_contacter?: string | null
           prenom: string
+          resume_medical?: string | null
+          resume_medical_maj_le?: string | null
+          resume_medical_par?: string | null
           sexe: Database["public"]["Enums"]["sexe_type"]
           structure_adresse?: string | null
           structure_nom?: string | null
@@ -1163,6 +1169,9 @@ export type Database = {
           numero_dossier?: string
           personne_a_contacter?: string | null
           prenom?: string
+          resume_medical?: string | null
+          resume_medical_maj_le?: string | null
+          resume_medical_par?: string | null
           sexe?: Database["public"]["Enums"]["sexe_type"]
           structure_adresse?: string | null
           structure_nom?: string | null

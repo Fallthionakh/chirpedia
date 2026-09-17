@@ -2,9 +2,13 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
-import { Activity, BedDouble, Download, FileText, Pill, Scissors, Stethoscope } from "lucide-react";
+import { Activity, BedDouble, Download, FileText, HeartPulse, NotebookPen, Pill, Scissors, Stethoscope } from "lucide-react";
 import { downloadDossierCompletPdf } from "@/lib/dossier-complet-pdf";
 import { treatmentDosage, treatmentName, treatmentRhythm, treatmentRoute, type TreatmentRow } from "@/lib/ordonnance-sortie-pdf";
+import { STATUS_LABEL, VITALS_DISCLAIMER, interpretVitals, type SurveillanceRow, type VitalStatus, type VitalsInterpretation } from "@/lib/vital-signs";
+import { buildMedicalSummary } from "@/lib/medical-summary";
+import { useIsSecretaire } from "@/hooks/use-role";
+import { getCurrentUserName } from "@/lib/current-user";
 
 type Event = {
   id: string;
@@ -38,25 +42,41 @@ function icon(kind: Event["kind"]) {
   return <Activity className="h-4 w-4" />;
 }
 
+const STATUS_TONE: Record<VitalStatus, string> = {
+  normale: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
+  basse: "bg-amber-500/10 text-amber-600 dark:text-amber-400",
+  elevee: "bg-amber-500/10 text-amber-600 dark:text-amber-400",
+  critique: "bg-destructive/10 text-destructive",
+};
+
 const fmt = (value: string) => new Date(value).toLocaleDateString("fr-FR");
+const fmtDateTime = (value: string) => new Date(value).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 const monthLabel = (value: string) => new Date(value).toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
 
 export function ResumeTab({ patientId }: { patientId: string }) {
+  const isSecretaire = useIsSecretaire();
   const [events, setEvents] = useState<Event[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<"tous" | Event["kind"]>("tous");
   const [exporting, setExporting] = useState(false);
+  const [vitals, setVitals] = useState<VitalsInterpretation | null>(null);
+  const [summary, setSummary] = useState<string[]>([]);
+  const [note, setNote] = useState("");
+  const [noteMeta, setNoteMeta] = useState<{ date: string | null; author: string | null }>({ date: null, author: null });
+  const [savingNote, setSavingNote] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
-    const [c, h, i, e, t] = await Promise.all([
+    const [p, c, h, i, e, t] = await Promise.all([
+      supabase.from("patients").select("*").eq("id", patientId).maybeSingle(),
       supabase.from("consultations").select("id,date_consultation,motif,diagnostic_principal").eq("patient_id", patientId).is("deleted_at", null),
-      supabase.from("hospitalisations").select("id,date_entree,date_sortie,service,diagnostic_entree").eq("patient_id", patientId).is("deleted_at", null),
+      supabase.from("hospitalisations").select("id,date_entree,date_sortie,discharge_date,service,diagnostic_entree,diagnostic_sortie").eq("patient_id", patientId).is("deleted_at", null),
       supabase.from("interventions").select("id,date_operatoire,type_intervention,diagnostic_postop").eq("patient_id", patientId).is("deleted_at", null),
       supabase.from("examens").select("id,date_examen,type,titre").eq("patient_id", patientId).is("deleted_at", null),
       supabase.from("traitements").select("id,type,medicament,posologie,instructions,debut_at,duree_jours,nombre_prises,frequence_valeur,frequence_unite,dosage_valeur,dosage_unite,poids_prescription,dose_par_kg,perfusion_volume_ml,perfusion_duree_minutes,perfusion_debit_gouttes_min,perfusion_ajouts,relais_oral,relais_statut,suspended_at,suspension_reason,created_at,prescripteur_nom,forme:formes_pharmaceutiques(libelle),voie:voies_administration(libelle),acte:actes_infirmiers(libelle)").eq("patient_id", patientId).is("deleted_at", null),
     ]);
     const treatments = (t.data ?? []) as unknown as TreatmentRow[];
+    const hospis = (h.data ?? []) as Array<Record<string, unknown>>;
     const list: Event[] = [
       ...(c.data ?? []).map((row) => ({ id: `c-${row.id}`, date: row.date_consultation, kind: "consultation" as const, title: row.diagnostic_principal || row.motif || "Consultation", detail: row.motif })),
       ...(h.data ?? []).map((row) => ({ id: `h-${row.id}`, date: row.date_entree, kind: "hospitalisation" as const, title: row.diagnostic_entree || "Hospitalisation", detail: [row.service, row.date_sortie ? `Sortie le ${fmt(row.date_sortie)}` : "En cours"].filter(Boolean).join(" · ") })),
@@ -72,10 +92,61 @@ export function ResumeTab({ patientId }: { patientId: string }) {
     ].filter((item) => Boolean(item.date));
     list.sort((a, b) => (a.date < b.date ? 1 : -1));
     setEvents(list);
+
+    const patient = (p.data ?? null) as Record<string, unknown> | null;
+    if (patient) {
+      setSummary(buildMedicalSummary({
+        patient,
+        consultations: (c.data ?? []) as Array<Record<string, unknown>>,
+        hospis,
+        intervs: (i.data ?? []) as Array<Record<string, unknown>>,
+        traitements: treatments,
+      }));
+      setNote((patient.resume_medical as string) ?? "");
+      setNoteMeta({ date: (patient.resume_medical_maj_le as string) ?? null, author: null });
+      if (patient.resume_medical_par) {
+        const { data: staff } = await supabase.rpc("staff_names", { _ids: [patient.resume_medical_par as string] });
+        const first = (staff ?? [])[0];
+        if (first) setNoteMeta({ date: (patient.resume_medical_maj_le as string) ?? null, author: `${first.prenom ?? ""} ${first.nom ?? ""}`.trim() || null });
+      }
+    }
+
+    const hospIds = hospis.map((row) => row.id as string);
+    if (hospIds.length) {
+      const { data: sv } = await supabase
+        .from("hospital_surveillance")
+        .select("observation_date,temperature,systolic_bp,diastolic_bp,pulse,respiratory_rate,urine_output,poids,observations")
+        .in("hospitalisation_id", hospIds)
+        .is("deleted_at", null)
+        .order("observation_date", { ascending: false })
+        .limit(1);
+      setVitals(interpretVitals((sv ?? [])[0] as SurveillanceRow | undefined, patient as never));
+    } else {
+      setVitals(null);
+    }
+
     setLoading(false);
   }, [patientId]);
 
   useEffect(() => { void load(); }, [load]);
+
+  const saveNote = async () => {
+    setSavingNote(true);
+    try {
+      const { data: userData } = await supabase.auth.getUser();
+      const { error } = await supabase
+        .from("patients")
+        .update({ resume_medical: note.trim() || null, resume_medical_maj_le: new Date().toISOString(), resume_medical_par: userData.user?.id ?? null } as never)
+        .eq("id", patientId);
+      if (error) throw error;
+      setNoteMeta({ date: new Date().toISOString(), author: await getCurrentUserName() });
+      toast.success("Résumé médical enregistré");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Enregistrement impossible");
+    } finally {
+      setSavingNote(false);
+    }
+  };
 
   const counts = useMemo(() => ({
     consultation: events.filter((item) => item.kind === "consultation").length,
@@ -117,6 +188,66 @@ export function ResumeTab({ patientId }: { patientId: string }) {
         </div>
         <Button variant="outline" onClick={() => void exportPdf()} disabled={exporting}><Download />{exporting ? "Préparation…" : "Dossier complet (PDF)"}</Button>
       </div>
+
+      {vitals && (
+        <section className="rounded-lg border bg-card p-4">
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <HeartPulse className="h-4 w-4 text-primary" />
+            <h3 className="text-sm font-semibold">Interprétation des constantes</h3>
+            {vitals.date && <span className="text-xs text-muted-foreground">Mesure du {fmtDateTime(vitals.date)}</span>}
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {vitals.rows.map((row) => (
+              <div key={row.label} className="rounded-md border p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs uppercase text-muted-foreground">{row.label}</span>
+                  <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${STATUS_TONE[row.status]}`}>{STATUS_LABEL[row.status]}</span>
+                </div>
+                <div className="mt-1 text-lg font-semibold">{row.value}</div>
+                {row.hint && <div className="text-[11px] text-muted-foreground">{row.hint}</div>}
+              </div>
+            ))}
+          </div>
+          <p className="mt-3 text-sm">{vitals.summary}</p>
+          <p className="mt-1 text-[11px] italic text-muted-foreground">{VITALS_DISCLAIMER}</p>
+        </section>
+      )}
+
+      {(summary.length > 0 || !isSecretaire || note) && (
+        <section className="rounded-lg border bg-card p-4">
+          <div className="mb-3 flex items-center gap-2">
+            <NotebookPen className="h-4 w-4 text-primary" />
+            <h3 className="text-sm font-semibold">Résumé médical</h3>
+          </div>
+          {summary.length > 0 && (
+            <div className="space-y-1 text-sm">
+              {summary.map((line, index) => <p key={index}>{line}</p>)}
+            </div>
+          )}
+          <div className="mt-4">
+            <label className="mb-1 block text-xs font-medium uppercase text-muted-foreground">Commentaire du médecin</label>
+            {isSecretaire ? (
+              <p className="whitespace-pre-wrap text-sm text-muted-foreground">{note || "Aucun commentaire."}</p>
+            ) : (
+              <>
+                <textarea
+                  value={note}
+                  onChange={(event) => setNote(event.target.value)}
+                  rows={4}
+                  placeholder="Synthèse clinique, évolution, conduite à tenir…"
+                  className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                />
+                <div className="mt-2 flex items-center justify-between gap-2">
+                  <span className="text-[11px] text-muted-foreground">
+                    {noteMeta.date ? `Mis à jour le ${fmtDateTime(noteMeta.date)}${noteMeta.author ? ` par ${noteMeta.author}` : ""}` : "Jamais enregistré"}
+                  </span>
+                  <Button size="sm" onClick={() => void saveNote()} disabled={savingNote}>{savingNote ? "Enregistrement…" : "Enregistrer"}</Button>
+                </div>
+              </>
+            )}
+          </div>
+        </section>
+      )}
 
       {populatedKinds.length > 0 && <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         {populatedKinds.map((kind) => (
