@@ -168,6 +168,7 @@ export function TraitementPrescriptionForm({ patientId, consultationId, hospital
   };
 
   const validate = () => {
+    if (!prescriber.trim()) throw new Error("Renseignez le nom du prescripteur");
     if (!startAt || Number(durationDays) <= 0) throw new Error("Renseignez le début et une durée valide");
     if (schedule.length === 0) throw new Error("La fréquence ne permet pas de créer les prises");
     if (schedule.length >= MAX_SCHEDULE_OCCURRENCES) throw new Error("Le calendrier dépasse 500 administrations. Réduisez la durée ou la fréquence.");
@@ -191,6 +192,7 @@ export function TraitementPrescriptionForm({ patientId, consultationId, hospital
       retard_unite: delayUnit, frequence_valeur: Number(frequencyValue), frequence_unite: frequencyUnit,
       frequence_heures: frequencyUnit === "heure" ? Number(frequencyValue) : frequencyUnit === "jour" ? 24 / Number(dailyDoses) : Number(frequencyValue) / 60,
       nombre_prises: Number(dailyDoses), instructions: [instructionsTag, notes.trim()].filter(Boolean).join(" — ") || null, cree_par: userData.user?.id,
+      prescripteur_nom: prescriber.trim(),
     };
     const payload = tab === "acte" ? { ...common, type: "acte", acte_id: actId }
       : tab === "perfusion" ? { ...common, type: "perfusion", medicament: infusionType.trim(), dosage_valeur: Number(infusionVolume), dosage_unite: "ml", perfusion_volume_ml: Number(infusionVolume), perfusion_duree_minutes: Number(infusionDuration), perfusion_debit_gouttes_min: Number(infusionFlow), perfusion_ajouts: additives, posologie: `${infusionVolume} ml sur ${infusionDuration} min · ${infusionFlow} gouttes/min` }
@@ -210,14 +212,16 @@ export function TraitementPrescriptionForm({ patientId, consultationId, hospital
 
   const persist = async (items: QueuedPrescription[]) => {
     let total = 0;
+    const ids: string[] = [];
     for (const item of items) {
       const { data: treatment, error } = await supabase.from("traitements").insert(item.payload as never).select("id").single();
       if (error) throw error;
+      ids.push(treatment.id);
       const { error: scheduleError } = await supabase.from("traitement_executions").insert(item.schedule.map((scheduledAt) => ({ traitement_id: treatment.id, scheduled_at: scheduledAt })));
       if (scheduleError) throw scheduleError;
       total += item.schedule.length;
     }
-    return total;
+    return { total, ids };
   };
 
   const addToQueue = async () => {
@@ -234,10 +238,11 @@ export function TraitementPrescriptionForm({ patientId, consultationId, hospital
     try {
       const items = [...queue];
       if (items.length === 0) items.push(await buildPrescription());
-      const total = await persist(items);
+      const { total, ids } = await persist(items);
       toast.success(`${items.length} traitement${items.length > 1 ? "s" : ""} · ${total} administration${total > 1 ? "s" : ""} planifiée${total > 1 ? "s" : ""}`);
       setQueue([]);
-      onSaved?.();
+      resetForm();
+      setSavedIds(ids);
     } catch (error) { toast.error(error instanceof Error ? error.message : "Erreur lors de la prescription"); }
     finally { setSaving(false); }
   };
