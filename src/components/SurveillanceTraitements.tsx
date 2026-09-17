@@ -4,51 +4,9 @@ import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Activity, AlertTriangle, CheckCircle2, CirclePause, Clock3, Play, RotateCcw } from "lucide-react";
-import { buildTreatmentSchedule, formatTreatmentDate, shiftPendingSchedule, type FrequencyUnit, type InfusionAdditive, type OralRelay } from "@/lib/treatment-schedule";
-
-type Treatment = {
-  id: string; type: string; medicament: string | null; posologie: string | null; instructions: string | null;
-  retard_valeur: number; retard_unite: "minute" | "heure" | "jour"; suspended_at: string | null; suspension_reason: string | null;
-  perfusion_debit_gouttes_min: number | null; perfusion_ajouts: InfusionAdditive[] | null; relais_oral: OralRelay | null; relais_statut: string;
-  patient_id: string; consultation_id: string | null; hospitalisation_id: string | null; forme: { libelle: string } | null;
-  voie: { libelle: string } | null; acte: { libelle: string } | null;
-};
-type ExecStatut = "planifiee" | "faite" | "faite_en_retard" | "rattrapee" | "non_administree";
-type Exec = { id: string; scheduled_at: string; done_at: string | null; observation: string | null; statut: ExecStatut; motif_retard: string | null; rattrapage_de: string | null; traitement: Treatment | null };
-type Status = "fait" | "a_faire" | "en_retard" | "suspendu" | "non_administree";
-
-
-function formatDelta(milliseconds: number) {
-  const minutes = Math.floor(Math.abs(milliseconds) / 60_000);
-  if (minutes < 60) return `${Math.max(1, minutes)} min`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours} h${minutes % 60 ? ` ${minutes % 60} min` : ""}`;
-  return `${Math.floor(hours / 24)} j${hours % 24 ? ` ${hours % 24} h` : ""}`;
-}
-function thresholdMs(treatment: Treatment | null) {
-  const multiplier = treatment?.retard_unite === "jour" ? 86_400_000 : treatment?.retard_unite === "heure" ? 3_600_000 : 60_000;
-  return (treatment?.retard_valeur ?? 30) * multiplier;
-}
-function statusOf(item: Exec, now: number): { status: Status; detail: string } {
-  if (item.statut === "non_administree") return { status: "non_administree", detail: item.motif_retard ? `Non administrée — ${item.motif_retard}` : "Non administrée" };
-  if (item.traitement?.suspended_at) return { status: "suspendu", detail: item.traitement.suspension_reason || "Traitement suspendu" };
-  const scheduled = new Date(item.rattrapage_de ?? item.scheduled_at).getTime();
-  if (item.done_at) {
-    const delta = new Date(item.done_at).getTime() - scheduled;
-    const base = item.statut === "rattrapee" ? `Rattrapée le ${new Date(item.done_at).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}` : Math.abs(delta) < 60_000 ? "À l’heure" : delta > 0 ? `Retard ${formatDelta(delta)}` : `Avance ${formatDelta(delta)}`;
-    return { status: "fait", detail: item.motif_retard ? `${base} — ${item.motif_retard}` : base };
-  }
-  if (now > scheduled + thresholdMs(item.traitement)) return { status: "en_retard", detail: `Depuis ${formatDelta(now - scheduled)}` };
-  return { status: "a_faire", detail: scheduled <= now ? "Maintenant" : `Dans ${formatDelta(scheduled - now)}` };
-}
-
-function treatmentLabel(treatment: Treatment | null) {
-  if (!treatment) return "—";
-  if (treatment.type === "acte") return [treatment.acte?.libelle, treatment.instructions].filter(Boolean).join(" · ") || "Acte infirmier";
-  const additions = treatment.type === "perfusion" && treatment.perfusion_ajouts?.length ? ` + ${treatment.perfusion_ajouts.map((item) => `${item.product} ${item.amount} ${item.unit}`).join(", ")}` : "";
-  const flow = treatment.perfusion_debit_gouttes_min ? ` · ${treatment.perfusion_debit_gouttes_min} gouttes/min` : "";
-  return [treatment.medicament, treatment.forme?.libelle, treatment.voie?.libelle, treatment.posologie].filter(Boolean).join(" · ") + additions + flow;
-}
+import { buildTreatmentSchedule, formatTreatmentDate, shiftPendingSchedule, type FrequencyUnit } from "@/lib/treatment-schedule";
+import { EXECUTION_SELECT, formatDelta, statusOf, treatmentLabel, type Exec, type Status, type Treatment } from "@/lib/treatment-status";
+import { ExecutionDetailDialog, fetchStaffNames } from "@/components/TimelineTraitements";
 
 export function SurveillanceTraitements({ patientId, hospitalisationId }: { patientId: string; hospitalisationId?: string | null }) {
   const [items, setItems] = useState<Exec[]>([]);
