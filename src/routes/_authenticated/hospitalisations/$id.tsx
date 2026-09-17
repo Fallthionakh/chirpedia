@@ -97,6 +97,14 @@ function HospiDetail() {
 
   useEffect(() => { load(); }, [load]);
 
+  useEffect(() => {
+    let alive = true;
+    fetchHospitalisationSummary(id)
+      .then((data) => { if (alive) setSummary(buildHospitalisationSummary(data)); })
+      .catch(() => { if (alive) setSummary([]); });
+    return () => { alive = false; };
+  }, [id, items.length, h?.hospitalization_status]);
+
   if (loading || !h) return <div className="p-8 text-center text-muted-foreground">Chargement…</div>;
 
   const closed = h.hospitalization_status === "cloturee";
