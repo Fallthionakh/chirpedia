@@ -21,6 +21,7 @@ import { PrescriptionDialog } from "@/components/PrescriptionDialog";
 import { useIsSecretaire } from "@/hooks/use-role";
 import { CalendarPlus } from "lucide-react";
 import DocumentsTab from "@/components/patient/DocumentsTab";
+import { ResumeTab } from "@/components/patient/ResumeTab";
 
 function diffJours(a?: string | null, b?: string | null) {
   if (!a || !b) return null;
@@ -57,7 +58,7 @@ type Patient = {
   devenir: string | null; devenir_date: string | null; devenir_commentaire: string | null;
 };
 
-type Tab = "infos" | "consultations" | "hospitalisations" | "vpa" | "programme" | "interventions" | "examens" | "prescriptions" | "documents";
+type Tab = "infos" | "resume" | "consultations" | "hospitalisations" | "vpa" | "programme" | "interventions" | "examens" | "prescriptions" | "documents";
 
 const EXAMEN_TYPES = [
   { value: "radiographie", label: "Radiographie" },
@@ -176,6 +177,7 @@ function PatientDetail() {
       <div className="flex gap-1 overflow-x-auto border-b">
         {([
           ["infos", "Informations"],
+          ["resume", "Résumé"],
           ["consultations", `Consultations (${counts.c})`],
           ["hospitalisations", `Hospitalisations (${counts.h})`],
           ["vpa", `VPA (${counts.v})`],
@@ -189,6 +191,7 @@ function PatientDetail() {
         ))}
       </div>
 
+      {tab === "resume" && <ResumeTab patientId={id} />}
       {tab === "infos" && <InfosTab patient={patient} structureLabel={structure} onDevenirSaved={reload} />}
       {tab === "consultations" && <ConsultationsTab patientId={id} onChange={reload} />}
       {tab === "hospitalisations" && <HospitalisationsTab patientId={id} onChange={reload} />}

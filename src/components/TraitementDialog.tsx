@@ -3,10 +3,13 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { Activity, Calculator, Clock3, Droplets, FlaskConical, ListPlus, Plus, Stethoscope, Trash2 } from "lucide-react";
+import { Activity, Calculator, Clock3, Droplets, FileText, FlaskConical, ListPlus, Plus, Printer, Stethoscope, Trash2, UserRound } from "lucide-react";
 import { CreatableSelect } from "@/components/CreatableSelect";
 import { findSimilar } from "@/lib/similarity";
 import { describeWeight, getLatestWeight } from "@/lib/patient-weight";
+import { getCurrentUserName } from "@/lib/current-user";
+import { fetchTreatmentsByIds, generateOrdonnancePdf } from "@/lib/ordonnance-pdf";
+import { openPdf, printPdf } from "@/lib/ordonnance-sortie-pdf";
 
 import {
   buildTreatmentSchedule,
@@ -66,6 +69,8 @@ export function TraitementPrescriptionForm({ patientId, consultationId, hospital
   const [medicines, setMedicines] = useState<Medicine[]>([]);
   const [saving, setSaving] = useState(false);
   const [queue, setQueue] = useState<QueuedPrescription[]>([]);
+  const [prescriber, setPrescriber] = useState("");
+  const [savedIds, setSavedIds] = useState<string[]>([]);
   const [medicinePreset, setMedicinePreset] = useState("");
   const [medicine, setMedicine] = useState("");
   const [formId, setFormId] = useState("");
@@ -120,6 +125,16 @@ export function TraitementPrescriptionForm({ patientId, consultationId, hospital
     return () => { cancelled = true; };
   }, [patientId]);
 
+  // Pré-remplissage du prescripteur avec l'utilisateur connecté.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const name = await getCurrentUserName();
+      if (!cancelled && name) setPrescriber((current) => current || name);
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
 
   // Création d'un élément de référence avec contrôle de ressemblance côté base.
   const createReference = async (table: "formes_pharmaceutiques" | "voies_administration" | "actes_infirmiers", libelle: string): Promise<string | null> => {
@@ -165,6 +180,7 @@ export function TraitementPrescriptionForm({ patientId, consultationId, hospital
   };
 
   const validate = () => {
+    if (!prescriber.trim()) throw new Error("Renseignez le nom du prescripteur");
     if (!startAt || Number(durationDays) <= 0) throw new Error("Renseignez le début et une durée valide");
     if (schedule.length === 0) throw new Error("La fréquence ne permet pas de créer les prises");
     if (schedule.length >= MAX_SCHEDULE_OCCURRENCES) throw new Error("Le calendrier dépasse 500 administrations. Réduisez la durée ou la fréquence.");
@@ -188,6 +204,7 @@ export function TraitementPrescriptionForm({ patientId, consultationId, hospital
       retard_unite: delayUnit, frequence_valeur: Number(frequencyValue), frequence_unite: frequencyUnit,
       frequence_heures: frequencyUnit === "heure" ? Number(frequencyValue) : frequencyUnit === "jour" ? 24 / Number(dailyDoses) : Number(frequencyValue) / 60,
       nombre_prises: Number(dailyDoses), instructions: [instructionsTag, notes.trim()].filter(Boolean).join(" — ") || null, cree_par: userData.user?.id,
+      prescripteur_nom: prescriber.trim(),
     };
     const payload = tab === "acte" ? { ...common, type: "acte", acte_id: actId }
       : tab === "perfusion" ? { ...common, type: "perfusion", medicament: infusionType.trim(), dosage_valeur: Number(infusionVolume), dosage_unite: "ml", perfusion_volume_ml: Number(infusionVolume), perfusion_duree_minutes: Number(infusionDuration), perfusion_debit_gouttes_min: Number(infusionFlow), perfusion_ajouts: additives, posologie: `${infusionVolume} ml sur ${infusionDuration} min · ${infusionFlow} gouttes/min` }
@@ -207,14 +224,16 @@ export function TraitementPrescriptionForm({ patientId, consultationId, hospital
 
   const persist = async (items: QueuedPrescription[]) => {
     let total = 0;
+    const ids: string[] = [];
     for (const item of items) {
       const { data: treatment, error } = await supabase.from("traitements").insert(item.payload as never).select("id").single();
       if (error) throw error;
+      ids.push(treatment.id);
       const { error: scheduleError } = await supabase.from("traitement_executions").insert(item.schedule.map((scheduledAt) => ({ traitement_id: treatment.id, scheduled_at: scheduledAt })));
       if (scheduleError) throw scheduleError;
       total += item.schedule.length;
     }
-    return total;
+    return { total, ids };
   };
 
   const addToQueue = async () => {
@@ -231,10 +250,11 @@ export function TraitementPrescriptionForm({ patientId, consultationId, hospital
     try {
       const items = [...queue];
       if (items.length === 0) items.push(await buildPrescription());
-      const total = await persist(items);
+      const { total, ids } = await persist(items);
       toast.success(`${items.length} traitement${items.length > 1 ? "s" : ""} · ${total} administration${total > 1 ? "s" : ""} planifiée${total > 1 ? "s" : ""}`);
       setQueue([]);
-      onSaved?.();
+      resetForm();
+      setSavedIds(ids);
     } catch (error) { toast.error(error instanceof Error ? error.message : "Erreur lors de la prescription"); }
     finally { setSaving(false); }
   };
@@ -242,6 +262,12 @@ export function TraitementPrescriptionForm({ patientId, consultationId, hospital
 
   return (
     <div className="space-y-5">
+      <section className="rounded-md border bg-card p-3">
+        <SectionTitle icon={<UserRound />} title="Prescripteur" />
+        <div className="mt-2 grid gap-3 md:grid-cols-2">
+          <TextField label="Nom du prescripteur *" value={prescriber} onChange={setPrescriber} placeholder="Dr Prénom Nom" />
+        </div>
+      </section>
       <div className="grid grid-cols-3 gap-2 rounded-md border bg-secondary/40 p-1">
         <TypeButton active={tab === "medicament"} onClick={() => setTab("medicament")} icon={<Activity />} label="Médicament" />
         <TypeButton active={tab === "perfusion"} onClick={() => setTab("perfusion")} icon={<Droplets />} label="Perfusion" />
@@ -300,6 +326,10 @@ export function TraitementPrescriptionForm({ patientId, consultationId, hospital
         <Button type="button" onClick={save} disabled={saving}><Plus />{saving ? "Enregistrement…" : queue.length > 0 ? `${submitLabel} (${queue.length})` : submitLabel}</Button>
       </DialogFooter>
 
+      {savedIds.length > 0 && (
+        <OrdonnanceDialog patientId={patientId} treatmentIds={savedIds} prescripteur={prescriber} onClose={() => { setSavedIds([]); onSaved?.(); }} />
+      )}
+
     </div>
   );
 }
@@ -311,3 +341,38 @@ function TypeButton({ active, onClick, icon, label }: { active: boolean; onClick
 function SectionTitle({ icon, title }: { icon: React.ReactNode; title: string }) { return <h3 className="flex items-center gap-2 text-sm font-semibold text-primary">{icon}{title}</h3>; }
 function TextField({ label, value, onChange, type = "text", step, placeholder }: { label: string; value: string; onChange: (value: string) => void; type?: string; step?: string; placeholder?: string }) { return <label className="block"><span className="mb-1.5 block text-sm font-medium">{label}</span><input type={type} min={type === "number" ? 0 : undefined} step={step} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>; }
 function SelectField({ label, value, onChange, options, empty }: { label: string; value: string; onChange: (value: string) => void; options: Option[]; empty?: string }) { return <label className="block"><span className="mb-1.5 block text-sm font-medium">{label}</span><select value={value} onChange={(e) => onChange(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm"><option value="">{empty ?? "—"}</option>{options.map((option) => <option key={option.id} value={option.id}>{option.libelle}</option>)}</select></label>; }
+function OrdonnanceDialog({ patientId, treatmentIds, prescripteur, onClose }: { patientId: string; treatmentIds: string[]; prescripteur: string; onClose: () => void }) {
+  const [busy, setBusy] = useState(false);
+
+  const build = async () => {
+    const treatments = await fetchTreatmentsByIds(treatmentIds);
+    return generateOrdonnancePdf({ patientId, treatments, prescripteur });
+  };
+
+  const run = async (mode: "open" | "print") => {
+    setBusy(true);
+    try {
+      const doc = await build();
+      if (mode === "print") printPdf(doc); else openPdf(doc);
+    } catch (error) { toast.error(error instanceof Error ? error.message : "Impossible de générer l'ordonnance"); }
+    finally { setBusy(false); }
+  };
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Prescription enregistrée</DialogTitle>
+        </DialogHeader>
+        <p className="text-sm text-muted-foreground">
+          {treatmentIds.length} traitement{treatmentIds.length > 1 ? "s" : ""} enregistré{treatmentIds.length > 1 ? "s" : ""}. Vous pouvez éditer l'ordonnance correspondante.
+        </p>
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={onClose}>Fermer</Button>
+          <Button type="button" variant="outline" disabled={busy} onClick={() => void run("open")}><FileText />Télécharger l'ordonnance</Button>
+          <Button type="button" disabled={busy} onClick={() => void run("print")}><Printer />Imprimer</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

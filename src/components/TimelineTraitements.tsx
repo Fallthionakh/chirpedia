@@ -8,6 +8,8 @@ import {
   EXECUTION_SELECT,
   fmtDateTime,
   formatDelta,
+  performerName,
+  prescriberName,
   statusOf,
   treatmentDosageLabel,
   treatmentLabel,
@@ -65,7 +67,7 @@ export function ExecutionDetailDialog({ item, staff, onClose, onEdit }: { item: 
 
     <section className="rounded-md border p-3">
       <h3 className="mb-1 text-sm font-semibold text-primary">Prescription</h3>
-      <Row label="Prescripteur" value={treatment?.cree_par ? staff[treatment.cree_par] ?? "—" : "—"} />
+      <Row label="Prescripteur" value={prescriberName(treatment, staff)} />
       <Row label="Prescrit le" value={fmtDateTime(treatment?.created_at)} />
     </section>
 
@@ -75,7 +77,7 @@ export function ExecutionDetailDialog({ item, staff, onClose, onEdit }: { item: 
       {item.rattrapage_de && <Row label="Heure initialement prévue" value={fmtDateTime(item.rattrapage_de)} />}
       <Row label="Heure réelle" value={fmtDateTime(item.done_at)} />
       <Row label="Écart" value={gapLabel} />
-      <Row label="Administré par" value={item.done_by ? staff[item.done_by] ?? "—" : "—"} />
+      <Row label="Administré par" value={performerName(item, staff)} />
       {item.motif_retard && <Row label="Motif" value={item.motif_retard} />}
       {item.regularise_par && <Row label="Régularisé par" value={`${staff[item.regularise_par] ?? "—"} le ${fmtDateTime(item.regularise_le)}`} />}
       <Row label="Observation" value={item.observation || "Aucune observation"} />

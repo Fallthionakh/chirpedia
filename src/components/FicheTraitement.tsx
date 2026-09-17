@@ -35,7 +35,7 @@ export function FicheTraitement({ patientId, hospitalisationId }: { patientId: s
       if (rows.length) {
         const { data, error } = await supabase
           .from("traitement_executions")
-          .select("id,traitement_id,scheduled_at,done_at,observation,statut,motif_retard")
+          .select("id,traitement_id,scheduled_at,done_at,observation,statut,motif_retard,executant_nom")
           .in("traitement_id", rows.map((r) => r.id))
           .order("scheduled_at");
         if (error) throw error;
@@ -88,6 +88,7 @@ export function FicheTraitement({ patientId, hospitalisationId }: { patientId: s
                   <div className="mt-1 pl-6 text-xs text-muted-foreground">
                     {treatmentDosage(t)} · {treatmentRoute(t)} · {treatmentRhythm(t)}
                   </div>
+                  <div className="mt-1 pl-6 text-xs text-muted-foreground">Prescripteur : {t.prescripteur_nom || "—"} · le {fmtDateTime(t.created_at)}</div>
                   {t.instructions && <div className="mt-1 pl-6 text-xs italic text-muted-foreground">{t.instructions}</div>}
                   {t.suspended_at && <div className="mt-1 pl-6 text-xs text-muted-foreground">Suspendu le {fmtDateTime(t.suspended_at)} — {t.suspension_reason}</div>}
                   {t.relais_oral && <div className="mt-1 pl-6 text-xs text-primary">Relais oral ({t.relais_statut}) : {t.relais_oral.medicine} · {t.relais_oral.dosage}</div>}
@@ -99,7 +100,7 @@ export function FicheTraitement({ patientId, hospitalisationId }: { patientId: s
                 <div className="overflow-x-auto border-t">
                   <table className="w-full min-w-[520px] text-xs">
                     <thead className="bg-secondary/60 text-left uppercase text-muted-foreground">
-                      <tr><th className="px-3 py-2">Prévue le</th><th className="px-3 py-2">Faite le</th><th className="px-3 py-2">État</th><th className="px-3 py-2">Observation</th></tr>
+                      <tr><th className="px-3 py-2">Prévue le</th><th className="px-3 py-2">Faite le</th><th className="px-3 py-2">État</th><th className="px-3 py-2">Exécutant</th><th className="px-3 py-2">Observation</th></tr>
                     </thead>
                     <tbody className="divide-y">
                       {execs.map((e) => (
@@ -107,11 +108,12 @@ export function FicheTraitement({ patientId, hospitalisationId }: { patientId: s
                           <td className="whitespace-nowrap px-3 py-2">{fmtDateTime(e.scheduled_at)}</td>
                           <td className="whitespace-nowrap px-3 py-2">{e.done_at ? fmtDateTime(e.done_at) : "—"}</td>
                           <td className="px-3 py-2">{e.statut === "rattrapee" ? "Rattrapée" : e.statut === "faite_en_retard" ? "Faite en retard" : e.statut === "non_administree" ? "Non administrée" : e.done_at ? "Faite" : "Planifiée"}{e.motif_retard ? ` — ${e.motif_retard}` : ""}</td>
+                          <td className="px-3 py-2">{e.executant_nom || "—"}</td>
                           <td className="px-3 py-2">{e.observation || "—"}</td>
                         </tr>
                       ))}
 
-                      {!execs.length && <tr><td colSpan={3} className="px-3 py-3 text-muted-foreground">Aucune administration planifiée.</td></tr>}
+                      {!execs.length && <tr><td colSpan={5} className="px-3 py-3 text-muted-foreground">Aucune administration planifiée.</td></tr>}
                     </tbody>
                   </table>
                 </div>
