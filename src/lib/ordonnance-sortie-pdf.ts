@@ -69,8 +69,13 @@ export function treatmentDosage(t: TreatmentRow) {
 
 export function treatmentRhythm(t: TreatmentRow) {
   const unit = t.frequence_unite ?? "jour";
-  const rhythm = unit === "jour" ? `${t.nombre_prises ?? 1} prise(s) par jour` : `toutes les ${t.frequence_valeur ?? 1} ${unit}(s)`;
-  return `${rhythm}${t.duree_jours ? ` · ${t.duree_jours} jour(s)` : ""}`;
+  const frequency = t.frequence_valeur ?? 1;
+  const doses = t.nombre_prises ?? 1;
+  const rhythm = unit === "jour"
+    ? `${doses} ${doses > 1 ? "prises" : "prise"} par jour`
+    : `toutes les ${frequency} ${unit}${frequency > 1 ? "s" : ""}`;
+  const duration = t.duree_jours ? ` · ${t.duree_jours} ${t.duree_jours > 1 ? "jours" : "jour"}` : "";
+  return `${rhythm}${duration}`;
 }
 
 export function treatmentRoute(t: TreatmentRow) {
