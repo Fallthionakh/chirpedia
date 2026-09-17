@@ -2,6 +2,7 @@ import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { supabase } from "@/integrations/supabase/client";
 import { DEVENIRS, STRUCTURES_REFERENCE, formatDate, ageDisplay, typeAgeFor } from "@/lib/medical";
+import { TREATMENT_PDF_SELECT, treatmentDosage, treatmentName, treatmentRhythm, treatmentRoute, type TreatmentRow } from "@/lib/ordonnance-sortie-pdf";
 
 const BG: [number, number, number] = [224, 242, 254]; // sky-100
 const HEADER_BLUE: [number, number, number] = [30, 64, 175];
@@ -32,25 +33,30 @@ const dash = (v: unknown): string => {
   return s === "" ? "—" : s;
 };
 
+const hasValue = (value: unknown) => value !== null && value !== undefined && String(value).trim() !== "";
+
 export async function generateDossierCompletPdf(patientId: string) {
   const { data: patient, error: patientError } = await supabase.from("patients").select("*").eq("id", patientId).single();
   if (patientError) throw new Error(`Impossible de récupérer l'identité du patient : ${patientError.message}`);
   if (!patient) throw new Error("Patient introuvable");
 
-  const [c, h, i, e] = await Promise.all([
+  const [c, h, i, e, t] = await Promise.all([
     supabase.from("consultations").select("*").eq("patient_id", patientId).is("deleted_at", null).order("date_consultation"),
     supabase.from("hospitalisations").select("*").eq("patient_id", patientId).is("deleted_at", null).order("date_entree"),
-    supabase.from("interventions").select("*").eq("patient_id", patientId).order("date_operatoire"),
+    supabase.from("interventions").select("*").eq("patient_id", patientId).is("deleted_at", null).order("date_operatoire"),
     supabase.from("examens" as never).select("*").eq("patient_id", patientId).is("deleted_at", null).order("date_examen"),
+    supabase.from("traitements").select(TREATMENT_PDF_SELECT).eq("patient_id", patientId).is("deleted_at", null).order("debut_at"),
   ]);
   if (c.error) throw new Error(`Impossible de récupérer les consultations : ${c.error.message}`);
   if (h.error) throw new Error(`Impossible de récupérer les hospitalisations : ${h.error.message}`);
   if (i.error) throw new Error(`Impossible de récupérer les interventions : ${i.error.message}`);
   if (e.error) throw new Error(`Impossible de récupérer les examens complémentaires : ${e.error.message}`);
+  if (t.error) throw new Error(`Impossible de récupérer les traitements : ${t.error.message}`);
   const consultations = (c.data ?? []) as Row[];
   const hospis = (h.data ?? []) as Row[];
   const intervs = (i.data ?? []) as Row[];
   const examens = (e.data ?? []) as Row[];
+  const traitements = (t.data ?? []) as unknown as TreatmentRow[];
 
   const doc = new jsPDF();
   const W = doc.internal.pageSize.getWidth();
@@ -70,9 +76,14 @@ export async function generateDossierCompletPdf(patientId: string) {
   doc.setFontSize(9); doc.setFont("helvetica", "normal");
   const sub = `N° ${dash(patient.numero_dossier)}${patient.ancien_numero_dossier ? ` (anc. ${patient.ancien_numero_dossier})` : ""} · ${patient.sexe === "M" ? "Garçon" : patient.sexe === "F" ? "Fille" : "—"} · ${ageDisplay(patient)}${typeAgeFor(patient) ? ` · ${typeAgeFor(patient)}` : ""}${patient.date_naissance ? ` · Né(e) le ${formatDate(patient.date_naissance)}` : ""}`;
   doc.text(sub, 14, 42);
-  const firstC = consultations[0]?.date_consultation as string | undefined;
-  const lastC = consultations[consultations.length - 1]?.date_consultation as string | undefined;
-  const periode = firstC && lastC ? `${formatDate(firstC)} → ${formatDate(lastC)}` : "—";
+  const eventDates = [
+    ...consultations.map((row) => row.date_consultation),
+    ...hospis.map((row) => row.date_entree),
+    ...intervs.map((row) => row.date_operatoire),
+    ...examens.map((row) => row.date_examen),
+    ...traitements.map((row) => row.debut_at || row.created_at),
+  ].filter(hasValue).map(String).sort();
+  const periode = eventDates.length ? `${formatDate(eventDates[0])} → ${formatDate(eventDates[eventDates.length - 1])}` : "—";
   doc.text(`Période suivie : ${periode}     Édité le : ${formatDate(new Date())}`, 14, 47);
 
   let y = 53;
@@ -89,7 +100,8 @@ export async function generateDossierCompletPdf(patientId: string) {
   };
 
   const kvTable = (rows: Array<[string, unknown]>) => {
-    const body = rows.map(([k, v]) => [k, dash(v)]);
+    const body = rows.filter(([, v]) => hasValue(v)).map(([k, v]) => [k, dash(v)]);
+    if (body.length === 0) return;
     autoTable(doc, {
       startY: y,
       body,
@@ -137,18 +149,20 @@ export async function generateDossierCompletPdf(patientId: string) {
   const structure = STRUCTURES_REFERENCE.find((s) => s.value === patient.structure_reference)?.label;
   const devenirLabel = DEVENIRS.find((d) => d.value === patient.devenir)?.label;
 
-  sectionTitle("Identité & contact");
-  kvTable([
+  const identityRows: Array<[string, unknown]> = [
     ["Adresse", patient.adresse],
     ["Téléphone parent", patient.telephone_parent],
     ["Personne à contacter", patient.personne_a_contacter],
     ["Téléphone urgence", patient.telephone_urgence],
     ["Couverture médicale", patient.couverture_medicale],
     ["Structure de référence", structure],
-  ]);
+  ];
+  if (identityRows.some(([, value]) => hasValue(value))) {
+    sectionTitle("Identité & contact");
+    kvTable(identityRows);
+  }
 
-  sectionTitle("Antécédents");
-  kvTable([
+  const historyRows: Array<[string, unknown]> = [
     ["Médicaux", patient.atcd_medicaux],
     ["Chirurgicaux", patient.atcd_chirurgicaux],
     ["Allergiques", patient.atcd_allergiques],
@@ -156,10 +170,15 @@ export async function generateDossierCompletPdf(patientId: string) {
     ["Familiaux — malformations", patient.atcd_familiaux_malformations],
     ["Familiaux — héréditaires", patient.atcd_familiaux_hereditaires],
     ["Familiaux — autres", patient.atcd_familiaux_autres],
-  ]);
+  ];
+  if (historyRows.some(([, value]) => hasValue(value))) {
+    sectionTitle("Antécédents");
+    kvTable(historyRows);
+  }
 
-  sectionTitle(`Consultations (${consultations.length})`);
-  compactTable(
+  if (consultations.length > 0) {
+    sectionTitle(`Consultations (${consultations.length})`);
+    compactTable(
     ["Date", "Motif", "Diagnostic principal", "Conduite à tenir"],
     consultations.map((cs) => [
       formatDate(cs.date_consultation as string),
@@ -168,10 +187,12 @@ export async function generateDossierCompletPdf(patientId: string) {
       dash(cs.conduite_a_tenir),
     ]),
     [22, 40, 60, 60],
-  );
+    );
+  }
 
-  sectionTitle(`Hospitalisations (${hospis.length})`);
-  compactTable(
+  if (hospis.length > 0) {
+    sectionTitle(`Hospitalisations (${hospis.length})`);
+    compactTable(
     ["Entrée", "Sortie", "Service", "Motif", "Diag. entrée", "Diag. sortie", "Devenir"],
     hospis.map((hs) => [
       formatDate(hs.date_entree as string),
@@ -183,10 +204,12 @@ export async function generateDossierCompletPdf(patientId: string) {
       dash(DEVENIRS.find((d) => d.value === hs.devenir)?.label),
     ]),
     [20, 20, 22, 30, 32, 32, 26],
-  );
+    );
+  }
 
-  sectionTitle(`Interventions (${intervs.length})`);
-  compactTable(
+  if (intervs.length > 0) {
+    sectionTitle(`Interventions (${intervs.length})`);
+    compactTable(
     ["Date", "Type", "Diag. préop", "Diag. postop", "Chirurgien"],
     intervs.map((it) => [
       formatDate(it.date_operatoire as string),
@@ -196,10 +219,12 @@ export async function generateDossierCompletPdf(patientId: string) {
       dash(it.chirurgien),
     ]),
     [22, 40, 50, 50, 20],
-  );
+    );
+  }
 
-  sectionTitle(`Examens complémentaires (${examens.length})`);
-  compactTable(
+  if (examens.length > 0) {
+    sectionTitle(`Examens complémentaires (${examens.length})`);
+    compactTable(
     ["Date", "Type", "Titre", "Description"],
     examens.map((ex) => [
       formatDate(ex.date_examen as string),
@@ -208,16 +233,33 @@ export async function generateDossierCompletPdf(patientId: string) {
       dash(ex.description),
     ]),
     [22, 25, 45, 90],
-  );
+    );
+  }
+
+  if (traitements.length > 0) {
+    sectionTitle(`Traitements (${traitements.length})`);
+    compactTable(
+      ["Début", "Traitement", "Dosage", "Voie / forme", "Rythme", "Prescripteur"],
+      traitements.map((treatment) => [
+        formatDate(treatment.debut_at || treatment.created_at),
+        treatmentName(treatment),
+        treatmentDosage(treatment),
+        treatmentRoute(treatment),
+        treatmentRhythm(treatment),
+        dash(treatment.prescripteur_nom),
+      ]),
+      [20, 34, 36, 30, 38, 24],
+    );
+  }
 
   // === Synthèse globale ===
   sectionTitle("Synthèse globale du parcours");
 
-  if (consultations.length === 0 && hospis.length === 0 && intervs.length === 0 && examens.length === 0) {
+  if (consultations.length === 0 && hospis.length === 0 && intervs.length === 0 && examens.length === 0 && traitements.length === 0) {
     doc.setFont("helvetica", "italic");
     doc.setFontSize(9);
     doc.setTextColor(100, 100, 100);
-    doc.text("Aucune consultation, hospitalisation, intervention ou examen complémentaire enregistré pour ce patient.", 16, y);
+    doc.text("Aucun élément de parcours enregistré pour ce patient.", 16, y);
     doc.setTextColor(0, 0, 0);
     y += 8;
   }
@@ -238,11 +280,12 @@ export async function generateDossierCompletPdf(patientId: string) {
   const typesInterv = uniq(intervs.map((it) => it.type_intervention));
 
   kvTable([
-    ["Total consultations", consultations.length],
-    ["Total hospitalisations", hospis.length],
-    ["Total interventions", intervs.length],
-    ["Total examens complémentaires", examens.length],
-    ["Période suivie", periode],
+    ["Total consultations", consultations.length || null],
+    ["Total hospitalisations", hospis.length || null],
+    ["Total interventions", intervs.length || null],
+    ["Total examens complémentaires", examens.length || null],
+    ["Total traitements", traitements.length || null],
+    ["Période suivie", eventDates.length ? periode : null],
     ["Diagnostics rencontrés", diagnostics.length ? diagnostics.map((d) => `• ${d}`).join("\n") : null],
     ["Motifs", motifs.length ? motifs.map((m) => `• ${m}`).join("\n") : null],
     ["Interventions réalisées", typesInterv.length ? typesInterv.map((t) => `• ${t}`).join("\n") : null],

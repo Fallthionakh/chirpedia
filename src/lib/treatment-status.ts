@@ -81,8 +81,13 @@ export function treatmentLabel(treatment: Treatment | null) {
 export function treatmentRhythmLabel(treatment: Treatment | null) {
   if (!treatment) return "—";
   const unit = treatment.frequence_unite ?? "jour";
-  const rhythm = unit === "jour" ? `${treatment.nombre_prises ?? 1} prise(s) par jour` : `toutes les ${treatment.frequence_valeur ?? 1} ${unit}(s)`;
-  return `${rhythm}${treatment.duree_jours ? ` · ${treatment.duree_jours} jour(s)` : ""}`;
+  const frequency = treatment.frequence_valeur ?? 1;
+  const doses = treatment.nombre_prises ?? 1;
+  const rhythm = unit === "jour"
+    ? `${doses} ${doses > 1 ? "prises" : "prise"} par jour`
+    : `toutes les ${frequency} ${unit}${frequency > 1 ? "s" : ""}`;
+  const duration = treatment.duree_jours ? ` · ${treatment.duree_jours} ${treatment.duree_jours > 1 ? "jours" : "jour"}` : "";
+  return `${rhythm}${duration}`;
 }
 
 export function treatmentDosageLabel(treatment: Treatment | null) {

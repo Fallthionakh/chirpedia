@@ -2,13 +2,14 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
-import { Activity, BedDouble, Download, FileText, Scissors, Stethoscope } from "lucide-react";
+import { Activity, BedDouble, Download, FileText, Pill, Scissors, Stethoscope } from "lucide-react";
 import { downloadDossierCompletPdf } from "@/lib/dossier-complet-pdf";
+import { treatmentDosage, treatmentName, treatmentRhythm, treatmentRoute, type TreatmentRow } from "@/lib/ordonnance-sortie-pdf";
 
 type Event = {
   id: string;
   date: string;
-  kind: "consultation" | "hospitalisation" | "intervention" | "examen";
+  kind: "consultation" | "hospitalisation" | "intervention" | "examen" | "traitement";
   title: string;
   detail: string | null;
 };
@@ -18,12 +19,22 @@ const KIND_LABEL: Record<Event["kind"], string> = {
   hospitalisation: "Hospitalisation",
   intervention: "Intervention",
   examen: "Examen",
+  traitement: "Traitement",
+};
+
+const KIND_PLURAL: Record<Event["kind"], string> = {
+  consultation: "Consultations",
+  hospitalisation: "Hospitalisations",
+  intervention: "Interventions",
+  examen: "Examens",
+  traitement: "Traitements",
 };
 
 function icon(kind: Event["kind"]) {
   if (kind === "consultation") return <Stethoscope className="h-4 w-4" />;
   if (kind === "hospitalisation") return <BedDouble className="h-4 w-4" />;
   if (kind === "intervention") return <Scissors className="h-4 w-4" />;
+  if (kind === "traitement") return <Pill className="h-4 w-4" />;
   return <Activity className="h-4 w-4" />;
 }
 
@@ -38,17 +49,26 @@ export function ResumeTab({ patientId }: { patientId: string }) {
 
   const load = useCallback(async () => {
     setLoading(true);
-    const [c, h, i, e] = await Promise.all([
+    const [c, h, i, e, t] = await Promise.all([
       supabase.from("consultations").select("id,date_consultation,motif,diagnostic_principal").eq("patient_id", patientId).is("deleted_at", null),
       supabase.from("hospitalisations").select("id,date_entree,date_sortie,service,diagnostic_entree").eq("patient_id", patientId).is("deleted_at", null),
       supabase.from("interventions").select("id,date_operatoire,type_intervention,diagnostic_postop").eq("patient_id", patientId).is("deleted_at", null),
       supabase.from("examens").select("id,date_examen,type,titre").eq("patient_id", patientId).is("deleted_at", null),
+      supabase.from("traitements").select("id,type,medicament,posologie,instructions,debut_at,duree_jours,nombre_prises,frequence_valeur,frequence_unite,dosage_valeur,dosage_unite,poids_prescription,dose_par_kg,perfusion_volume_ml,perfusion_duree_minutes,perfusion_debit_gouttes_min,perfusion_ajouts,relais_oral,relais_statut,suspended_at,suspension_reason,created_at,prescripteur_nom,forme:formes_pharmaceutiques(libelle),voie:voies_administration(libelle),acte:actes_infirmiers(libelle)").eq("patient_id", patientId).is("deleted_at", null),
     ]);
+    const treatments = (t.data ?? []) as unknown as TreatmentRow[];
     const list: Event[] = [
       ...(c.data ?? []).map((row) => ({ id: `c-${row.id}`, date: row.date_consultation, kind: "consultation" as const, title: row.diagnostic_principal || row.motif || "Consultation", detail: row.motif })),
-      ...(h.data ?? []).map((row) => ({ id: `h-${row.id}`, date: row.date_entree, kind: "hospitalisation" as const, title: row.diagnostic_entree || "Hospitalisation", detail: `${row.service ?? "—"} · ${row.date_sortie ? `sortie le ${fmt(row.date_sortie)}` : "en cours"}` })),
+      ...(h.data ?? []).map((row) => ({ id: `h-${row.id}`, date: row.date_entree, kind: "hospitalisation" as const, title: row.diagnostic_entree || "Hospitalisation", detail: [row.service, row.date_sortie ? `Sortie le ${fmt(row.date_sortie)}` : "En cours"].filter(Boolean).join(" · ") })),
       ...(i.data ?? []).map((row) => ({ id: `i-${row.id}`, date: row.date_operatoire, kind: "intervention" as const, title: row.type_intervention || "Intervention", detail: row.diagnostic_postop })),
       ...(e.data ?? []).map((row) => ({ id: `e-${row.id}`, date: row.date_examen, kind: "examen" as const, title: row.titre || "Examen", detail: row.type })),
+      ...treatments.map((row) => ({
+        id: `t-${row.id}`,
+        date: row.debut_at || row.created_at,
+        kind: "traitement" as const,
+        title: treatmentName(row),
+        detail: [treatmentDosage(row), treatmentRoute(row), treatmentRhythm(row), row.prescripteur_nom ? `Prescripteur : ${row.prescripteur_nom}` : null, row.suspended_at ? "Suspendu" : null].filter((value) => value && value !== "—").join(" · "),
+      })),
     ].filter((item) => Boolean(item.date));
     list.sort((a, b) => (a.date < b.date ? 1 : -1));
     setEvents(list);
@@ -62,7 +82,10 @@ export function ResumeTab({ patientId }: { patientId: string }) {
     hospitalisation: events.filter((item) => item.kind === "hospitalisation").length,
     intervention: events.filter((item) => item.kind === "intervention").length,
     examen: events.filter((item) => item.kind === "examen").length,
+    traitement: events.filter((item) => item.kind === "traitement").length,
   }), [events]);
+
+  const populatedKinds = (["consultation", "hospitalisation", "intervention", "examen", "traitement"] as const).filter((kind) => counts[kind] > 0);
 
   const visible = filter === "tous" ? events : events.filter((item) => item.kind === filter);
 
@@ -95,14 +118,16 @@ export function ResumeTab({ patientId }: { patientId: string }) {
         <Button variant="outline" onClick={() => void exportPdf()} disabled={exporting}><Download />{exporting ? "Préparation…" : "Dossier complet (PDF)"}</Button>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {(["consultation", "hospitalisation", "intervention", "examen"] as const).map((kind) => (
-          <button key={kind} type="button" onClick={() => setFilter(filter === kind ? "tous" : kind)} className={`rounded-lg border p-4 text-left transition ${filter === kind ? "border-primary bg-primary/5" : "bg-card hover:bg-secondary/40"}`}>
-            <div className="flex items-center gap-2 text-xs uppercase text-muted-foreground">{icon(kind)}{KIND_LABEL[kind]}s</div>
+      {populatedKinds.length > 0 && <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        {populatedKinds.map((kind) => (
+          <Button key={kind} type="button" variant="outline" onClick={() => setFilter(filter === kind ? "tous" : kind)} className={`h-auto justify-start rounded-lg p-4 text-left ${filter === kind ? "border-primary bg-primary/5" : "bg-card"}`}>
+            <span>
+            <span className="flex items-center gap-2 text-xs uppercase text-muted-foreground">{icon(kind)}{KIND_PLURAL[kind]}</span>
             <div className="mt-1 text-2xl font-semibold">{counts[kind]}</div>
-          </button>
+            </span>
+          </Button>
         ))}
-      </div>
+      </div>}
 
       {loading && <p className="text-sm text-muted-foreground">Chargement…</p>}
       {!loading && groups.length === 0 && (
