@@ -5,12 +5,14 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Button } from "@/components/ui/button";
 import { Activity, AlertTriangle, CheckCircle2, CirclePause, Clock3, Play, RotateCcw } from "lucide-react";
 import { buildTreatmentSchedule, formatTreatmentDate, shiftPendingSchedule, type FrequencyUnit } from "@/lib/treatment-schedule";
-import { EXECUTION_SELECT, formatDelta, statusOf, treatmentLabel, type Exec, type Status, type Treatment } from "@/lib/treatment-status";
+import { EXECUTION_SELECT, statusOf, treatmentLabel, type Exec, type Status, type Treatment } from "@/lib/treatment-status";
 import { ExecutionDetailDialog, fetchStaffNames } from "@/components/TimelineTraitements";
 
 export function SurveillanceTraitements({ patientId, hospitalisationId }: { patientId: string; hospitalisationId?: string | null }) {
   const [items, setItems] = useState<Exec[]>([]);
   const [editing, setEditing] = useState<Exec | null>(null);
+  const [viewing, setViewing] = useState<Exec | null>(null);
+  const [staff, setStaff] = useState<Record<string, string>>({});
   const [suspending, setSuspending] = useState<Treatment | null>(null);
   const [relayTreatment, setRelayTreatment] = useState<Treatment | null>(null);
   const [filter, setFilter] = useState<"tous" | Status>("tous");
@@ -21,9 +23,11 @@ export function SurveillanceTraitements({ patientId, hospitalisationId }: { pati
     const { data: treatments } = await query;
     const ids = (treatments ?? []).map((item) => item.id);
     if (!ids.length) return setItems([]);
-    const { data, error } = await supabase.from("traitement_executions").select("id,scheduled_at,done_at,observation,statut,motif_retard,rattrapage_de,traitement:traitements!inner(id,type,medicament,posologie,instructions,retard_valeur,retard_unite,suspended_at,suspension_reason,perfusion_debit_gouttes_min,perfusion_ajouts,relais_oral,relais_statut,patient_id,consultation_id,hospitalisation_id,forme:formes_pharmaceutiques(libelle),voie:voies_administration(libelle),acte:actes_infirmiers(libelle))").in("traitement_id", ids).order("scheduled_at");
+    const { data, error } = await supabase.from("traitement_executions").select(EXECUTION_SELECT).in("traitement_id", ids).order("scheduled_at");
     if (error) return toast.error(error.message);
-    setItems((data ?? []) as unknown as Exec[]);
+    const rows = (data ?? []) as unknown as Exec[];
+    setItems(rows);
+    setStaff(await fetchStaffNames(rows.flatMap((row) => [row.done_by, row.regularise_par, row.traitement?.cree_par])));
   }, [patientId, hospitalisationId]);
   useEffect(() => { void load(); }, [load]);
   useEffect(() => { const timer = window.setInterval(() => setTick((value) => value + 1), 60_000); return () => window.clearInterval(timer); }, []);
