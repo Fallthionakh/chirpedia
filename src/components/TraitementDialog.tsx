@@ -303,6 +303,10 @@ export function TraitementPrescriptionForm({ patientId, consultationId, hospital
         <Button type="button" onClick={save} disabled={saving}><Plus />{saving ? "Enregistrement…" : queue.length > 0 ? `${submitLabel} (${queue.length})` : submitLabel}</Button>
       </DialogFooter>
 
+      {savedIds.length > 0 && (
+        <OrdonnanceDialog patientId={patientId} treatmentIds={savedIds} prescripteur={prescriber} onClose={() => { setSavedIds([]); onSaved?.(); }} />
+      )}
+
     </div>
   );
 }
