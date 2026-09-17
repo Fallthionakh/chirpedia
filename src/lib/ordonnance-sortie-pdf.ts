@@ -128,6 +128,7 @@ export async function generateOrdonnanceSortiePdf(input: {
   dischargeDate?: string | null;
   diagnostic?: string | null;
   consignes?: string | null;
+  prescripteur?: string | null;
 }) {
   const doc = new jsPDF();
   const W = doc.internal.pageSize.getWidth();
@@ -139,11 +140,11 @@ export async function generateOrdonnanceSortiePdf(input: {
 
   autoTable(doc, {
     startY: y,
-    head: [["#", "Traitement", "Dosage", "Voie / Forme", "Rythme et durée"]],
+    head: [["#", "Traitement", "Dosage", "Voie / Forme", "Rythme et durée", "Prescripteur"]],
     body: input.treatments.length
-      ? input.treatments.map((t, i) => [String(i + 1), treatmentName(t), treatmentDosage(t), treatmentRoute(t), treatmentRhythm(t)])
-      : [["—", "Aucun traitement de sortie", "", "", ""]],
-    styles: { fontSize: 9, cellPadding: 3 },
+      ? input.treatments.map((t, i) => [String(i + 1), treatmentName(t), treatmentDosage(t), treatmentRoute(t), treatmentRhythm(t), t.prescripteur_nom || input.prescripteur || "—"])
+      : [["—", "Aucun traitement de sortie", "", "", "", ""]],
+    styles: { fontSize: 9, cellPadding: 3, overflow: "linebreak" },
     headStyles: { fillColor: [30, 64, 175] },
     columnStyles: { 0: { cellWidth: 10, halign: "center" } },
   });
@@ -155,10 +156,13 @@ export async function generateOrdonnanceSortiePdf(input: {
     doc.text(doc.splitTextToSize(input.consignes, W - 28), 14, afterY + 5);
   }
   footer(doc, fmt(input.dischargeDate ?? new Date().toISOString()));
+  const H = doc.internal.pageSize.getHeight();
+  doc.setFontSize(9);
+  doc.text(`Prescripteur : ${input.prescripteur || input.treatments[0]?.prescripteur_nom || "—"}`, 14, H - 19);
   return doc;
 }
 
-export type ExecutionRow = { id: string; traitement_id: string; scheduled_at: string; done_at: string | null; observation: string | null; statut?: string | null; motif_retard?: string | null };
+export type ExecutionRow = { id: string; traitement_id: string; scheduled_at: string; done_at: string | null; observation: string | null; statut?: string | null; motif_retard?: string | null; executant_nom?: string | null };
 
 export async function generateFicheTraitementPdf(input: {
   patientId: string;
@@ -172,19 +176,20 @@ export async function generateFicheTraitementPdf(input: {
     const done = execs.filter((e) => e.done_at).length;
     const late = execs.filter((e) => e.statut === "faite_en_retard" || e.statut === "rattrapee");
     const missed = execs.filter((e) => e.statut === "non_administree");
+    const performers = Array.from(new Set(execs.map((e) => e.executant_nom).filter(Boolean))).join(", ");
     const notes = [
       late.length ? `${late.length} régularisée(s) : ${late.map((e) => `${fmt(e.scheduled_at)} — ${e.motif_retard ?? ""}`).join(" ; ")}` : "",
       missed.length ? `${missed.length} non administrée(s) : ${missed.map((e) => `${fmt(e.scheduled_at)} — ${e.motif_retard ?? ""}`).join(" ; ")}` : "",
     ].filter(Boolean).join("\n");
-    return [String(i + 1), treatmentName(t), treatmentDosage(t), treatmentRhythm(t), fmt(t.debut_at), `${done}/${execs.length}`, notes || "—"];
+    return [String(i + 1), treatmentName(t), treatmentDosage(t), treatmentRhythm(t), fmt(t.debut_at), t.prescripteur_nom || "—", `${done}/${execs.length}`, performers || "—", notes || "—"];
   });
   autoTable(doc, {
     startY: y,
-    head: [["#", "Traitement", "Dosage", "Rythme et durée", "Début", "Administré", "Retards et motifs"]],
-    body: body.length ? body : [["—", "Aucun traitement", "", "", "", "", ""]],
-    styles: { fontSize: 8, cellPadding: 2.5 },
+    head: [["#", "Traitement", "Dosage", "Rythme et durée", "Début", "Prescripteur", "Administré", "Exécutant(s)", "Retards et motifs"]],
+    body: body.length ? body : [["—", "Aucun traitement", "", "", "", "", "", "", ""]],
+    styles: { fontSize: 7.5, cellPadding: 2, overflow: "linebreak" },
     headStyles: { fillColor: [30, 64, 175] },
-    columnStyles: { 0: { cellWidth: 8, halign: "center" } },
+    columnStyles: { 0: { cellWidth: 7, halign: "center" } },
   });
 
   footer(doc, fmt(new Date().toISOString()));
