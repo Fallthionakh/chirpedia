@@ -82,6 +82,7 @@ function HospiDetail() {
   const [survOpen, setSurvOpen] = useState(false);
   const [exeatOpen, setExeatOpen] = useState(false);
   const [trtOpen, setTrtOpen] = useState(false);
+  const [summary, setSummary] = useState<string[]>([]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -168,6 +169,24 @@ function HospiDetail() {
             </>
           ) : <p className="text-sm italic text-muted-foreground">Hospitalisation en cours.</p>}
         </Card>
+      </div>
+
+      <div className="rounded-lg border bg-card p-5 shadow-sm">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-bold uppercase tracking-wide text-primary">Résumé de l'hospitalisation</h3>
+          <div className="flex gap-1">
+            <button onClick={() => viewHospitalisationSummary(id).catch((e) => toast.error(e instanceof Error ? e.message : "Erreur"))} title="Visualiser" className="inline-flex h-8 w-8 items-center justify-center rounded border hover:bg-accent"><Eye className="h-4 w-4" /></button>
+            <button onClick={() => printHospitalisationSummary(id).catch((e) => toast.error(e instanceof Error ? e.message : "Erreur"))} title="Imprimer" className="inline-flex h-8 w-8 items-center justify-center rounded border hover:bg-accent"><Printer className="h-4 w-4" /></button>
+            <button onClick={() => downloadHospitalisationSummary(id).catch((e) => toast.error(e instanceof Error ? e.message : "Erreur"))} title="Télécharger" className="inline-flex h-8 w-8 items-center justify-center rounded border hover:bg-accent"><Download className="h-4 w-4" /></button>
+          </div>
+        </div>
+        {summary.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Préparation du résumé…</p>
+        ) : (
+          <div className="space-y-2 text-sm leading-relaxed">
+            {summary.map((p, i) => <p key={i} className="whitespace-pre-wrap">{p}</p>)}
+          </div>
+        )}
       </div>
 
       <Card title={`Surveillances (${items.length})`}>
