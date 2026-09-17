@@ -3,6 +3,8 @@ import autoTable from "jspdf-autotable";
 import { supabase } from "@/integrations/supabase/client";
 import { DEVENIRS, STRUCTURES_REFERENCE, formatDate, ageDisplay, typeAgeFor } from "@/lib/medical";
 import { TREATMENT_PDF_SELECT, treatmentDosage, treatmentName, treatmentRhythm, treatmentRoute, type TreatmentRow } from "@/lib/ordonnance-sortie-pdf";
+import { STATUS_LABEL, VITALS_DISCLAIMER, interpretVitals, type SurveillanceRow } from "@/lib/vital-signs";
+import { buildMedicalSummary } from "@/lib/medical-summary";
 
 const BG: [number, number, number] = [224, 242, 254]; // sky-100
 const HEADER_BLUE: [number, number, number] = [30, 64, 175];
@@ -250,6 +252,60 @@ export async function generateDossierCompletPdf(patientId: string) {
       ]),
       [20, 34, 36, 30, 38, 24],
     );
+  }
+
+  // === Interprétation des constantes ===
+  const hospIds = hospis.map((row) => row.id as string).filter(Boolean);
+  let vitals: ReturnType<typeof interpretVitals> = null;
+  if (hospIds.length) {
+    const { data: sv } = await supabase
+      .from("hospital_surveillance")
+      .select("observation_date,temperature,systolic_bp,diastolic_bp,pulse,respiratory_rate,urine_output,poids,observations")
+      .in("hospitalisation_id", hospIds)
+      .is("deleted_at", null)
+      .order("observation_date", { ascending: false })
+      .limit(1);
+    vitals = interpretVitals((sv ?? [])[0] as SurveillanceRow | undefined, patient as never);
+  }
+  if (vitals) {
+    sectionTitle(`Interprétation des constantes${vitals.date ? ` — mesure du ${formatDate(vitals.date)}` : ""}`);
+    compactTable(
+      ["Constante", "Valeur", "État", "Repère"],
+      vitals.rows.map((row) => [row.label, row.value, STATUS_LABEL[row.status], dash(row.hint)]),
+      [45, 32, 25, 80],
+    );
+    y = ensureSpace(doc, y, 16);
+    doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(20, 20, 20);
+    const lines = doc.splitTextToSize(vitals.summary, W - 32) as string[];
+    doc.text(lines, 16, y); y += lines.length * 4.4 + 2;
+    doc.setFont("helvetica", "italic"); doc.setTextColor(100, 100, 100);
+    doc.text(VITALS_DISCLAIMER, 16, y); y += 8;
+    doc.setFont("helvetica", "normal"); doc.setTextColor(0, 0, 0);
+  }
+
+  // === Résumé médical ===
+  const medicalSummary = buildMedicalSummary({ patient: patient as Row, consultations, hospis, intervs, traitements });
+  const doctorNote = hasValue(patient.resume_medical) ? String(patient.resume_medical) : null;
+  if (medicalSummary.length > 0 || doctorNote) {
+    sectionTitle("Résumé médical");
+    doc.setFont("helvetica", "normal"); doc.setFontSize(9);
+    for (const paragraph of medicalSummary) {
+      const lines = doc.splitTextToSize(paragraph, W - 32) as string[];
+      y = ensureSpace(doc, y, lines.length * 4.4 + 4);
+      doc.text(lines, 16, y);
+      y += lines.length * 4.4 + 2;
+    }
+    if (doctorNote) {
+      y = ensureSpace(doc, y, 12);
+      doc.setFont("helvetica", "bold");
+      doc.text("Commentaire du médecin", 16, y); y += 5;
+      doc.setFont("helvetica", "normal");
+      const lines = doc.splitTextToSize(doctorNote, W - 32) as string[];
+      y = ensureSpace(doc, y, lines.length * 4.4 + 4);
+      doc.text(lines, 16, y);
+      y += lines.length * 4.4 + 2;
+    }
+    y += 4;
   }
 
   // === Synthèse globale ===
