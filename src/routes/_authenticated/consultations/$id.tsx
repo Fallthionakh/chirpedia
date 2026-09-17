@@ -12,6 +12,7 @@ import { downloadPrescriptionRecord, printPrescriptionRecord, viewPrescriptionRe
 import { downloadSpecialtyPrescription, printSpecialtyPrescription, viewSpecialtyPrescription, KIND_LABELS, type SpecialtyKind, type SpecialtyPrescription } from "@/lib/specialty-prescription-pdf";
 import { useSoftDeleteCtx } from "@/components/DeleteReasonDialog";
 import { BackButton } from "@/components/BackButton";
+import { buildConsultationSummary, downloadConsultationSummary, fetchConsultationSummary, printConsultationSummary, viewConsultationSummary } from "@/lib/encounter-summary";
 
 export const Route = createFileRoute("/_authenticated/consultations/$id")({
   head: () => ({ meta: [{ title: "Consultation — CHIRPED" }] }),
@@ -75,6 +76,15 @@ function Page() {
   const [rdvOpen, setRdvOpen] = useState(false);
   const [trtOpen, setTrtOpen] = useState(false);
   const [specEdit, setSpecEdit] = useState<{ kind: SpecialtyKind; id?: string } | null>(null);
+  const [summary, setSummary] = useState<string[]>([]);
+
+  useEffect(() => {
+    let alive = true;
+    fetchConsultationSummary(id)
+      .then((data) => { if (alive) setSummary(buildConsultationSummary(data)); })
+      .catch(() => { if (alive) setSummary([]); });
+    return () => { alive = false; };
+  }, [id, presc.length, specPresc.length]);
 
   const load = useCallback(async () => {
     if (!detailCache.has(id)) setLoading(true);
@@ -230,6 +240,27 @@ function Page() {
           <Field label="Examen clinique" className="sm:col-span-2">{c.examen_clinique || "—"}</Field>
           <Field label="Conduite à tenir" className="sm:col-span-2">{c.conduite_a_tenir || "—"}</Field>
         </div>
+      </section>
+
+      {/* Résumé de la consultation */}
+      <section className="rounded-xl border bg-card p-6 shadow-sm">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+            <FileText className="h-4 w-4" />Résumé de la consultation
+          </div>
+          <div className="flex gap-1 print:hidden">
+            <button onClick={() => viewConsultationSummary(id).catch((e) => toast.error(e instanceof Error ? e.message : "Erreur"))} title="Visualiser" className="inline-flex h-8 w-8 items-center justify-center rounded border hover:bg-accent"><Eye className="h-4 w-4" /></button>
+            <button onClick={() => printConsultationSummary(id).catch((e) => toast.error(e instanceof Error ? e.message : "Erreur"))} title="Imprimer" className="inline-flex h-8 w-8 items-center justify-center rounded border hover:bg-accent"><Printer className="h-4 w-4" /></button>
+            <button onClick={() => downloadConsultationSummary(id).catch((e) => toast.error(e instanceof Error ? e.message : "Erreur"))} title="Télécharger" className="inline-flex h-8 w-8 items-center justify-center rounded border hover:bg-accent"><Download className="h-4 w-4" /></button>
+          </div>
+        </div>
+        {summary.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Préparation du résumé…</p>
+        ) : (
+          <div className="space-y-2 text-sm leading-relaxed">
+            {summary.map((p, i) => <p key={i} className="whitespace-pre-wrap">{p}</p>)}
+          </div>
+        )}
       </section>
 
       {/* Prescriptions */}

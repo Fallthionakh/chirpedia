@@ -14,6 +14,8 @@ import { RendezVousDialog } from "@/components/RendezVousDialog";
 import { TraitementPrescriptionForm } from "@/components/TraitementDialog";
 import { Button } from "@/components/ui/button";
 import { DISCHARGE_TAG, fetchTreatments, generateOrdonnanceSortiePdf, openPdf, printPdf, treatmentDosage, treatmentName, treatmentRhythm, treatmentRoute, type TreatmentRow } from "@/lib/ordonnance-sortie-pdf";
+import { buildHospitalisationSummary, downloadHospitalisationSummary, fetchHospitalisationSummary, printHospitalisationSummary, viewHospitalisationSummary } from "@/lib/encounter-summary";
+import { Download, Eye, Printer } from "lucide-react";
 
 
 export const Route = createFileRoute("/_authenticated/hospitalisations/$id")({
@@ -80,6 +82,7 @@ function HospiDetail() {
   const [survOpen, setSurvOpen] = useState(false);
   const [exeatOpen, setExeatOpen] = useState(false);
   const [trtOpen, setTrtOpen] = useState(false);
+  const [summary, setSummary] = useState<string[]>([]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -93,6 +96,14 @@ function HospiDetail() {
   }, [id]);
 
   useEffect(() => { load(); }, [load]);
+
+  useEffect(() => {
+    let alive = true;
+    fetchHospitalisationSummary(id)
+      .then((data) => { if (alive) setSummary(buildHospitalisationSummary(data)); })
+      .catch(() => { if (alive) setSummary([]); });
+    return () => { alive = false; };
+  }, [id, items.length, h?.hospitalization_status]);
 
   if (loading || !h) return <div className="p-8 text-center text-muted-foreground">Chargement…</div>;
 
@@ -166,6 +177,24 @@ function HospiDetail() {
             </>
           ) : <p className="text-sm italic text-muted-foreground">Hospitalisation en cours.</p>}
         </Card>
+      </div>
+
+      <div className="rounded-lg border bg-card p-5 shadow-sm">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-bold uppercase tracking-wide text-primary">Résumé de l'hospitalisation</h3>
+          <div className="flex gap-1">
+            <button onClick={() => viewHospitalisationSummary(id).catch((e) => toast.error(e instanceof Error ? e.message : "Erreur"))} title="Visualiser" className="inline-flex h-8 w-8 items-center justify-center rounded border hover:bg-accent"><Eye className="h-4 w-4" /></button>
+            <button onClick={() => printHospitalisationSummary(id).catch((e) => toast.error(e instanceof Error ? e.message : "Erreur"))} title="Imprimer" className="inline-flex h-8 w-8 items-center justify-center rounded border hover:bg-accent"><Printer className="h-4 w-4" /></button>
+            <button onClick={() => downloadHospitalisationSummary(id).catch((e) => toast.error(e instanceof Error ? e.message : "Erreur"))} title="Télécharger" className="inline-flex h-8 w-8 items-center justify-center rounded border hover:bg-accent"><Download className="h-4 w-4" /></button>
+          </div>
+        </div>
+        {summary.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Préparation du résumé…</p>
+        ) : (
+          <div className="space-y-2 text-sm leading-relaxed">
+            {summary.map((p, i) => <p key={i} className="whitespace-pre-wrap">{p}</p>)}
+          </div>
+        )}
       </div>
 
       <Card title={`Surveillances (${items.length})`}>
