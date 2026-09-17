@@ -14,6 +14,8 @@ import { RendezVousDialog } from "@/components/RendezVousDialog";
 import { TraitementPrescriptionForm } from "@/components/TraitementDialog";
 import { Button } from "@/components/ui/button";
 import { DISCHARGE_TAG, fetchTreatments, generateOrdonnanceSortiePdf, openPdf, printPdf, treatmentDosage, treatmentName, treatmentRhythm, treatmentRoute, type TreatmentRow } from "@/lib/ordonnance-sortie-pdf";
+import { buildHospitalisationSummary, downloadHospitalisationSummary, fetchHospitalisationSummary, printHospitalisationSummary, viewHospitalisationSummary } from "@/lib/encounter-summary";
+import { Download, Eye, Printer } from "lucide-react";
 
 
 export const Route = createFileRoute("/_authenticated/hospitalisations/$id")({
