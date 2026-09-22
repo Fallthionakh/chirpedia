@@ -364,6 +364,7 @@ function LitsPage() {
       )}
       {viewingHospId && <HospInfoDialog id={viewingHospId} onClose={() => setViewingHospId(null)} onTransfer={(occ) => { setViewingHospId(null); setTransferring(occ); }} onEditBed={(bed) => { setViewingHospId(null); setEditing(bed); }} beds={beds} />}
       {transferring && <TransferBedDialog hosp={transferring} onClose={() => setTransferring(null)} onSaved={() => { setTransferring(null); setReload((x) => x + 1); }} />}
+      {admitBed && <AdmitDialog bed={admitBed} onClose={() => setAdmitBed(null)} onSaved={() => { setAdmitBed(null); setReload((x) => x + 1); }} />}
       {consigneFor && consigneFor.patient && (
         <ConsignesDialog
           patientId={consigneFor.patient.id}
