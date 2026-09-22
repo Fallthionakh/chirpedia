@@ -404,17 +404,26 @@ export function ConsignesDialog({
                   key={c.id}
                   className={`rounded-xl border p-3 transition ${
                     c.statut === "faite"
-                      ? "bg-muted/40"
+                      ? "border-success/40 bg-success/10"
                       : late
-                        ? "border-destructive/40 bg-destructive/5"
-                        : c.priorite === "urgente"
-                          ? "border-destructive/30"
-                          : "bg-card"
+                        ? "border-destructive/50 bg-destructive/10"
+                        : "border-warning/50 bg-warning/10"
                   }`}
                 >
                   <div className="flex items-start gap-3">
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-1.5">
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
+                            c.statut === "faite"
+                              ? "bg-success text-success-foreground"
+                              : late
+                                ? "bg-destructive text-destructive-foreground animate-pulse"
+                                : "bg-warning text-warning-foreground"
+                          }`}
+                        >
+                          {c.statut === "faite" ? "Effectué" : late ? "En retard" : "À faire"}
+                        </span>
                         <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${p.cls}`}>{p.label}</span>
                         <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] font-medium">{typeLabel(c.type)}</span>
                         <span className={`inline-flex items-center gap-1 text-[10px] ${late ? "font-semibold text-destructive" : "text-muted-foreground"}`}>
