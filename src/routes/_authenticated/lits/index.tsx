@@ -2,10 +2,15 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { BedDouble, Plus, Pencil, Trash2, X, Power, ArrowRightLeft } from "lucide-react";
+import { BedDouble, Plus, Pencil, Trash2, X, Power, ArrowRightLeft, ClipboardList, AlertTriangle, Sparkles, Wrench, CalendarDays } from "lucide-react";
 import { SmartSearch } from "@/components/SmartSearch";
 import { searchAndScore, type FieldSpec } from "@/lib/smart-search";
 import { formatDate } from "@/lib/medical";
+import { ConsignesDialog, fetchConsigneSummaries, type ConsigneSummary } from "@/components/ConsignesDialog";
+
+function initials(prenom: string, nom: string) {
+  return `${prenom.charAt(0)}${nom.charAt(0)}`.toUpperCase();
+}
 
 export const Route = createFileRoute("/_authenticated/lits/")({
   head: () => ({ meta: [{ title: "Gestion des lits — CHIRPED" }] }),
