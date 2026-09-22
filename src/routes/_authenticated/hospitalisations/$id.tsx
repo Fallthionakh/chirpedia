@@ -85,6 +85,33 @@ function HospiDetail() {
   const [exeatOpen, setExeatOpen] = useState(false);
   const [trtOpen, setTrtOpen] = useState(false);
   const [summary, setSummary] = useState<string[]>([]);
+  const [consOpen, setConsOpen] = useState(false);
+  const [consignes, setConsignes] = useState<Consigne[]>([]);
+
+  const loadConsignes = useCallback(async () => {
+    const { data } = await supabase
+      .from("patient_consignes")
+      .select("id,patient_id,hospitalisation_id,service,lit,type,priorite,contenu,echeance,statut,done_at,done_nom,auteur_nom,created_at")
+      .eq("hospitalisation_id", id)
+      .is("deleted_at", null)
+      .order("created_at", { ascending: false });
+    setConsignes((data ?? []) as Consigne[]);
+  }, [id]);
+
+  useEffect(() => { void loadConsignes(); }, [loadConsignes]);
+
+  const markConsigneDone = async (c: Consigne) => {
+    const { data: u } = await supabase.auth.getUser();
+    const nom = await getCurrentUserName();
+    const { error } = await supabase
+      .from("patient_consignes")
+      .update({ statut: "faite", done_at: new Date().toISOString(), done_by: u.user?.id ?? null, done_nom: nom || null })
+      .eq("id", c.id);
+    if (error) return toast.error(error.message);
+    toast.success("Consigne marquée comme faite");
+    await loadConsignes();
+  };
+
 
   const load = useCallback(async () => {
     setLoading(true);
