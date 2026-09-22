@@ -37,7 +37,10 @@ function LitsPage() {
   const [creating, setCreating] = useState(false);
   const [viewingHospId, setViewingHospId] = useState<string | null>(null);
   const [transferring, setTransferring] = useState<OccRow | null>(null);
+  const [consigneFor, setConsigneFor] = useState<OccRow | null>(null);
+  const [summaries, setSummaries] = useState<Map<string, ConsigneSummary>>(new Map());
   const [reload, setReload] = useState(0);
+  const [consigneReload, setConsigneReload] = useState(0);
 
   useEffect(() => {
     setLoading(true);
@@ -51,6 +54,11 @@ function LitsPage() {
       setLoading(false);
     })();
   }, [reload]);
+
+  useEffect(() => {
+    if (occ.length === 0) { setSummaries(new Map()); return; }
+    void fetchConsigneSummaries(occ.map((o) => o.id)).then(setSummaries);
+  }, [occ, consigneReload]);
 
   const services = useMemo(() => Array.from(new Set(beds.map((b) => b.service))).sort(), [beds]);
   const occMap = useMemo(() => {
