@@ -241,7 +241,7 @@ export function ConsignesDialog({
               onClick={() => setTab("historique")}
               className={`rounded-md px-3 py-1.5 transition ${tab === "historique" ? "bg-card shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
             >
-              Historique ({historique.length})
+              Historique des soins
             </button>
           </div>
           <button
