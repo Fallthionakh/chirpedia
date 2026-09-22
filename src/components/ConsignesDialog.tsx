@@ -205,6 +205,17 @@ export function ConsignesDialog({
   };
 
   const list = tab === "actives" ? actives : historique;
+  const shownEvents = kindFilter ? events.filter((e) => e.kind === kindFilter) : events;
+  const openEvent = (e: ActivityEvent) => {
+    if (!e.to) return;
+    onClose();
+    void navigate({ to: e.to, params: e.params as never });
+  };
+  const groups = shownEvents.reduce<Record<string, ActivityEvent[]>>((acc, e) => {
+    const day = new Date(e.at).toLocaleDateString("fr-FR", { weekday: "long", day: "2-digit", month: "long", year: "numeric" });
+    (acc[day] ||= []).push(e);
+    return acc;
+  }, {});
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/40 p-4 backdrop-blur-sm" onClick={onClose}>
