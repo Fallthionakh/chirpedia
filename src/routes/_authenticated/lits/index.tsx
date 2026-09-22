@@ -330,6 +330,17 @@ function LitsPage() {
       )}
       {viewingHospId && <HospInfoDialog id={viewingHospId} onClose={() => setViewingHospId(null)} onTransfer={(occ) => { setViewingHospId(null); setTransferring(occ); }} onEditBed={(bed) => { setViewingHospId(null); setEditing(bed); }} beds={beds} />}
       {transferring && <TransferBedDialog hosp={transferring} onClose={() => setTransferring(null)} onSaved={() => { setTransferring(null); setReload((x) => x + 1); }} />}
+      {consigneFor && consigneFor.patient && (
+        <ConsignesDialog
+          patientId={consigneFor.patient.id}
+          hospitalisationId={consigneFor.id}
+          patientLabel={`${consigneFor.patient.prenom} ${consigneFor.patient.nom} · ${consigneFor.patient.numero_dossier}`}
+          bedLabel={consigneFor.lit}
+          service={consigneFor.service}
+          onClose={() => setConsigneFor(null)}
+          onChanged={() => setConsigneReload((x) => x + 1)}
+        />
+      )}
     </div>
   );
 }
