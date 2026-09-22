@@ -2,10 +2,15 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { BedDouble, Plus, Pencil, Trash2, X, Power, ArrowRightLeft } from "lucide-react";
+import { BedDouble, Plus, Pencil, Trash2, X, Power, ArrowRightLeft, ClipboardList, AlertTriangle, Sparkles, Wrench, CalendarDays } from "lucide-react";
 import { SmartSearch } from "@/components/SmartSearch";
 import { searchAndScore, type FieldSpec } from "@/lib/smart-search";
 import { formatDate } from "@/lib/medical";
+import { ConsignesDialog, fetchConsigneSummaries, type ConsigneSummary } from "@/components/ConsignesDialog";
+
+function initials(prenom: string, nom: string) {
+  return `${prenom.charAt(0)}${nom.charAt(0)}`.toUpperCase();
+}
 
 export const Route = createFileRoute("/_authenticated/lits/")({
   head: () => ({ meta: [{ title: "Gestion des lits — CHIRPED" }] }),
@@ -32,7 +37,10 @@ function LitsPage() {
   const [creating, setCreating] = useState(false);
   const [viewingHospId, setViewingHospId] = useState<string | null>(null);
   const [transferring, setTransferring] = useState<OccRow | null>(null);
+  const [consigneFor, setConsigneFor] = useState<OccRow | null>(null);
+  const [summaries, setSummaries] = useState<Map<string, ConsigneSummary>>(new Map());
   const [reload, setReload] = useState(0);
+  const [consigneReload, setConsigneReload] = useState(0);
 
   useEffect(() => {
     setLoading(true);
@@ -46,6 +54,11 @@ function LitsPage() {
       setLoading(false);
     })();
   }, [reload]);
+
+  useEffect(() => {
+    if (occ.length === 0) { setSummaries(new Map()); return; }
+    void fetchConsigneSummaries(occ.map((o) => o.id)).then(setSummaries);
+  }, [occ, consigneReload]);
 
   const services = useMemo(() => Array.from(new Set(beds.map((b) => b.service))).sort(), [beds]);
   const occMap = useMemo(() => {
@@ -210,31 +223,98 @@ function LitsPage() {
                 {list.map((b) => {
                   const o = occMap.get(`${b.service}::${b.label}`);
                   const hs = b.status !== "actif";
+                  const sum = o ? summaries.get(o.id) : undefined;
+                  const alerte = (sum?.urgentes ?? 0) > 0 || (sum?.enRetard ?? 0) > 0;
+                  const d = o ? dureeSejour(o.date_entree) : null;
                   return (
-                    <div key={b.id} className={`group rounded-md border p-3 ${hs ? "bg-muted/40 opacity-70" : o ? "border-destructive/40 bg-destructive/5" : "border-success/40 bg-success/5"} ${o ? "cursor-pointer hover:shadow-md transition" : ""}`} onClick={o ? () => setViewingHospId(o.id) : undefined} role={o ? "button" : undefined} title={o ? "Voir les infos de l'hospitalisation" : undefined}>
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <div className="font-semibold">Lit {b.label}</div>
-                          {b.room && <div className="text-xs text-muted-foreground">Chambre {b.room}</div>}
-                        </div>
-                        <span className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${hs ? "bg-muted text-muted-foreground" : o ? "bg-destructive/15 text-destructive" : "bg-success/15 text-success"}`}>{hs ? "Hors service" : o ? "Occupé" : "Libre"}</span>
-                      </div>
-                      {o && o.patient && (() => {
-                        const d = dureeSejour(o.date_entree);
-                        return (
-                          <div className="mt-2 space-y-1 text-xs">
-                            <div className="font-medium text-primary">{o.patient.prenom} {o.patient.nom}</div>
-                            <div className="text-muted-foreground">{o.patient.numero_dossier} · entré le {formatDate(o.date_entree)}</div>
-                            <div><span className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-medium ${d.jours > 7 ? "bg-warning/15 text-warning" : "bg-muted text-muted-foreground"}`}>Séjour : {d.label}</span></div>
+                    <div
+                      key={b.id}
+                      className={`group relative flex flex-col overflow-hidden rounded-xl border shadow-sm transition duration-200 ${
+                        hs
+                          ? "border-border bg-muted/40 opacity-75"
+                          : o
+                            ? "border-destructive/30 bg-gradient-to-br from-destructive/5 to-card hover:-translate-y-0.5 hover:shadow-lg"
+                            : "border-success/40 bg-gradient-to-br from-success/10 to-card hover:-translate-y-0.5 hover:shadow-lg"
+                      } ${o ? "cursor-pointer" : ""}`}
+                      onClick={o ? (e) => { if ((e.target as HTMLElement).closest("button")) return; setViewingHospId(o.id); } : undefined}
+                      role={o ? "button" : undefined}
+                      title={o ? "Voir les infos de l'hospitalisation" : undefined}
+                    >
+                      <span className={`absolute inset-y-0 left-0 w-1 ${hs ? "bg-muted-foreground/40" : o ? (alerte ? "bg-destructive" : "bg-destructive/50") : "bg-success"}`} />
+                      <div className="flex flex-1 flex-col gap-2.5 p-3 pl-4">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 text-sm font-semibold">
+                              <BedDouble className="h-4 w-4 shrink-0 text-muted-foreground" />
+                              Lit {b.label}
+                            </div>
+                            {b.room && <div className="mt-0.5 text-[11px] text-muted-foreground">Chambre {b.room}</div>}
                           </div>
-                        );
-                      })()}
-                      {b.notes && <div className="mt-2 text-[11px] text-muted-foreground italic">{b.notes}</div>}
-                      <div className={`mt-2 flex flex-wrap gap-1 transition ${o ? "opacity-100" : "opacity-0 group-hover:opacity-100"}`} onClick={(e) => e.stopPropagation()}>
-                        <button onClick={() => setEditing(b)} className="rounded border px-2 py-1 text-[11px] hover:bg-accent" title="Modifier le lit"><Pencil className="h-3 w-3" /></button>
-                        {o && <button onClick={() => setTransferring(o)} className="rounded border px-2 py-1 text-[11px] hover:bg-accent" title="Changer de lit"><ArrowRightLeft className="h-3 w-3" /></button>}
-                        <button onClick={() => toggle(b)} className="rounded border px-2 py-1 text-[11px] hover:bg-accent" title={hs ? "Réactiver" : "Mettre hors service"}><Power className="h-3 w-3" /></button>
-                        <button onClick={() => remove(b)} disabled={!!o} className="rounded border px-2 py-1 text-[11px] text-destructive hover:bg-destructive/10 disabled:opacity-40" title={o ? "Lit occupé" : "Supprimer"}><Trash2 className="h-3 w-3" /></button>
+                          <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${hs ? "bg-muted text-muted-foreground" : o ? "bg-destructive/15 text-destructive" : "bg-success/15 text-success"}`}>
+                            {hs ? "Hors service" : o ? "Occupé" : "Libre"}
+                          </span>
+                        </div>
+
+                        {o && o.patient && d && (
+                          <div className="flex items-start gap-2.5">
+                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[11px] font-bold text-primary">
+                              {initials(o.patient.prenom, o.patient.nom)}
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <div className="truncate text-sm font-medium text-primary">{o.patient.prenom} {o.patient.nom}</div>
+                              <div className="truncate text-[11px] text-muted-foreground">{o.patient.numero_dossier}</div>
+                              <div className="mt-1 flex flex-wrap gap-1">
+                                <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[10px] text-muted-foreground">
+                                  <CalendarDays className="h-3 w-3" />{formatDate(o.date_entree)}
+                                </span>
+                                <span className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${d.jours > 7 ? "bg-warning/15 text-warning" : "bg-muted text-muted-foreground"}`}>
+                                  Séjour {d.label}
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                        )}
+
+                        {!o && !hs && (
+                          <div className="flex items-center gap-1.5 rounded-lg bg-success/10 px-2.5 py-2 text-[11px] font-medium text-success">
+                            <Sparkles className="h-3.5 w-3.5" />
+                            Prêt à accueillir un patient
+                          </div>
+                        )}
+                        {hs && (
+                          <div className="flex items-center gap-1.5 rounded-lg bg-muted px-2.5 py-2 text-[11px] font-medium text-muted-foreground">
+                            <Wrench className="h-3.5 w-3.5" />
+                            Indisponible — maintenance
+                          </div>
+                        )}
+
+                        {b.notes && <div className="text-[11px] italic text-muted-foreground">{b.notes}</div>}
+
+                        {o && (
+                          <button
+                            onClick={(e) => { e.stopPropagation(); setConsigneFor(o); }}
+                            className={`flex w-full items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-[11px] font-medium transition ${
+                              alerte
+                                ? "border-destructive/40 bg-destructive/10 text-destructive hover:bg-destructive/20"
+                                : (sum?.total ?? 0) > 0
+                                  ? "border-primary/30 bg-primary/10 text-primary hover:bg-primary/20"
+                                  : "border-dashed text-muted-foreground hover:bg-accent"
+                            }`}
+                          >
+                            <span className="inline-flex items-center gap-1.5">
+                              {alerte ? <AlertTriangle className="h-3.5 w-3.5 animate-pulse" /> : <ClipboardList className="h-3.5 w-3.5" />}
+                              {(sum?.total ?? 0) > 0 ? `${sum!.total} action${sum!.total > 1 ? "s" : ""} à faire` : "Ajouter une consigne"}
+                            </span>
+                            {(sum?.enRetard ?? 0) > 0 && <span className="rounded-full bg-destructive px-1.5 py-0.5 text-[9px] font-bold text-primary-foreground">{sum!.enRetard} en retard</span>}
+                          </button>
+                        )}
+
+                        <div className={`mt-auto flex flex-wrap gap-1 pt-1 transition ${o ? "opacity-100" : "opacity-0 group-hover:opacity-100 focus-within:opacity-100"}`} onClick={(e) => e.stopPropagation()}>
+                          <button onClick={() => setEditing(b)} className="rounded-lg border px-2 py-1 text-[11px] hover:bg-accent" title="Modifier le lit"><Pencil className="h-3 w-3" /></button>
+                          {o && <button onClick={() => setTransferring(o)} className="rounded-lg border px-2 py-1 text-[11px] hover:bg-accent" title="Changer de lit"><ArrowRightLeft className="h-3 w-3" /></button>}
+                          <button onClick={() => toggle(b)} className="rounded-lg border px-2 py-1 text-[11px] hover:bg-accent" title={hs ? "Réactiver" : "Mettre hors service"}><Power className="h-3 w-3" /></button>
+                          <button onClick={() => remove(b)} disabled={!!o} className="rounded-lg border px-2 py-1 text-[11px] text-destructive hover:bg-destructive/10 disabled:opacity-40" title={o ? "Lit occupé" : "Supprimer"}><Trash2 className="h-3 w-3" /></button>
+                        </div>
                       </div>
                     </div>
                   );
@@ -250,6 +330,17 @@ function LitsPage() {
       )}
       {viewingHospId && <HospInfoDialog id={viewingHospId} onClose={() => setViewingHospId(null)} onTransfer={(occ) => { setViewingHospId(null); setTransferring(occ); }} onEditBed={(bed) => { setViewingHospId(null); setEditing(bed); }} beds={beds} />}
       {transferring && <TransferBedDialog hosp={transferring} onClose={() => setTransferring(null)} onSaved={() => { setTransferring(null); setReload((x) => x + 1); }} />}
+      {consigneFor && consigneFor.patient && (
+        <ConsignesDialog
+          patientId={consigneFor.patient.id}
+          hospitalisationId={consigneFor.id}
+          patientLabel={`${consigneFor.patient.prenom} ${consigneFor.patient.nom} · ${consigneFor.patient.numero_dossier}`}
+          bedLabel={consigneFor.lit}
+          service={consigneFor.service}
+          onClose={() => setConsigneFor(null)}
+          onChanged={() => setConsigneReload((x) => x + 1)}
+        />
+      )}
     </div>
   );
 }
