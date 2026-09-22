@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { getCurrentUserName } from "@/lib/current-user";
+import { fetchPatientActivity, ACTIVITY_LABEL, type ActivityEvent, type ActivityKind } from "@/lib/patient-activity";
 import {
   AlertTriangle,
   Check,
@@ -46,14 +48,23 @@ export const PRIORITES: { value: string; label: string; cls: string }[] = [
   { value: "urgente", label: "Urgente", cls: "bg-destructive/15 text-destructive" },
 ];
 
+const KIND_CLS: Record<ActivityKind, string> = {
+  consultation: "bg-primary/15 text-primary",
+  traitement: "bg-info/15 text-info",
+  constantes: "bg-warning/15 text-warning",
+  examen: "bg-secondary text-secondary-foreground",
+  prescription: "bg-accent text-accent-foreground",
+  consigne: "bg-success/15 text-success",
+};
+
 const typeLabel = (v: string) => CONSIGNE_TYPES.find((t) => t.value === v)?.label ?? v;
 const prioriteOf = (v: string) => PRIORITES.find((p) => p.value === v) ?? PRIORITES[0];
 
 const SELECT =
   "id,patient_id,hospitalisation_id,service,lit,type,priorite,contenu,echeance,statut,done_at,done_nom,auteur_nom,created_at";
 
-/** Résumé des consignes actives, par hospitalisation. */
-export type ConsigneSummary = { total: number; urgentes: number; enRetard: number };
+/** Résumé des consignes, par hospitalisation. */
+export type ConsigneSummary = { total: number; urgentes: number; enRetard: number; faites: number };
 
 export async function fetchConsigneSummaries(hospIds: string[]): Promise<Map<string, ConsigneSummary>> {
   const map = new Map<string, ConsigneSummary>();
@@ -62,16 +73,19 @@ export async function fetchConsigneSummaries(hospIds: string[]): Promise<Map<str
     .from("patient_consignes")
     .select("hospitalisation_id,priorite,echeance,statut")
     .in("hospitalisation_id", hospIds)
-    .eq("statut", "a_faire")
     .is("deleted_at", null);
   const now = Date.now();
   (data ?? []).forEach((c) => {
     const key = c.hospitalisation_id;
     if (!key) return;
-    const cur = map.get(key) ?? { total: 0, urgentes: 0, enRetard: 0 };
-    cur.total += 1;
-    if (c.priorite === "urgente") cur.urgentes += 1;
-    if (c.echeance && new Date(c.echeance).getTime() < now) cur.enRetard += 1;
+    const cur = map.get(key) ?? { total: 0, urgentes: 0, enRetard: 0, faites: 0 };
+    if (c.statut === "faite") {
+      cur.faites += 1;
+    } else if (c.statut === "a_faire") {
+      cur.total += 1;
+      if (c.priorite === "urgente") cur.urgentes += 1;
+      if (c.echeance && new Date(c.echeance).getTime() < now) cur.enRetard += 1;
+    }
     map.set(key, cur);
   });
   return map;
@@ -89,6 +103,7 @@ export function ConsignesDialog({
   patientLabel,
   bedLabel,
   service,
+  initialTab,
   onClose,
   onChanged,
 }: {
@@ -97,18 +112,27 @@ export function ConsignesDialog({
   patientLabel: string;
   bedLabel?: string | null;
   service?: string | null;
+  initialTab?: "actives" | "historique";
   onClose: () => void;
   onChanged?: () => void;
 }) {
+  const navigate = useNavigate();
   const [rows, setRows] = useState<Consigne[]>([]);
   const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState<"actives" | "historique">("actives");
+  const [tab, setTab] = useState<"actives" | "historique">(initialTab ?? "actives");
   const [saving, setSaving] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [contenu, setContenu] = useState("");
   const [type, setType] = useState("soin");
   const [priorite, setPriorite] = useState("normale");
   const [echeance, setEcheance] = useState("");
+  const [events, setEvents] = useState<ActivityEvent[]>([]);
+  const [kindFilter, setKindFilter] = useState<ActivityKind | "">("");
+
+  useEffect(() => {
+    if (tab !== "historique") return;
+    void fetchPatientActivity(patientId, hospitalisationId).then(setEvents);
+  }, [tab, patientId, hospitalisationId]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -190,6 +214,17 @@ export function ConsignesDialog({
   };
 
   const list = tab === "actives" ? actives : historique;
+  const shownEvents = kindFilter ? events.filter((e) => e.kind === kindFilter) : events;
+  const openEvent = (e: ActivityEvent) => {
+    if (!e.to) return;
+    onClose();
+    void navigate({ to: e.to, params: e.params as never });
+  };
+  const groups = shownEvents.reduce<Record<string, ActivityEvent[]>>((acc, e) => {
+    const day = new Date(e.at).toLocaleDateString("fr-FR", { weekday: "long", day: "2-digit", month: "long", year: "numeric" });
+    (acc[day] ||= []).push(e);
+    return acc;
+  }, {});
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/40 p-4 backdrop-blur-sm" onClick={onClose}>
@@ -226,7 +261,7 @@ export function ConsignesDialog({
               onClick={() => setTab("historique")}
               className={`rounded-md px-3 py-1.5 transition ${tab === "historique" ? "bg-card shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
             >
-              Historique ({historique.length})
+              Historique des soins
             </button>
           </div>
           <button
@@ -298,14 +333,66 @@ export function ConsignesDialog({
           </div>
         )}
 
+        {tab === "historique" ? (
+          <div className="flex-1 overflow-y-auto px-5 py-4">
+            <div className="mb-3 flex flex-wrap gap-1.5">
+              {([["", "Tout"], ...(Object.entries(ACTIVITY_LABEL) as [ActivityKind, string][])] as [ActivityKind | "", string][]).map(([k, label]) => (
+                <button
+                  key={k || "all"}
+                  onClick={() => setKindFilter(k)}
+                  className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${kindFilter === k ? "border-primary bg-primary/10 text-primary" : "text-muted-foreground hover:bg-accent"}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            {shownEvents.length === 0 && (
+              <div className="rounded-xl border border-dashed p-8 text-center">
+                <ClipboardList className="mx-auto mb-2 h-7 w-7 text-muted-foreground" />
+                <p className="text-sm text-muted-foreground">Aucun soin enregistré pour l'instant.</p>
+              </div>
+            )}
+            <div className="space-y-4">
+              {Object.entries(groups).map(([day, items]) => (
+                <div key={day}>
+                  <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{day}</p>
+                  <ul className="space-y-1.5">
+                    {items.map((e) => (
+                      <li key={e.id}>
+                        <button
+                          onClick={() => openEvent(e)}
+                          disabled={!e.to}
+                          className={`flex w-full items-start gap-2.5 rounded-xl border p-2.5 text-left transition ${e.to ? "hover:border-primary/40 hover:bg-accent" : "cursor-default"}`}
+                        >
+                          <span className="w-11 shrink-0 pt-0.5 text-[11px] font-semibold tabular-nums text-muted-foreground">
+                            {new Date(e.at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="flex flex-wrap items-center gap-1.5">
+                              <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${KIND_CLS[e.kind]}`}>{ACTIVITY_LABEL[e.kind]}</span>
+                              {e.status === "ok" && <span className="rounded-full bg-success/15 px-2 py-0.5 text-[10px] font-semibold text-success">À l'heure</span>}
+                              {e.status === "retard" && <span className="rounded-full bg-warning/15 px-2 py-0.5 text-[10px] font-semibold text-warning">En retard</span>}
+                              {e.status === "manque" && <span className="rounded-full bg-destructive/15 px-2 py-0.5 text-[10px] font-semibold text-destructive">Non administrée</span>}
+                              {e.status === "attente" && <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">À faire</span>}
+                            </span>
+                            <span className="mt-1 block truncate text-sm font-medium">{e.title}</span>
+                            {e.detail && <span className="mt-0.5 block line-clamp-2 text-[11px] text-muted-foreground">{e.detail}</span>}
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : (
         <div className="flex-1 overflow-y-auto px-5 py-4">
           {loading && <p className="text-sm text-muted-foreground">Chargement…</p>}
           {!loading && list.length === 0 && (
             <div className="rounded-xl border border-dashed p-8 text-center">
               <ClipboardList className="mx-auto mb-2 h-7 w-7 text-muted-foreground" />
-              <p className="text-sm text-muted-foreground">
-                {tab === "actives" ? "Aucune action en attente pour ce patient." : "Aucune action réalisée pour l'instant."}
-              </p>
+              <p className="text-sm text-muted-foreground">Aucune action en attente pour ce patient.</p>
             </div>
           )}
           <ul className="space-y-2.5">
@@ -374,6 +461,7 @@ export function ConsignesDialog({
             })}
           </ul>
         </div>
+        )}
       </div>
     </div>
   );
