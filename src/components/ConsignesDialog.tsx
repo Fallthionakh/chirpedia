@@ -452,6 +452,7 @@ export function ConsignesDialog({
             })}
           </ul>
         </div>
+        )}
       </div>
     </div>
   );
