@@ -980,6 +980,90 @@ export type Database = {
           },
         ]
       }
+      patient_consignes: {
+        Row: {
+          auteur_nom: string | null
+          contenu: string
+          created_at: string
+          created_by: string | null
+          deleted_at: string | null
+          deleted_by: string | null
+          deletion_reason: string | null
+          done_at: string | null
+          done_by: string | null
+          done_nom: string | null
+          echeance: string | null
+          hospitalisation_id: string | null
+          id: string
+          lit: string | null
+          patient_id: string
+          priorite: string
+          service: string | null
+          statut: string
+          type: string
+          updated_at: string
+        }
+        Insert: {
+          auteur_nom?: string | null
+          contenu: string
+          created_at?: string
+          created_by?: string | null
+          deleted_at?: string | null
+          deleted_by?: string | null
+          deletion_reason?: string | null
+          done_at?: string | null
+          done_by?: string | null
+          done_nom?: string | null
+          echeance?: string | null
+          hospitalisation_id?: string | null
+          id?: string
+          lit?: string | null
+          patient_id: string
+          priorite?: string
+          service?: string | null
+          statut?: string
+          type?: string
+          updated_at?: string
+        }
+        Update: {
+          auteur_nom?: string | null
+          contenu?: string
+          created_at?: string
+          created_by?: string | null
+          deleted_at?: string | null
+          deleted_by?: string | null
+          deletion_reason?: string | null
+          done_at?: string | null
+          done_by?: string | null
+          done_nom?: string | null
+          echeance?: string | null
+          hospitalisation_id?: string | null
+          id?: string
+          lit?: string | null
+          patient_id?: string
+          priorite?: string
+          service?: string | null
+          statut?: string
+          type?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "patient_consignes_hospitalisation_id_fkey"
+            columns: ["hospitalisation_id"]
+            isOneToOne: false
+            referencedRelation: "hospitalisations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "patient_consignes_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       patient_document_types: {
         Row: {
           categorie: string
