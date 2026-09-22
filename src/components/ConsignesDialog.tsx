@@ -48,6 +48,15 @@ export const PRIORITES: { value: string; label: string; cls: string }[] = [
   { value: "urgente", label: "Urgente", cls: "bg-destructive/15 text-destructive" },
 ];
 
+const KIND_CLS: Record<ActivityKind, string> = {
+  consultation: "bg-primary/15 text-primary",
+  traitement: "bg-info/15 text-info",
+  constantes: "bg-warning/15 text-warning",
+  examen: "bg-secondary text-secondary-foreground",
+  prescription: "bg-accent text-accent-foreground",
+  consigne: "bg-success/15 text-success",
+};
+
 const typeLabel = (v: string) => CONSIGNE_TYPES.find((t) => t.value === v)?.label ?? v;
 const prioriteOf = (v: string) => PRIORITES.find((p) => p.value === v) ?? PRIORITES[0];
 
