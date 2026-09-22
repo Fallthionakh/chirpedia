@@ -3,7 +3,7 @@ import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDate } from "@/lib/medical";
 import { ArrowLeft, Activity, LogOut, Plus, Trash2, Pencil, Pill, ClipboardList, Check, AlertTriangle, Clock } from "lucide-react";
-import { ConsignesDialog, type Consigne } from "@/components/ConsignesDialog";
+import { ConsignesDialog, CONSIGNE_TYPES, PRIORITES, type Consigne } from "@/components/ConsignesDialog";
 import { getCurrentUserName } from "@/lib/current-user";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
