@@ -277,9 +277,18 @@ function LitsPage() {
                         )}
 
                         {!o && !hs && (
-                          <div className="flex items-center gap-1.5 rounded-lg bg-success/10 px-2.5 py-2 text-[11px] font-medium text-success">
-                            <Sparkles className="h-3.5 w-3.5" />
-                            Prêt à accueillir un patient
+                          <div className="space-y-1.5">
+                            <div className="flex items-center gap-1.5 rounded-lg bg-success/10 px-2.5 py-2 text-[11px] font-medium text-success">
+                              <Sparkles className="h-3.5 w-3.5" />
+                              Prêt à accueillir un patient
+                            </div>
+                            <button
+                              onClick={(e) => { e.stopPropagation(); setAdmitBed(b); }}
+                              className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-success px-2.5 py-2 text-[11px] font-semibold text-success-foreground transition hover:opacity-90"
+                            >
+                              <UserPlus className="h-3.5 w-3.5" />
+                              Accueil
+                            </button>
                           </div>
                         )}
                         {hs && (
