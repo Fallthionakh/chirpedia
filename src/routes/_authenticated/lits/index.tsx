@@ -358,6 +358,7 @@ function LitsPage() {
           patientId={consigneFor.patient.id}
           hospitalisationId={consigneFor.id}
           patientLabel={`${consigneFor.patient.prenom} ${consigneFor.patient.nom} · ${consigneFor.patient.numero_dossier}`}
+          initialTab={consigneTab}
           bedLabel={consigneFor.lit}
           service={consigneFor.service}
           onClose={() => setConsigneFor(null)}
