@@ -236,7 +236,7 @@ function LitsPage() {
                             ? "border-destructive/30 bg-gradient-to-br from-destructive/5 to-card hover:-translate-y-0.5 hover:shadow-lg"
                             : "border-success/40 bg-gradient-to-br from-success/10 to-card hover:-translate-y-0.5 hover:shadow-lg"
                       } ${o ? "cursor-pointer" : ""}`}
-                      onClick={o ? () => setViewingHospId(o.id) : undefined}
+                      onClick={o ? (e) => { if ((e.target as HTMLElement).closest("button")) return; setViewingHospId(o.id); } : undefined}
                       role={o ? "button" : undefined}
                       title={o ? "Voir les infos de l'hospitalisation" : undefined}
                     >
