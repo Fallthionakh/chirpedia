@@ -92,6 +92,7 @@ export function ConsignesDialog({
   patientLabel,
   bedLabel,
   service,
+  initialTab,
   onClose,
   onChanged,
 }: {
@@ -100,18 +101,27 @@ export function ConsignesDialog({
   patientLabel: string;
   bedLabel?: string | null;
   service?: string | null;
+  initialTab?: "actives" | "historique";
   onClose: () => void;
   onChanged?: () => void;
 }) {
+  const navigate = useNavigate();
   const [rows, setRows] = useState<Consigne[]>([]);
   const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState<"actives" | "historique">("actives");
+  const [tab, setTab] = useState<"actives" | "historique">(initialTab ?? "actives");
   const [saving, setSaving] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [contenu, setContenu] = useState("");
   const [type, setType] = useState("soin");
   const [priorite, setPriorite] = useState("normale");
   const [echeance, setEcheance] = useState("");
+  const [events, setEvents] = useState<ActivityEvent[]>([]);
+  const [kindFilter, setKindFilter] = useState<ActivityKind | "">("");
+
+  useEffect(() => {
+    if (tab !== "historique") return;
+    void fetchPatientActivity(patientId, hospitalisationId).then(setEvents);
+  }, [tab, patientId, hospitalisationId]);
 
   const load = useCallback(async () => {
     setLoading(true);
