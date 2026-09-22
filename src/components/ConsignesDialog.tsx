@@ -52,8 +52,8 @@ const prioriteOf = (v: string) => PRIORITES.find((p) => p.value === v) ?? PRIORI
 const SELECT =
   "id,patient_id,hospitalisation_id,service,lit,type,priorite,contenu,echeance,statut,done_at,done_nom,auteur_nom,created_at";
 
-/** Résumé des consignes actives, par hospitalisation. */
-export type ConsigneSummary = { total: number; urgentes: number; enRetard: number };
+/** Résumé des consignes, par hospitalisation. */
+export type ConsigneSummary = { total: number; urgentes: number; enRetard: number; faites: number };
 
 export async function fetchConsigneSummaries(hospIds: string[]): Promise<Map<string, ConsigneSummary>> {
   const map = new Map<string, ConsigneSummary>();
@@ -62,16 +62,19 @@ export async function fetchConsigneSummaries(hospIds: string[]): Promise<Map<str
     .from("patient_consignes")
     .select("hospitalisation_id,priorite,echeance,statut")
     .in("hospitalisation_id", hospIds)
-    .eq("statut", "a_faire")
     .is("deleted_at", null);
   const now = Date.now();
   (data ?? []).forEach((c) => {
     const key = c.hospitalisation_id;
     if (!key) return;
-    const cur = map.get(key) ?? { total: 0, urgentes: 0, enRetard: 0 };
-    cur.total += 1;
-    if (c.priorite === "urgente") cur.urgentes += 1;
-    if (c.echeance && new Date(c.echeance).getTime() < now) cur.enRetard += 1;
+    const cur = map.get(key) ?? { total: 0, urgentes: 0, enRetard: 0, faites: 0 };
+    if (c.statut === "faite") {
+      cur.faites += 1;
+    } else if (c.statut === "a_faire") {
+      cur.total += 1;
+      if (c.priorite === "urgente") cur.urgentes += 1;
+      if (c.echeance && new Date(c.echeance).getTime() < now) cur.enRetard += 1;
+    }
     map.set(key, cur);
   });
   return map;
