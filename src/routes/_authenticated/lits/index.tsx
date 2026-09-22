@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { BedDouble, Plus, Pencil, Trash2, X, Power, ArrowRightLeft, ClipboardList, AlertTriangle, Sparkles, Wrench, CalendarDays } from "lucide-react";
+import { BedDouble, Plus, Pencil, Trash2, X, Power, ArrowRightLeft, ClipboardList, AlertTriangle, Sparkles, Wrench, CalendarDays, CheckCircle2 } from "lucide-react";
 import { SmartSearch } from "@/components/SmartSearch";
 import { searchAndScore, type FieldSpec } from "@/lib/smart-search";
 import { formatDate } from "@/lib/medical";
@@ -38,6 +38,7 @@ function LitsPage() {
   const [viewingHospId, setViewingHospId] = useState<string | null>(null);
   const [transferring, setTransferring] = useState<OccRow | null>(null);
   const [consigneFor, setConsigneFor] = useState<OccRow | null>(null);
+  const [consigneTab, setConsigneTab] = useState<"actives" | "historique">("actives");
   const [summaries, setSummaries] = useState<Map<string, ConsigneSummary>>(new Map());
   const [reload, setReload] = useState(0);
   const [consigneReload, setConsigneReload] = useState(0);
