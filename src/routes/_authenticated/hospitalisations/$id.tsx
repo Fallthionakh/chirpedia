@@ -2,7 +2,9 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDate } from "@/lib/medical";
-import { ArrowLeft, Activity, LogOut, Plus, Trash2, Pencil, Pill } from "lucide-react";
+import { ArrowLeft, Activity, LogOut, Plus, Trash2, Pencil, Pill, ClipboardList, Check, AlertTriangle, Clock } from "lucide-react";
+import { ConsignesDialog, CONSIGNE_TYPES, PRIORITES, type Consigne } from "@/components/ConsignesDialog";
+import { getCurrentUserName } from "@/lib/current-user";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from "recharts";
@@ -83,6 +85,33 @@ function HospiDetail() {
   const [exeatOpen, setExeatOpen] = useState(false);
   const [trtOpen, setTrtOpen] = useState(false);
   const [summary, setSummary] = useState<string[]>([]);
+  const [consOpen, setConsOpen] = useState(false);
+  const [consignes, setConsignes] = useState<Consigne[]>([]);
+
+  const loadConsignes = useCallback(async () => {
+    const { data } = await supabase
+      .from("patient_consignes")
+      .select("id,patient_id,hospitalisation_id,service,lit,type,priorite,contenu,echeance,statut,done_at,done_nom,auteur_nom,created_at")
+      .eq("hospitalisation_id", id)
+      .is("deleted_at", null)
+      .order("created_at", { ascending: false });
+    setConsignes((data ?? []) as Consigne[]);
+  }, [id]);
+
+  useEffect(() => { void loadConsignes(); }, [loadConsignes]);
+
+  const markConsigneDone = async (c: Consigne) => {
+    const { data: u } = await supabase.auth.getUser();
+    const nom = await getCurrentUserName();
+    const { error } = await supabase
+      .from("patient_consignes")
+      .update({ statut: "faite", done_at: new Date().toISOString(), done_by: u.user?.id ?? null, done_nom: nom || null })
+      .eq("id", c.id);
+    if (error) return toast.error(error.message);
+    toast.success("Consigne marquée comme faite");
+    await loadConsignes();
+  };
+
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -143,6 +172,7 @@ function HospiDetail() {
           <button onClick={modifierHospitalisation} className="inline-flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm hover:bg-accent"><Pencil className="h-4 w-4" />Modifier</button>
           <button onClick={() => setTrtOpen(true)} disabled={closed} className="inline-flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm hover:bg-accent disabled:opacity-50"><Pill className="h-4 w-4" />Traitement</button>
           <button onClick={() => setSurvOpen(true)} disabled={closed} className="inline-flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm hover:bg-accent disabled:opacity-50"><Activity className="h-4 w-4" />Surveillance</button>
+          <button onClick={() => setConsOpen(true)} className="inline-flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm hover:bg-accent"><ClipboardList className="h-4 w-4" />Consignes</button>
           <button onClick={() => setExeatOpen(true)} disabled={closed} className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"><LogOut className="h-4 w-4" />Exéat</button>
         </div>
       </div>
@@ -196,6 +226,58 @@ function HospiDetail() {
           </div>
         )}
       </div>
+
+      <div className="rounded-lg border bg-card p-5 shadow-sm">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h3 className="inline-flex items-center gap-2 text-sm font-bold uppercase tracking-wide text-primary">
+            <ClipboardList className="h-4 w-4" />
+            Consignes &amp; actions à faire ({consignes.filter((c) => c.statut === "a_faire").length})
+          </h3>
+          <button onClick={() => setConsOpen(true)} className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90">
+            <Plus className="h-3.5 w-3.5" />Nouvelle consigne
+          </button>
+        </div>
+        {consignes.length === 0 ? (
+          <p className="text-sm italic text-muted-foreground">Aucune consigne. Les consignes données depuis le lit d'hospitalisation apparaissent ici.</p>
+        ) : (
+          <ul className="space-y-2">
+            {consignes.map((c) => {
+              const late = c.statut === "a_faire" && c.echeance && new Date(c.echeance).getTime() < Date.now();
+              const p = PRIORITES.find((x) => x.value === c.priorite) ?? PRIORITES[0];
+              return (
+                <li key={c.id} className={`rounded-xl border p-3 ${c.statut === "faite" ? "border-success/40 bg-success/10" : late ? "border-destructive/50 bg-destructive/10" : "border-warning/50 bg-warning/10"}`}>
+                  <div className="flex items-start gap-3">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${c.statut === "faite" ? "bg-success text-success-foreground" : late ? "bg-destructive text-destructive-foreground animate-pulse" : "bg-warning text-warning-foreground"}`}>
+                          {c.statut === "faite" ? "Effectué" : late ? "En retard" : "À faire"}
+                        </span>
+                        <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${p.cls}`}>{p.label}</span>
+                        <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] font-medium">{CONSIGNE_TYPES.find((t) => t.value === c.type)?.label ?? c.type}</span>
+                        <span className={`inline-flex items-center gap-1 text-[10px] ${late ? "font-semibold text-destructive" : "text-muted-foreground"}`}>
+                          {late ? <AlertTriangle className="h-3 w-3" /> : <Clock className="h-3 w-3" />}
+                          {c.echeance ? new Date(c.echeance).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "Sans échéance"}
+                        </span>
+                      </div>
+                      <p className={`mt-1.5 whitespace-pre-wrap text-sm ${c.statut === "faite" ? "text-muted-foreground line-through" : ""}`}>{c.contenu}</p>
+                      <p className="mt-1 text-[11px] text-muted-foreground">
+                        {c.auteur_nom ? `Consigne de ${c.auteur_nom}` : "Consigne enregistrée"}
+                        {c.statut === "faite" && c.done_at ? ` · Faite le ${new Date(c.done_at).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}${c.done_nom ? ` par ${c.done_nom}` : ""}` : ""}
+                      </p>
+                    </div>
+                    {c.statut === "a_faire" && (
+                      <button onClick={() => markConsigneDone(c)} className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-success/15 px-2.5 py-1.5 text-[11px] font-medium text-success hover:bg-success/25">
+                        <Check className="h-3.5 w-3.5" />Fait
+                      </button>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+
 
       <Card title={`Surveillances (${items.length})`}>
         {items.length === 0 ? (
@@ -271,6 +353,17 @@ function HospiDetail() {
       <SurveillanceDialog open={survOpen} onClose={() => setSurvOpen(false)} hospitalisationId={id} patientId={h.patient_id} onSaved={load} />
       <ExeatDialog open={exeatOpen} onClose={() => setExeatOpen(false)} hospitalisation={h} onSaved={load} />
       <TraitementHospitalisationDialog open={trtOpen} onClose={() => setTrtOpen(false)} patientId={h.patient_id} patientLabel={h.patient ? `${h.patient.prenom} ${h.patient.nom}` : undefined} hospitalisationId={id} onSaved={load} />
+      {consOpen && (
+        <ConsignesDialog
+          patientId={h.patient_id}
+          hospitalisationId={id}
+          patientLabel={h.patient ? `${h.patient.prenom} ${h.patient.nom}` : "Patient"}
+          bedLabel={h.lit}
+          service={h.service}
+          onClose={() => setConsOpen(false)}
+          onChanged={loadConsignes}
+        />
+      )}
     </div>
   );
 }
