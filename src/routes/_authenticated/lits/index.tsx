@@ -2,7 +2,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { BedDouble, Plus, Pencil, Trash2, X, Power, ArrowRightLeft, ClipboardList, AlertTriangle, Sparkles, Wrench, CalendarDays, CheckCircle2 } from "lucide-react";
+import { BedDouble, Plus, Pencil, Trash2, X, Power, ArrowRightLeft, ClipboardList, AlertTriangle, Sparkles, Wrench, CalendarDays, CheckCircle2, UserPlus } from "lucide-react";
+import { PatientPicker, type PickedPatient } from "@/components/PatientPicker";
 import { SmartSearch } from "@/components/SmartSearch";
 import { searchAndScore, type FieldSpec } from "@/lib/smart-search";
 import { formatDate } from "@/lib/medical";
@@ -37,6 +38,7 @@ function LitsPage() {
   const [creating, setCreating] = useState(false);
   const [viewingHospId, setViewingHospId] = useState<string | null>(null);
   const [transferring, setTransferring] = useState<OccRow | null>(null);
+  const [admitBed, setAdmitBed] = useState<Bed | null>(null);
   const [consigneFor, setConsigneFor] = useState<OccRow | null>(null);
   const [consigneTab, setConsigneTab] = useState<"actives" | "historique">("actives");
   const [summaries, setSummaries] = useState<Map<string, ConsigneSummary>>(new Map());
@@ -277,9 +279,18 @@ function LitsPage() {
                         )}
 
                         {!o && !hs && (
-                          <div className="flex items-center gap-1.5 rounded-lg bg-success/10 px-2.5 py-2 text-[11px] font-medium text-success">
-                            <Sparkles className="h-3.5 w-3.5" />
-                            Prêt à accueillir un patient
+                          <div className="space-y-1.5">
+                            <div className="flex items-center gap-1.5 rounded-lg bg-success/10 px-2.5 py-2 text-[11px] font-medium text-success">
+                              <Sparkles className="h-3.5 w-3.5" />
+                              Prêt à accueillir un patient
+                            </div>
+                            <button
+                              onClick={(e) => { e.stopPropagation(); setAdmitBed(b); }}
+                              className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-success px-2.5 py-2 text-[11px] font-semibold text-success-foreground transition hover:opacity-90"
+                            >
+                              <UserPlus className="h-3.5 w-3.5" />
+                              Accueil
+                            </button>
                           </div>
                         )}
                         {hs && (
@@ -353,6 +364,7 @@ function LitsPage() {
       )}
       {viewingHospId && <HospInfoDialog id={viewingHospId} onClose={() => setViewingHospId(null)} onTransfer={(occ) => { setViewingHospId(null); setTransferring(occ); }} onEditBed={(bed) => { setViewingHospId(null); setEditing(bed); }} beds={beds} />}
       {transferring && <TransferBedDialog hosp={transferring} onClose={() => setTransferring(null)} onSaved={() => { setTransferring(null); setReload((x) => x + 1); }} />}
+      {admitBed && <AdmitDialog bed={admitBed} onClose={() => setAdmitBed(null)} onSaved={() => { setAdmitBed(null); setReload((x) => x + 1); }} />}
       {consigneFor && consigneFor.patient && (
         <ConsignesDialog
           patientId={consigneFor.patient.id}
@@ -598,6 +610,190 @@ function TransferBedDialog({ hosp, onClose, onSaved }: { hosp: OccRow; onClose: 
         <div className="mt-4 flex justify-end gap-2">
           <button onClick={onClose} className="rounded-md border px-4 py-2 text-sm">Annuler</button>
           <button onClick={save} disabled={saving || !loaded} className="rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground disabled:opacity-60">{saving ? "…" : "Transférer"}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+type PendingAdmission = {
+  id: string;
+  date_entree: string;
+  motif: string | null;
+  diagnostic_entree: string | null;
+  type_sejour: string | null;
+  patient: { id: string; prenom: string; nom: string; numero_dossier: string; telephone_parent: string | null } | null;
+};
+
+function AdmitDialog({ bed, onClose, onSaved }: { bed: Bed; onClose: () => void; onSaved: () => void }) {
+  const [tab, setTab] = useState<"attente" | "autre">("attente");
+  const [pending, setPending] = useState<PendingAdmission[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [patient, setPatient] = useState<PickedPatient | null>(null);
+  const [f, setF] = useState({
+    date_entree: new Date().toISOString().slice(0, 10),
+    motif: "",
+    diagnostic_entree: "",
+    type_sejour: "hospitalisation" as "hospitalisation" | "observation",
+  });
+
+  useEffect(() => {
+    (async () => {
+      const { data } = await supabase
+        .from("hospitalisations")
+        .select("id,date_entree,motif,diagnostic_entree,type_sejour,patient:patients!inner(id,prenom,nom,numero_dossier,telephone_parent)")
+        .eq("pending_admission", true)
+        .is("deleted_at", null)
+        .order("date_entree", { ascending: false });
+      setPending(((data ?? []) as unknown) as PendingAdmission[]);
+      setLoading(false);
+    })();
+  }, []);
+
+  const hasActiveStay = async (patientId: string) => {
+    const { data } = await supabase
+      .from("hospitalisations")
+      .select("id")
+      .eq("patient_id", patientId)
+      .is("date_sortie", null)
+      .is("deleted_at", null)
+      .neq("hospitalization_status", "cloturee")
+      .eq("pending_admission", false)
+      .limit(1)
+      .maybeSingle();
+    return !!data;
+  };
+
+  const install = async (p: PendingAdmission) => {
+    setSaving(true);
+    const { error } = await supabase
+      .from("hospitalisations")
+      .update({ service: bed.service, lit: bed.label, pending_admission: false })
+      .eq("id", p.id);
+    setSaving(false);
+    if (error) return toast.error(error.message);
+    toast.success(`Patient installé dans le lit ${bed.label}`);
+    onSaved();
+  };
+
+  const createStay = async () => {
+    if (!patient) return toast.error("Choisissez un patient");
+    if (!f.date_entree) return toast.error("Date d'entrée requise");
+    setSaving(true);
+    if (await hasActiveStay(patient.id)) {
+      setSaving(false);
+      return toast.error("Ce patient a déjà un séjour en cours");
+    }
+    const { data: u } = await supabase.auth.getUser();
+    const { error } = await supabase.from("hospitalisations").insert({
+      patient_id: patient.id,
+      date_entree: f.date_entree,
+      service: bed.service,
+      lit: bed.label,
+      motif: f.motif.trim() || null,
+      diagnostic_entree: f.diagnostic_entree.trim() || null,
+      type_sejour: f.type_sejour,
+      pending_admission: false,
+      created_by: u.user?.id,
+    });
+    setSaving(false);
+    if (error) return toast.error(error.message);
+    toast.success(`Patient accueilli dans le lit ${bed.label}`);
+    onSaved();
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
+      <div className="flex max-h-[90vh] w-full max-w-2xl flex-col rounded-lg bg-card shadow-lg" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-start justify-between gap-3 border-b px-5 py-4">
+          <div>
+            <h3 className="inline-flex items-center gap-2 font-semibold"><UserPlus className="h-4 w-4 text-success" />Accueillir un patient</h3>
+            <p className="mt-0.5 text-xs text-muted-foreground">{bed.service} · {bed.room ? `Chambre ${bed.room} · ` : ""}Lit {bed.label}</p>
+          </div>
+          <button onClick={onClose} className="rounded p-1 hover:bg-accent"><X className="h-4 w-4" /></button>
+        </div>
+
+        <div className="flex gap-1 border-b px-5 py-2">
+          <button onClick={() => setTab("attente")} className={`rounded-lg px-3 py-1.5 text-xs font-medium ${tab === "attente" ? "bg-primary text-primary-foreground" : "hover:bg-accent"}`}>
+            En attente d'admission{pending.length ? ` (${pending.length})` : ""}
+          </button>
+          <button onClick={() => setTab("autre")} className={`rounded-lg px-3 py-1.5 text-xs font-medium ${tab === "autre" ? "bg-primary text-primary-foreground" : "hover:bg-accent"}`}>
+            Désigner un autre patient
+          </button>
+        </div>
+
+        <div className="flex-1 overflow-y-auto px-5 py-4">
+          {tab === "attente" ? (
+            <>
+              {loading && <p className="text-sm text-muted-foreground">Chargement…</p>}
+              {!loading && pending.length === 0 && (
+                <div className="rounded-xl border border-dashed p-8 text-center">
+                  <BedDouble className="mx-auto mb-2 h-7 w-7 text-muted-foreground" />
+                  <p className="text-sm text-muted-foreground">Aucun patient en attente d'admission.</p>
+                  <button onClick={() => setTab("autre")} className="mt-3 rounded-md border px-3 py-1.5 text-xs hover:bg-accent">Désigner un patient</button>
+                </div>
+              )}
+              <ul className="space-y-2">
+                {pending.map((p) => (
+                  <li key={p.id} className="flex items-start justify-between gap-3 rounded-xl border p-3">
+                    <div className="min-w-0">
+                      <div className="text-sm font-medium">{p.patient ? `${p.patient.prenom} ${p.patient.nom}` : "—"}</div>
+                      <div className="text-[11px] text-muted-foreground">
+                        {p.patient?.numero_dossier}
+                        {p.patient?.telephone_parent ? ` · ${p.patient.telephone_parent}` : ""}
+                        {` · demandé le ${formatDate(p.date_entree)}`}
+                      </div>
+                      {(p.diagnostic_entree || p.motif) && (
+                        <div className="mt-1 text-[11px] text-muted-foreground">{p.diagnostic_entree ?? p.motif}</div>
+                      )}
+                    </div>
+                    <button
+                      onClick={() => install(p)}
+                      disabled={saving}
+                      className="shrink-0 rounded-lg bg-success px-3 py-1.5 text-[11px] font-semibold text-success-foreground hover:opacity-90 disabled:opacity-50"
+                    >
+                      Installer dans ce lit
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : (
+            <div className="space-y-3">
+              <PatientPicker value={patient} onChange={setPatient} showHospitalisationInfo />
+              <div className="grid grid-cols-2 gap-3">
+                <label className="block">
+                  <span className="mb-1 block text-xs font-medium">Date d'entrée *</span>
+                  <input type="date" value={f.date_entree} onChange={(e) => setF({ ...f, date_entree: e.target.value })} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-xs font-medium">Type de séjour</span>
+                  <select value={f.type_sejour} onChange={(e) => setF({ ...f, type_sejour: e.target.value as "hospitalisation" | "observation" })} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
+                    <option value="hospitalisation">Hospitalisation</option>
+                    <option value="observation">Mise en observation</option>
+                  </select>
+                </label>
+              </div>
+              <label className="block">
+                <span className="mb-1 block text-xs font-medium">Motif</span>
+                <input value={f.motif} onChange={(e) => setF({ ...f, motif: e.target.value })} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+              </label>
+              <label className="block">
+                <span className="mb-1 block text-xs font-medium">Diagnostic d'entrée</span>
+                <input value={f.diagnostic_entree} onChange={(e) => setF({ ...f, diagnostic_entree: e.target.value })} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+              </label>
+            </div>
+          )}
+        </div>
+
+        <div className="flex justify-end gap-2 border-t px-5 py-3">
+          <button onClick={onClose} className="rounded-md border px-4 py-2 text-sm">Fermer</button>
+          {tab === "autre" && (
+            <button onClick={createStay} disabled={saving || !patient} className="rounded-md bg-success px-4 py-2 text-sm font-medium text-success-foreground disabled:opacity-60">
+              {saving ? "…" : "Accueillir dans ce lit"}
+            </button>
+          )}
         </div>
       </div>
     </div>
