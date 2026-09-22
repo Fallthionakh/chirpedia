@@ -291,22 +291,44 @@ function LitsPage() {
                         {b.notes && <div className="text-[11px] italic text-muted-foreground">{b.notes}</div>}
 
                         {o && (
-                          <button
-                            onClick={(e) => { e.stopPropagation(); setConsigneFor(o); }}
-                            className={`flex w-full items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-[11px] font-medium transition ${
-                              alerte
-                                ? "border-destructive/40 bg-destructive/10 text-destructive hover:bg-destructive/20"
-                                : (sum?.total ?? 0) > 0
-                                  ? "border-primary/30 bg-primary/10 text-primary hover:bg-primary/20"
+                          <div className="grid grid-cols-3 gap-1">
+                            <button
+                              onClick={(e) => { e.stopPropagation(); setConsigneTab("actives"); setConsigneFor(o); }}
+                              title="Actions à réaliser"
+                              className={`flex flex-col items-center gap-0.5 rounded-lg border px-1 py-1.5 text-[10px] font-semibold transition ${
+                                (sum?.total ?? 0) > 0
+                                  ? "border-warning/40 bg-warning/10 text-warning hover:bg-warning/20"
                                   : "border-dashed text-muted-foreground hover:bg-accent"
-                            }`}
-                          >
-                            <span className="inline-flex items-center gap-1.5">
-                              {alerte ? <AlertTriangle className="h-3.5 w-3.5 animate-pulse" /> : <ClipboardList className="h-3.5 w-3.5" />}
-                              {(sum?.total ?? 0) > 0 ? `${sum!.total} action${sum!.total > 1 ? "s" : ""} à faire` : "Ajouter une consigne"}
-                            </span>
-                            {(sum?.enRetard ?? 0) > 0 && <span className="rounded-full bg-destructive px-1.5 py-0.5 text-[9px] font-bold text-primary-foreground">{sum!.enRetard} en retard</span>}
-                          </button>
+                              }`}
+                            >
+                              <ClipboardList className="h-3.5 w-3.5" />
+                              <span>{sum?.total ?? 0} à faire</span>
+                            </button>
+                            <button
+                              onClick={(e) => { e.stopPropagation(); setConsigneTab("actives"); setConsigneFor(o); }}
+                              title="Actions en retard"
+                              className={`flex flex-col items-center gap-0.5 rounded-lg border px-1 py-1.5 text-[10px] font-semibold transition ${
+                                (sum?.enRetard ?? 0) > 0
+                                  ? "border-destructive/50 bg-destructive/15 text-destructive hover:bg-destructive/25 animate-pulse"
+                                  : "border-dashed text-muted-foreground hover:bg-accent"
+                              }`}
+                            >
+                              <AlertTriangle className="h-3.5 w-3.5" />
+                              <span>{sum?.enRetard ?? 0} en retard</span>
+                            </button>
+                            <button
+                              onClick={(e) => { e.stopPropagation(); setConsigneTab("historique"); setConsigneFor(o); }}
+                              title="Soins réalisés · historique"
+                              className={`flex flex-col items-center gap-0.5 rounded-lg border px-1 py-1.5 text-[10px] font-semibold transition ${
+                                (sum?.faites ?? 0) > 0
+                                  ? "border-success/40 bg-success/10 text-success hover:bg-success/20"
+                                  : "border-dashed text-muted-foreground hover:bg-accent"
+                              }`}
+                            >
+                              <CheckCircle2 className="h-3.5 w-3.5" />
+                              <span>{sum?.faites ?? 0} fait{(sum?.faites ?? 0) > 1 ? "s" : ""}</span>
+                            </button>
+                          </div>
                         )}
 
                         <div className={`mt-auto flex flex-wrap gap-1 pt-1 transition ${o ? "opacity-100" : "opacity-0 group-hover:opacity-100 focus-within:opacity-100"}`} onClick={(e) => e.stopPropagation()}>
