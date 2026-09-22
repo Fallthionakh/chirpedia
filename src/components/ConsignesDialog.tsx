@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { getCurrentUserName } from "@/lib/current-user";
+import { fetchPatientActivity, ACTIVITY_LABEL, type ActivityEvent, type ActivityKind } from "@/lib/patient-activity";
 import {
   AlertTriangle,
   Check,
