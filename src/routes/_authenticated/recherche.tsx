@@ -60,7 +60,7 @@ function RecherchePage() {
     { key: "patients", label: "Recherche de patients" },
     { key: "clinique", label: "Recherche clinique" },
     { key: "stats", label: "Statistiques" },
-    ...(isAdmin ? [{ key: "referentiel" as TabKey, label: "Libellés & groupes" }] : []),
+    ...(isAdmin ? [{ key: "referentiel" as TabKey, label: "Abréviations" }] : []),
   ];
 
   return (
@@ -476,7 +476,7 @@ function StatsTab({
       <Section titre="Affections">
         <Stat label="Affections distinctes" value={stats.affections.diagnostics.length} />
         <Stat label="Groupes représentés" value={stats.affections.groupes.length} />
-        <Stat label="Diagnostics non classés" value={stats.qualite.diagnosticsNonNormalises} hint="À rattacher à un groupe dans l'onglet Libellés & groupes." />
+        <Stat label="Diagnostics non classés" value={stats.qualite.diagnosticsNonNormalises} hint="À rattacher à un groupe dans l'onglet Abréviations." />
       </Section>
       <div className="grid gap-4 lg:grid-cols-2">
         <TopTable titre="Affections les plus fréquentes (libellé normalisé)" data={stats.affections.diagnostics} onRow={(l) => open(`Affection : ${l}`, inPeriod.filter((r) => r.diagnosticNormalise === l))} />
@@ -686,7 +686,7 @@ function ReferentielTab({ onChanged }: { onChanged: () => void }) {
   return (
     <div className="space-y-4">
       <div className={card}>
-        <h3 className="mb-1 font-semibold">Libellés normalisés et synonymes</h3>
+        <h3 className="mb-1 font-semibold">Abréviations diagnostiques</h3>
         <p className="mb-4 text-sm text-muted-foreground">
           Le libellé écrit par le soignant reste inchangé dans le dossier. Le libellé normalisé sert uniquement à la
           recherche et aux statistiques. N'associez que des termes dont l'équivalence est certaine.

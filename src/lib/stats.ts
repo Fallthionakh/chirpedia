@@ -190,6 +190,7 @@ export type Normalizer = {
 export function buildNormalizer(ds: Pick<Dataset, "pathologies" | "groupes" | "synonymes">): Normalizer {
   const syn = new Map<string, Synonyme>();
   for (const s of ds.synonymes) syn.set(normalizeLabel(s.terme), s);
+  const ambiguousShortWords = new Set(["a", "au", "aux", "d", "de", "des", "du", "en", "et", "l", "la", "le", "les", "ou", "un", "une"]);
   const groupById = new Map(ds.groupes.map((g) => [g.id, g.nom] as const));
   const pathoGroup = new Map<string, string | null>();
   for (const p of ds.pathologies) pathoGroup.set(normalizeDiag(p.nom), p.groupe_id);
@@ -202,7 +203,11 @@ export function buildNormalizer(ds: Pick<Dataset, "pathologies" | "groupes" | "s
     if (whole) return { label: whole.libelle_normalise.toUpperCase(), groupe: whole.groupe_id ? (groupById.get(whole.groupe_id) ?? null) : null };
     // 2) remplacement mot à mot des abréviations connues (fx -> fracture)
     const words = base.split(" ").map((w) => {
-      const m = syn.get(normalizeLabel(w));
+      const key = normalizeLabel(w);
+      // Un terme pouvant être un mot courant (« de », « le »...) n'est pas
+      // développé au milieu d'un diagnostic. Les autres abréviations courtes
+      // restent prises en charge (ex. « FX du fémur »).
+      const m = ambiguousShortWords.has(key) ? undefined : syn.get(key);
       return m ? m.libelle_normalise.toUpperCase() : w;
     });
     const label = words.join(" ").replace(/\s+/g, " ").trim();
@@ -218,6 +223,16 @@ export function buildNormalizer(ds: Pick<Dataset, "pathologies" | "groupes" | "s
     if (!n) return true;
     const hay = normalizeLabel(haystack);
     const hayNorm = normalizeLabel(normalize(haystack));
+
+    // Une saisie qui correspond exactement à une abréviation enregistrée doit
+    // rechercher son libellé médical, jamais la même suite de lettres au milieu
+    // d'un autre mot (ex. « DE » ne doit pas correspondre à « déformation »).
+    const exactSynonym = syn.get(n);
+    if (exactSynonym) {
+      const canonicalNeedle = normalizeLabel(exactSynonym.libelle_normalise);
+      return canonicalNeedle.length > 0 && hayNorm.includes(canonicalNeedle);
+    }
+
     const variants = new Set<string>([n, normalizeLabel(canonical(needle).label)]);
     for (const v of variants) {
       if (!v) continue;
