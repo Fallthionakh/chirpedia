@@ -299,6 +299,8 @@ export function RapportSejour({ lockedType }: { lockedType: "hospitalisation" | 
         ))}
       </div>
 
+      <RapportFiltres value={q} onChange={setQ} resultats={groupsData.reduce((s, g) => s + g.children.length, 0)} />
+
 
       <Card>
         <CardHeader className="flex flex-row items-center gap-2 pb-3">
