@@ -9,6 +9,7 @@ import { Download, FileSpreadsheet, FileText, BedDouble, CalendarDays, HeartCrac
 import { exportRapportCsv, exportRapportPdf, exportRapportXlsx } from "@/lib/rapports-export";
 import { PatientsCellDialog, type CellPatient } from "@/components/PatientsCellDialog";
 import { RapportPastilles, type Pastille } from "@/components/RapportPastilles";
+import { RapportFiltres, filterGroups } from "@/components/RapportFiltres";
 import {
   TRANCHES_CONS,
   EMPTY_TRANCHES,
@@ -62,7 +63,9 @@ export function RapportSejour({ lockedType }: { lockedType: "hospitalisation" | 
   const [lits, setLits] = useState<number>(30);
   const [typeSejour, setTypeSejour] = useState<"hospitalisation" | "observation">(lockedType ?? "hospitalisation");
   const [loading, setLoading] = useState(false);
-  const [groupsData, setGroupsData] = useState<GroupData[]>([]);
+  const [allGroups, setGroupsData] = useState<GroupData[]>([]);
+  const [q, setQ] = useState("");
+  const groupsData = useMemo(() => filterGroups(allGroups, q), [allGroups, q]);
 
   useEffect(() => { void load(); /* eslint-disable-next-line */ }, [from, to, typeSejour]);
 
@@ -152,10 +155,11 @@ export function RapportSejour({ lockedType }: { lockedType: "hospitalisation" | 
   const totals = useMemo(() => {
     const t = emptyRow("TOTAL");
     for (const g of groupsData) {
-      const r = g.total;
-      t.M += r.M; t.F += r.F; t.mldes += r.mldes; t.journees += r.journees; t.totDC += r.totDC;
-      TRANCHES_CONS.forEach((x) => { t.age[x.key] += r.age[x.key]; t.deces[x.key] += r.deces[x.key]; });
-      for (const [k, v] of Object.entries(r.patients)) (t.patients[k] ||= []).push(...v);
+      for (const r of g.children) {
+        t.M += r.M; t.F += r.F; t.mldes += r.mldes; t.journees += r.journees; t.totDC += r.totDC;
+        TRANCHES_CONS.forEach((x) => { t.age[x.key] += r.age[x.key]; t.deces[x.key] += r.deces[x.key]; });
+        for (const [k, v] of Object.entries(r.patients)) (t.patients[k] ||= []).push(...v);
+      }
     }
     return t;
   }, [groupsData]);
