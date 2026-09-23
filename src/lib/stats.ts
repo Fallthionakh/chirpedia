@@ -123,6 +123,7 @@ export async function fetchDataset(): Promise<Dataset> {
     supabase.from("pathologies").select("id,nom,groupe_id"),
     supabase.from("groupes_diagnostiques").select("id,nom"),
     supabase.from("diagnostic_synonymes").select("id,terme,libelle_normalise,groupe_id,note"),
+    supabase.from("archives_consultations").select("id,numero_dossier,nom,prenom,adresse,sexe,telephone,diagnostic,annee,mois,age_mois,age_texte").limit(20000),
   ]);
   return {
     patients: alive(p.data as Patient[] | null),
