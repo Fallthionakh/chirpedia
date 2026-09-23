@@ -213,18 +213,23 @@ export type ClinicalFilters = {
   statutHospit: string; // "", "en_cours", "cloturee"
   complication: string; // "", "oui", "non_renseigne"
   issue: string; // devenir
+  type: string; // "", ROW_TYPES
+  source: string; // "", "actuel", "archives"
 };
 
 export const EMPTY_FILTERS: ClinicalFilters = {
   from: "", to: "", ageMin: "", ageMax: "", tranche: "", sexe: "", localite: "", provenance: "",
   motif: "", diagnostic: "", groupe: "", intervention: "", chirurgien: "",
-  priseEnCharge: "", statutHospit: "", complication: "", issue: "",
+  priseEnCharge: "", statutHospit: "", complication: "", issue: "", type: "", source: "",
 };
+
+export type RowType = "Consultation" | "Hospitalisation" | "Mise en observation" | "Intervention" | "Consultation archivée";
+export const ROW_TYPES: RowType[] = ["Consultation", "Hospitalisation", "Mise en observation", "Intervention", "Consultation archivée"];
 
 export type ClinicalRow = {
   key: string;
   patient: Patient;
-  type: "Consultation" | "Hospitalisation" | "Mise en observation" | "Intervention";
+  type: RowType;
   date: string;
   motif: string;
   diagnostic: string;
@@ -237,6 +242,8 @@ export type ClinicalRow = {
   issue: string;
   complication: string | null;
   recordId: string;
+  /** Vrai pour les enregistrements issus du registre des archives. */
+  archive: boolean;
 };
 
 function ageYearsAt(dob: string | null, ref: string): number | null {
