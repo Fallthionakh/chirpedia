@@ -167,10 +167,17 @@ function RapportArchives() {
   }, [annee]);
 
   const filtered = useMemo(() => rows.filter((r) => {
-    if (mois === "tous") return true;
-    if (mois === "inconnu") return !r.mois;
-    return r.mois === Number(mois);
-  }), [rows, mois]);
+    if (mois !== "tous") {
+      if (mois === "inconnu" ? !!r.mois : r.mois !== Number(mois)) return false;
+    }
+    if (sexe && (r.sexe ?? "") !== sexe) return false;
+    if (tranche && trancheArchive(r.age_mois) !== tranche) return false;
+    if (q.trim()) {
+      const champs = [r.diagnostic, r.nom, r.prenom, r.adresse, r.numero_dossier, r.telephone];
+      if (!champs.some((c) => matchRapport(c, q))) return false;
+    }
+    return true;
+  }), [rows, mois, sexe, tranche, q]);
 
   const sections: StatSection[] = useMemo(() => {
     const parAnnee = countBy(filtered, (r) => (r.annee ? String(r.annee) : "Année inconnue")).sort((a, b) => b.label.localeCompare(a.label));
