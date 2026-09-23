@@ -240,7 +240,25 @@ function RapportArchives() {
           {MOIS_LABELS.map((m, i) => <option key={m} value={String(i + 1)}>{m}</option>)}
           <option value="inconnu">Mois inconnu</option>
         </select>
+        <select value={sexe} onChange={(e) => setSexe(e.target.value)} className="h-10 rounded-md border bg-card px-3 text-sm">
+          <option value="">Tous les sexes</option>
+          <option value="M">Garçon</option>
+          <option value="F">Fille</option>
+        </select>
+        <select value={tranche} onChange={(e) => setTranche(e.target.value)} className="h-10 rounded-md border bg-card px-3 text-sm">
+          <option value="">Toutes les tranches d'âge</option>
+          {["0 à 28 jours", "29 jours à 35 mois", "3 à 6 ans", "7 à 11 ans", "12 à 15 ans", "Plus de 15 ans", "Inconnu"].map((t) => (
+            <option key={t} value={t}>{t}</option>
+          ))}
+        </select>
       </div>
+
+      <RapportFiltres
+        value={q}
+        onChange={setQ}
+        placeholder="Rechercher un diagnostic, un nom, une adresse, un numéro…"
+        resultats={filtered.length}
+      />
 
       {loading ? (
         <div className="rounded-lg border bg-card p-8 text-center text-muted-foreground shadow-sm">Chargement des archives…</div>
