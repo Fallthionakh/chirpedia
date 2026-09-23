@@ -116,8 +116,9 @@ async function fetchRapport(from: string, to: string): Promise<GroupData[]> {
 function RapportConsultations() {
   const [from, setFrom] = useState(firstOfMonth());
   const [to, setTo] = useState(today());
+  const [q, setQ] = useState("");
 
-  const { data: groupsData = [], isFetching: loading } = useQuery({
+  const { data: allGroups = [], isFetching: loading } = useQuery({
     queryKey: ["rapport-consultations", from, to],
     queryFn: () => fetchRapport(from, to),
     enabled: !!from && !!to,
@@ -127,15 +128,18 @@ function RapportConsultations() {
     placeholderData: (prev) => prev,
   });
 
+  const groupsData = useMemo(() => filterGroups(allGroups, q), [allGroups, q]);
+
   const totals = useMemo(() => {
     const t = emptyRow("TOTAL");
     for (const g of groupsData) {
-      const r = g.total;
-      t.M += r.M; t.F += r.F;
-      TRANCHES_CONS.forEach((x) => (t.age[x.key] += r.age[x.key]));
-      TRANCHES_NOUV.forEach((x) => (t.nouv[x.key] += r.nouv[x.key]));
-      t.totNouv += r.totNouv; t.anciens += r.anciens; t.deces += r.deces; t.total += r.total;
-      for (const [k, v] of Object.entries(r.patients)) (t.patients[k] ||= []).push(...v);
+      for (const r of g.children) {
+        t.M += r.M; t.F += r.F;
+        TRANCHES_CONS.forEach((x) => (t.age[x.key] += r.age[x.key]));
+        TRANCHES_NOUV.forEach((x) => (t.nouv[x.key] += r.nouv[x.key]));
+        t.totNouv += r.totNouv; t.anciens += r.anciens; t.deces += r.deces; t.total += r.total;
+        for (const [k, v] of Object.entries(r.patients)) (t.patients[k] ||= []).push(...v);
+      }
     }
     return t;
   }, [groupsData]);
