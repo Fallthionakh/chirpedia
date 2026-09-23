@@ -38,6 +38,12 @@ export type Programmation = {
 };
 export type RendezVous = { id: string; patient_id: string; date_rdv: string; statut: string; type: string; motif: string | null };
 export type Bed = { id: string; label: string; service: string; status: string };
+/** Consultation issue du registre des archives (données antérieures à l'application). */
+export type ArchiveCons = {
+  id: string; numero_dossier: string | null; nom: string | null; prenom: string | null;
+  adresse: string | null; sexe: string | null; telephone: string | null; diagnostic: string | null;
+  annee: number | null; mois: number | null; age_mois: number | null; age_texte: string | null;
+};
 
 export type Dataset = {
   patients: Patient[];
@@ -50,8 +56,42 @@ export type Dataset = {
   pathologies: Patho[];
   groupes: Groupe[];
   synonymes: Synonyme[];
+  archives: ArchiveCons[];
   loadedAt: Date;
 };
+
+/** Tranche d'âge d'un enregistrement d'archive, à partir de l'âge exprimé en mois. */
+export function trancheFromMonths(m: number | null | undefined): TrancheCons {
+  if (m === null || m === undefined) return "hors";
+  if (m <= 1) return "0_28j";
+  if (m < 36) return "29j_35m";
+  if (m < 84) return "3_6a";
+  if (m < 144) return "7_11a";
+  if (m < 192) return "12_15a";
+  return "hors";
+}
+
+/** Date conventionnelle d'une consultation archivée (1er jour du mois enregistré). */
+export function archiveDate(a: ArchiveCons): string | null {
+  if (!a.annee) return null;
+  const m = a.mois && a.mois >= 1 && a.mois <= 12 ? a.mois : 1;
+  return `${a.annee}-${String(m).padStart(2, "0")}-01`;
+}
+
+/** Patients reconstitués depuis le registre des archives (lecture seule). */
+export function archiveAsPatient(a: ArchiveCons): Patient {
+  const d = archiveDate(a) ?? "";
+  return {
+    id: `archive:${a.id}`,
+    numero_dossier: a.numero_dossier ?? "—",
+    nom: a.nom ?? "", prenom: a.prenom ?? "",
+    sexe: a.sexe === "M" ? "M" : a.sexe === "F" ? "F" : "I",
+    date_naissance: null, adresse: a.adresse,
+    telephone_parent: a.telephone, telephone_urgence: null,
+    structure_reference: null, tranche_age: trancheFromMonths(a.age_mois),
+    devenir: null, date_enregistrement: d, created_at: d,
+  };
+}
 
 export const SEXE_LABEL: Record<string, string> = { M: "Masculin", F: "Féminin", I: "Indéterminé" };
 export const PROVENANCE_LABEL: Record<string, string> = {
@@ -72,7 +112,7 @@ export const TRANCHE_LABEL: Record<TrancheCons, string> = {
 
 export async function fetchDataset(): Promise<Dataset> {
   const alive = <T,>(rows: T[] | null): T[] => rows ?? [];
-  const [p, c, h, i, pr, r, b, pa, g, sy] = await Promise.all([
+  const [p, c, h, i, pr, r, b, pa, g, sy, ar] = await Promise.all([
     supabase.from("patients").select("id,numero_dossier,nom,prenom,sexe,date_naissance,adresse,telephone_parent,telephone_urgence,structure_reference,tranche_age,devenir,date_enregistrement,created_at").is("deleted_at", null).limit(20000),
     supabase.from("consultations").select("id,patient_id,date_consultation,motif,diagnostic_principal,statut,created_at").is("deleted_at", null).limit(20000),
     supabase.from("hospitalisations").select("id,patient_id,date_entree,date_sortie,motif,diagnostic_entree,diagnostic_sortie,service,lit,devenir,hospitalization_status,type_sejour,pending_admission").is("deleted_at", null).limit(20000),
