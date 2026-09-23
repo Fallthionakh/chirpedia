@@ -10,6 +10,7 @@ import {
   exportRapportArchivesPdf, exportRapportArchivesXlsx, type StatSection, type ArchiveRow,
 } from "@/lib/archives-export";
 import { RapportArchivesStandard } from "@/components/RapportArchivesStandard";
+import { RapportFiltres, matchRapport } from "@/components/RapportFiltres";
 import { useArchiveYears } from "./index";
 import { cn } from "@/lib/utils";
 
@@ -142,6 +143,9 @@ function RapportArchives() {
   const [mois, setMois] = useState<string>("tous");
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
+  const [q, setQ] = useState("");
+  const [sexe, setSexe] = useState("");
+  const [tranche, setTranche] = useState("");
 
   useEffect(() => {
     setLoading(true);
@@ -167,10 +171,17 @@ function RapportArchives() {
   }, [annee]);
 
   const filtered = useMemo(() => rows.filter((r) => {
-    if (mois === "tous") return true;
-    if (mois === "inconnu") return !r.mois;
-    return r.mois === Number(mois);
-  }), [rows, mois]);
+    if (mois !== "tous") {
+      if (mois === "inconnu" ? !!r.mois : r.mois !== Number(mois)) return false;
+    }
+    if (sexe && (r.sexe ?? "") !== sexe) return false;
+    if (tranche && trancheArchive(r.age_mois) !== tranche) return false;
+    if (q.trim()) {
+      const champs = [r.diagnostic, r.nom, r.prenom, r.adresse, r.numero_dossier, r.telephone];
+      if (!champs.some((c) => matchRapport(c, q))) return false;
+    }
+    return true;
+  }), [rows, mois, sexe, tranche, q]);
 
   const sections: StatSection[] = useMemo(() => {
     const parAnnee = countBy(filtered, (r) => (r.annee ? String(r.annee) : "Année inconnue")).sort((a, b) => b.label.localeCompare(a.label));
@@ -229,7 +240,25 @@ function RapportArchives() {
           {MOIS_LABELS.map((m, i) => <option key={m} value={String(i + 1)}>{m}</option>)}
           <option value="inconnu">Mois inconnu</option>
         </select>
+        <select value={sexe} onChange={(e) => setSexe(e.target.value)} className="h-10 rounded-md border bg-card px-3 text-sm">
+          <option value="">Tous les sexes</option>
+          <option value="M">Garçon</option>
+          <option value="F">Fille</option>
+        </select>
+        <select value={tranche} onChange={(e) => setTranche(e.target.value)} className="h-10 rounded-md border bg-card px-3 text-sm">
+          <option value="">Toutes les tranches d'âge</option>
+          {["0 à 28 jours", "29 jours à 35 mois", "3 à 6 ans", "7 à 11 ans", "12 à 15 ans", "Plus de 15 ans", "Inconnu"].map((t) => (
+            <option key={t} value={t}>{t}</option>
+          ))}
+        </select>
       </div>
+
+      <RapportFiltres
+        value={q}
+        onChange={setQ}
+        placeholder="Rechercher un diagnostic, un nom, une adresse, un numéro…"
+        resultats={filtered.length}
+      />
 
       {loading ? (
         <div className="rounded-lg border bg-card p-8 text-center text-muted-foreground shadow-sm">Chargement des archives…</div>

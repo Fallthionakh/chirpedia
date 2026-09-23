@@ -12,7 +12,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth, useRoles } from "@/hooks/use-auth";
 import {
   applyClinicalFilters, buildClinicalRows, buildNormalizer, computeStats, EMPTY_FILTERS,
-  fetchDataset, periodePreset, DEVENIR_LABEL, PROVENANCE_LABEL, SEXE_LABEL, TRANCHE_LABEL,
+  fetchDataset, periodePreset, DEVENIR_LABEL, PROVENANCE_LABEL, SEXE_LABEL, TRANCHE_LABEL, ROW_TYPES,
   type ClinicalFilters, type ClinicalRow, type Dataset, type Stats,
 } from "@/lib/stats";
 import { exportRowsExcel, exportRowsPdf, exportStatsExcel, exportStatsPdf, filtersSummary } from "@/lib/stats-export";
@@ -221,6 +221,19 @@ function CliniqueTab({
               {Object.entries(TRANCHE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
           </Field>
+          <Field label="Type">
+            <select className={input} value={f.type} onChange={(e) => set("type", e.target.value)}>
+              <option value="">Tous</option>
+              {ROW_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+            </select>
+          </Field>
+          <Field label="Données">
+            <select className={input} value={f.source} onChange={(e) => set("source", e.target.value)}>
+              <option value="">Actuelles + archives</option>
+              <option value="actuel">Actuelles</option>
+              <option value="archives">Archives</option>
+            </select>
+          </Field>
           <div className="grid grid-cols-2 gap-2">
             <Field label="Âge min (ans)"><input type="number" min={0} className={input} value={f.ageMin} onChange={(e) => set("ageMin", e.target.value)} /></Field>
             <Field label="Âge max (ans)"><input type="number" min={0} className={input} value={f.ageMax} onChange={(e) => set("ageMax", e.target.value)} /></Field>
@@ -371,6 +384,9 @@ function StatsTab({
   const [from, setFrom] = useState(periodePreset("mois").from);
   const [to, setTo] = useState(periodePreset("mois").to);
   const [drill, setDrill] = useState<{ titre: string; rows: ClinicalRow[] } | null>(null);
+  const [tranche, setTranche] = useState("");
+  const [typeEvt, setTypeEvt] = useState("");
+  const [source, setSource] = useState("");
 
   useEffect(() => {
     if (preset === "perso") return;
@@ -378,8 +394,14 @@ function StatsTab({
     setFrom(p.from); setTo(p.to);
   }, [preset]);
 
-  const stats: Stats = useMemo(() => computeStats(ds, nz, from, to), [ds, nz, from, to]);
-  const inPeriod = useMemo(() => rows.filter((r) => (!from || r.date >= from) && (!to || r.date <= to)), [rows, from, to]);
+  const stats: Stats = useMemo(
+    () => computeStats(ds, nz, from, to, { tranche, type: typeEvt, source }),
+    [ds, nz, from, to, tranche, typeEvt, source],
+  );
+  const inPeriod = useMemo(
+    () => applyClinicalFilters(rows, { ...EMPTY_FILTERS, from, to, tranche, type: typeEvt, source }, nz),
+    [rows, from, to, tranche, typeEvt, source, nz],
+  );
   const summary = `Période du ${from ? new Date(from).toLocaleDateString("fr-FR") : "début"} au ${to ? new Date(to).toLocaleDateString("fr-FR") : "aujourd'hui"}`;
 
   const open = (titre: string, list: ClinicalRow[]) => setDrill({ titre, rows: list });
@@ -399,6 +421,27 @@ function StatsTab({
         </Field>
         <Field label="Du"><input type="date" className={input} value={from} onChange={(e) => { setPreset("perso"); setFrom(e.target.value); }} /></Field>
         <Field label="Au"><input type="date" className={input} value={to} onChange={(e) => { setPreset("perso"); setTo(e.target.value); }} /></Field>
+        <Field label="Tranche d'âge">
+          <select className={input} value={tranche} onChange={(e) => setTranche(e.target.value)}>
+            <option value="">Toutes</option>
+            {(Object.keys(TRANCHE_LABEL) as (keyof typeof TRANCHE_LABEL)[]).map((t) => (
+              <option key={t} value={t}>{TRANCHE_LABEL[t]}</option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Type">
+          <select className={input} value={typeEvt} onChange={(e) => setTypeEvt(e.target.value)}>
+            <option value="">Tous</option>
+            {ROW_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+          </select>
+        </Field>
+        <Field label="Données">
+          <select className={input} value={source} onChange={(e) => setSource(e.target.value)}>
+            <option value="">Actuelles + archives</option>
+            <option value="actuel">Actuelles</option>
+            <option value="archives">Archives</option>
+          </select>
+        </Field>
         <div className="ml-auto flex gap-2">
           <button className={btn} onClick={() => exportStatsExcel(stats, summary)}><FileSpreadsheet className="h-4 w-4" /> Excel</button>
           <button className={btn} onClick={() => exportStatsPdf(stats, summary)}><FileText className="h-4 w-4" /> PDF</button>
@@ -512,7 +555,7 @@ function StatsTab({
                 <CartesianGrid strokeDasharray="3 3" opacity={0.3} />
                 <XAxis dataKey="mois" fontSize={12} /><YAxis fontSize={12} allowDecimals={false} />
                 <Tooltip /><Legend />
-                <Line type="monotone" dataKey="consultations" name="Consultations" stroke="hsl(var(--primary))" strokeWidth={2} />
+                <Line type="monotone" dataKey="consultations" name="Consultations" stroke="#38bdf8" strokeWidth={2} />
                 <Line type="monotone" dataKey="hospitalisations" name="Hospitalisations" stroke="#f59e0b" strokeWidth={2} />
                 <Line type="monotone" dataKey="interventions" name="Interventions" stroke="#0ea5e9" strokeWidth={2} />
               </LineChart>
@@ -592,7 +635,7 @@ function ChartBar({ titre, data }: { titre: string; data: { label: string; value
               <CartesianGrid strokeDasharray="3 3" opacity={0.3} />
               <XAxis dataKey="label" fontSize={11} /><YAxis fontSize={12} allowDecimals={false} />
               <Tooltip />
-              <Bar dataKey="value" name="Cas" fill="hsl(var(--primary))" radius={[6, 6, 0, 0]} />
+              <Bar dataKey="value" name="Cas" fill="#7dd3fc" stroke="#38bdf8" radius={[6, 6, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>

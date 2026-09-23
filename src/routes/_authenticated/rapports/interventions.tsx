@@ -11,6 +11,7 @@ import { exportRapportCsv, exportRapportPdf, exportRapportXlsx } from "@/lib/rap
 import { PatientsCellDialog, type CellPatient } from "@/components/PatientsCellDialog";
 import { RapportPastilles, type Pastille } from "@/components/RapportPastilles";
 import { normalizeDiag } from "@/lib/rapports";
+import { RapportFiltres, matchRapport } from "@/components/RapportFiltres";
 
 export const Route = createFileRoute("/_authenticated/rapports/interventions")({
   head: () => ({
@@ -105,9 +106,10 @@ async function fetchInterventions(from: string, to: string): Promise<Ligne[]> {
 function RapportInterventions() {
   const [from, setFrom] = useState(firstOfMonth());
   const [to, setTo] = useState(today());
+  const [q, setQ] = useState("");
   const [cell, setCell] = useState<{ title: string; patients: CellPatient[] } | null>(null);
 
-  const { data: lignes = [], isFetching: loading } = useQuery({
+  const { data: toutes = [], isFetching: loading } = useQuery({
     queryKey: ["rapport-interventions", from, to],
     queryFn: () => fetchInterventions(from, to),
     enabled: !!from && !!to,
@@ -115,6 +117,8 @@ function RapportInterventions() {
     refetchOnMount: "always",
     placeholderData: (prev) => prev,
   });
+
+  const lignes = useMemo(() => toutes.filter((l) => matchRapport(l.label, q)), [toutes, q]);
 
   const totals = useMemo(() => {
     const t = { total: 0, M: 0, F: 0, patients: [] as CellPatient[] };
@@ -187,6 +191,9 @@ function RapportInterventions() {
         loading={loading}
         onSelect={(p) => p.patients?.length && setCell({ title: `TOTAL — ${p.label}`, patients: p.patients })}
       />
+
+      <RapportFiltres value={q} onChange={setQ} placeholder="Rechercher un acte ou une pathologie opérée…" resultats={lignes.length} />
+
 
       <Card>
         <CardHeader className="flex flex-row items-center gap-2 pb-3">

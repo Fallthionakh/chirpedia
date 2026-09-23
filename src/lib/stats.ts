@@ -38,6 +38,12 @@ export type Programmation = {
 };
 export type RendezVous = { id: string; patient_id: string; date_rdv: string; statut: string; type: string; motif: string | null };
 export type Bed = { id: string; label: string; service: string; status: string };
+/** Consultation issue du registre des archives (données antérieures à l'application). */
+export type ArchiveCons = {
+  id: string; numero_dossier: string | null; nom: string | null; prenom: string | null;
+  adresse: string | null; sexe: string | null; telephone: string | null; diagnostic: string | null;
+  annee: number | null; mois: number | null; age_mois: number | null; age_texte: string | null;
+};
 
 export type Dataset = {
   patients: Patient[];
@@ -50,8 +56,42 @@ export type Dataset = {
   pathologies: Patho[];
   groupes: Groupe[];
   synonymes: Synonyme[];
+  archives: ArchiveCons[];
   loadedAt: Date;
 };
+
+/** Tranche d'âge d'un enregistrement d'archive, à partir de l'âge exprimé en mois. */
+export function trancheFromMonths(m: number | null | undefined): TrancheCons {
+  if (m === null || m === undefined) return "hors";
+  if (m <= 1) return "0_28j";
+  if (m < 36) return "29j_35m";
+  if (m < 84) return "3_6a";
+  if (m < 144) return "7_11a";
+  if (m < 192) return "12_15a";
+  return "hors";
+}
+
+/** Date conventionnelle d'une consultation archivée (1er jour du mois enregistré). */
+export function archiveDate(a: ArchiveCons): string | null {
+  if (!a.annee) return null;
+  const m = a.mois && a.mois >= 1 && a.mois <= 12 ? a.mois : 1;
+  return `${a.annee}-${String(m).padStart(2, "0")}-01`;
+}
+
+/** Patients reconstitués depuis le registre des archives (lecture seule). */
+export function archiveAsPatient(a: ArchiveCons): Patient {
+  const d = archiveDate(a) ?? "";
+  return {
+    id: `archive:${a.id}`,
+    numero_dossier: a.numero_dossier ?? "—",
+    nom: a.nom ?? "", prenom: a.prenom ?? "",
+    sexe: a.sexe === "M" ? "M" : a.sexe === "F" ? "F" : "I",
+    date_naissance: null, adresse: a.adresse,
+    telephone_parent: a.telephone, telephone_urgence: null,
+    structure_reference: null, tranche_age: trancheFromMonths(a.age_mois),
+    devenir: null, date_enregistrement: d, created_at: d,
+  };
+}
 
 export const SEXE_LABEL: Record<string, string> = { M: "Masculin", F: "Féminin", I: "Indéterminé" };
 export const PROVENANCE_LABEL: Record<string, string> = {
@@ -72,7 +112,7 @@ export const TRANCHE_LABEL: Record<TrancheCons, string> = {
 
 export async function fetchDataset(): Promise<Dataset> {
   const alive = <T,>(rows: T[] | null): T[] => rows ?? [];
-  const [p, c, h, i, pr, r, b, pa, g, sy] = await Promise.all([
+  const [p, c, h, i, pr, r, b, pa, g, sy, ar] = await Promise.all([
     supabase.from("patients").select("id,numero_dossier,nom,prenom,sexe,date_naissance,adresse,telephone_parent,telephone_urgence,structure_reference,tranche_age,devenir,date_enregistrement,created_at").is("deleted_at", null).limit(20000),
     supabase.from("consultations").select("id,patient_id,date_consultation,motif,diagnostic_principal,statut,created_at").is("deleted_at", null).limit(20000),
     supabase.from("hospitalisations").select("id,patient_id,date_entree,date_sortie,motif,diagnostic_entree,diagnostic_sortie,service,lit,devenir,hospitalization_status,type_sejour,pending_admission").is("deleted_at", null).limit(20000),
@@ -83,6 +123,7 @@ export async function fetchDataset(): Promise<Dataset> {
     supabase.from("pathologies").select("id,nom,groupe_id"),
     supabase.from("groupes_diagnostiques").select("id,nom"),
     supabase.from("diagnostic_synonymes").select("id,terme,libelle_normalise,groupe_id,note"),
+    supabase.from("archives_consultations").select("id,numero_dossier,nom,prenom,adresse,sexe,telephone,diagnostic,annee,mois,age_mois,age_texte").limit(20000),
   ]);
   return {
     patients: alive(p.data as Patient[] | null),
@@ -95,6 +136,7 @@ export async function fetchDataset(): Promise<Dataset> {
     pathologies: (pa.data ?? []) as Patho[],
     groupes: (g.data ?? []) as Groupe[],
     synonymes: (sy.data ?? []) as Synonyme[],
+    archives: (ar.data ?? []) as ArchiveCons[],
     loadedAt: new Date(),
   };
 }
@@ -171,18 +213,23 @@ export type ClinicalFilters = {
   statutHospit: string; // "", "en_cours", "cloturee"
   complication: string; // "", "oui", "non_renseigne"
   issue: string; // devenir
+  type: string; // "", ROW_TYPES
+  source: string; // "", "actuel", "archives"
 };
 
 export const EMPTY_FILTERS: ClinicalFilters = {
   from: "", to: "", ageMin: "", ageMax: "", tranche: "", sexe: "", localite: "", provenance: "",
   motif: "", diagnostic: "", groupe: "", intervention: "", chirurgien: "",
-  priseEnCharge: "", statutHospit: "", complication: "", issue: "",
+  priseEnCharge: "", statutHospit: "", complication: "", issue: "", type: "", source: "",
 };
+
+export type RowType = "Consultation" | "Hospitalisation" | "Mise en observation" | "Intervention" | "Consultation archivée";
+export const ROW_TYPES: RowType[] = ["Consultation", "Hospitalisation", "Mise en observation", "Intervention", "Consultation archivée"];
 
 export type ClinicalRow = {
   key: string;
   patient: Patient;
-  type: "Consultation" | "Hospitalisation" | "Mise en observation" | "Intervention";
+  type: RowType;
   date: string;
   motif: string;
   diagnostic: string;
@@ -195,6 +242,8 @@ export type ClinicalRow = {
   issue: string;
   complication: string | null;
   recordId: string;
+  /** Vrai pour les enregistrements issus du registre des archives. */
+  archive: boolean;
 };
 
 function ageYearsAt(dob: string | null, ref: string): number | null {
@@ -217,7 +266,7 @@ export function buildClinicalRows(ds: Dataset, nz: Normalizer): ClinicalRow[] {
       motif: c.motif ?? "", diagnostic: c.diagnostic_principal ?? "",
       diagnosticNormalise: nz.normalize(c.diagnostic_principal), groupe: nz.groupOf(c.diagnostic_principal),
       acte: "", chirurgien: "", urgence: /urgen/i.test(c.motif ?? ""), statut: c.statut,
-      issue: "", complication: null, recordId: c.id,
+      issue: "", complication: null, recordId: c.id, archive: false,
     });
   }
   for (const h of ds.hospitalisations) {
@@ -230,7 +279,7 @@ export function buildClinicalRows(ds: Dataset, nz: Normalizer): ClinicalRow[] {
       diagnosticNormalise: nz.normalize(diag), groupe: nz.groupOf(diag),
       acte: "", chirurgien: "", urgence: /urgen/i.test(h.motif ?? ""),
       statut: h.date_sortie || h.hospitalization_status === "cloturee" ? "cloturee" : "en_cours",
-      issue: h.devenir ?? "", complication: null, recordId: h.id,
+      issue: h.devenir ?? "", complication: null, recordId: h.id, archive: false,
     });
   }
   const progByIntervention = new Map(ds.programmations.filter((p) => p.intervention_id).map((p) => [p.intervention_id!, p] as const));
@@ -244,7 +293,19 @@ export function buildClinicalRows(ds: Dataset, nz: Normalizer): ClinicalRow[] {
       diagnosticNormalise: nz.normalize(diag), groupe: nz.groupOf(diag),
       acte: i.type_intervention ?? "", chirurgien: i.chirurgien ?? "",
       urgence: prog ? prog.express : true, statut: "realisee",
-      issue: i.evolution ?? "", complication: i.complications, recordId: i.id,
+      issue: i.evolution ?? "", complication: i.complications, recordId: i.id, archive: false,
+    });
+  }
+  // Consultations archivées (registre historique)
+  for (const a of ds.archives) {
+    const date = archiveDate(a);
+    if (!date) continue;
+    rows.push({
+      key: `a-${a.id}`, patient: archiveAsPatient(a), type: "Consultation archivée", date,
+      motif: "", diagnostic: a.diagnostic ?? "",
+      diagnosticNormalise: nz.normalize(a.diagnostic), groupe: nz.groupOf(a.diagnostic),
+      acte: "", chirurgien: "", urgence: false, statut: "archive",
+      issue: "", complication: null, recordId: a.id, archive: true,
     });
   }
   rows.sort((a, b) => (a.date < b.date ? 1 : -1));
@@ -272,8 +333,11 @@ export function applyClinicalFilters(rows: ClinicalRow[], f: ClinicalFilters, nz
     if (f.chirurgien && !nz.matches(r.chirurgien, f.chirurgien)) return false;
     if (f.priseEnCharge === "urgence" && !r.urgence) return false;
     if (f.priseEnCharge === "programmee" && r.urgence) return false;
+    if (f.type && r.type !== f.type) return false;
+    if (f.source === "actuel" && r.archive) return false;
+    if (f.source === "archives" && !r.archive) return false;
     if (f.statutHospit) {
-      if (r.type === "Consultation" || r.type === "Intervention") return false;
+      if (r.type !== "Hospitalisation" && r.type !== "Mise en observation") return false;
       if (r.statut !== f.statutHospit) return false;
     }
     if (f.complication === "oui" && !(r.complication ?? "").trim()) return false;
@@ -290,7 +354,7 @@ export type Rate = { numerateur: number; denominateur: number; formule: string }
 
 export type Stats = {
   periode: { from: string; to: string };
-  consultations: { total: number; nouveaux: number; suivi: number; urgences: number; motifs: Counted[]; patientsUniques: number };
+  consultations: { total: number; nouveaux: number; suivi: number; urgences: number; motifs: Counted[]; patientsUniques: number; archivees: number; actuelles: number };
   patients: { tranches: Counted[]; sexes: Counted[]; localites: Counted[]; provenances: Counted[] };
   affections: { diagnostics: Counted[]; groupes: Counted[] };
   hospitalisations: { admissions: number; journees: number; dms: number | null; occupation: Rate; litsConfigures: number };
@@ -313,13 +377,49 @@ function topCount(values: (string | null | undefined)[], limit = 10): Counted[] 
 
 const inRange = (d: string, from: string, to: string) => (!from || d >= from) && (!to || d <= to);
 
-export function computeStats(ds: Dataset, nz: Normalizer, from: string, to: string): Stats {
+export type StatsOptions = {
+  /** Tranche d'âge (clé TrancheCons) ; vide = toutes. */
+  tranche?: string;
+  /** Type d'événement ; vide = tous. */
+  type?: string;
+  /** "actuel" = données de l'application, "archives" = registre archivé, vide = les deux. */
+  source?: string;
+};
+
+export function computeStats(ds: Dataset, nz: Normalizer, from: string, to: string, opts: StatsOptions = {}): Stats {
   const byId = new Map(ds.patients.map((p) => [p.id, p] as const));
-  const cons = ds.consultations.filter((c) => inRange(c.date_consultation, from, to));
-  const hosp = ds.hospitalisations.filter((h) => inRange(h.date_entree, from, to) && !h.pending_admission);
-  const inter = ds.interventions.filter((i) => inRange(i.date_operatoire, from, to));
-  const prog = ds.programmations.filter((p) => inRange(p.date_prevue, from, to));
-  const rdv = ds.rendezVous.filter((r) => inRange(r.date_rdv, from, to));
+  const tr = opts.tranche ?? "";
+  const ty = opts.type ?? "";
+  const src = opts.source ?? "";
+  const keepTranche = (patientId: string, date: string) => {
+    if (!tr) return true;
+    const p = byId.get(patientId);
+    return trancheAtDate(p?.date_naissance ?? null, date, p?.tranche_age) === tr;
+  };
+  const keepType = (t: RowType) => !ty || ty === t;
+
+  const cons = src === "archives" || !keepType("Consultation")
+    ? []
+    : ds.consultations.filter((c) => inRange(c.date_consultation, from, to) && keepTranche(c.patient_id, c.date_consultation));
+  const archives = src === "actuel" || !keepType("Consultation archivée")
+    ? []
+    : ds.archives.filter((a) => {
+        const d = archiveDate(a);
+        if (!d || !inRange(d, from, to)) return false;
+        return !tr || trancheFromMonths(a.age_mois) === tr;
+      });
+  const hosp = src === "archives" || !(keepType("Hospitalisation") || keepType("Mise en observation"))
+    ? []
+    : ds.hospitalisations.filter((h) =>
+        inRange(h.date_entree, from, to) && !h.pending_admission && keepTranche(h.patient_id, h.date_entree)
+        && (!ty || (ty === "Mise en observation" ? h.type_sejour === "observation" : h.type_sejour !== "observation")));
+  const inter = src === "archives" || !keepType("Intervention")
+    ? []
+    : ds.interventions.filter((i) => inRange(i.date_operatoire, from, to) && keepTranche(i.patient_id, i.date_operatoire));
+  const prog = src === "archives" || !keepType("Intervention")
+    ? []
+    : ds.programmations.filter((p) => inRange(p.date_prevue, from, to) && keepTranche(p.patient_id, p.date_prevue));
+  const rdv = src === "archives" ? [] : ds.rendezVous.filter((r) => inRange(r.date_rdv, from, to));
 
   // Nouveaux patients : première consultation enregistrée du patient dans la période
   const firstCons = new Map<string, string>();
@@ -407,23 +507,36 @@ export function computeStats(ds: Dataset, nz: Normalizer, from: string, to: stri
   return {
     periode: { from, to },
     consultations: {
-      total: cons.length, nouveaux, suivi: cons.length - nouveaux,
+      total: cons.length + archives.length, actuelles: cons.length, archivees: archives.length,
+      nouveaux, suivi: cons.length - nouveaux,
       urgences: cons.filter((c) => /urgen/i.test(c.motif ?? "")).length,
       motifs: topCount(cons.map((c) => c.motif)),
-      patientsUniques: new Set(cons.map((c) => c.patient_id)).size,
+      patientsUniques: new Set(cons.map((c) => c.patient_id)).size + archives.length,
     },
     patients: {
       tranches: (Object.keys(TRANCHE_LABEL) as TrancheCons[]).map((t) => ({
         label: TRANCHE_LABEL[t],
-        value: cons.filter((c) => trancheAtDate(byId.get(c.patient_id)?.date_naissance ?? null, c.date_consultation, byId.get(c.patient_id)?.tranche_age) === t).length,
+        value: cons.filter((c) => trancheAtDate(byId.get(c.patient_id)?.date_naissance ?? null, c.date_consultation, byId.get(c.patient_id)?.tranche_age) === t).length
+          + archives.filter((a) => trancheFromMonths(a.age_mois) === t).length,
       })).filter((x) => x.value > 0),
-      sexes: topCount(patientsCons.map((p) => SEXE_LABEL[p.sexe] ?? p.sexe), 5),
-      localites: topCount(patientsCons.map((p) => p.adresse)),
+      sexes: topCount([
+        ...patientsCons.map((p) => SEXE_LABEL[p.sexe] ?? p.sexe),
+        ...archives.map((a) => (a.sexe === "M" ? SEXE_LABEL.M : a.sexe === "F" ? SEXE_LABEL.F : SEXE_LABEL.I)),
+      ], 5),
+      localites: topCount([...patientsCons.map((p) => p.adresse), ...archives.map((a) => a.adresse)]),
       provenances: topCount(patientsCons.map((p) => (p.structure_reference ? PROVENANCE_LABEL[p.structure_reference] ?? p.structure_reference : null)), 8),
     },
     affections: {
-      diagnostics: topCount([...cons.map((c) => nz.normalize(c.diagnostic_principal)), ...hosp.map((h) => nz.normalize(h.diagnostic_sortie || h.diagnostic_entree))].filter((d) => d !== "(non précisé)")),
-      groupes: topCount([...cons.map((c) => nz.groupOf(c.diagnostic_principal)), ...hosp.map((h) => nz.groupOf(h.diagnostic_sortie || h.diagnostic_entree))]),
+      diagnostics: topCount([
+        ...cons.map((c) => nz.normalize(c.diagnostic_principal)),
+        ...hosp.map((h) => nz.normalize(h.diagnostic_sortie || h.diagnostic_entree)),
+        ...archives.map((a) => nz.normalize(a.diagnostic)),
+      ].filter((d) => d !== "(non précisé)")),
+      groupes: topCount([
+        ...cons.map((c) => nz.groupOf(c.diagnostic_principal)),
+        ...hosp.map((h) => nz.groupOf(h.diagnostic_sortie || h.diagnostic_entree)),
+        ...archives.map((a) => nz.groupOf(a.diagnostic)),
+      ]),
     },
     hospitalisations: { admissions: hosp.length, journees, dms: dms === null ? null : Math.round(dms * 10) / 10, occupation, litsConfigures: lits },
     interventions: {
