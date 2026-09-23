@@ -105,9 +105,10 @@ async function fetchInterventions(from: string, to: string): Promise<Ligne[]> {
 function RapportInterventions() {
   const [from, setFrom] = useState(firstOfMonth());
   const [to, setTo] = useState(today());
+  const [q, setQ] = useState("");
   const [cell, setCell] = useState<{ title: string; patients: CellPatient[] } | null>(null);
 
-  const { data: lignes = [], isFetching: loading } = useQuery({
+  const { data: toutes = [], isFetching: loading } = useQuery({
     queryKey: ["rapport-interventions", from, to],
     queryFn: () => fetchInterventions(from, to),
     enabled: !!from && !!to,
@@ -115,6 +116,8 @@ function RapportInterventions() {
     refetchOnMount: "always",
     placeholderData: (prev) => prev,
   });
+
+  const lignes = useMemo(() => toutes.filter((l) => matchRapport(l.label, q)), [toutes, q]);
 
   const totals = useMemo(() => {
     const t = { total: 0, M: 0, F: 0, patients: [] as CellPatient[] };
