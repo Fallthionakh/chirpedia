@@ -354,7 +354,7 @@ export type Rate = { numerateur: number; denominateur: number; formule: string }
 
 export type Stats = {
   periode: { from: string; to: string };
-  consultations: { total: number; nouveaux: number; suivi: number; urgences: number; motifs: Counted[]; patientsUniques: number };
+  consultations: { total: number; nouveaux: number; suivi: number; urgences: number; motifs: Counted[]; patientsUniques: number; archivees: number; actuelles: number };
   patients: { tranches: Counted[]; sexes: Counted[]; localites: Counted[]; provenances: Counted[] };
   affections: { diagnostics: Counted[]; groupes: Counted[] };
   hospitalisations: { admissions: number; journees: number; dms: number | null; occupation: Rate; litsConfigures: number };
