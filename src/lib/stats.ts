@@ -218,6 +218,16 @@ export function buildNormalizer(ds: Pick<Dataset, "pathologies" | "groupes" | "s
     if (!n) return true;
     const hay = normalizeLabel(haystack);
     const hayNorm = normalizeLabel(normalize(haystack));
+
+    // Une saisie qui correspond exactement à une abréviation enregistrée doit
+    // rechercher son libellé médical, jamais la même suite de lettres au milieu
+    // d'un autre mot (ex. « DE » ne doit pas correspondre à « déformation »).
+    const exactSynonym = syn.get(n);
+    if (exactSynonym) {
+      const canonicalNeedle = normalizeLabel(exactSynonym.libelle_normalise);
+      return canonicalNeedle.length > 0 && hayNorm.includes(canonicalNeedle);
+    }
+
     const variants = new Set<string>([n, normalizeLabel(canonical(needle).label)]);
     for (const v of variants) {
       if (!v) continue;
