@@ -532,7 +532,7 @@ export function computeStats(ds: Dataset, nz: Normalizer, from: string, to: stri
       nouveaux, suivi: cons.length - nouveaux,
       urgences: cons.filter((c) => /urgen/i.test(c.motif ?? "")).length,
       motifs: topCount(cons.map((c) => c.motif)),
-      patientsUniques: new Set(cons.map((c) => c.patient_id)).size + archives.length,
+      patientsUniques: new Set(cons.map((c) => c.patient_id)).size + archivesPatients,
     },
     patients: {
       tranches: (Object.keys(TRANCHE_LABEL) as TrancheCons[]).map((t) => ({
@@ -540,12 +540,13 @@ export function computeStats(ds: Dataset, nz: Normalizer, from: string, to: stri
         value: cons.filter((c) => trancheAtDate(byId.get(c.patient_id)?.date_naissance ?? null, c.date_consultation, byId.get(c.patient_id)?.tranche_age) === t).length
           + archives.filter((a) => trancheFromMonths(a.age_mois) === t).length,
       })).filter((x) => x.value > 0),
+      // Comptages par consultation (et non par patient) pour rester cohérents avec le total.
       sexes: topCount([
-        ...patientsCons.map((p) => SEXE_LABEL[p.sexe] ?? p.sexe),
+        ...cons.map((c) => { const p = byId.get(c.patient_id); return p ? SEXE_LABEL[p.sexe] ?? p.sexe : null; }),
         ...archives.map((a) => (a.sexe === "M" ? SEXE_LABEL.M : a.sexe === "F" ? SEXE_LABEL.F : SEXE_LABEL.I)),
       ], 5),
-      localites: topCount([...patientsCons.map((p) => p.adresse), ...archives.map((a) => a.adresse)]),
-      provenances: topCount(patientsCons.map((p) => (p.structure_reference ? PROVENANCE_LABEL[p.structure_reference] ?? p.structure_reference : null)), 8),
+      localites: topCount([...cons.map((c) => byId.get(c.patient_id)?.adresse ?? null), ...archives.map((a) => a.adresse)]),
+      provenances: topCount(cons.map((c) => { const p = byId.get(c.patient_id); return p?.structure_reference ? PROVENANCE_LABEL[p.structure_reference] ?? p.structure_reference : null; }), 8),
     },
     affections: {
       diagnostics: topCount([
