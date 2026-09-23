@@ -11,6 +11,7 @@ import { exportRapportCsv, exportRapportPdf, exportRapportXlsx } from "@/lib/rap
 import { PatientsCellDialog, type CellPatient } from "@/components/PatientsCellDialog";
 import { RapportPastilles, type Pastille } from "@/components/RapportPastilles";
 import { normalizeDiag } from "@/lib/rapports";
+import { RapportFiltres, matchRapport } from "@/components/RapportFiltres";
 
 export const Route = createFileRoute("/_authenticated/rapports/interventions")({
   head: () => ({
