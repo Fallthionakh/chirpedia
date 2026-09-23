@@ -190,6 +190,7 @@ export type Normalizer = {
 export function buildNormalizer(ds: Pick<Dataset, "pathologies" | "groupes" | "synonymes">): Normalizer {
   const syn = new Map<string, Synonyme>();
   for (const s of ds.synonymes) syn.set(normalizeLabel(s.terme), s);
+  const ambiguousShortWords = new Set(["a", "au", "aux", "d", "de", "des", "du", "en", "et", "l", "la", "le", "les", "ou", "un", "une"]);
   const groupById = new Map(ds.groupes.map((g) => [g.id, g.nom] as const));
   const pathoGroup = new Map<string, string | null>();
   for (const p of ds.pathologies) pathoGroup.set(normalizeDiag(p.nom), p.groupe_id);
@@ -203,10 +204,10 @@ export function buildNormalizer(ds: Pick<Dataset, "pathologies" | "groupes" | "s
     // 2) remplacement mot à mot des abréviations connues (fx -> fracture)
     const words = base.split(" ").map((w) => {
       const key = normalizeLabel(w);
-      // Les abréviations très courtes peuvent aussi être des mots courants
-      // (« de », « le »...) : elles ne sont développées que lorsqu'elles
-      // constituent à elles seules le libellé, traité juste au-dessus.
-      const m = key.length > 2 ? syn.get(key) : undefined;
+      // Un terme pouvant être un mot courant (« de », « le »...) n'est pas
+      // développé au milieu d'un diagnostic. Les autres abréviations courtes
+      // restent prises en charge (ex. « FX du fémur »).
+      const m = ambiguousShortWords.has(key) ? undefined : syn.get(key);
       return m ? m.libelle_normalise.toUpperCase() : w;
     });
     const label = words.join(" ").replace(/\s+/g, " ").trim();
