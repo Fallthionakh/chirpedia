@@ -424,7 +424,9 @@ export function computeStats(ds: Dataset, nz: Normalizer, from: string, to: stri
     ? []
     : ds.archives.filter((a) => {
         const d = archiveDate(a);
-        if (!d || !inRange(d, from, to)) return false;
+        // Sans période choisie, les archives sans année sont conservées.
+        if (!d) { if (from || to) return false; }
+        else if (!inRange(d, from, to)) return false;
         return !tr || trancheFromMonths(a.age_mois) === tr;
       });
   const hosp = src === "archives" || !(keepType("Hospitalisation") || keepType("Mise en observation"))
