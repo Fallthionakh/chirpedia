@@ -221,6 +221,19 @@ function CliniqueTab({
               {Object.entries(TRANCHE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
           </Field>
+          <Field label="Type">
+            <select className={input} value={f.type} onChange={(e) => set("type", e.target.value)}>
+              <option value="">Tous</option>
+              {ROW_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+            </select>
+          </Field>
+          <Field label="Données">
+            <select className={input} value={f.source} onChange={(e) => set("source", e.target.value)}>
+              <option value="">Actuelles + archives</option>
+              <option value="actuel">Actuelles</option>
+              <option value="archives">Archives</option>
+            </select>
+          </Field>
           <div className="grid grid-cols-2 gap-2">
             <Field label="Âge min (ans)"><input type="number" min={0} className={input} value={f.ageMin} onChange={(e) => set("ageMin", e.target.value)} /></Field>
             <Field label="Âge max (ans)"><input type="number" min={0} className={input} value={f.ageMax} onChange={(e) => set("ageMax", e.target.value)} /></Field>
