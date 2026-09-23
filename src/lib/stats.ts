@@ -71,7 +71,7 @@ export const TRANCHE_LABEL: Record<TrancheCons, string> = {
 /* ------------------------------ Chargement ------------------------------ */
 
 export async function fetchDataset(): Promise<Dataset> {
-  const alive = <T extends { deleted_at?: string | null }>(rows: T[] | null) => (rows ?? []);
+  const alive = <T,>(rows: T[] | null): T[] => rows ?? [];
   const [p, c, h, i, pr, r, b, pa, g, sy] = await Promise.all([
     supabase.from("patients").select("id,numero_dossier,nom,prenom,sexe,date_naissance,adresse,telephone_parent,telephone_urgence,structure_reference,tranche_age,devenir,date_enregistrement,created_at").is("deleted_at", null).limit(20000),
     supabase.from("consultations").select("id,patient_id,date_consultation,motif,diagnostic_principal,statut,created_at").is("deleted_at", null).limit(20000),
