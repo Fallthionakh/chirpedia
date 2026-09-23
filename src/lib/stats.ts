@@ -110,36 +110,55 @@ export const TRANCHE_LABEL: Record<TrancheCons, string> = {
 
 /* ------------------------------ Chargement ------------------------------ */
 
+/**
+ * Lit une table entière par pages de 1000 lignes.
+ * L'API limite chaque réponse à 1000 enregistrements : sans pagination les
+ * statistiques seraient calculées sur un échantillon tronqué.
+ */
+async function fetchAll<T>(
+  table: string,
+  columns: string,
+  opts: { aliveOnly?: boolean } = {},
+): Promise<T[]> {
+  const out: T[] = [];
+  const PAGE = 1000;
+  for (let page = 0; page < 200; page++) {
+    let q = supabase.from(table as never).select(columns).range(page * PAGE, page * PAGE + PAGE - 1);
+    if (opts.aliveOnly) q = (q as unknown as { is: (c: string, v: null) => typeof q }).is("deleted_at", null);
+    const { data, error } = await q;
+    if (error) break;
+    const batch = (data ?? []) as unknown as T[];
+    out.push(...batch);
+    if (batch.length < PAGE) break;
+  }
+  return out;
+}
+
 export async function fetchDataset(): Promise<Dataset> {
-  const alive = <T,>(rows: T[] | null): T[] => rows ?? [];
-  const [p, c, h, i, pr, r, b, pa, g, sy, ar] = await Promise.all([
-    supabase.from("patients").select("id,numero_dossier,nom,prenom,sexe,date_naissance,adresse,telephone_parent,telephone_urgence,structure_reference,tranche_age,devenir,date_enregistrement,created_at").is("deleted_at", null).limit(20000),
-    supabase.from("consultations").select("id,patient_id,date_consultation,motif,diagnostic_principal,statut,created_at").is("deleted_at", null).limit(20000),
-    supabase.from("hospitalisations").select("id,patient_id,date_entree,date_sortie,motif,diagnostic_entree,diagnostic_sortie,service,lit,devenir,hospitalization_status,type_sejour,pending_admission").is("deleted_at", null).limit(20000),
-    supabase.from("interventions").select("id,patient_id,hospitalisation_id,date_operatoire,type_intervention,chirurgien,diagnostic_preop,diagnostic_postop,complications,evolution,compte_rendu,created_at").is("deleted_at", null).limit(20000),
-    supabase.from("programmation_interventions").select("id,patient_id,date_prevue,type_intervention,chirurgien,statut,commentaire,express,intervention_id,created_at").is("deleted_at", null).limit(20000),
-    supabase.from("rendez_vous").select("id,patient_id,date_rdv,statut,type,motif").is("deleted_at", null).limit(20000),
+  const [patients, consultations, hospitalisations, interventions, programmations, rendezVous, b, pa, g, sy, archives] = await Promise.all([
+    fetchAll<Patient>("patients", "id,numero_dossier,nom,prenom,sexe,date_naissance,adresse,telephone_parent,telephone_urgence,structure_reference,tranche_age,devenir,date_enregistrement,created_at", { aliveOnly: true }),
+    fetchAll<Consultation>("consultations", "id,patient_id,date_consultation,motif,diagnostic_principal,statut,created_at", { aliveOnly: true }),
+    fetchAll<Hospitalisation>("hospitalisations", "id,patient_id,date_entree,date_sortie,motif,diagnostic_entree,diagnostic_sortie,service,lit,devenir,hospitalization_status,type_sejour,pending_admission", { aliveOnly: true }),
+    fetchAll<Intervention>("interventions", "id,patient_id,hospitalisation_id,date_operatoire,type_intervention,chirurgien,diagnostic_preop,diagnostic_postop,complications,evolution,compte_rendu,created_at", { aliveOnly: true }),
+    fetchAll<Programmation>("programmation_interventions", "id,patient_id,date_prevue,type_intervention,chirurgien,statut,commentaire,express,intervention_id,created_at", { aliveOnly: true }),
+    fetchAll<RendezVous>("rendez_vous", "id,patient_id,date_rdv,statut,type,motif", { aliveOnly: true }),
     supabase.from("beds").select("id,label,service,status"),
-    supabase.from("pathologies").select("id,nom,groupe_id"),
-    supabase.from("groupes_diagnostiques").select("id,nom"),
-    supabase.from("diagnostic_synonymes").select("id,terme,libelle_normalise,groupe_id,note"),
-    supabase.from("archives_consultations").select("id,numero_dossier,nom,prenom,adresse,sexe,telephone,diagnostic,annee,mois,age_mois,age_texte").limit(20000),
+    fetchAll<Patho>("pathologies", "id,nom,groupe_id"),
+    fetchAll<Groupe>("groupes_diagnostiques", "id,nom"),
+    fetchAll<Synonyme>("diagnostic_synonymes", "id,terme,libelle_normalise,groupe_id,note"),
+    fetchAll<ArchiveCons>("archives_consultations", "id,numero_dossier,nom,prenom,adresse,sexe,telephone,diagnostic,annee,mois,age_mois,age_texte"),
   ]);
   return {
-    patients: alive(p.data as Patient[] | null),
-    consultations: alive(c.data as Consultation[] | null),
-    hospitalisations: alive(h.data as Hospitalisation[] | null),
-    interventions: alive(i.data as Intervention[] | null),
-    programmations: alive(pr.data as Programmation[] | null),
-    rendezVous: alive(r.data as RendezVous[] | null),
+    patients, consultations, hospitalisations, interventions, programmations, rendezVous,
     beds: (b.data ?? []) as Bed[],
-    pathologies: (pa.data ?? []) as Patho[],
-    groupes: (g.data ?? []) as Groupe[],
-    synonymes: (sy.data ?? []) as Synonyme[],
-    archives: (ar.data ?? []) as ArchiveCons[],
+    pathologies: pa,
+    groupes: g,
+    synonymes: sy,
+    archives,
     loadedAt: new Date(),
   };
 }
+
 
 /* --------------------------- Normalisation ------------------------------ */
 
