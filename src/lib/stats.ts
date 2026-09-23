@@ -333,8 +333,11 @@ export function applyClinicalFilters(rows: ClinicalRow[], f: ClinicalFilters, nz
     if (f.chirurgien && !nz.matches(r.chirurgien, f.chirurgien)) return false;
     if (f.priseEnCharge === "urgence" && !r.urgence) return false;
     if (f.priseEnCharge === "programmee" && r.urgence) return false;
+    if (f.type && r.type !== f.type) return false;
+    if (f.source === "actuel" && r.archive) return false;
+    if (f.source === "archives" && !r.archive) return false;
     if (f.statutHospit) {
-      if (r.type === "Consultation" || r.type === "Intervention") return false;
+      if (r.type !== "Hospitalisation" && r.type !== "Mise en observation") return false;
       if (r.statut !== f.statutHospit) return false;
     }
     if (f.complication === "oui" && !(r.complication ?? "").trim()) return false;
