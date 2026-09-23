@@ -100,6 +100,7 @@ export const ROLE_PERMISSIONS: Record<AppRole, Permission[]> = {
     "programme.read","programme.write",
     "vpa.read","vpa.request",
     "rapports.view",
+    "recherche.view","recherche.nominatif",
   ],
   medecin_anesthesiste: [
     "dashboard.view",
@@ -112,6 +113,7 @@ export const ROLE_PERMISSIONS: Record<AppRole, Permission[]> = {
     "examens.read",
     "programme.read",
     "vpa.read","vpa.manage","vpa.exams","vpa.request",
+    "recherche.view","recherche.nominatif",
   ],
   infirmier: [
     "dashboard.view",
@@ -125,6 +127,7 @@ export const ROLE_PERMISSIONS: Record<AppRole, Permission[]> = {
     "interventions.read",
     "vpa.read","vpa.exams",
     "rapports.view",
+    "recherche.view","recherche.nominatif",
   ],
   technicien_radiologie: [
     "dashboard.view",
@@ -140,6 +143,7 @@ export const ROLE_PERMISSIONS: Record<AppRole, Permission[]> = {
     "hospitalisations.read","hospitalisations.write",
     "programme.read","programme.write",
     "interventions.read",
+    "recherche.view","recherche.nominatif",
   ],
   archiviste: [
     "dashboard.view",
@@ -152,10 +156,12 @@ export const ROLE_PERMISSIONS: Record<AppRole, Permission[]> = {
     "vpa.read",
     "rapports.view",
     "archives.read",
+    "recherche.view","recherche.nominatif",
   ],
   ssi: [
     "rapports.view",
     "archives.read",
+    "recherche.view",
   ],
 
 };
