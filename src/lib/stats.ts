@@ -507,23 +507,36 @@ export function computeStats(ds: Dataset, nz: Normalizer, from: string, to: stri
   return {
     periode: { from, to },
     consultations: {
-      total: cons.length, nouveaux, suivi: cons.length - nouveaux,
+      total: cons.length + archives.length, actuelles: cons.length, archivees: archives.length,
+      nouveaux, suivi: cons.length - nouveaux,
       urgences: cons.filter((c) => /urgen/i.test(c.motif ?? "")).length,
       motifs: topCount(cons.map((c) => c.motif)),
-      patientsUniques: new Set(cons.map((c) => c.patient_id)).size,
+      patientsUniques: new Set(cons.map((c) => c.patient_id)).size + archives.length,
     },
     patients: {
       tranches: (Object.keys(TRANCHE_LABEL) as TrancheCons[]).map((t) => ({
         label: TRANCHE_LABEL[t],
-        value: cons.filter((c) => trancheAtDate(byId.get(c.patient_id)?.date_naissance ?? null, c.date_consultation, byId.get(c.patient_id)?.tranche_age) === t).length,
+        value: cons.filter((c) => trancheAtDate(byId.get(c.patient_id)?.date_naissance ?? null, c.date_consultation, byId.get(c.patient_id)?.tranche_age) === t).length
+          + archives.filter((a) => trancheFromMonths(a.age_mois) === t).length,
       })).filter((x) => x.value > 0),
-      sexes: topCount(patientsCons.map((p) => SEXE_LABEL[p.sexe] ?? p.sexe), 5),
-      localites: topCount(patientsCons.map((p) => p.adresse)),
+      sexes: topCount([
+        ...patientsCons.map((p) => SEXE_LABEL[p.sexe] ?? p.sexe),
+        ...archives.map((a) => (a.sexe === "M" ? SEXE_LABEL.M : a.sexe === "F" ? SEXE_LABEL.F : SEXE_LABEL.I)),
+      ], 5),
+      localites: topCount([...patientsCons.map((p) => p.adresse), ...archives.map((a) => a.adresse)]),
       provenances: topCount(patientsCons.map((p) => (p.structure_reference ? PROVENANCE_LABEL[p.structure_reference] ?? p.structure_reference : null)), 8),
     },
     affections: {
-      diagnostics: topCount([...cons.map((c) => nz.normalize(c.diagnostic_principal)), ...hosp.map((h) => nz.normalize(h.diagnostic_sortie || h.diagnostic_entree))].filter((d) => d !== "(non précisé)")),
-      groupes: topCount([...cons.map((c) => nz.groupOf(c.diagnostic_principal)), ...hosp.map((h) => nz.groupOf(h.diagnostic_sortie || h.diagnostic_entree))]),
+      diagnostics: topCount([
+        ...cons.map((c) => nz.normalize(c.diagnostic_principal)),
+        ...hosp.map((h) => nz.normalize(h.diagnostic_sortie || h.diagnostic_entree)),
+        ...archives.map((a) => nz.normalize(a.diagnostic)),
+      ].filter((d) => d !== "(non précisé)")),
+      groupes: topCount([
+        ...cons.map((c) => nz.groupOf(c.diagnostic_principal)),
+        ...hosp.map((h) => nz.groupOf(h.diagnostic_sortie || h.diagnostic_entree)),
+        ...archives.map((a) => nz.groupOf(a.diagnostic)),
+      ]),
     },
     hospitalisations: { admissions: hosp.length, journees, dms: dms === null ? null : Math.round(dms * 10) / 10, occupation, litsConfigures: lits },
     interventions: {
