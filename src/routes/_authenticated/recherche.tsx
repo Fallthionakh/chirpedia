@@ -555,7 +555,7 @@ function StatsTab({
                 <CartesianGrid strokeDasharray="3 3" opacity={0.3} />
                 <XAxis dataKey="mois" fontSize={12} /><YAxis fontSize={12} allowDecimals={false} />
                 <Tooltip /><Legend />
-                <Line type="monotone" dataKey="consultations" name="Consultations" stroke="hsl(var(--primary))" strokeWidth={2} />
+                <Line type="monotone" dataKey="consultations" name="Consultations" stroke="#38bdf8" strokeWidth={2} />
                 <Line type="monotone" dataKey="hospitalisations" name="Hospitalisations" stroke="#f59e0b" strokeWidth={2} />
                 <Line type="monotone" dataKey="interventions" name="Interventions" stroke="#0ea5e9" strokeWidth={2} />
               </LineChart>
@@ -635,7 +635,7 @@ function ChartBar({ titre, data }: { titre: string; data: { label: string; value
               <CartesianGrid strokeDasharray="3 3" opacity={0.3} />
               <XAxis dataKey="label" fontSize={11} /><YAxis fontSize={12} allowDecimals={false} />
               <Tooltip />
-              <Bar dataKey="value" name="Cas" fill="hsl(var(--primary))" radius={[6, 6, 0, 0]} />
+              <Bar dataKey="value" name="Cas" fill="#7dd3fc" stroke="#38bdf8" radius={[6, 6, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>
