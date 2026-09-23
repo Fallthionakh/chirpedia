@@ -266,7 +266,7 @@ export function buildClinicalRows(ds: Dataset, nz: Normalizer): ClinicalRow[] {
       motif: c.motif ?? "", diagnostic: c.diagnostic_principal ?? "",
       diagnosticNormalise: nz.normalize(c.diagnostic_principal), groupe: nz.groupOf(c.diagnostic_principal),
       acte: "", chirurgien: "", urgence: /urgen/i.test(c.motif ?? ""), statut: c.statut,
-      issue: "", complication: null, recordId: c.id,
+      issue: "", complication: null, recordId: c.id, archive: false,
     });
   }
   for (const h of ds.hospitalisations) {
@@ -279,7 +279,7 @@ export function buildClinicalRows(ds: Dataset, nz: Normalizer): ClinicalRow[] {
       diagnosticNormalise: nz.normalize(diag), groupe: nz.groupOf(diag),
       acte: "", chirurgien: "", urgence: /urgen/i.test(h.motif ?? ""),
       statut: h.date_sortie || h.hospitalization_status === "cloturee" ? "cloturee" : "en_cours",
-      issue: h.devenir ?? "", complication: null, recordId: h.id,
+      issue: h.devenir ?? "", complication: null, recordId: h.id, archive: false,
     });
   }
   const progByIntervention = new Map(ds.programmations.filter((p) => p.intervention_id).map((p) => [p.intervention_id!, p] as const));
@@ -293,7 +293,19 @@ export function buildClinicalRows(ds: Dataset, nz: Normalizer): ClinicalRow[] {
       diagnosticNormalise: nz.normalize(diag), groupe: nz.groupOf(diag),
       acte: i.type_intervention ?? "", chirurgien: i.chirurgien ?? "",
       urgence: prog ? prog.express : true, statut: "realisee",
-      issue: i.evolution ?? "", complication: i.complications, recordId: i.id,
+      issue: i.evolution ?? "", complication: i.complications, recordId: i.id, archive: false,
+    });
+  }
+  // Consultations archivées (registre historique)
+  for (const a of ds.archives) {
+    const date = archiveDate(a);
+    if (!date) continue;
+    rows.push({
+      key: `a-${a.id}`, patient: archiveAsPatient(a), type: "Consultation archivée", date,
+      motif: "", diagnostic: a.diagnostic ?? "",
+      diagnosticNormalise: nz.normalize(a.diagnostic), groupe: nz.groupOf(a.diagnostic),
+      acte: "", chirurgien: "", urgence: false, statut: "archive",
+      issue: "", complication: null, recordId: a.id, archive: true,
     });
   }
   rows.sort((a, b) => (a.date < b.date ? 1 : -1));
