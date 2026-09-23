@@ -339,6 +339,47 @@ export type Database = {
           },
         ]
       }
+      diagnostic_synonymes: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          groupe_id: string | null
+          id: string
+          libelle_normalise: string
+          note: string | null
+          terme: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          groupe_id?: string | null
+          id?: string
+          libelle_normalise: string
+          note?: string | null
+          terme: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          groupe_id?: string | null
+          id?: string
+          libelle_normalise?: string
+          note?: string | null
+          terme?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "diagnostic_synonymes_groupe_id_fkey"
+            columns: ["groupe_id"]
+            isOneToOne: false
+            referencedRelation: "groupes_diagnostiques"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       exam_files: {
         Row: {
           deleted_at: string | null

@@ -2,7 +2,7 @@ import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
   LayoutDashboard, Users, Stethoscope, BedDouble, Scissors, ListTree, LogOut,
   Menu, X, FileBarChart2, ClipboardList, ShieldCheck, CalendarClock, History,
-  HeartPulse, ChevronRight, ChevronLeft, Trash2, Eye, Archive,
+  HeartPulse, ChevronRight, ChevronLeft, Trash2, Eye, Archive, BarChart3,
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -20,6 +20,7 @@ import {
 type NavItem = { to: string; label: string; icon: typeof Users; perm: Permission; group?: string };
 const navItems: NavItem[] = [
   { to: "/dashboard", label: "Tableau de bord", icon: LayoutDashboard, perm: "dashboard.view", group: "Pilotage" },
+  { to: "/recherche", label: "Recherche et statistiques", icon: BarChart3, perm: "recherche.view", group: "Pilotage" },
   { to: "/patients", label: "Patients", icon: Users, perm: "patients.read", group: "Soins" },
   { to: "/consultations", label: "Consultations", icon: Stethoscope, perm: "consultations.read", group: "Soins" },
   { to: "/hospitalisations", label: "Hospitalisations", icon: BedDouble, perm: "hospitalisations.read", group: "Soins" },

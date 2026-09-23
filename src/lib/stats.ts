@@ -1,0 +1,460 @@
+// Recherche et statistiques : chargement des données, normalisation des libellés,
+// filtres cliniques combinés et calcul des indicateurs.
+import { supabase } from "@/integrations/supabase/client";
+import { normalizeDiag, trancheAtDate, type TrancheCons } from "@/lib/rapports";
+import { editDistance, normalizeLabel } from "@/lib/similarity";
+
+export type Synonyme = { id: string; terme: string; libelle_normalise: string; groupe_id: string | null; note: string | null };
+export type Groupe = { id: string; nom: string };
+export type Patho = { id: string; nom: string; groupe_id: string | null };
+
+export type Patient = {
+  id: string; numero_dossier: string; nom: string; prenom: string;
+  sexe: "M" | "F" | "I"; date_naissance: string | null; adresse: string | null;
+  telephone_parent: string | null; telephone_urgence: string | null;
+  structure_reference: string | null; tranche_age: string | null;
+  devenir: string | null; date_enregistrement: string; created_at: string;
+};
+export type Consultation = {
+  id: string; patient_id: string; date_consultation: string; motif: string | null;
+  diagnostic_principal: string | null; statut: string; created_at: string;
+};
+export type Hospitalisation = {
+  id: string; patient_id: string; date_entree: string; date_sortie: string | null;
+  motif: string | null; diagnostic_entree: string | null; diagnostic_sortie: string | null;
+  service: string | null; lit: string | null; devenir: string | null;
+  hospitalization_status: string; type_sejour: string; pending_admission: boolean;
+};
+export type Intervention = {
+  id: string; patient_id: string; hospitalisation_id: string | null; date_operatoire: string;
+  type_intervention: string | null; chirurgien: string | null; diagnostic_preop: string | null;
+  diagnostic_postop: string | null; complications: string | null; evolution: string | null;
+  compte_rendu: string | null; created_at: string;
+};
+export type Programmation = {
+  id: string; patient_id: string; date_prevue: string; type_intervention: string;
+  chirurgien: string | null; statut: string; commentaire: string | null; express: boolean;
+  intervention_id: string | null; created_at: string;
+};
+export type RendezVous = { id: string; patient_id: string; date_rdv: string; statut: string; type: string; motif: string | null };
+export type Bed = { id: string; label: string; service: string; status: string };
+
+export type Dataset = {
+  patients: Patient[];
+  consultations: Consultation[];
+  hospitalisations: Hospitalisation[];
+  interventions: Intervention[];
+  programmations: Programmation[];
+  rendezVous: RendezVous[];
+  beds: Bed[];
+  pathologies: Patho[];
+  groupes: Groupe[];
+  synonymes: Synonyme[];
+  loadedAt: Date;
+};
+
+export const SEXE_LABEL: Record<string, string> = { M: "Masculin", F: "Féminin", I: "Indéterminé" };
+export const PROVENANCE_LABEL: Record<string, string> = {
+  poste_sante: "Poste de santé", centre_sante: "Centre de santé", hopital: "Hôpital",
+  lui_meme: "Venue spontanée", sau: "Service d'accueil des urgences",
+};
+export const DEVENIR_LABEL: Record<string, string> = {
+  gueri: "Guéri", ameliore: "Amélioré", stable: "Stable", refere: "Référé", transfere: "Transféré",
+  decede: "Décédé", perdu_de_vue: "Perdu de vue", rdv_suivi: "Rendez-vous de suivi",
+  etat_stable: "État stable", hospitalise: "Hospitalisé",
+};
+export const TRANCHE_LABEL: Record<TrancheCons, string> = {
+  "0_28j": "0-28 jours", "29j_35m": "29 jours - 35 mois", "3_6a": "3-6 ans",
+  "7_11a": "7-11 ans", "12_15a": "12-15 ans", hors: "Hors tranche / inconnu",
+};
+
+/* ------------------------------ Chargement ------------------------------ */
+
+export async function fetchDataset(): Promise<Dataset> {
+  const alive = <T,>(rows: T[] | null): T[] => rows ?? [];
+  const [p, c, h, i, pr, r, b, pa, g, sy] = await Promise.all([
+    supabase.from("patients").select("id,numero_dossier,nom,prenom,sexe,date_naissance,adresse,telephone_parent,telephone_urgence,structure_reference,tranche_age,devenir,date_enregistrement,created_at").is("deleted_at", null).limit(20000),
+    supabase.from("consultations").select("id,patient_id,date_consultation,motif,diagnostic_principal,statut,created_at").is("deleted_at", null).limit(20000),
+    supabase.from("hospitalisations").select("id,patient_id,date_entree,date_sortie,motif,diagnostic_entree,diagnostic_sortie,service,lit,devenir,hospitalization_status,type_sejour,pending_admission").is("deleted_at", null).limit(20000),
+    supabase.from("interventions").select("id,patient_id,hospitalisation_id,date_operatoire,type_intervention,chirurgien,diagnostic_preop,diagnostic_postop,complications,evolution,compte_rendu,created_at").is("deleted_at", null).limit(20000),
+    supabase.from("programmation_interventions").select("id,patient_id,date_prevue,type_intervention,chirurgien,statut,commentaire,express,intervention_id,created_at").is("deleted_at", null).limit(20000),
+    supabase.from("rendez_vous").select("id,patient_id,date_rdv,statut,type,motif").is("deleted_at", null).limit(20000),
+    supabase.from("beds").select("id,label,service,status"),
+    supabase.from("pathologies").select("id,nom,groupe_id"),
+    supabase.from("groupes_diagnostiques").select("id,nom"),
+    supabase.from("diagnostic_synonymes").select("id,terme,libelle_normalise,groupe_id,note"),
+  ]);
+  return {
+    patients: alive(p.data as Patient[] | null),
+    consultations: alive(c.data as Consultation[] | null),
+    hospitalisations: alive(h.data as Hospitalisation[] | null),
+    interventions: alive(i.data as Intervention[] | null),
+    programmations: alive(pr.data as Programmation[] | null),
+    rendezVous: alive(r.data as RendezVous[] | null),
+    beds: (b.data ?? []) as Bed[],
+    pathologies: (pa.data ?? []) as Patho[],
+    groupes: (g.data ?? []) as Groupe[],
+    synonymes: (sy.data ?? []) as Synonyme[],
+    loadedAt: new Date(),
+  };
+}
+
+/* --------------------------- Normalisation ------------------------------ */
+
+export type Normalizer = {
+  /** Libellé normalisé d'un diagnostic (le libellé d'origine reste inchangé en base). */
+  normalize: (raw: string | null | undefined) => string;
+  /** Groupe d'affections rattaché, ou « (non classé) ». */
+  groupOf: (raw: string | null | undefined) => string;
+  /** Vrai si le texte correspond à la recherche (accents, fautes simples, abréviations). */
+  matches: (haystack: string | null | undefined, needle: string) => boolean;
+};
+
+export function buildNormalizer(ds: Pick<Dataset, "pathologies" | "groupes" | "synonymes">): Normalizer {
+  const syn = new Map<string, Synonyme>();
+  for (const s of ds.synonymes) syn.set(normalizeLabel(s.terme), s);
+  const groupById = new Map(ds.groupes.map((g) => [g.id, g.nom] as const));
+  const pathoGroup = new Map<string, string | null>();
+  for (const p of ds.pathologies) pathoGroup.set(normalizeDiag(p.nom), p.groupe_id);
+
+  const canonical = (raw: string | null | undefined): { label: string; groupe: string | null } => {
+    const base = normalizeDiag(raw);
+    if (base === "(non précisé)") return { label: base, groupe: null };
+    // 1) synonyme exact sur le libellé entier
+    const whole = syn.get(normalizeLabel(base));
+    if (whole) return { label: whole.libelle_normalise.toUpperCase(), groupe: whole.groupe_id ? (groupById.get(whole.groupe_id) ?? null) : null };
+    // 2) remplacement mot à mot des abréviations connues (fx -> fracture)
+    const words = base.split(" ").map((w) => {
+      const m = syn.get(normalizeLabel(w));
+      return m ? m.libelle_normalise.toUpperCase() : w;
+    });
+    const label = words.join(" ").replace(/\s+/g, " ").trim();
+    const gid = pathoGroup.get(label) ?? pathoGroup.get(base) ?? null;
+    return { label, groupe: gid ? (groupById.get(gid) ?? null) : null };
+  };
+
+  const normalize = (raw: string | null | undefined) => canonical(raw).label;
+  const groupOf = (raw: string | null | undefined) => canonical(raw).groupe ?? "(non classé)";
+
+  const matches = (haystack: string | null | undefined, needle: string) => {
+    const n = normalizeLabel(needle);
+    if (!n) return true;
+    const hay = normalizeLabel(haystack);
+    const hayNorm = normalizeLabel(normalize(haystack));
+    const variants = new Set<string>([n, normalizeLabel(canonical(needle).label)]);
+    for (const v of variants) {
+      if (!v) continue;
+      if (hay.includes(v) || hayNorm.includes(v)) return true;
+      // tolérance aux fautes simples, mot par mot
+      const tol = v.length <= 4 ? 0 : v.length <= 8 ? 1 : 2;
+      if (tol > 0) {
+        for (const w of hay.split(" ")) {
+          if (Math.abs(w.length - v.length) <= tol && editDistance(w, v) <= tol) return true;
+        }
+      }
+    }
+    return false;
+  };
+
+  return { normalize, groupOf, matches };
+}
+
+/* ------------------------------- Filtres -------------------------------- */
+
+export type ClinicalFilters = {
+  from: string; to: string;
+  ageMin: string; ageMax: string; tranche: string;
+  sexe: string; localite: string; provenance: string;
+  motif: string; diagnostic: string; groupe: string;
+  intervention: string; chirurgien: string;
+  priseEnCharge: string; // "", "urgence", "programmee"
+  statutHospit: string; // "", "en_cours", "cloturee"
+  complication: string; // "", "oui", "non_renseigne"
+  issue: string; // devenir
+};
+
+export const EMPTY_FILTERS: ClinicalFilters = {
+  from: "", to: "", ageMin: "", ageMax: "", tranche: "", sexe: "", localite: "", provenance: "",
+  motif: "", diagnostic: "", groupe: "", intervention: "", chirurgien: "",
+  priseEnCharge: "", statutHospit: "", complication: "", issue: "",
+};
+
+export type ClinicalRow = {
+  key: string;
+  patient: Patient;
+  type: "Consultation" | "Hospitalisation" | "Mise en observation" | "Intervention";
+  date: string;
+  motif: string;
+  diagnostic: string;
+  diagnosticNormalise: string;
+  groupe: string;
+  acte: string;
+  chirurgien: string;
+  urgence: boolean;
+  statut: string;
+  issue: string;
+  complication: string | null;
+  recordId: string;
+};
+
+function ageYearsAt(dob: string | null, ref: string): number | null {
+  if (!dob) return null;
+  const d = new Date(dob), r = new Date(ref);
+  if (isNaN(d.getTime()) || isNaN(r.getTime())) return null;
+  let a = r.getFullYear() - d.getFullYear();
+  const m = r.getMonth() - d.getMonth();
+  if (m < 0 || (m === 0 && r.getDate() < d.getDate())) a--;
+  return a < 0 ? null : a;
+}
+
+export function buildClinicalRows(ds: Dataset, nz: Normalizer): ClinicalRow[] {
+  const byId = new Map(ds.patients.map((p) => [p.id, p] as const));
+  const rows: ClinicalRow[] = [];
+  for (const c of ds.consultations) {
+    const p = byId.get(c.patient_id); if (!p) continue;
+    rows.push({
+      key: `c-${c.id}`, patient: p, type: "Consultation", date: c.date_consultation,
+      motif: c.motif ?? "", diagnostic: c.diagnostic_principal ?? "",
+      diagnosticNormalise: nz.normalize(c.diagnostic_principal), groupe: nz.groupOf(c.diagnostic_principal),
+      acte: "", chirurgien: "", urgence: /urgen/i.test(c.motif ?? ""), statut: c.statut,
+      issue: "", complication: null, recordId: c.id,
+    });
+  }
+  for (const h of ds.hospitalisations) {
+    const p = byId.get(h.patient_id); if (!p) continue;
+    const diag = h.diagnostic_sortie || h.diagnostic_entree;
+    rows.push({
+      key: `h-${h.id}`, patient: p,
+      type: h.type_sejour === "observation" ? "Mise en observation" : "Hospitalisation",
+      date: h.date_entree, motif: h.motif ?? "", diagnostic: diag ?? "",
+      diagnosticNormalise: nz.normalize(diag), groupe: nz.groupOf(diag),
+      acte: "", chirurgien: "", urgence: /urgen/i.test(h.motif ?? ""),
+      statut: h.date_sortie || h.hospitalization_status === "cloturee" ? "cloturee" : "en_cours",
+      issue: h.devenir ?? "", complication: null, recordId: h.id,
+    });
+  }
+  const progByIntervention = new Map(ds.programmations.filter((p) => p.intervention_id).map((p) => [p.intervention_id!, p] as const));
+  for (const i of ds.interventions) {
+    const p = byId.get(i.patient_id); if (!p) continue;
+    const diag = i.diagnostic_postop || i.diagnostic_preop;
+    const prog = progByIntervention.get(i.id);
+    rows.push({
+      key: `i-${i.id}`, patient: p, type: "Intervention", date: i.date_operatoire,
+      motif: i.type_intervention ?? "", diagnostic: diag ?? "",
+      diagnosticNormalise: nz.normalize(diag), groupe: nz.groupOf(diag),
+      acte: i.type_intervention ?? "", chirurgien: i.chirurgien ?? "",
+      urgence: prog ? prog.express : true, statut: "realisee",
+      issue: i.evolution ?? "", complication: i.complications, recordId: i.id,
+    });
+  }
+  rows.sort((a, b) => (a.date < b.date ? 1 : -1));
+  return rows;
+}
+
+export function applyClinicalFilters(rows: ClinicalRow[], f: ClinicalFilters, nz: Normalizer): ClinicalRow[] {
+  return rows.filter((r) => {
+    if (f.from && r.date < f.from) return false;
+    if (f.to && r.date > f.to) return false;
+    if (f.sexe && r.patient.sexe !== f.sexe) return false;
+    if (f.provenance && (r.patient.structure_reference ?? "") !== f.provenance) return false;
+    if (f.tranche && trancheAtDate(r.patient.date_naissance, r.date, r.patient.tranche_age) !== f.tranche) return false;
+    if (f.ageMin || f.ageMax) {
+      const a = ageYearsAt(r.patient.date_naissance, r.date);
+      if (a === null) return false;
+      if (f.ageMin && a < Number(f.ageMin)) return false;
+      if (f.ageMax && a > Number(f.ageMax)) return false;
+    }
+    if (f.localite && !nz.matches(r.patient.adresse, f.localite)) return false;
+    if (f.motif && !nz.matches(r.motif, f.motif)) return false;
+    if (f.diagnostic && !nz.matches(r.diagnostic, f.diagnostic)) return false;
+    if (f.groupe && r.groupe !== f.groupe) return false;
+    if (f.intervention && !nz.matches(r.acte, f.intervention)) return false;
+    if (f.chirurgien && !nz.matches(r.chirurgien, f.chirurgien)) return false;
+    if (f.priseEnCharge === "urgence" && !r.urgence) return false;
+    if (f.priseEnCharge === "programmee" && r.urgence) return false;
+    if (f.statutHospit) {
+      if (r.type === "Consultation" || r.type === "Intervention") return false;
+      if (r.statut !== f.statutHospit) return false;
+    }
+    if (f.complication === "oui" && !(r.complication ?? "").trim()) return false;
+    if (f.complication === "non_renseigne" && (r.complication ?? "").trim()) return false;
+    if (f.issue && r.issue !== f.issue) return false;
+    return true;
+  });
+}
+
+/* ----------------------------- Statistiques ----------------------------- */
+
+export type Counted = { label: string; value: number };
+export type Rate = { numerateur: number; denominateur: number; formule: string } | null;
+
+export type Stats = {
+  periode: { from: string; to: string };
+  consultations: { total: number; nouveaux: number; suivi: number; urgences: number; motifs: Counted[]; patientsUniques: number };
+  patients: { tranches: Counted[]; sexes: Counted[]; localites: Counted[]; provenances: Counted[] };
+  affections: { diagnostics: Counted[]; groupes: Counted[] };
+  hospitalisations: { admissions: number; journees: number; dms: number | null; occupation: Rate; litsConfigures: number };
+  interventions: { programmees: number; realisees: number; urgentes: number; annulees: number; reportees: number; actes: Counted[]; motifsAnnulation: Counted[] };
+  delais: { consultationIntervention: number | null; consultationInterventionN: number; admissionUrgence: number | null; admissionUrgenceN: number };
+  suivi: { complications: Rate; reprises: number; reAdmissions: number; deces: number; rdvHonores: number; rdvManques: number; suiviPostopN: number };
+  qualite: { dossiersIncomplets: number; diagnosticsNonNormalises: number; crAbsents: number; issuesNonRenseignees: number };
+  courbe: { mois: string; consultations: number; hospitalisations: number; interventions: number }[];
+};
+
+function topCount(values: (string | null | undefined)[], limit = 10): Counted[] {
+  const m = new Map<string, number>();
+  for (const v of values) {
+    const k = (v ?? "").trim();
+    if (!k) continue;
+    m.set(k, (m.get(k) ?? 0) + 1);
+  }
+  return [...m.entries()].map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value).slice(0, limit);
+}
+
+const inRange = (d: string, from: string, to: string) => (!from || d >= from) && (!to || d <= to);
+
+export function computeStats(ds: Dataset, nz: Normalizer, from: string, to: string): Stats {
+  const byId = new Map(ds.patients.map((p) => [p.id, p] as const));
+  const cons = ds.consultations.filter((c) => inRange(c.date_consultation, from, to));
+  const hosp = ds.hospitalisations.filter((h) => inRange(h.date_entree, from, to) && !h.pending_admission);
+  const inter = ds.interventions.filter((i) => inRange(i.date_operatoire, from, to));
+  const prog = ds.programmations.filter((p) => inRange(p.date_prevue, from, to));
+  const rdv = ds.rendezVous.filter((r) => inRange(r.date_rdv, from, to));
+
+  // Nouveaux patients : première consultation enregistrée du patient dans la période
+  const firstCons = new Map<string, string>();
+  for (const c of ds.consultations) {
+    const cur = firstCons.get(c.patient_id);
+    if (!cur || c.date_consultation < cur) firstCons.set(c.patient_id, c.date_consultation);
+  }
+  let nouveaux = 0;
+  for (const c of cons) if (firstCons.get(c.patient_id) === c.date_consultation) nouveaux++;
+
+  const patientsCons = [...new Set(cons.map((c) => c.patient_id))].map((id) => byId.get(id)).filter(Boolean) as Patient[];
+
+  // Hospitalisations
+  const journees = hosp.reduce((sum, h) => {
+    const end = h.date_sortie ? new Date(h.date_sortie) : new Date();
+    const start = new Date(h.date_entree);
+    return sum + Math.max(0, Math.round((end.getTime() - start.getTime()) / 86_400_000));
+  }, 0);
+  const closed = hosp.filter((h) => h.date_sortie);
+  const dms = closed.length
+    ? closed.reduce((s, h) => s + Math.max(0, Math.round((new Date(h.date_sortie!).getTime() - new Date(h.date_entree).getTime()) / 86_400_000)), 0) / closed.length
+    : null;
+  const lits = ds.beds.filter((b) => b.status !== "hors_service").length;
+  const jours = from && to ? Math.max(1, Math.round((new Date(to).getTime() - new Date(from).getTime()) / 86_400_000) + 1) : 0;
+  const occupation: Rate = lits > 0 && jours > 0
+    ? { numerateur: journees, denominateur: lits * jours, formule: "journées d'hospitalisation ÷ (lits disponibles × jours de la période)" }
+    : null;
+
+  // Interventions / programmation
+  const annulees = prog.filter((p) => p.statut === "annule");
+  const reportees = prog.filter((p) => p.statut === "reporte");
+  const progByIntervention = new Map(ds.programmations.filter((p) => p.intervention_id).map((p) => [p.intervention_id!, p] as const));
+  const urgentes = inter.filter((i) => !progByIntervention.has(i.id) || progByIntervention.get(i.id)!.express);
+
+  // Délais
+  const consByPatient = new Map<string, string[]>();
+  for (const c of ds.consultations) {
+    const arr = consByPatient.get(c.patient_id) ?? [];
+    arr.push(c.date_consultation); consByPatient.set(c.patient_id, arr);
+  }
+  const delaisProg: number[] = [];
+  for (const p of prog.filter((x) => x.statut === "realise" || x.intervention_id)) {
+    const dates = (consByPatient.get(p.patient_id) ?? []).filter((d) => d <= p.date_prevue).sort();
+    const last = dates[dates.length - 1];
+    if (last) delaisProg.push(Math.round((new Date(p.date_prevue).getTime() - new Date(last).getTime()) / 86_400_000));
+  }
+  const delaisUrg: number[] = [];
+  const hospById = new Map(ds.hospitalisations.map((h) => [h.id, h] as const));
+  for (const i of urgentes) {
+    const h = i.hospitalisation_id ? hospById.get(i.hospitalisation_id) : undefined;
+    if (h) delaisUrg.push(Math.max(0, Math.round((new Date(i.date_operatoire).getTime() - new Date(h.date_entree).getTime()) / 86_400_000)));
+  }
+  const moyenne = (a: number[]) => (a.length ? Math.round((a.reduce((s, v) => s + v, 0) / a.length) * 10) / 10 : null);
+
+  // Suivi
+  const suivis = inter.filter((i) => (i.complications ?? "").trim() || i.evolution);
+  const complications: Rate = suivis.length
+    ? { numerateur: inter.filter((i) => (i.complications ?? "").trim()).length, denominateur: suivis.length, formule: "interventions avec complication documentée ÷ interventions avec suites renseignées" }
+    : null;
+  const interByPatient = new Map<string, number>();
+  for (const i of inter) interByPatient.set(i.patient_id, (interByPatient.get(i.patient_id) ?? 0) + 1);
+  const reprises = [...interByPatient.values()].filter((n) => n > 1).length;
+  const hospByPatient = new Map<string, number>();
+  for (const h of hosp) hospByPatient.set(h.patient_id, (hospByPatient.get(h.patient_id) ?? 0) + 1);
+  const reAdmissions = [...hospByPatient.values()].filter((n) => n > 1).length;
+  const deces = hosp.filter((h) => h.devenir === "decede").length + cons.filter((c) => c.statut === "deces").length;
+
+  // Qualité des données
+  const dossiersIncomplets = ds.patients.filter((p) => !p.date_naissance || !p.telephone_parent || !p.adresse).length;
+  const diagnosticsNonNormalises = cons.filter((c) => nz.groupOf(c.diagnostic_principal) === "(non classé)" && (c.diagnostic_principal ?? "").trim()).length;
+  const crAbsents = inter.filter((i) => !(i.compte_rendu ?? "").trim()).length;
+  const issuesNonRenseignees = hosp.filter((h) => h.date_sortie && !h.devenir).length;
+
+  // Courbe mensuelle
+  const months = new Map<string, { consultations: number; hospitalisations: number; interventions: number }>();
+  const bump = (d: string, k: "consultations" | "hospitalisations" | "interventions") => {
+    const m = d.slice(0, 7);
+    const cur = months.get(m) ?? { consultations: 0, hospitalisations: 0, interventions: 0 };
+    cur[k]++; months.set(m, cur);
+  };
+  cons.forEach((c) => bump(c.date_consultation, "consultations"));
+  hosp.forEach((h) => bump(h.date_entree, "hospitalisations"));
+  inter.forEach((i) => bump(i.date_operatoire, "interventions"));
+
+  return {
+    periode: { from, to },
+    consultations: {
+      total: cons.length, nouveaux, suivi: cons.length - nouveaux,
+      urgences: cons.filter((c) => /urgen/i.test(c.motif ?? "")).length,
+      motifs: topCount(cons.map((c) => c.motif)),
+      patientsUniques: new Set(cons.map((c) => c.patient_id)).size,
+    },
+    patients: {
+      tranches: (Object.keys(TRANCHE_LABEL) as TrancheCons[]).map((t) => ({
+        label: TRANCHE_LABEL[t],
+        value: cons.filter((c) => trancheAtDate(byId.get(c.patient_id)?.date_naissance ?? null, c.date_consultation, byId.get(c.patient_id)?.tranche_age) === t).length,
+      })).filter((x) => x.value > 0),
+      sexes: topCount(patientsCons.map((p) => SEXE_LABEL[p.sexe] ?? p.sexe), 5),
+      localites: topCount(patientsCons.map((p) => p.adresse)),
+      provenances: topCount(patientsCons.map((p) => (p.structure_reference ? PROVENANCE_LABEL[p.structure_reference] ?? p.structure_reference : null)), 8),
+    },
+    affections: {
+      diagnostics: topCount([...cons.map((c) => nz.normalize(c.diagnostic_principal)), ...hosp.map((h) => nz.normalize(h.diagnostic_sortie || h.diagnostic_entree))].filter((d) => d !== "(non précisé)")),
+      groupes: topCount([...cons.map((c) => nz.groupOf(c.diagnostic_principal)), ...hosp.map((h) => nz.groupOf(h.diagnostic_sortie || h.diagnostic_entree))]),
+    },
+    hospitalisations: { admissions: hosp.length, journees, dms: dms === null ? null : Math.round(dms * 10) / 10, occupation, litsConfigures: lits },
+    interventions: {
+      programmees: prog.length, realisees: inter.length, urgentes: urgentes.length,
+      annulees: annulees.length, reportees: reportees.length,
+      actes: topCount(inter.map((i) => i.type_intervention)),
+      motifsAnnulation: topCount([...annulees, ...reportees].map((p) => p.commentaire)),
+    },
+    delais: {
+      consultationIntervention: moyenne(delaisProg), consultationInterventionN: delaisProg.length,
+      admissionUrgence: moyenne(delaisUrg), admissionUrgenceN: delaisUrg.length,
+    },
+    suivi: {
+      complications, reprises, reAdmissions, deces,
+      rdvHonores: rdv.filter((r) => r.statut === "honore").length,
+      rdvManques: rdv.filter((r) => r.statut === "annule" || (r.statut === "prevu" && r.date_rdv < new Date().toISOString().slice(0, 10))).length,
+      suiviPostopN: suivis.length,
+    },
+    qualite: { dossiersIncomplets, diagnosticsNonNormalises, crAbsents, issuesNonRenseignees },
+    courbe: [...months.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([mois, v]) => ({ mois, ...v })),
+  };
+}
+
+export function periodePreset(preset: string): { from: string; to: string } {
+  const now = new Date();
+  const iso = (d: Date) => d.toISOString().slice(0, 10);
+  switch (preset) {
+    case "jour": return { from: iso(now), to: iso(now) };
+    case "mois": return { from: iso(new Date(now.getFullYear(), now.getMonth(), 1)), to: iso(now) };
+    case "trimestre": return { from: iso(new Date(now.getFullYear(), Math.floor(now.getMonth() / 3) * 3, 1)), to: iso(now) };
+    case "annee": return { from: iso(new Date(now.getFullYear(), 0, 1)), to: iso(now) };
+    default: return { from: "", to: "" };
+  }
+}
