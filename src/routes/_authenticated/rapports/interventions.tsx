@@ -192,6 +192,9 @@ function RapportInterventions() {
         onSelect={(p) => p.patients?.length && setCell({ title: `TOTAL — ${p.label}`, patients: p.patients })}
       />
 
+      <RapportFiltres value={q} onChange={setQ} placeholder="Rechercher un acte ou une pathologie opérée…" resultats={lignes.length} />
+
+
       <Card>
         <CardHeader className="flex flex-row items-center gap-2 pb-3">
           <FileSpreadsheet className="h-4 w-4 text-primary" />
