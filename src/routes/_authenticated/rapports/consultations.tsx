@@ -10,6 +10,7 @@ import { Download, FileSpreadsheet, FileText, Users, UserPlus, History, HeartCra
 import { exportRapportCsv, exportRapportPdf, exportRapportXlsx } from "@/lib/rapports-export";
 import { PatientsCellDialog, type CellPatient } from "@/components/PatientsCellDialog";
 import { RapportPastilles, type Pastille } from "@/components/RapportPastilles";
+import { RapportFiltres, filterGroups } from "@/components/RapportFiltres";
 import {
   TRANCHES_CONS,
   TRANCHES_NOUV,
