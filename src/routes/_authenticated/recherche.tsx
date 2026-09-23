@@ -12,7 +12,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth, useRoles } from "@/hooks/use-auth";
 import {
   applyClinicalFilters, buildClinicalRows, buildNormalizer, computeStats, EMPTY_FILTERS,
-  fetchDataset, periodePreset, DEVENIR_LABEL, PROVENANCE_LABEL, SEXE_LABEL, TRANCHE_LABEL,
+  fetchDataset, periodePreset, DEVENIR_LABEL, PROVENANCE_LABEL, SEXE_LABEL, TRANCHE_LABEL, ROW_TYPES,
   type ClinicalFilters, type ClinicalRow, type Dataset, type Stats,
 } from "@/lib/stats";
 import { exportRowsExcel, exportRowsPdf, exportStatsExcel, exportStatsPdf, filtersSummary } from "@/lib/stats-export";
