@@ -136,6 +136,7 @@ export async function fetchDataset(): Promise<Dataset> {
     pathologies: (pa.data ?? []) as Patho[],
     groupes: (g.data ?? []) as Groupe[],
     synonymes: (sy.data ?? []) as Synonyme[],
+    archives: (ar.data ?? []) as ArchiveCons[],
     loadedAt: new Date(),
   };
 }
