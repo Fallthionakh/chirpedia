@@ -13,7 +13,7 @@ import { useAuth, useRoles } from "@/hooks/use-auth";
 import {
   applyClinicalFilters, buildClinicalRows, buildNormalizer, computeStats, EMPTY_FILTERS,
   fetchDataset, periodePreset, DEVENIR_LABEL, PROVENANCE_LABEL, SEXE_LABEL, TRANCHE_LABEL,
-  type ClinicalFilters, type ClinicalRow, type Stats,
+  type ClinicalFilters, type ClinicalRow, type Dataset, type Stats,
 } from "@/lib/stats";
 import { exportRowsExcel, exportRowsPdf, exportStatsExcel, exportStatsPdf, filtersSummary } from "@/lib/stats-export";
 import { normalizeLabel } from "@/lib/similarity";
@@ -108,7 +108,7 @@ function RecherchePage() {
 
 /* ---------------------------- Onglet patients ---------------------------- */
 
-function PatientsTab({ ds, nominatif }: { ds: NonNullable<ReturnType<typeof buildDatasetType>>; nominatif: boolean }) {
+function PatientsTab({ ds, nominatif }: { ds: Dataset; nominatif: boolean }) {
   const [q, setQ] = useState("");
   const [dob, setDob] = useState("");
   const results = useMemo(() => {
@@ -185,15 +185,12 @@ function PatientsTab({ ds, nominatif }: { ds: NonNullable<ReturnType<typeof buil
   );
 }
 
-// Astuce de typage : réutilise le type du dataset sans le réécrire.
-declare function buildDatasetType(): Awaited<ReturnType<typeof fetchDataset>>;
-
 /* ---------------------------- Onglet clinique ---------------------------- */
 
 function CliniqueTab({
   ds, rows, nz, nominatif,
 }: {
-  ds: Awaited<ReturnType<typeof fetchDataset>>;
+  ds: Dataset;
   rows: ClinicalRow[];
   nz: ReturnType<typeof buildNormalizer>;
   nominatif: boolean;
@@ -365,7 +362,7 @@ function ResultsTable({ rows, nominatif }: { rows: ClinicalRow[]; nominatif: boo
 function StatsTab({
   ds, rows, nz, nominatif,
 }: {
-  ds: Awaited<ReturnType<typeof fetchDataset>>;
+  ds: Dataset;
   rows: ClinicalRow[];
   nz: ReturnType<typeof buildNormalizer>;
   nominatif: boolean;
