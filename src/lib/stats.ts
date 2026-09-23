@@ -451,7 +451,8 @@ export function computeStats(ds: Dataset, nz: Normalizer, from: string, to: stri
   let nouveaux = 0;
   for (const c of cons) if (firstCons.get(c.patient_id) === c.date_consultation) nouveaux++;
 
-  const patientsCons = [...new Set(cons.map((c) => c.patient_id))].map((id) => byId.get(id)).filter(Boolean) as Patient[];
+  // Patients distincts du registre archivé : dédoublonnés par numéro de dossier quand il existe.
+  const archivesPatients = new Set(archives.map((a) => (a.numero_dossier?.trim() ? `d:${a.numero_dossier.trim().toLowerCase()}` : `i:${a.id}`))).size;
 
   // Hospitalisations
   const journees = hosp.reduce((sum, h) => {
