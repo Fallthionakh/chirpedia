@@ -10,6 +10,7 @@ import {
   exportRapportArchivesPdf, exportRapportArchivesXlsx, type StatSection, type ArchiveRow,
 } from "@/lib/archives-export";
 import { RapportArchivesStandard } from "@/components/RapportArchivesStandard";
+import { RapportFiltres, matchRapport } from "@/components/RapportFiltres";
 import { useArchiveYears } from "./index";
 import { cn } from "@/lib/utils";
 
@@ -142,6 +143,9 @@ function RapportArchives() {
   const [mois, setMois] = useState<string>("tous");
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
+  const [q, setQ] = useState("");
+  const [sexe, setSexe] = useState("");
+  const [tranche, setTranche] = useState("");
 
   useEffect(() => {
     setLoading(true);
