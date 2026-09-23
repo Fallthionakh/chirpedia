@@ -371,6 +371,9 @@ function StatsTab({
   const [from, setFrom] = useState(periodePreset("mois").from);
   const [to, setTo] = useState(periodePreset("mois").to);
   const [drill, setDrill] = useState<{ titre: string; rows: ClinicalRow[] } | null>(null);
+  const [tranche, setTranche] = useState("");
+  const [typeEvt, setTypeEvt] = useState("");
+  const [source, setSource] = useState("");
 
   useEffect(() => {
     if (preset === "perso") return;
@@ -378,8 +381,14 @@ function StatsTab({
     setFrom(p.from); setTo(p.to);
   }, [preset]);
 
-  const stats: Stats = useMemo(() => computeStats(ds, nz, from, to), [ds, nz, from, to]);
-  const inPeriod = useMemo(() => rows.filter((r) => (!from || r.date >= from) && (!to || r.date <= to)), [rows, from, to]);
+  const stats: Stats = useMemo(
+    () => computeStats(ds, nz, from, to, { tranche, type: typeEvt, source }),
+    [ds, nz, from, to, tranche, typeEvt, source],
+  );
+  const inPeriod = useMemo(
+    () => applyClinicalFilters(rows, { ...EMPTY_FILTERS, from, to, tranche, type: typeEvt, source }, nz),
+    [rows, from, to, tranche, typeEvt, source, nz],
+  );
   const summary = `Période du ${from ? new Date(from).toLocaleDateString("fr-FR") : "début"} au ${to ? new Date(to).toLocaleDateString("fr-FR") : "aujourd'hui"}`;
 
   const open = (titre: string, list: ClinicalRow[]) => setDrill({ titre, rows: list });
