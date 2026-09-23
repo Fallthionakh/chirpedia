@@ -1,0 +1,704 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { toast } from "sonner";
+import {
+  BarChart3, Download, FileSpreadsheet, FileText, RotateCcw, Search, Users, Plus, Trash2, Info,
+} from "lucide-react";
+import {
+  Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
+} from "recharts";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth, useRoles } from "@/hooks/use-auth";
+import {
+  applyClinicalFilters, buildClinicalRows, buildNormalizer, computeStats, EMPTY_FILTERS,
+  fetchDataset, periodePreset, DEVENIR_LABEL, PROVENANCE_LABEL, SEXE_LABEL, TRANCHE_LABEL,
+  type ClinicalFilters, type ClinicalRow, type Stats,
+} from "@/lib/stats";
+import { exportRowsExcel, exportRowsPdf, exportStatsExcel, exportStatsPdf, filtersSummary } from "@/lib/stats-export";
+import { normalizeLabel } from "@/lib/similarity";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+
+export const Route = createFileRoute("/_authenticated/recherche")({
+  head: () => ({
+    meta: [
+      { title: "Recherche et statistiques — CHIRPEDIA" },
+      { name: "description", content: "Recherche de dossiers patients, recherche clinique multicritères et tableau de bord statistique du service de chirurgie pédiatrique." },
+      { property: "og:title", content: "Recherche et statistiques — CHIRPEDIA" },
+      { property: "og:description", content: "Retrouvez un dossier, croisez les filtres cliniques et suivez les indicateurs d'activité." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: RecherchePage,
+});
+
+const card = "rounded-xl border bg-card p-5 shadow-sm";
+const input = "w-full rounded-md border bg-background px-3 py-2 text-sm";
+const btn = "inline-flex items-center gap-2 rounded-md border px-3 py-2 text-sm font-medium hover:bg-accent";
+const btnPrimary = "inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90";
+
+type TabKey = "patients" | "clinique" | "stats" | "referentiel";
+
+function RecherchePage() {
+  const { user } = useAuth();
+  const { can } = useRoles(user?.id);
+  const nominatif = can("recherche.nominatif");
+  const isAdmin = can("recherche.admin");
+  const [tab, setTab] = useState<TabKey>("patients");
+
+  const { data: ds, isLoading, refetch, dataUpdatedAt } = useQuery({
+    queryKey: ["recherche-dataset"],
+    queryFn: fetchDataset,
+    staleTime: 60_000,
+  });
+
+  const nz = useMemo(() => (ds ? buildNormalizer(ds) : null), [ds]);
+  const rows = useMemo(() => (ds && nz ? buildClinicalRows(ds, nz) : []), [ds, nz]);
+
+  const tabs: { key: TabKey; label: string }[] = [
+    { key: "patients", label: "Recherche de patients" },
+    { key: "clinique", label: "Recherche clinique" },
+    { key: "stats", label: "Statistiques" },
+    ...(isAdmin ? [{ key: "referentiel" as TabKey, label: "Libellés & groupes" }] : []),
+  ];
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight">
+            <BarChart3 className="h-6 w-6 text-primary" /> Recherche et statistiques
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            Retrouvez un dossier, croisez les critères cliniques et suivez l'activité du service.
+          </p>
+        </div>
+        <div className="text-right text-xs text-muted-foreground">
+          <div>Dernière mise à jour : {dataUpdatedAt ? new Date(dataUpdatedAt).toLocaleString("fr-FR") : "—"}</div>
+          <button className="mt-1 underline hover:text-foreground" onClick={() => refetch()}>Actualiser</button>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap gap-2 border-b">
+        {tabs.map((t) => (
+          <button
+            key={t.key}
+            onClick={() => setTab(t.key)}
+            className={`-mb-px border-b-2 px-4 py-2 text-sm font-medium transition ${tab === t.key ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {isLoading && <div className={card}>Chargement des dossiers…</div>}
+
+      {!isLoading && ds && nz && (
+        <>
+          {tab === "patients" && <PatientsTab ds={ds} nominatif={nominatif} />}
+          {tab === "clinique" && <CliniqueTab ds={ds} rows={rows} nz={nz} nominatif={nominatif} />}
+          {tab === "stats" && <StatsTab ds={ds} rows={rows} nz={nz} nominatif={nominatif} />}
+          {tab === "referentiel" && <ReferentielTab onChanged={() => refetch()} />}
+        </>
+      )}
+    </div>
+  );
+}
+
+/* ---------------------------- Onglet patients ---------------------------- */
+
+function PatientsTab({ ds, nominatif }: { ds: NonNullable<ReturnType<typeof buildDatasetType>>; nominatif: boolean }) {
+  const [q, setQ] = useState("");
+  const [dob, setDob] = useState("");
+  const results = useMemo(() => {
+    const n = normalizeLabel(q);
+    if (!n && !dob) return [];
+    return ds.patients.filter((p) => {
+      if (dob && p.date_naissance !== dob) return false;
+      if (!n) return true;
+      const hay = normalizeLabel([p.numero_dossier, p.nom, p.prenom, p.telephone_parent, p.telephone_urgence].join(" "));
+      return n.split(" ").every((w) => hay.includes(w));
+    }).slice(0, 200);
+  }, [ds.patients, q, dob]);
+
+  return (
+    <div className="space-y-4">
+      <div className={card}>
+        <div className="grid gap-3 md:grid-cols-3">
+          <div className="md:col-span-2">
+            <label className="mb-1 block text-xs font-medium text-muted-foreground">Numéro de dossier, nom, prénom ou téléphone</label>
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <input className={`${input} pl-9`} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ex. 2026-0145, Diop, 77 123 45 67…" />
+            </div>
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium text-muted-foreground">Date de naissance</label>
+            <input type="date" className={input} value={dob} onChange={(e) => setDob(e.target.value)} />
+          </div>
+        </div>
+      </div>
+
+      <div className={`${card} overflow-x-auto p-0`}>
+        <table className="w-full text-sm">
+          <thead className="bg-muted/50 text-left text-xs uppercase text-muted-foreground">
+            <tr>
+              <th className="px-4 py-3">N° dossier</th>
+              <th className="px-4 py-3">Nom et prénom</th>
+              <th className="px-4 py-3">Sexe</th>
+              <th className="px-4 py-3">Naissance</th>
+              <th className="px-4 py-3">Téléphone parent</th>
+              <th className="px-4 py-3">Localité</th>
+              <th className="px-4 py-3">Provenance</th>
+              <th className="px-4 py-3"></th>
+            </tr>
+          </thead>
+          <tbody className="divide-y">
+            {results.map((p) => (
+              <tr key={p.id} className="hover:bg-accent/40">
+                <td className="px-4 py-3 font-mono text-xs">{p.numero_dossier}</td>
+                <td className="px-4 py-3 font-medium">{p.nom} {p.prenom}</td>
+                <td className="px-4 py-3">{SEXE_LABEL[p.sexe] ?? p.sexe}</td>
+                <td className="px-4 py-3">{p.date_naissance ? new Date(p.date_naissance).toLocaleDateString("fr-FR") : "—"}</td>
+                <td className="px-4 py-3">{p.telephone_parent ?? "—"}</td>
+                <td className="px-4 py-3">{p.adresse ?? "—"}</td>
+                <td className="px-4 py-3">{p.structure_reference ? PROVENANCE_LABEL[p.structure_reference] ?? p.structure_reference : "—"}</td>
+                <td className="px-4 py-3 text-right">
+                  {nominatif ? (
+                    <Link to="/patients/$id" params={{ id: p.id }} className={btn}>Voir le dossier</Link>
+                  ) : (
+                    <span className="text-xs text-muted-foreground">Accès limité aux statistiques</span>
+                  )}
+                </td>
+              </tr>
+            ))}
+            {results.length === 0 && (
+              <tr><td colSpan={8} className="px-4 py-10 text-center text-sm text-muted-foreground">
+                Saisissez un numéro de dossier, un nom, un prénom, une date de naissance ou un téléphone pour lancer la recherche.
+              </td></tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+// Astuce de typage : réutilise le type du dataset sans le réécrire.
+declare function buildDatasetType(): Awaited<ReturnType<typeof fetchDataset>>;
+
+/* ---------------------------- Onglet clinique ---------------------------- */
+
+function CliniqueTab({
+  ds, rows, nz, nominatif,
+}: {
+  ds: Awaited<ReturnType<typeof fetchDataset>>;
+  rows: ClinicalRow[];
+  nz: ReturnType<typeof buildNormalizer>;
+  nominatif: boolean;
+}) {
+  const [f, setF] = useState<ClinicalFilters>(EMPTY_FILTERS);
+  const set = (k: keyof ClinicalFilters, v: string) => setF((s) => ({ ...s, [k]: v }));
+  const filtered = useMemo(() => applyClinicalFilters(rows, f, nz), [rows, f, nz]);
+  const groupes = useMemo(() => [...new Set(rows.map((r) => r.groupe))].sort(), [rows]);
+
+  const summary = filtersSummary([
+    ["Du", f.from], ["Au", f.to], ["Tranche d'âge", f.tranche && TRANCHE_LABEL[f.tranche as keyof typeof TRANCHE_LABEL]],
+    ["Âge min", f.ageMin], ["Âge max", f.ageMax], ["Sexe", f.sexe && (SEXE_LABEL[f.sexe] ?? f.sexe)],
+    ["Localité", f.localite], ["Provenance", f.provenance && (PROVENANCE_LABEL[f.provenance] ?? f.provenance)],
+    ["Motif", f.motif], ["Affection", f.diagnostic], ["Groupe", f.groupe], ["Intervention", f.intervention],
+    ["Chirurgien", f.chirurgien], ["Prise en charge", f.priseEnCharge], ["Statut", f.statutHospit],
+    ["Complication", f.complication], ["Issue", f.issue && (DEVENIR_LABEL[f.issue] ?? f.issue)],
+  ].filter(Boolean) as [string, string][]);
+
+  return (
+    <div className="space-y-4">
+      <div className={card}>
+        <div className="grid gap-3 md:grid-cols-3 lg:grid-cols-4">
+          <Field label="Du"><input type="date" className={input} value={f.from} onChange={(e) => set("from", e.target.value)} /></Field>
+          <Field label="Au"><input type="date" className={input} value={f.to} onChange={(e) => set("to", e.target.value)} /></Field>
+          <Field label="Tranche d'âge">
+            <select className={input} value={f.tranche} onChange={(e) => set("tranche", e.target.value)}>
+              <option value="">Toutes</option>
+              {Object.entries(TRANCHE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+          </Field>
+          <div className="grid grid-cols-2 gap-2">
+            <Field label="Âge min (ans)"><input type="number" min={0} className={input} value={f.ageMin} onChange={(e) => set("ageMin", e.target.value)} /></Field>
+            <Field label="Âge max (ans)"><input type="number" min={0} className={input} value={f.ageMax} onChange={(e) => set("ageMax", e.target.value)} /></Field>
+          </div>
+          <Field label="Sexe">
+            <select className={input} value={f.sexe} onChange={(e) => set("sexe", e.target.value)}>
+              <option value="">Tous</option>
+              {Object.entries(SEXE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+          </Field>
+          <Field label="Localité"><input className={input} value={f.localite} onChange={(e) => set("localite", e.target.value)} placeholder="Ex. Pikine" /></Field>
+          <Field label="Provenance">
+            <select className={input} value={f.provenance} onChange={(e) => set("provenance", e.target.value)}>
+              <option value="">Toutes</option>
+              {Object.entries(PROVENANCE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+          </Field>
+          <Field label="Motif de consultation"><input className={input} value={f.motif} onChange={(e) => set("motif", e.target.value)} /></Field>
+          <Field label="Affection / diagnostic"><input className={input} value={f.diagnostic} onChange={(e) => set("diagnostic", e.target.value)} placeholder="Ex. fx ou fracture" /></Field>
+          <Field label="Groupe d'affections">
+            <select className={input} value={f.groupe} onChange={(e) => set("groupe", e.target.value)}>
+              <option value="">Tous</option>
+              {groupes.map((g) => <option key={g} value={g}>{g}</option>)}
+            </select>
+          </Field>
+          <Field label="Intervention"><input className={input} value={f.intervention} onChange={(e) => set("intervention", e.target.value)} /></Field>
+          <Field label="Chirurgien"><input className={input} value={f.chirurgien} onChange={(e) => set("chirurgien", e.target.value)} /></Field>
+          <Field label="Prise en charge">
+            <select className={input} value={f.priseEnCharge} onChange={(e) => set("priseEnCharge", e.target.value)}>
+              <option value="">Toutes</option>
+              <option value="urgence">Urgence</option>
+              <option value="programmee">Programmée</option>
+            </select>
+          </Field>
+          <Field label="Statut d'hospitalisation">
+            <select className={input} value={f.statutHospit} onChange={(e) => set("statutHospit", e.target.value)}>
+              <option value="">Tous</option>
+              <option value="en_cours">Séjour en cours</option>
+              <option value="cloturee">Séjour clôturé</option>
+            </select>
+          </Field>
+          <Field label="Complication">
+            <select className={input} value={f.complication} onChange={(e) => set("complication", e.target.value)}>
+              <option value="">Indifférent</option>
+              <option value="oui">Complication documentée</option>
+              <option value="non_renseigne">Non renseignée</option>
+            </select>
+          </Field>
+          <Field label="Issue de l'hospitalisation">
+            <select className={input} value={f.issue} onChange={(e) => set("issue", e.target.value)}>
+              <option value="">Toutes</option>
+              {Object.entries(DEVENIR_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+          </Field>
+        </div>
+
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <button className={btn} onClick={() => setF(EMPTY_FILTERS)}><RotateCcw className="h-4 w-4" /> Réinitialiser les filtres</button>
+          <span className="text-sm text-muted-foreground">{filtered.length} dossier(s) trouvé(s)</span>
+          <div className="ml-auto flex gap-2">
+            <button className={btn} onClick={() => exportRowsExcel(filtered, summary, nominatif)}><FileSpreadsheet className="h-4 w-4" /> Excel</button>
+            <button className={btn} onClick={() => exportRowsPdf(filtered, summary, nominatif)}><FileText className="h-4 w-4" /> PDF</button>
+          </div>
+        </div>
+        {!nominatif && (
+          <p className="mt-3 flex items-center gap-2 rounded-md bg-muted/50 p-2 text-xs text-muted-foreground">
+            <Info className="h-4 w-4" /> Votre profil donne accès aux données agrégées : les identités des patients sont masquées.
+          </p>
+        )}
+      </div>
+
+      <ResultsTable rows={filtered} nominatif={nominatif} />
+      <p className="text-xs text-muted-foreground">
+        {ds.patients.length} patients enregistrés · {rows.length} événements de soins analysés.
+      </p>
+    </div>
+  );
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <label className="mb-1 block text-xs font-medium text-muted-foreground">{label}</label>
+      {children}
+    </div>
+  );
+}
+
+function ResultsTable({ rows, nominatif }: { rows: ClinicalRow[]; nominatif: boolean }) {
+  return (
+    <div className={`${card} overflow-x-auto p-0`}>
+      <table className="w-full text-sm">
+        <thead className="bg-muted/50 text-left text-xs uppercase text-muted-foreground">
+          <tr>
+            <th className="px-4 py-3">Date</th>
+            <th className="px-4 py-3">Type</th>
+            {nominatif && <th className="px-4 py-3">Patient</th>}
+            <th className="px-4 py-3">Motif</th>
+            <th className="px-4 py-3">Affection (libellé normalisé)</th>
+            <th className="px-4 py-3">Groupe</th>
+            <th className="px-4 py-3">Prise en charge</th>
+            {nominatif && <th className="px-4 py-3"></th>}
+          </tr>
+        </thead>
+        <tbody className="divide-y">
+          {rows.slice(0, 500).map((r) => (
+            <tr key={r.key} className="hover:bg-accent/40">
+              <td className="px-4 py-3">{new Date(r.date).toLocaleDateString("fr-FR")}</td>
+              <td className="px-4 py-3">{r.type}</td>
+              {nominatif && <td className="px-4 py-3 font-medium">{r.patient.nom} {r.patient.prenom}<div className="font-mono text-[11px] text-muted-foreground">{r.patient.numero_dossier}</div></td>}
+              <td className="px-4 py-3">{r.motif || "—"}</td>
+              <td className="px-4 py-3">
+                <div>{r.diagnosticNormalise}</div>
+                {r.diagnostic && r.diagnostic.toUpperCase() !== r.diagnosticNormalise && (
+                  <div className="text-[11px] text-muted-foreground">Libellé d'origine : {r.diagnostic}</div>
+                )}
+              </td>
+              <td className="px-4 py-3">{r.groupe}</td>
+              <td className="px-4 py-3">{r.urgence ? "Urgence" : "Programmée"}</td>
+              {nominatif && (
+                <td className="px-4 py-3 text-right">
+                  <Link to="/patients/$id" params={{ id: r.patient.id }} className={btn}>Voir le dossier</Link>
+                </td>
+              )}
+            </tr>
+          ))}
+          {rows.length === 0 && (
+            <tr><td colSpan={8} className="px-4 py-10 text-center text-sm text-muted-foreground">Aucun dossier ne correspond à ces filtres.</td></tr>
+          )}
+        </tbody>
+      </table>
+      {rows.length > 500 && <div className="border-t px-4 py-2 text-xs text-muted-foreground">Affichage des 500 premiers dossiers — affinez les filtres ou exportez la liste complète.</div>}
+    </div>
+  );
+}
+
+/* --------------------------- Onglet statistiques -------------------------- */
+
+function StatsTab({
+  ds, rows, nz, nominatif,
+}: {
+  ds: Awaited<ReturnType<typeof fetchDataset>>;
+  rows: ClinicalRow[];
+  nz: ReturnType<typeof buildNormalizer>;
+  nominatif: boolean;
+}) {
+  const [preset, setPreset] = useState("mois");
+  const [from, setFrom] = useState(periodePreset("mois").from);
+  const [to, setTo] = useState(periodePreset("mois").to);
+  const [drill, setDrill] = useState<{ titre: string; rows: ClinicalRow[] } | null>(null);
+
+  useEffect(() => {
+    if (preset === "perso") return;
+    const p = periodePreset(preset);
+    setFrom(p.from); setTo(p.to);
+  }, [preset]);
+
+  const stats: Stats = useMemo(() => computeStats(ds, nz, from, to), [ds, nz, from, to]);
+  const inPeriod = useMemo(() => rows.filter((r) => (!from || r.date >= from) && (!to || r.date <= to)), [rows, from, to]);
+  const summary = `Période du ${from ? new Date(from).toLocaleDateString("fr-FR") : "début"} au ${to ? new Date(to).toLocaleDateString("fr-FR") : "aujourd'hui"}`;
+
+  const open = (titre: string, list: ClinicalRow[]) => setDrill({ titre, rows: list });
+  const pct = (r: Stats["hospitalisations"]["occupation"]) => (r ? `${Math.round((r.numerateur / r.denominateur) * 1000) / 10} %` : "Données insuffisantes");
+
+  return (
+    <div className="space-y-5">
+      <div className={`${card} flex flex-wrap items-end gap-3`}>
+        <Field label="Période">
+          <select className={input} value={preset} onChange={(e) => setPreset(e.target.value)}>
+            <option value="jour">Aujourd'hui</option>
+            <option value="mois">Mois en cours</option>
+            <option value="trimestre">Trimestre en cours</option>
+            <option value="annee">Année en cours</option>
+            <option value="perso">Dates personnalisées</option>
+          </select>
+        </Field>
+        <Field label="Du"><input type="date" className={input} value={from} onChange={(e) => { setPreset("perso"); setFrom(e.target.value); }} /></Field>
+        <Field label="Au"><input type="date" className={input} value={to} onChange={(e) => { setPreset("perso"); setTo(e.target.value); }} /></Field>
+        <div className="ml-auto flex gap-2">
+          <button className={btn} onClick={() => exportStatsExcel(stats, summary)}><FileSpreadsheet className="h-4 w-4" /> Excel</button>
+          <button className={btn} onClick={() => exportStatsPdf(stats, summary)}><FileText className="h-4 w-4" /> PDF</button>
+          <button className={btnPrimary} onClick={() => {
+            const p = periodePreset("mois");
+            exportStatsPdf(computeStats(ds, nz, p.from, p.to), `Rapport mensuel — ${new Date().toLocaleDateString("fr-FR", { month: "long", year: "numeric" })}`, "rapport-mensuel.pdf");
+          }}><Download className="h-4 w-4" /> Rapport mensuel</button>
+        </div>
+      </div>
+
+      <Section titre="Consultations">
+        <Stat label="Consultations" value={stats.consultations.total} onClick={() => open("Consultations de la période", inPeriod.filter((r) => r.type === "Consultation"))} />
+        <Stat label="Patients uniques" value={stats.consultations.patientsUniques} hint="Un même patient peut avoir plusieurs consultations." />
+        <Stat label="Nouveaux patients" value={stats.consultations.nouveaux} hint="Première consultation enregistrée dans l'application." />
+        <Stat label="Consultations de suivi" value={stats.consultations.suivi} />
+        <Stat label="Consultations en urgence" value={stats.consultations.urgences} hint="Motif mentionnant l'urgence." />
+      </Section>
+      <TopTable titre="Principaux motifs de consultation" data={stats.consultations.motifs} />
+
+      <Section titre="Patients">
+        <Stat label="Tranches d'âge renseignées" value={stats.patients.tranches.reduce((s, t) => s + t.value, 0)} />
+        <Stat label="Localités distinctes" value={stats.patients.localites.length} />
+        <Stat label="Provenances renseignées" value={stats.patients.provenances.reduce((s, t) => s + t.value, 0)} />
+      </Section>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <ChartBar titre="Répartition par tranche d'âge" data={stats.patients.tranches} />
+        <ChartBar titre="Répartition par sexe" data={stats.patients.sexes} />
+        <TopTable titre="Localités" data={stats.patients.localites} />
+        <TopTable titre="Provenances" data={stats.patients.provenances} />
+      </div>
+
+      <Section titre="Affections">
+        <Stat label="Affections distinctes" value={stats.affections.diagnostics.length} />
+        <Stat label="Groupes représentés" value={stats.affections.groupes.length} />
+        <Stat label="Diagnostics non classés" value={stats.qualite.diagnosticsNonNormalises} hint="À rattacher à un groupe dans l'onglet Libellés & groupes." />
+      </Section>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <TopTable titre="Affections les plus fréquentes (libellé normalisé)" data={stats.affections.diagnostics} onRow={(l) => open(`Affection : ${l}`, inPeriod.filter((r) => r.diagnosticNormalise === l))} />
+        <TopTable titre="Groupes d'affections" data={stats.affections.groupes} onRow={(l) => open(`Groupe : ${l}`, inPeriod.filter((r) => r.groupe === l))} />
+      </div>
+
+      <Section titre="Hospitalisations">
+        <Stat label="Admissions" value={stats.hospitalisations.admissions} onClick={() => open("Admissions de la période", inPeriod.filter((r) => r.type === "Hospitalisation" || r.type === "Mise en observation"))} />
+        <Stat label="Journées d'hospitalisation" value={stats.hospitalisations.journees} />
+        <Stat label="Durée moyenne de séjour" value={stats.hospitalisations.dms === null ? "Données insuffisantes" : `${stats.hospitalisations.dms} j`} hint="Séjours clôturés uniquement." />
+        <Stat
+          label="Taux d'occupation des lits"
+          value={pct(stats.hospitalisations.occupation)}
+          hint={stats.hospitalisations.occupation
+            ? `${stats.hospitalisations.occupation.numerateur} journées sur ${stats.hospitalisations.occupation.denominateur} journées-lits possibles (${stats.hospitalisations.litsConfigures} lits) — ${stats.hospitalisations.occupation.formule}`
+            : "Capacité en lits non renseignée."}
+        />
+      </Section>
+
+      <Section titre="Interventions">
+        <Stat label="Programmées" value={stats.interventions.programmees} />
+        <Stat label="Réalisées" value={stats.interventions.realisees} onClick={() => open("Interventions réalisées", inPeriod.filter((r) => r.type === "Intervention"))} />
+        <Stat label="En urgence" value={stats.interventions.urgentes} onClick={() => open("Interventions en urgence", inPeriod.filter((r) => r.type === "Intervention" && r.urgence))} />
+        <Stat label="Annulées" value={stats.interventions.annulees} />
+        <Stat label="Reportées" value={stats.interventions.reportees} />
+      </Section>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <TopTable titre="Actes les plus fréquents" data={stats.interventions.actes} onRow={(l) => open(`Acte : ${l}`, inPeriod.filter((r) => r.acte === l))} />
+        <TopTable titre="Motifs d'annulation ou de report" data={stats.interventions.motifsAnnulation} empty="Aucun motif d'annulation renseigné." />
+      </div>
+
+      <Section titre="Délais de prise en charge">
+        <Stat
+          label="Consultation → intervention programmée"
+          value={stats.delais.consultationIntervention === null ? "Données insuffisantes" : `${stats.delais.consultationIntervention} j`}
+          hint={`Calculé sur ${stats.delais.consultationInterventionN} intervention(s) disposant d'une consultation antérieure.`}
+        />
+        <Stat
+          label="Admission → intervention urgente"
+          value={stats.delais.admissionUrgence === null ? "Données insuffisantes" : `${stats.delais.admissionUrgence} j`}
+          hint={`Calculé sur ${stats.delais.admissionUrgenceN} intervention(s) rattachée(s) à une hospitalisation.`}
+        />
+      </Section>
+
+      <Section titre="Résultats et suivi">
+        <Stat
+          label="Complications documentées"
+          value={stats.suivi.complications ? `${stats.suivi.complications.numerateur} / ${stats.suivi.complications.denominateur}` : "Données insuffisantes"}
+          hint={stats.suivi.complications
+            ? `${stats.suivi.complications.numerateur} complications documentées sur ${stats.suivi.complications.denominateur} interventions dont les suites sont renseignées. Une absence de mention ne signifie pas absence de complication.`
+            : "Aucune suite opératoire renseignée sur la période."}
+          onClick={() => open("Interventions avec complication documentée", inPeriod.filter((r) => r.type === "Intervention" && (r.complication ?? "").trim()))}
+        />
+        <Stat label="Patients réopérés sur la période" value={stats.suivi.reprises} hint="Patients comptant plus d'une intervention dans la période." />
+        <Stat label="Patients réadmis" value={stats.suivi.reAdmissions} hint="Patients comptant plus d'une admission dans la période." />
+        <Stat label="Décès enregistrés" value={stats.suivi.deces} hint="Décès saisis pendant le séjour ou la consultation. Le suivi à 30 jours après la sortie n'est pas recueilli dans l'application." />
+        <Stat label="Rendez-vous honorés" value={stats.suivi.rdvHonores} />
+        <Stat label="Rendez-vous manqués ou annulés" value={stats.suivi.rdvManques} />
+      </Section>
+
+      <Section titre="Qualité des données">
+        <Stat label="Dossiers incomplets" value={stats.qualite.dossiersIncomplets} hint="Date de naissance, téléphone du parent ou adresse manquants." />
+        <Stat label="Diagnostics non normalisés" value={stats.qualite.diagnosticsNonNormalises} hint="À rattacher à un groupe d'affections." />
+        <Stat label="Comptes rendus opératoires absents" value={stats.qualite.crAbsents} onClick={() => open("Interventions sans compte rendu", inPeriod.filter((r) => r.type === "Intervention"))} />
+        <Stat label="Issues d'hospitalisation non renseignées" value={stats.qualite.issuesNonRenseignees} hint="Séjours sortis sans devenir du patient." />
+      </Section>
+
+      <div className={card}>
+        <h3 className="mb-3 font-semibold">Évolution mensuelle</h3>
+        {stats.courbe.length === 0 ? (
+          <p className="py-8 text-center text-sm text-muted-foreground">Aucune activité enregistrée sur la période choisie.</p>
+        ) : (
+          <div className="h-72">
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={stats.courbe}>
+                <CartesianGrid strokeDasharray="3 3" opacity={0.3} />
+                <XAxis dataKey="mois" fontSize={12} /><YAxis fontSize={12} allowDecimals={false} />
+                <Tooltip /><Legend />
+                <Line type="monotone" dataKey="consultations" name="Consultations" stroke="hsl(var(--primary))" strokeWidth={2} />
+                <Line type="monotone" dataKey="hospitalisations" name="Hospitalisations" stroke="#f59e0b" strokeWidth={2} />
+                <Line type="monotone" dataKey="interventions" name="Interventions" stroke="#0ea5e9" strokeWidth={2} />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+        )}
+      </div>
+
+      <Dialog open={!!drill} onOpenChange={(o) => !o && setDrill(null)}>
+        <DialogContent className="max-h-[85vh] max-w-5xl overflow-y-auto">
+          <DialogHeader><DialogTitle>{drill?.titre} — {drill?.rows.length ?? 0} dossier(s)</DialogTitle></DialogHeader>
+          {drill && <ResultsTable rows={drill.rows} nominatif={nominatif} />}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+function Section({ titre, children }: { titre: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <h2 className="mb-3 text-lg font-semibold">{titre}</h2>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">{children}</div>
+    </div>
+  );
+}
+
+function Stat({ label, value, hint, onClick }: { label: string; value: number | string; hint?: string; onClick?: () => void }) {
+  return (
+    <div
+      className={`rounded-xl border bg-card p-4 shadow-sm ${onClick ? "cursor-pointer transition hover:border-primary hover:shadow-md" : ""}`}
+      onClick={onClick}
+    >
+      <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</div>
+      <div className="mt-1 text-2xl font-semibold">{value}</div>
+      {hint && <div className="mt-1 text-[11px] leading-snug text-muted-foreground">{hint}</div>}
+    </div>
+  );
+}
+
+function TopTable({
+  titre, data, onRow, empty = "Aucune donnée renseignée pour cette période.",
+}: { titre: string; data: { label: string; value: number }[]; onRow?: (label: string) => void; empty?: string }) {
+  return (
+    <div className={`${card} p-0`}>
+      <h3 className="border-b px-4 py-3 font-semibold">{titre}</h3>
+      {data.length === 0 ? (
+        <p className="px-4 py-8 text-center text-sm text-muted-foreground">{empty}</p>
+      ) : (
+        <ul className="divide-y">
+          {data.map((d) => (
+            <li
+              key={d.label}
+              className={`flex items-center justify-between px-4 py-2 text-sm ${onRow ? "cursor-pointer hover:bg-accent/40" : ""}`}
+              onClick={() => onRow?.(d.label)}
+            >
+              <span className="truncate pr-3">{d.label}</span>
+              <span className="font-semibold">{d.value}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function ChartBar({ titre, data }: { titre: string; data: { label: string; value: number }[] }) {
+  return (
+    <div className={card}>
+      <h3 className="mb-3 font-semibold">{titre}</h3>
+      {data.length === 0 ? (
+        <p className="py-8 text-center text-sm text-muted-foreground">Aucune donnée renseignée pour cette période.</p>
+      ) : (
+        <div className="h-64">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={data}>
+              <CartesianGrid strokeDasharray="3 3" opacity={0.3} />
+              <XAxis dataKey="label" fontSize={11} /><YAxis fontSize={12} allowDecimals={false} />
+              <Tooltip />
+              <Bar dataKey="value" name="Cas" fill="hsl(var(--primary))" radius={[6, 6, 0, 0]} />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* -------------------------- Onglet référentiel --------------------------- */
+
+type SynRow = { id: string; terme: string; libelle_normalise: string; groupe_id: string | null; note: string | null };
+
+function ReferentielTab({ onChanged }: { onChanged: () => void }) {
+  const [syn, setSyn] = useState<SynRow[]>([]);
+  const [groupes, setGroupes] = useState<{ id: string; nom: string }[]>([]);
+  const [terme, setTerme] = useState("");
+  const [libelle, setLibelle] = useState("");
+  const [groupe, setGroupe] = useState("");
+  const [note, setNote] = useState("");
+
+  const load = async () => {
+    const [s, g] = await Promise.all([
+      supabase.from("diagnostic_synonymes").select("id,terme,libelle_normalise,groupe_id,note").order("libelle_normalise"),
+      supabase.from("groupes_diagnostiques").select("id,nom").order("nom"),
+    ]);
+    setSyn((s.data ?? []) as SynRow[]);
+    setGroupes(g.data ?? []);
+  };
+  useEffect(() => { load(); }, []);
+
+  const add = async () => {
+    if (!terme.trim() || !libelle.trim()) return toast.error("Indiquez le terme saisi et le libellé normalisé.");
+    const { error } = await supabase.from("diagnostic_synonymes").insert({
+      terme: terme.trim(), libelle_normalise: libelle.trim().toUpperCase(),
+      groupe_id: groupe || null, note: note.trim() || null,
+    });
+    if (error) return toast.error(error.message);
+    setTerme(""); setLibelle(""); setNote("");
+    toast.success("Libellé enregistré");
+    load(); onChanged();
+  };
+  const remove = async (id: string) => {
+    const { error } = await supabase.from("diagnostic_synonymes").delete().eq("id", id);
+    if (error) return toast.error(error.message);
+    load(); onChanged();
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className={card}>
+        <h3 className="mb-1 font-semibold">Libellés normalisés et synonymes</h3>
+        <p className="mb-4 text-sm text-muted-foreground">
+          Le libellé écrit par le soignant reste inchangé dans le dossier. Le libellé normalisé sert uniquement à la
+          recherche et aux statistiques. N'associez que des termes dont l'équivalence est certaine.
+        </p>
+        <div className="grid gap-3 md:grid-cols-4">
+          <Field label="Terme ou abréviation saisi"><input className={input} value={terme} onChange={(e) => setTerme(e.target.value)} placeholder="fx" /></Field>
+          <Field label="Libellé normalisé"><input className={input} value={libelle} onChange={(e) => setLibelle(e.target.value)} placeholder="FRACTURE" /></Field>
+          <Field label="Groupe d'affections">
+            <select className={input} value={groupe} onChange={(e) => setGroupe(e.target.value)}>
+              <option value="">Aucun</option>
+              {groupes.map((g) => <option key={g.id} value={g.id}>{g.nom}</option>)}
+            </select>
+          </Field>
+          <Field label="Note (facultatif)"><input className={input} value={note} onChange={(e) => setNote(e.target.value)} /></Field>
+        </div>
+        <button className={`${btnPrimary} mt-4`} onClick={add}><Plus className="h-4 w-4" /> Ajouter</button>
+      </div>
+
+      <div className={`${card} p-0`}>
+        <table className="w-full text-sm">
+          <thead className="bg-muted/50 text-left text-xs uppercase text-muted-foreground">
+            <tr>
+              <th className="px-4 py-3">Terme saisi</th>
+              <th className="px-4 py-3">Libellé normalisé</th>
+              <th className="px-4 py-3">Groupe</th>
+              <th className="px-4 py-3">Note</th>
+              <th className="px-4 py-3"></th>
+            </tr>
+          </thead>
+          <tbody className="divide-y">
+            {syn.map((s) => (
+              <tr key={s.id}>
+                <td className="px-4 py-2">{s.terme}</td>
+                <td className="px-4 py-2 font-medium">{s.libelle_normalise}</td>
+                <td className="px-4 py-2">{groupes.find((g) => g.id === s.groupe_id)?.nom ?? "—"}</td>
+                <td className="px-4 py-2 text-muted-foreground">{s.note ?? "—"}</td>
+                <td className="px-4 py-2 text-right">
+                  <button className="text-destructive hover:underline" onClick={() => remove(s.id)}><Trash2 className="h-4 w-4" /></button>
+                </td>
+              </tr>
+            ))}
+            {syn.length === 0 && <tr><td colSpan={5} className="px-4 py-8 text-center text-sm text-muted-foreground">Aucun libellé normalisé enregistré.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+
+      <div className={card}>
+        <h3 className="mb-2 flex items-center gap-2 font-semibold"><Users className="h-4 w-4" /> Groupes d'affections</h3>
+        <p className="text-sm text-muted-foreground">
+          Les groupes se gèrent dans la page « Pathologies ». Ils sont réutilisés ici pour classer les libellés normalisés.
+        </p>
+      </div>
+    </div>
+  );
+}
