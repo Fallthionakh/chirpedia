@@ -377,13 +377,49 @@ function topCount(values: (string | null | undefined)[], limit = 10): Counted[] 
 
 const inRange = (d: string, from: string, to: string) => (!from || d >= from) && (!to || d <= to);
 
-export function computeStats(ds: Dataset, nz: Normalizer, from: string, to: string): Stats {
+export type StatsOptions = {
+  /** Tranche d'âge (clé TrancheCons) ; vide = toutes. */
+  tranche?: string;
+  /** Type d'événement ; vide = tous. */
+  type?: string;
+  /** "actuel" = données de l'application, "archives" = registre archivé, vide = les deux. */
+  source?: string;
+};
+
+export function computeStats(ds: Dataset, nz: Normalizer, from: string, to: string, opts: StatsOptions = {}): Stats {
   const byId = new Map(ds.patients.map((p) => [p.id, p] as const));
-  const cons = ds.consultations.filter((c) => inRange(c.date_consultation, from, to));
-  const hosp = ds.hospitalisations.filter((h) => inRange(h.date_entree, from, to) && !h.pending_admission);
-  const inter = ds.interventions.filter((i) => inRange(i.date_operatoire, from, to));
-  const prog = ds.programmations.filter((p) => inRange(p.date_prevue, from, to));
-  const rdv = ds.rendezVous.filter((r) => inRange(r.date_rdv, from, to));
+  const tr = opts.tranche ?? "";
+  const ty = opts.type ?? "";
+  const src = opts.source ?? "";
+  const keepTranche = (patientId: string, date: string) => {
+    if (!tr) return true;
+    const p = byId.get(patientId);
+    return trancheAtDate(p?.date_naissance ?? null, date, p?.tranche_age) === tr;
+  };
+  const keepType = (t: RowType) => !ty || ty === t;
+
+  const cons = src === "archives" || !keepType("Consultation")
+    ? []
+    : ds.consultations.filter((c) => inRange(c.date_consultation, from, to) && keepTranche(c.patient_id, c.date_consultation));
+  const archives = src === "actuel" || !keepType("Consultation archivée")
+    ? []
+    : ds.archives.filter((a) => {
+        const d = archiveDate(a);
+        if (!d || !inRange(d, from, to)) return false;
+        return !tr || trancheFromMonths(a.age_mois) === tr;
+      });
+  const hosp = src === "archives" || !(keepType("Hospitalisation") || keepType("Mise en observation"))
+    ? []
+    : ds.hospitalisations.filter((h) =>
+        inRange(h.date_entree, from, to) && !h.pending_admission && keepTranche(h.patient_id, h.date_entree)
+        && (!ty || (ty === "Mise en observation" ? h.type_sejour === "observation" : h.type_sejour !== "observation")));
+  const inter = src === "archives" || !keepType("Intervention")
+    ? []
+    : ds.interventions.filter((i) => inRange(i.date_operatoire, from, to) && keepTranche(i.patient_id, i.date_operatoire));
+  const prog = src === "archives" || !keepType("Intervention")
+    ? []
+    : ds.programmations.filter((p) => inRange(p.date_prevue, from, to) && keepTranche(p.patient_id, p.date_prevue));
+  const rdv = src === "archives" ? [] : ds.rendezVous.filter((r) => inRange(r.date_rdv, from, to));
 
   // Nouveaux patients : première consultation enregistrée du patient dans la période
   const firstCons = new Map<string, string>();
