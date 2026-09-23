@@ -408,6 +408,27 @@ function StatsTab({
         </Field>
         <Field label="Du"><input type="date" className={input} value={from} onChange={(e) => { setPreset("perso"); setFrom(e.target.value); }} /></Field>
         <Field label="Au"><input type="date" className={input} value={to} onChange={(e) => { setPreset("perso"); setTo(e.target.value); }} /></Field>
+        <Field label="Tranche d'âge">
+          <select className={input} value={tranche} onChange={(e) => setTranche(e.target.value)}>
+            <option value="">Toutes</option>
+            {(Object.keys(TRANCHE_LABEL) as (keyof typeof TRANCHE_LABEL)[]).map((t) => (
+              <option key={t} value={t}>{TRANCHE_LABEL[t]}</option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Type">
+          <select className={input} value={typeEvt} onChange={(e) => setTypeEvt(e.target.value)}>
+            <option value="">Tous</option>
+            {ROW_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+          </select>
+        </Field>
+        <Field label="Données">
+          <select className={input} value={source} onChange={(e) => setSource(e.target.value)}>
+            <option value="">Actuelles + archives</option>
+            <option value="actuel">Actuelles</option>
+            <option value="archives">Archives</option>
+          </select>
+        </Field>
         <div className="ml-auto flex gap-2">
           <button className={btn} onClick={() => exportStatsExcel(stats, summary)}><FileSpreadsheet className="h-4 w-4" /> Excel</button>
           <button className={btn} onClick={() => exportStatsPdf(stats, summary)}><FileText className="h-4 w-4" /> PDF</button>
