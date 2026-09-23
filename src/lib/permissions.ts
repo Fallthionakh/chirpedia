@@ -54,6 +54,7 @@ export type Permission =
   | "programme.read" | "programme.write"
   | "vpa.read" | "vpa.request" | "vpa.manage" | "vpa.exams"
   | "rapports.view"
+  | "recherche.view" | "recherche.nominatif" | "recherche.admin"
   | "archives.read"
   | "admin.users" | "admin.settings" | "audit.view";
 
