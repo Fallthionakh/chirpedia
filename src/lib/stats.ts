@@ -202,7 +202,11 @@ export function buildNormalizer(ds: Pick<Dataset, "pathologies" | "groupes" | "s
     if (whole) return { label: whole.libelle_normalise.toUpperCase(), groupe: whole.groupe_id ? (groupById.get(whole.groupe_id) ?? null) : null };
     // 2) remplacement mot à mot des abréviations connues (fx -> fracture)
     const words = base.split(" ").map((w) => {
-      const m = syn.get(normalizeLabel(w));
+      const key = normalizeLabel(w);
+      // Les abréviations très courtes peuvent aussi être des mots courants
+      // (« de », « le »...) : elles ne sont développées que lorsqu'elles
+      // constituent à elles seules le libellé, traité juste au-dessus.
+      const m = key.length > 2 ? syn.get(key) : undefined;
       return m ? m.libelle_normalise.toUpperCase() : w;
     });
     const label = words.join(" ").replace(/\s+/g, " ").trim();
