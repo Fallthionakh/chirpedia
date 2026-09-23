@@ -46,7 +46,7 @@ export function matchRapport(label: string | null | undefined, q: string): boole
 }
 
 /** Filtre une hiérarchie Groupe → Détails : garde le groupe si lui ou un enfant correspond. */
-export function filterGroups<C extends { diag?: string; label?: string }, G extends { name: string; children: C[] }>(
+export function filterGroups<G extends { name: string; children: { diag: string }[] }>(
   groups: G[],
   q: string,
 ): G[] {
@@ -54,7 +54,7 @@ export function filterGroups<C extends { diag?: string; label?: string }, G exte
   const out: G[] = [];
   for (const g of groups) {
     if (matchRapport(g.name, q)) { out.push(g); continue; }
-    const children = g.children.filter((c) => matchRapport(c.diag ?? c.label ?? "", q));
+    const children = g.children.filter((c) => matchRapport(c.diag, q));
     if (children.length) out.push({ ...g, children });
   }
   return out;
