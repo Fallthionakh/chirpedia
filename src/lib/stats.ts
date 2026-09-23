@@ -121,18 +121,34 @@ async function fetchAll<T>(
   opts: { aliveOnly?: boolean } = {},
 ): Promise<T[]> {
   const out: T[] = [];
+  const seen = new Set<string>();
   const PAGE = 1000;
   for (let page = 0; page < 200; page++) {
-    let q = supabase.from(table as never).select(columns).range(page * PAGE, page * PAGE + PAGE - 1);
+    // L'ordre explicite est indispensable : sans tri stable, la pagination
+    // peut renvoyer deux fois les mêmes lignes et en omettre d'autres.
+    let q = supabase
+      .from(table as never)
+      .select(columns)
+      .order("id", { ascending: true })
+      .range(page * PAGE, page * PAGE + PAGE - 1);
     if (opts.aliveOnly) q = (q as unknown as { is: (c: string, v: null) => typeof q }).is("deleted_at", null);
     const { data, error } = await q;
-    if (error) break;
+    if (error) {
+      if (page === 0) console.error(`[stats] lecture de ${table} impossible`, error);
+      break;
+    }
     const batch = (data ?? []) as unknown as T[];
-    out.push(...batch);
+    for (const r of batch) {
+      const id = String((r as unknown as { id?: string }).id ?? "");
+      if (id && seen.has(id)) continue;
+      if (id) seen.add(id);
+      out.push(r);
+    }
     if (batch.length < PAGE) break;
   }
   return out;
 }
+
 
 export async function fetchDataset(): Promise<Dataset> {
   const [patients, consultations, hospitalisations, interventions, programmations, rendezVous, b, pa, g, sy, archives] = await Promise.all([
