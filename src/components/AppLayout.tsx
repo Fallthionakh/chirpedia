@@ -2,7 +2,8 @@ import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
   LayoutDashboard, Users, Stethoscope, BedDouble, Scissors, ListTree, LogOut,
   Menu, X, FileBarChart2, ClipboardList, ShieldCheck, CalendarClock, History,
-  HeartPulse, ChevronRight, ChevronLeft, Trash2, Eye, Archive, BarChart3,
+  HeartPulse, ChevronRight, ChevronLeft, ChevronDown, Trash2, Eye, Archive, BarChart3,
+  Activity, BookOpenCheck, BriefcaseMedical, Settings2,
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -12,12 +13,26 @@ import { useAuth, useRoles } from "@/hooks/use-auth";
 import { useSessionHeartbeat } from "@/hooks/use-session-heartbeat";
 import { ROLE_LABELS, type AppRole, type Permission } from "@/lib/permissions";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { Button } from "@/components/ui/button";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 
 type NavItem = { to: string; label: string; icon: typeof Users; perm: Permission; group?: string };
+const groupOrder = ["Pilotage", "Soins", "Bloc", "Référentiels", "Rapports", "Archives", "Administration"] as const;
+type GroupName = (typeof groupOrder)[number];
+const groupStyles: Record<GroupName, { icon: typeof Users; color: string; soft: string; border: string }> = {
+  Pilotage: { icon: BarChart3, color: "text-nav-pilotage", soft: "bg-nav-pilotage/10", border: "before:bg-nav-pilotage" },
+  Soins: { icon: Activity, color: "text-nav-soins", soft: "bg-nav-soins/10", border: "before:bg-nav-soins" },
+  Bloc: { icon: Scissors, color: "text-nav-bloc", soft: "bg-nav-bloc/10", border: "before:bg-nav-bloc" },
+  Référentiels: { icon: BookOpenCheck, color: "text-nav-referentiels", soft: "bg-nav-referentiels/10", border: "before:bg-nav-referentiels" },
+  Rapports: { icon: FileBarChart2, color: "text-nav-rapports", soft: "bg-nav-rapports/10", border: "before:bg-nav-rapports" },
+  Archives: { icon: Archive, color: "text-nav-archives", soft: "bg-nav-archives/10", border: "before:bg-nav-archives" },
+  Administration: { icon: Settings2, color: "text-nav-administration", soft: "bg-nav-administration/10", border: "before:bg-nav-administration" },
+};
 const navItems: NavItem[] = [
   { to: "/dashboard", label: "Tableau de bord", icon: LayoutDashboard, perm: "dashboard.view", group: "Pilotage" },
   { to: "/recherche", label: "Recherche et statistiques", icon: BarChart3, perm: "recherche.view", group: "Pilotage" },
@@ -71,11 +86,29 @@ export function AppLayout({ children }: { children: ReactNode }) {
     if (typeof window === "undefined") return false;
     return window.localStorage.getItem("chirpedia-sidebar") === "collapsed";
   });
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() =>
+    Object.fromEntries(groupOrder.map((group) => [group, true])),
+  );
   const pathname = useRouterState({ select: (s) => s.location.pathname });
 
   useEffect(() => {
     window.localStorage.setItem("chirpedia-sidebar", collapsed ? "collapsed" : "expanded");
   }, [collapsed]);
+
+  useEffect(() => {
+    const saved = window.localStorage.getItem("chirpedia-sidebar-groups");
+    if (!saved) return;
+    try {
+      const parsed: unknown = JSON.parse(saved);
+      if (parsed && typeof parsed === "object") {
+        setOpenGroups((current) => ({ ...current, ...(parsed as Record<string, boolean>) }));
+      }
+    } catch { /* conserver les rubriques ouvertes par défaut */ }
+  }, []);
+
+  useEffect(() => {
+    window.localStorage.setItem("chirpedia-sidebar-groups", JSON.stringify(openGroups));
+  }, [openGroups]);
 
   useEffect(() => { setMobileOpen(false); }, [pathname]);
 
@@ -120,6 +153,11 @@ export function AppLayout({ children }: { children: ReactNode }) {
     (acc[g] ||= []).push(item);
     return acc;
   }, {});
+  const activeGroup = visible.find((item) => pathname === item.to || pathname.startsWith(item.to + "/"))?.group;
+  useEffect(() => {
+    if (!activeGroup) return;
+    setOpenGroups((current) => current[activeGroup] ? current : { ...current, [activeGroup]: true });
+  }, [activeGroup]);
   const roleLabel = roles.length
     ? roles.map((r) => ROLE_LABELS[r as AppRole] ?? r).join(", ")
     : "—";
@@ -145,51 +183,80 @@ export function AppLayout({ children }: { children: ReactNode }) {
               </div>
             )}
           </Link>
-          <button className="rounded-md p-1.5 hover:bg-sidebar-accent lg:hidden" onClick={() => setMobileOpen(false)} aria-label="Fermer le menu">
+          <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setMobileOpen(false)} aria-label="Fermer le menu">
             <X className="h-4 w-4" />
-          </button>
+          </Button>
         </div>
 
-        <nav className="flex flex-col gap-5 overflow-y-auto px-3 py-4" style={{ maxHeight: "calc(100dvh - 4rem)" }}>
-          {Object.entries(grouped).map(([group, items]) => (
-            <div key={group} className="flex flex-col gap-2">
-              {!collapsed && (
-                <div className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/80">
-                  {group}
-                </div>
-              )}
-              <div className={collapsed ? "flex flex-col gap-1.5" : "grid grid-cols-2 gap-1.5"}>
-                {items.map((item) => {
-                  const active = pathname === item.to || pathname.startsWith(item.to + "/");
-                  return (
-                    <Link
-                      key={item.to}
-                      to={item.to}
-                      title={item.label}
-                      className={`group relative flex flex-col items-center justify-start gap-1.5 rounded-xl px-2 py-3 text-center transition-all duration-200 ${
-                        active
-                          ? "bg-primary/10 text-primary shadow-soft ring-1 ring-primary/15"
-                          : "text-sidebar-foreground/85 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-                      }`}
-                    >
-                      <span
-                        className={`flex h-10 w-10 items-center justify-center rounded-xl transition-all duration-200 ${
-                          active
-                            ? "bg-gradient-brand text-primary-foreground shadow-glow"
-                            : "bg-sidebar-accent/50 text-sidebar-foreground/85 group-hover:bg-sidebar-accent group-hover:scale-105"
-                        }`}
-                      >
-                        <item.icon className="h-[18px] w-[18px]" strokeWidth={2.1} />
+        <nav className="flex max-h-[calc(100dvh-4rem)] flex-col gap-2 overflow-y-auto px-2.5 py-3" aria-label="Navigation principale">
+          <TooltipProvider delayDuration={150}>
+            {groupOrder.filter((group) => grouped[group]?.length).map((group) => {
+              const items = grouped[group] ?? [];
+              const style = groupStyles[group];
+              const GroupIcon = style.icon;
+              if (collapsed) {
+                return (
+                  <div key={group} className="flex flex-col gap-1 border-b border-sidebar-border/70 pb-2 last:border-0">
+                    {items.map((item) => {
+                      const active = pathname === item.to || pathname.startsWith(item.to + "/");
+                      return (
+                        <Tooltip key={item.to}>
+                          <TooltipTrigger asChild>
+                            <Link
+                              to={item.to}
+                              aria-label={item.label}
+                              className={`relative mx-auto grid h-11 w-11 place-items-center rounded-lg transition-colors before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full ${active ? `${style.soft} ${style.color} ${style.border}` : `${style.color} hover:bg-sidebar-accent`}`}
+                            >
+                              <item.icon className="h-5 w-5" />
+                            </Link>
+                          </TooltipTrigger>
+                          <TooltipContent side="right">{item.label}</TooltipContent>
+                        </Tooltip>
+                      );
+                    })}
+                  </div>
+                );
+              }
+              return (
+                <Collapsible
+                  key={group}
+                  open={openGroups[group]}
+                  onOpenChange={(open) => setOpenGroups((current) => ({ ...current, [group]: open }))}
+                  className="overflow-hidden rounded-lg border border-sidebar-border/70 bg-sidebar/70"
+                >
+                  <CollapsibleTrigger asChild>
+                    <Button variant="ghost" className="group/header h-11 w-full justify-start rounded-lg px-3 hover:bg-sidebar-accent/70">
+                      <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-md ${style.soft} ${style.color}`}>
+                        <GroupIcon className="h-4 w-4" />
                       </span>
-                      <span className="text-[11px] font-semibold leading-tight tracking-tight line-clamp-2">
-                        {item.label}
-                      </span>
-                    </Link>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
+                      <span className="min-w-0 flex-1 truncate text-left text-xs font-bold uppercase text-sidebar-foreground">{group}</span>
+                      <span className="min-w-5 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-bold text-muted-foreground">{items.length}</span>
+                      <ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform duration-200 ${openGroups[group] ? "rotate-180" : ""}`} />
+                    </Button>
+                  </CollapsibleTrigger>
+                  <CollapsibleContent className="border-t border-sidebar-border/60 px-1.5 py-1.5 data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down">
+                    <div className="flex flex-col gap-1">
+                      {items.map((item) => {
+                        const active = pathname === item.to || pathname.startsWith(item.to + "/");
+                        return (
+                          <Link
+                            key={item.to}
+                            to={item.to}
+                            className={`relative grid min-h-10 grid-cols-[2rem_minmax(0,1fr)] items-center gap-2 rounded-md px-2.5 py-2 text-sm transition-colors before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full ${active ? `${style.soft} ${style.color} ${style.border} font-bold` : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"}`}
+                          >
+                            <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-md ${active ? style.soft : "bg-muted/65"} ${style.color}`}>
+                              <item.icon className="h-4 w-4" />
+                            </span>
+                            <span className="min-w-0 leading-snug">{item.label}</span>
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  </CollapsibleContent>
+                </Collapsible>
+              );
+            })}
+          </TooltipProvider>
         </nav>
 
       </aside>
@@ -201,20 +268,24 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
       <div className="flex min-h-dvh flex-1 flex-col">
         <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-border bg-card/80 px-4 backdrop-blur-xl lg:px-8">
-          <button
-            className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-accent lg:hidden"
+          <Button
+            variant="ghost"
+            size="icon"
+            className="lg:hidden"
             onClick={() => setMobileOpen(true)}
             aria-label="Ouvrir le menu"
           >
             <Menu className="h-5 w-5" />
-          </button>
-          <button
-            className="hidden rounded-lg p-2 text-muted-foreground transition-colors hover:bg-accent lg:inline-flex"
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="hidden text-muted-foreground lg:inline-flex"
             onClick={() => setCollapsed((c) => !c)}
             aria-label={collapsed ? "Déployer la barre latérale" : "Réduire la barre latérale"}
           >
             {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
-          </button>
+          </Button>
 
           <nav aria-label="Fil d'Ariane" className="hidden min-w-0 flex-1 items-center gap-1.5 text-sm md:flex">
             {crumbs.map((c, i) => (
