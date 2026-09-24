@@ -280,6 +280,9 @@ export function ConsignesDialog({
               <textarea
                 value={contenu}
                 onChange={(e) => setContenu(e.target.value)}
+                onKeyDown={(e) => {
+                  if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && !saving) void add();
+                }}
                 rows={2}
                 autoFocus
                 placeholder="Ex. Laisser à jeun à partir de minuit, prévoir bilan préopératoire…"
@@ -317,18 +320,43 @@ export function ConsignesDialog({
                 />
               </label>
             </div>
-            <div className="flex justify-end gap-2">
-              <button onClick={() => setShowForm(false)} className="rounded-lg border px-3 py-1.5 text-xs">
-                Annuler
-              </button>
-              <button
-                onClick={add}
-                disabled={saving}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-1.5 text-xs font-medium text-primary-foreground disabled:opacity-60"
-              >
-                {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                Enregistrer
-              </button>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] text-muted-foreground">Raccourcis :</span>
+              {([
+                { label: "Immédiat", at: () => new Date() },
+                { label: "Ce soir 20h", at: () => { const d = new Date(); d.setHours(20, 0, 0, 0); if (d.getTime() < Date.now()) d.setDate(d.getDate() + 1); return d; } },
+                { label: "Demain 08h", at: () => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(8, 0, 0, 0); return d; } },
+              ] as { label: string; at: () => Date }[]).map((r) => (
+                <button
+                  key={r.label}
+                  type="button"
+                  onClick={() => {
+                    const d = r.at();
+                    const pad = (n: number) => String(n).padStart(2, "0");
+                    setEcheance(`${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium text-muted-foreground transition hover:border-primary/40 hover:bg-primary/5 hover:text-primary"
+                >
+                  <Clock className="h-3 w-3" />
+                  {r.label}
+                </button>
+              ))}
+            </div>
+            <div className="sticky bottom-0 -mx-5 -mb-4 flex items-center justify-between gap-2 border-t bg-card px-5 py-3">
+              <p className="text-[11px] text-muted-foreground">Ctrl + Entrée pour valider</p>
+              <div className="flex gap-2">
+                <button onClick={() => setShowForm(false)} className="rounded-lg border px-3 py-1.5 text-xs">
+                  Annuler
+                </button>
+                <button
+                  onClick={add}
+                  disabled={saving}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-1.5 text-xs font-medium text-primary-foreground disabled:opacity-60"
+                >
+                  {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  Valider la consigne
+                </button>
+              </div>
             </div>
           </div>
         )}
