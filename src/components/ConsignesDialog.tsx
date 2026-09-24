@@ -280,6 +280,9 @@ export function ConsignesDialog({
               <textarea
                 value={contenu}
                 onChange={(e) => setContenu(e.target.value)}
+                onKeyDown={(e) => {
+                  if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && !saving) void add();
+                }}
                 rows={2}
                 autoFocus
                 placeholder="Ex. Laisser à jeun à partir de minuit, prévoir bilan préopératoire…"
