@@ -42,6 +42,13 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
+  --color-nav-pilotage: var(--nav-pilotage);
+  --color-nav-soins: var(--nav-soins);
+  --color-nav-bloc: var(--nav-bloc);
+  --color-nav-referentiels: var(--nav-referentiels);
+  --color-nav-rapports: var(--nav-rapports);
+  --color-nav-archives: var(--nav-archives);
+  --color-nav-administration: var(--nav-administration);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);
@@ -95,6 +102,13 @@
   --sidebar-accent-foreground: oklch(0.28 0.08 250);
   --sidebar-border: oklch(0.92 0.012 235);
   --sidebar-ring: oklch(0.62 0.16 245);
+  --nav-pilotage: oklch(0.62 0.16 245);
+  --nav-soins: oklch(0.62 0.13 185);
+  --nav-bloc: oklch(0.65 0.17 30);
+  --nav-referentiels: oklch(0.61 0.15 305);
+  --nav-rapports: oklch(0.68 0.12 225);
+  --nav-archives: oklch(0.72 0.14 78);
+  --nav-administration: oklch(0.56 0.06 250);
 }
 
 .dark {
@@ -131,6 +145,13 @@
   --sidebar-accent-foreground: oklch(0.97 0.005 230);
   --sidebar-border: oklch(1 0 0 / 8%);
   --sidebar-ring: oklch(0.72 0.14 235);
+  --nav-pilotage: oklch(0.72 0.14 240);
+  --nav-soins: oklch(0.72 0.13 180);
+  --nav-bloc: oklch(0.72 0.16 30);
+  --nav-referentiels: oklch(0.72 0.14 305);
+  --nav-rapports: oklch(0.76 0.11 220);
+  --nav-archives: oklch(0.8 0.14 78);
+  --nav-administration: oklch(0.72 0.06 245);
 }
 
 @layer base {
