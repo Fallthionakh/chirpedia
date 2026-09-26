@@ -48,6 +48,22 @@ function isChunkLoadError(error: Error): boolean {
   );
 }
 
+/** Erreur de session (token expiré / rafraîchissement impossible) → renvoyer vers la connexion. */
+function isAuthError(error: Error): boolean {
+  const msg = String(error?.message ?? "");
+  return (
+    /\b401\b/.test(msg) ||
+    /JWT|PGRST301|Unauthorized|invalid claim|session missing|refresh_token|AuthRetryableFetchError|AuthSessionMissingError/i.test(
+      msg,
+    )
+  );
+}
+
+/** Erreur d'hydratation (HTML serveur ancien vs client neuf après déploiement). */
+function isHydrationError(error: Error): boolean {
+  return /hydrat/i.test(String(error?.message ?? ""));
+}
+
 function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   console.error(error);
   const router = useRouter();
@@ -55,9 +71,20 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   useEffect(() => {
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
 
-    // Auto-recover from stale chunks after a redeploy: force a hard reload once.
-    if (typeof window !== "undefined" && isChunkLoadError(error)) {
-      const RELOAD_KEY = "__chirpedia_chunk_reload__";
+    if (typeof window === "undefined") return;
+
+    // Session expirée : rediriger silencieusement vers la connexion en mémorisant la page demandée.
+    if (isAuthError(error)) {
+      const next = encodeURIComponent(window.location.pathname + window.location.search);
+      window.location.href = `/auth?next=${next}`;
+      return;
+    }
+
+    // Après un déploiement, l'affichage peut mixer un ancien HTML / JS avec du neuf
+    // (chunks ou hydratation) : un rechargement unique suffit à tout resynchroniser.
+    const RELOAD_KEY = "__chirpedia_chunk_reload__";
+    const needsReload = isChunkLoadError(error) || isHydrationError(error);
+    if (needsReload) {
       const already = sessionStorage.getItem(RELOAD_KEY);
       const now = Date.now();
       if (!already || now - Number(already) > 30_000) {
