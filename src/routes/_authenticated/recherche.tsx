@@ -213,8 +213,7 @@ function CliniqueTab({
     <div className="space-y-4">
       <div className={card}>
         <div className="grid gap-3 md:grid-cols-3 lg:grid-cols-4">
-          <Field label="Du"><input type="date" className={input} value={f.from} onChange={(e) => set("from", e.target.value)} /></Field>
-          <Field label="Au"><input type="date" className={input} value={f.to} onChange={(e) => set("to", e.target.value)} /></Field>
+          <PeriodPicker from={f.from} to={f.to} onChange={(a, b) => setF((st) => ({ ...st, from: a, to: b }))} />
           <Field label="Tranche d'âge">
             <select className={input} value={f.tranche} onChange={(e) => set("tranche", e.target.value)}>
               <option value="">Toutes</option>
@@ -416,11 +415,10 @@ function StatsTab({
             <option value="mois">Mois en cours</option>
             <option value="trimestre">Trimestre en cours</option>
             <option value="annee">Année en cours</option>
-            <option value="perso">Dates personnalisées</option>
+            <option value="perso">Année / intervalle / date</option>
           </select>
         </Field>
-        <Field label="Du"><input type="date" className={input} value={from} onChange={(e) => { setPreset("perso"); setFrom(e.target.value); }} /></Field>
-        <Field label="Au"><input type="date" className={input} value={to} onChange={(e) => { setPreset("perso"); setTo(e.target.value); }} /></Field>
+        {preset === "perso" && <PeriodPicker from={from} to={to} onChange={(a, b) => { setFrom(a); setTo(b); }} />}
         <Field label="Tranche d'âge">
           <select className={input} value={tranche} onChange={(e) => setTranche(e.target.value)}>
             <option value="">Toutes</option>
@@ -740,5 +738,45 @@ function ReferentielTab({ onChanged }: { onChanged: () => void }) {
         </p>
       </div>
     </div>
+  );
+}
+
+const PERIOD_YEARS = Array.from({ length: new Date().getFullYear() - 2014 }, (_, i) => new Date().getFullYear() - i);
+
+function PeriodPicker({ from, to, onChange }: { from: string; to: string; onChange: (from: string, to: string) => void }) {
+  const [mode, setMode] = useState<"intervalle" | "annee" | "date">(() => {
+    if (from && from === to) return "date";
+    if (/^\d{4}-01-01$/.test(from) && to === `${from.slice(0, 4)}-12-31`) return "annee";
+    return "intervalle";
+  });
+  const year = /^\d{4}/.test(from) ? from.slice(0, 4) : "";
+  return (
+    <>
+      <Field label="Type de période">
+        <select className={input} value={mode} onChange={(e) => {
+          const m = e.target.value as typeof mode; setMode(m);
+          if (m === "annee") { const y = year || String(new Date().getFullYear()); onChange(`${y}-01-01`, `${y}-12-31`); }
+          if (m === "date") onChange(from || new Date().toISOString().slice(0, 10), from || new Date().toISOString().slice(0, 10));
+        }}>
+          <option value="annee">Année</option>
+          <option value="intervalle">Intervalle de dates</option>
+          <option value="date">Date précise</option>
+        </select>
+      </Field>
+      {mode === "annee" && (
+        <Field label="Année">
+          <select className={input} value={year} onChange={(e) => onChange(`${e.target.value}-01-01`, `${e.target.value}-12-31`)}>
+            {PERIOD_YEARS.map((y) => <option key={y} value={y}>{y}</option>)}
+          </select>
+        </Field>
+      )}
+      {mode === "date" && (
+        <Field label="Date"><input type="date" className={input} value={from} onChange={(e) => onChange(e.target.value, e.target.value)} /></Field>
+      )}
+      {mode === "intervalle" && (<>
+        <Field label="Du"><input type="date" className={input} value={from} onChange={(e) => onChange(e.target.value, to)} /></Field>
+        <Field label="Au"><input type="date" className={input} value={to} onChange={(e) => onChange(from, e.target.value)} /></Field>
+      </>)}
+    </>
   );
 }
