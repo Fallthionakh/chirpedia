@@ -211,7 +211,19 @@ function CliniqueTab({
   // La saisie reste immédiate, tandis que le filtrage exhaustif attend une courte pause.
   // Cela évite de recalculer des milliers de dossiers à chaque touche.
   const appliedFilters = useDebouncedValue(f);
-  const filtered = useMemo(() => applyClinicalFilters(rows, appliedFilters, nz), [rows, appliedFilters, nz]);
+  const matched = useMemo(() => applyClinicalFilters(rows, appliedFilters, nz), [rows, appliedFilters, nz]);
+  // Un patient vu plusieurs fois (consultation, hospitalisation, archives…) pour la même
+  // affection ne compte qu'une seule fois : on garde la première prise en charge.
+  const filtered = useMemo(() => {
+    const byKey = new Map<string, ClinicalRow>();
+    for (const r of matched) {
+      const pid = r.patient.numero_dossier || r.patient.id || `${r.patient.nom}|${r.patient.prenom}`;
+      const k = `${pid}|${r.diagnosticNormalise}`;
+      const prev = byKey.get(k);
+      if (!prev || r.date < prev.date) byKey.set(k, r);
+    }
+    return [...byKey.values()].sort((a, b) => b.date.localeCompare(a.date));
+  }, [matched]);
   const groupes = useMemo(() => [...new Set(rows.map((r) => r.groupe))].sort(), [rows]);
   // Suggestions alimentées par les libellés réellement présents dans les dossiers
   // (consultations actuelles et registre des archives), après normalisation.
@@ -289,7 +301,7 @@ function CliniqueTab({
 
         <div className="mt-4 flex flex-wrap items-center gap-2">
           <button className={btn} onClick={() => setF(EMPTY_FILTERS)}><RotateCcw className="h-4 w-4" /> Réinitialiser les filtres</button>
-          <span className="text-sm text-muted-foreground">{filtered.length} dossier(s) trouvé(s)</span>
+          <span className="text-sm text-muted-foreground">{filtered.length} cas patient-affection distinct(s) · {matched.length} passage(s) au total</span>
           <div className="ml-auto flex gap-2">
             <button className={btn} onClick={() => exportRowsExcel(filtered, summary, nominatif)}><FileSpreadsheet className="h-4 w-4" /> Excel</button>
             <button className={btn} onClick={() => exportRowsPdf(filtered, summary, nominatif)}><FileText className="h-4 w-4" /> PDF</button>
