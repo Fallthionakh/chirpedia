@@ -720,13 +720,32 @@ function ReferentielTab({ onChanged }: { onChanged: () => void }) {
 
   const add = async () => {
     if (!terme.trim() || !libelle.trim()) return toast.error("Indiquez le terme saisi et le libellé normalisé.");
-    const { error } = await supabase.from("diagnostic_synonymes").insert({
-      terme: terme.trim(), libelle_normalise: libelle.trim().toUpperCase(),
-      groupe_id: groupe || null, note: note.trim() || null,
-    });
-    if (error) return toast.error(error.message);
+    const nouveaux = libelle.split(/[|;]/).map((x) => x.trim().toUpperCase()).filter(Boolean);
+    const existant = syn.find((s) => s.terme.trim().toLowerCase() === terme.trim().toLowerCase());
+    if (existant) {
+      const actuels = existant.libelle_normalise.split(/\s*[|;]\s*/).map((x) => x.trim().toUpperCase()).filter(Boolean);
+      const fusion = [...new Set([...actuels, ...nouveaux])];
+      const { error } = await supabase.from("diagnostic_synonymes").update({
+        libelle_normalise: fusion.join(" | "),
+        groupe_id: groupe || existant.groupe_id, note: note.trim() || existant.note,
+      }).eq("id", existant.id);
+      if (error) return toast.error(error.message);
+    } else {
+      const { error } = await supabase.from("diagnostic_synonymes").insert({
+        terme: terme.trim(), libelle_normalise: nouveaux.join(" | "),
+        groupe_id: groupe || null, note: note.trim() || null,
+      });
+      if (error) return toast.error(error.message);
+    }
     setTerme(""); setLibelle(""); setNote("");
-    toast.success("Libellé enregistré");
+    toast.success(existant ? "Libellé(s) ajouté(s) au terme existant" : "Libellé enregistré");
+    load(); onChanged();
+  };
+  const removeLabel = async (s: SynRow, lib: string) => {
+    const rest = s.libelle_normalise.split(/\s*[|;]\s*/).map((x) => x.trim()).filter((x) => x && x !== lib);
+    if (!rest.length) return remove(s.id);
+    const { error } = await supabase.from("diagnostic_synonymes").update({ libelle_normalise: rest.join(" | ") }).eq("id", s.id);
+    if (error) return toast.error(error.message);
     load(); onChanged();
   };
   const remove = async (id: string) => {
@@ -745,7 +764,7 @@ function ReferentielTab({ onChanged }: { onChanged: () => void }) {
         </p>
         <div className="grid gap-3 md:grid-cols-4">
           <Field label="Terme ou abréviation saisi"><input className={input} value={terme} onChange={(e) => setTerme(e.target.value)} placeholder="fx" /></Field>
-          <Field label="Libellé normalisé"><input className={input} value={libelle} onChange={(e) => setLibelle(e.target.value)} placeholder="FRACTURE" /></Field>
+          <Field label="Libellé(s) normalisé(s) — séparez par ;"><input className={input} value={libelle} onChange={(e) => setLibelle(e.target.value)} placeholder="BOIS VERT ; BOIS VERRE" /></Field>
           <Field label="Groupe d'affections">
             <select className={input} value={groupe} onChange={(e) => setGroupe(e.target.value)}>
               <option value="">Aucun</option>
@@ -772,7 +791,16 @@ function ReferentielTab({ onChanged }: { onChanged: () => void }) {
             {syn.map((s) => (
               <tr key={s.id}>
                 <td className="px-4 py-2">{s.terme}</td>
-                <td className="px-4 py-2 font-medium">{s.libelle_normalise}</td>
+                <td className="px-4 py-2">
+                  <div className="flex flex-wrap gap-1">
+                    {s.libelle_normalise.split(/\s*[|;]\s*/).filter(Boolean).map((lib) => (
+                      <span key={lib} className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+                        {lib}
+                        <button type="button" aria-label={`Retirer ${lib}`} onClick={() => removeLabel(s, lib)}>×</button>
+                      </span>
+                    ))}
+                  </div>
+                </td>
                 <td className="px-4 py-2">{groupes.find((g) => g.id === s.groupe_id)?.nom ?? "—"}</td>
                 <td className="px-4 py-2 text-muted-foreground">{s.note ?? "—"}</td>
                 <td className="px-4 py-2 text-right">
