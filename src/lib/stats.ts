@@ -200,7 +200,7 @@ const ABREVIATIONS_CLINIQUES: Record<string, string> = {
   hig: "HERNIE INGUINALE",
   his: "HERNIE INGUINO SCROTALE",
   hio: "HERNIE OMBILICALE",
-  hernie ombilical: "HERNIE OMBILICALE",
+  "hernie ombilical": "HERNIE OMBILICALE",
   om: "OSTEOMYELITE",
   oma: "OSTEOMYELITE AIGUE",
   omc: "OSTEOMYELITE CHRONIQUE",
