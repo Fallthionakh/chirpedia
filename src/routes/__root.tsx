@@ -74,9 +74,19 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
     if (typeof window === "undefined") return;
 
     // Session expirée : rediriger silencieusement vers la connexion en mémorisant la page demandée.
+    // Garde-fou : uniquement si aucune session valide, et au plus une fois par 30 s.
     if (isAuthError(error)) {
-      const next = encodeURIComponent(window.location.pathname + window.location.search);
-      window.location.href = `/auth?next=${next}`;
+      const AUTH_KEY = "__chirpedia_auth_redirect__";
+      const last = Number(sessionStorage.getItem(AUTH_KEY) || 0);
+      if (Date.now() - last < 30_000) return;
+      import("@/integrations/supabase/client").then(({ supabase }) =>
+        supabase.auth.getSession().then(({ data }) => {
+          if (data.session) return; // session valide : erreur de droits, pas de redirection
+          sessionStorage.setItem(AUTH_KEY, String(Date.now()));
+          const next = encodeURIComponent(window.location.pathname + window.location.search);
+          window.location.href = `/auth?next=${next}`;
+        }),
+      );
       return;
     }
 
