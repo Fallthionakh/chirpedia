@@ -199,6 +199,31 @@ function CliniqueTab({
   const set = (k: keyof ClinicalFilters, v: string) => setF((s) => ({ ...s, [k]: v }));
   const filtered = useMemo(() => applyClinicalFilters(rows, f, nz), [rows, f, nz]);
   const groupes = useMemo(() => [...new Set(rows.map((r) => r.groupe))].sort(), [rows]);
+  // Suggestions alimentées par les libellés réellement présents dans les dossiers
+  // (consultations actuelles et registre des archives), après normalisation.
+  const diagnosticsSuggeres = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const r of rows) {
+      const d = r.diagnosticNormalise.trim();
+      if (!d || d === "(non précisé)") continue;
+      m.set(d, (m.get(d) ?? 0) + 1);
+    }
+    return [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 400).map(([d]) => d);
+  }, [rows]);
+  const motifsSuggeres = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const r of rows) {
+      const v = r.motif.trim();
+      if (!v) continue;
+      m.set(v, (m.get(v) ?? 0) + 1);
+    }
+    return [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 200).map(([d]) => d);
+  }, [rows]);
+  const localitesSuggerees = useMemo(() => {
+    const s = new Set<string>();
+    for (const r of rows) { const v = (r.patient.adresse ?? "").trim(); if (v) s.add(v); }
+    return [...s].sort((a, b) => a.localeCompare(b)).slice(0, 300);
+  }, [rows]);
 
   const summary = filtersSummary([
     ["Du", f.from], ["Au", f.to], ["Tranche d'âge", f.tranche && TRANCHE_LABEL[f.tranche as keyof typeof TRANCHE_LABEL]],
