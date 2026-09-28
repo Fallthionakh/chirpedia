@@ -282,8 +282,22 @@ export function buildNormalizer(ds: Pick<Dataset, "pathologies" | "groupes" | "s
 
   /** Groupe déduit des racines cliniques du libellé. */
   const inferGroup = (normalized: string): string | null => {
+    const motsLibelle = normalized.split(" ").filter(Boolean);
+    // 1) racine présente telle quelle dans le libellé
     for (const regle of REGLES_GROUPE) {
       if (regle.mots.some((m) => normalized.includes(m))) {
+        const g = resolveGroupName(regle.groupes);
+        if (g) return g;
+      }
+    }
+    // 2) tolérance aux fautes de frappe (« CONRUSION », « APPENDICITE AIGUI »)
+    for (const regle of REGLES_GROUPE) {
+      const approche = regle.mots.some((m) => {
+        if (m.includes(" ") || m.length < 6) return false;
+        const tol = m.length <= 8 ? 1 : 2;
+        return motsLibelle.some((w) => Math.abs(w.length - m.length) <= tol && editDistance(w, m) <= tol);
+      });
+      if (approche) {
         const g = resolveGroupName(regle.groupes);
         if (g) return g;
       }
