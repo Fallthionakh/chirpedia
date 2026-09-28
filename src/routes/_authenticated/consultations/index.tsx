@@ -9,6 +9,7 @@ import { useIsSecretaire } from "@/hooks/use-role";
 import { useSoftDelete } from "@/components/DeleteReasonDialog";
 import { SmartSearch } from "@/components/SmartSearch";
 import { searchAndScore, type FieldSpec } from "@/lib/smart-search";
+import { useAuth, useRoles } from "@/hooks/use-auth";
 
 export const Route = createFileRoute("/_authenticated/consultations/")({
   head: () => ({ meta: [{ title: "Consultations — CHIRPED" }] }),
