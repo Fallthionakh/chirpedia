@@ -642,6 +642,8 @@ export type StatsOptions = {
   type?: string;
   /** "actuel" = données de l'application, "archives" = registre archivé, vide = les deux. */
   source?: string;
+  /** Affections à monitorer (au moins une doit correspondre) ; vide = toutes. */
+  affections?: string[];
 };
 
 export function computeStats(ds: Dataset, nz: Normalizer, from: string, to: string, opts: StatsOptions = {}): Stats {
@@ -649,6 +651,9 @@ export function computeStats(ds: Dataset, nz: Normalizer, from: string, to: stri
   const tr = opts.tranche ?? "";
   const ty = opts.type ?? "";
   const src = opts.source ?? "";
+  const aff = (opts.affections ?? []).map((a) => a.trim()).filter(Boolean);
+  const keepDiag = (...d: (string | null | undefined)[]) =>
+    !aff.length || aff.some((t) => d.some((x) => !!x && nz.matches(x, t)));
   const keepTranche = (patientId: string, date: string) => {
     if (!tr) return true;
     const p = byId.get(patientId);
@@ -658,7 +663,7 @@ export function computeStats(ds: Dataset, nz: Normalizer, from: string, to: stri
 
   const cons = src === "archives" || !keepType("Consultation")
     ? []
-    : ds.consultations.filter((c) => inRange(c.date_consultation, from, to) && keepTranche(c.patient_id, c.date_consultation));
+    : ds.consultations.filter((c) => inRange(c.date_consultation, from, to) && keepTranche(c.patient_id, c.date_consultation) && keepDiag(c.diagnostic_principal));
   const archives = src === "actuel" || !keepType("Consultation archivée")
     ? []
     : ds.archives.filter((a) => {
@@ -666,19 +671,21 @@ export function computeStats(ds: Dataset, nz: Normalizer, from: string, to: stri
         // Sans période choisie, les archives sans année sont conservées.
         if (!d) { if (from || to) return false; }
         else if (!inRange(d, from, to)) return false;
+        if (!keepDiag(a.diagnostic)) return false;
         return !tr || trancheFromMonths(a.age_mois) === tr;
       });
   const hosp = src === "archives" || !(keepType("Hospitalisation") || keepType("Mise en observation"))
     ? []
     : ds.hospitalisations.filter((h) =>
         inRange(h.date_entree, from, to) && !h.pending_admission && keepTranche(h.patient_id, h.date_entree)
+        && keepDiag(h.diagnostic_entree, h.diagnostic_sortie)
         && (!ty || (ty === "Mise en observation" ? h.type_sejour === "observation" : h.type_sejour !== "observation")));
   const inter = src === "archives" || !keepType("Intervention")
     ? []
-    : ds.interventions.filter((i) => inRange(i.date_operatoire, from, to) && keepTranche(i.patient_id, i.date_operatoire));
+    : ds.interventions.filter((i) => inRange(i.date_operatoire, from, to) && keepTranche(i.patient_id, i.date_operatoire) && keepDiag(i.diagnostic_preop, i.diagnostic_postop));
   const prog = src === "archives" || !keepType("Intervention")
     ? []
-    : ds.programmations.filter((p) => inRange(p.date_prevue, from, to) && keepTranche(p.patient_id, p.date_prevue));
+    : ds.programmations.filter((p) => inRange(p.date_prevue, from, to) && keepTranche(p.patient_id, p.date_prevue) && keepDiag((p as { diagnostic?: string | null }).diagnostic));
   const rdv = src === "archives" ? [] : ds.rendezVous.filter((r) => inRange(r.date_rdv, from, to));
 
   // Nouveaux patients : première consultation enregistrée du patient dans la période
