@@ -852,7 +852,8 @@ function ReferentielTab({ onChanged }: { onChanged: () => void }) {
 const PERIOD_YEARS = Array.from({ length: new Date().getFullYear() - 2014 }, (_, i) => new Date().getFullYear() - i);
 
 function PeriodPicker({ from, to, onChange }: { from: string; to: string; onChange: (from: string, to: string) => void }) {
-  const [mode, setMode] = useState<"intervalle" | "annee" | "date">(() => {
+  const [mode, setMode] = useState<"toutes" | "intervalle" | "annee" | "date">(() => {
+    if (!from && !to) return "toutes";
     if (from && from === to) return "date";
     if (/^\d{4}-01-01$/.test(from) && to === `${from.slice(0, 4)}-12-31`) return "annee";
     return "intervalle";
@@ -863,9 +864,11 @@ function PeriodPicker({ from, to, onChange }: { from: string; to: string; onChan
       <Field label="Type de période">
         <select className={input} value={mode} onChange={(e) => {
           const m = e.target.value as typeof mode; setMode(m);
+          if (m === "toutes") onChange("", "");
           if (m === "annee") { const y = year || String(new Date().getFullYear()); onChange(`${y}-01-01`, `${y}-12-31`); }
           if (m === "date") onChange(from || new Date().toISOString().slice(0, 10), from || new Date().toISOString().slice(0, 10));
         }}>
+          <option value="toutes">Toutes</option>
           <option value="annee">Année</option>
           <option value="intervalle">Intervalle de dates</option>
           <option value="date">Date précise</option>
