@@ -87,7 +87,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
     return window.localStorage.getItem("chirpedia-sidebar") === "collapsed";
   });
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() =>
-    Object.fromEntries(groupOrder.map((group) => [group, true])),
+    Object.fromEntries(groupOrder.map((group) => [group, false])),
   );
   const pathname = useRouterState({ select: (s) => s.location.pathname });
 
@@ -96,7 +96,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
   }, [collapsed]);
 
   useEffect(() => {
-    const saved = window.localStorage.getItem("chirpedia-sidebar-groups");
+    const saved = window.localStorage.getItem("chirpedia-sidebar-groups-v2");
     if (!saved) return;
     try {
       const parsed: unknown = JSON.parse(saved);
@@ -107,7 +107,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    window.localStorage.setItem("chirpedia-sidebar-groups", JSON.stringify(openGroups));
+    window.localStorage.setItem("chirpedia-sidebar-groups-v2", JSON.stringify(openGroups));
   }, [openGroups]);
 
   useEffect(() => { setMobileOpen(false); }, [pathname]);
