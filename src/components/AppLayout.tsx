@@ -13,6 +13,7 @@ import { useAuth, useRoles } from "@/hooks/use-auth";
 import { useSessionHeartbeat } from "@/hooks/use-session-heartbeat";
 import { ROLE_LABELS, type AppRole, type Permission } from "@/lib/permissions";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { PageGuide } from "@/components/PageGuide";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -303,6 +304,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
           </nav>
 
           <div className="ml-auto flex items-center gap-2">
+            <PageGuide pathname={pathname} />
             <ThemeToggle />
             <div className="flex items-center gap-2.5 rounded-xl bg-accent/40 px-2 py-1.5">
               <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-brand text-[11px] font-bold text-primary-foreground shadow-soft">
