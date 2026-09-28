@@ -12,8 +12,21 @@ import { searchAndScore, type FieldSpec } from "@/lib/smart-search";
 
 export const Route = createFileRoute("/_authenticated/consultations/")({
   head: () => ({ meta: [{ title: "Consultations — CHIRPED" }] }),
-  component: ConsultationsList,
+  component: ConsultationsGate,
 });
+
+function ConsultationsGate() {
+  const { user } = useAuth();
+  const { can, loading } = useRoles(user?.id);
+  if (!loading && !can("consultations.read")) {
+    return (
+      <div className="rounded-xl border bg-card p-6 text-sm text-muted-foreground">
+        Vous n'avez pas accès aux consultations.
+      </div>
+    );
+  }
+  return <ConsultationsList />;
+}
 
 type Row = {
   id: string;
