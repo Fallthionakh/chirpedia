@@ -429,29 +429,40 @@ export function buildNormalizer(ds: Pick<Dataset, "pathologies" | "groupes" | "s
     return fuzzyTextMatch([hay], [n]);
   };
 
+  /**
+   * Correspondance stricte et symétrique : la requête est d'abord ramenée à
+   * ses libellés de référence (abréviation enregistrée → libellés), puis
+   * recherchée comme expression entière dans le diagnostic normalisé (où les
+   * abréviations sont déjà développées). Ainsi « HO », « ho » et « hernie
+   * ombilicale » renvoient exactement les mêmes dossiers. Les fautes de
+   * frappe ne sont jamais fusionnées automatiquement.
+   */
+  const phraseIn = (hay: string, phrase: string, allowPrefix: boolean) => {
+    if (!hay || !phrase) return false;
+    const h = ` ${hay} `;
+    if (h.includes(` ${phrase} `)) return true;
+    return allowPrefix && phrase.split(" ").pop()!.length >= 3 && h.includes(` ${phrase}`);
+  };
+  const needleCache = new Map<string, string[]>();
+  const needlePhrases = (n: string): { list: string[]; prefix: boolean } => {
+    const exact = expandAll(n);
+    if (exact.length) return { list: exact.map((l) => normalizeLabel(normalize(l))).filter(Boolean), prefix: false };
+    let list = needleCache.get(n);
+    if (!list) {
+      list = [...new Set([normalizeLabel(normalize(n)), n].filter(Boolean))];
+      needleCache.set(n, list);
+    }
+    return { list, prefix: true };
+  };
   const matches = (haystack: string | null | undefined, needle: string) => {
     const n = normalizeLabel(needle);
     if (!n) return true;
-    const hay = normalizeLabel(haystack);
     const hayNorm = normalizeLabel(normalize(haystack));
-    if (!hay && !hayNorm) return false;
-
-    // Une saisie qui correspond exactement à une abréviation enregistrée doit
-    // rechercher son libellé médical, jamais la même suite de lettres au milieu
-    // d'un autre mot (ex. « DE » ne doit pas correspondre à « déformation »).
-    const exactSynonyms = expandAll(n);
-    if (exactSynonyms.length) {
-      // Un terme peut admettre plusieurs libellés : il suffit que l'un d'eux corresponde.
-      return exactSynonyms.some((lib) => {
-        const c = normalizeLabel(lib);
-        return c.length > 0 && (hayNorm.includes(c) || hay.includes(c));
-      });
-    }
-
-    const variants = new Set<string>([n, normalizeLabel(canonical(needle).label)]);
-    const haystacks = [hay, hayNorm].filter(Boolean);
-    return fuzzyTextMatch(haystacks, [...variants]);
+    if (!hayNorm) return false;
+    const { list, prefix } = needlePhrases(n);
+    return list.some((p) => phraseIn(hayNorm, p, prefix));
   };
+  void fuzzyTextMatch;
 
   return { normalize, groupOf, matches, matchesText };
 }
