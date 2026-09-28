@@ -509,7 +509,9 @@ function StatsTab({
         <Stat label="Consultations de suivi" value={stats.consultations.suivi} />
         <Stat label="Consultations en urgence" value={stats.consultations.urgences} hint="Motif mentionnant l'urgence." />
       </Section>
-      <TopTable titre="Principaux motifs de consultation" data={stats.consultations.motifs} />
+      {affections.length > 0
+        ? <AffectionsTable affections={affections} rows={inPeriod} ds={ds} nz={nz} onOpen={open} />
+        : <TopTable titre="Principaux motifs de consultation" data={stats.consultations.motifs} />}
 
       <Section titre="Patients">
         <Stat label="Tranches d'âge renseignées" value={stats.patients.tranches.reduce((s, t) => s + t.value, 0)} />
@@ -830,5 +832,62 @@ function PeriodPicker({ from, to, onChange }: { from: string; to: string; onChan
         <Field label="Au"><input type="date" className={input} value={to} onChange={(e) => onChange(from, e.target.value)} /></Field>
       </>)}
     </>
+  );
+}
+
+function AffectionsTable({ affections, rows, ds, nz, onOpen }: {
+  affections: string[]; rows: ClinicalRow[]; ds: Dataset; nz: ReturnType<typeof buildNormalizer>;
+  onOpen: (titre: string, list: ClinicalRow[]) => void;
+}) {
+  const data = useMemo(() => {
+    const consById = new Map(ds.consultations.map((c) => [c.id, c] as const));
+    const days = (a?: string | null, b?: string | null) => {
+      if (!a || !b) return null;
+      const d = (new Date(b).getTime() - new Date(a).getTime()) / 86_400_000;
+      return isNaN(d) || d < 0 ? null : Math.round(d);
+    };
+    return affections.map((a) => {
+      const list = rows.filter((r) => nz.matches(r.diagnostic, a));
+      const delais: number[] = [];
+      for (const r of list) {
+        if (r.type !== "Consultation") continue;
+        const c = consById.get(r.recordId);
+        const d = days(c?.date_survenue, c?.date_consultation);
+        if (d !== null) delais.push(d);
+      }
+      delais.sort((x, y) => x - y);
+      const moy = delais.length ? Math.round((delais.reduce((s, x) => s + x, 0) / delais.length) * 10) / 10 : null;
+      const med = delais.length ? delais[Math.floor(delais.length / 2)] : null;
+      return {
+        a, list, total: list.length,
+        patients: new Set(list.map((r) => r.patient.id)).size,
+        moy, med, min: delais[0] ?? null, max: delais[delais.length - 1] ?? null, n: delais.length,
+      };
+    });
+  }, [affections, rows, ds, nz]);
+  const j = (v: number | null) => (v === null ? "—" : `${String(v).replace(".", ",")} j`);
+  return (
+    <div className={`${card} overflow-x-auto p-0`}>
+      <h3 className="px-4 pt-4 font-semibold">Affections monitorées</h3>
+      <p className="px-4 pb-2 text-xs text-muted-foreground">Délai de prise en charge = jours entre la date de survenue et la consultation (consultations où la date de survenue est renseignée).</p>
+      <table className="w-full text-sm">
+        <thead className="bg-muted/50 text-left text-xs uppercase text-muted-foreground">
+          <tr><th className="px-4 py-2">Affection</th><th className="px-4 py-2 text-right">Dossiers</th><th className="px-4 py-2 text-right">Patients</th><th className="px-4 py-2 text-right">Délai moyen</th><th className="px-4 py-2 text-right">Médian</th><th className="px-4 py-2 text-right">Min – Max</th><th className="px-4 py-2 text-right">Délais connus</th></tr>
+        </thead>
+        <tbody>
+          {data.map((d) => (
+            <tr key={d.a} className="cursor-pointer border-t hover:bg-muted/30" onClick={() => onOpen(`Affection : ${d.a}`, d.list)}>
+              <td className="px-4 py-2 font-medium">{d.a}</td>
+              <td className="px-4 py-2 text-right font-semibold">{d.total}</td>
+              <td className="px-4 py-2 text-right">{d.patients}</td>
+              <td className="px-4 py-2 text-right">{j(d.moy)}</td>
+              <td className="px-4 py-2 text-right">{j(d.med)}</td>
+              <td className="px-4 py-2 text-right">{d.min === null ? "—" : `${d.min} – ${d.max} j`}</td>
+              <td className="px-4 py-2 text-right text-muted-foreground">{d.n}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
