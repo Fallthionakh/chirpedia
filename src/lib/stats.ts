@@ -623,7 +623,7 @@ export type Rate = { numerateur: number; denominateur: number; formule: string }
 
 export type Stats = {
   periode: { from: string; to: string };
-  consultations: { total: number; nouveaux: number; suivi: number; urgences: number; motifs: Counted[]; patientsUniques: number; archivees: number; actuelles: number };
+  consultations: { total: number; nouveaux: number; suivi: number; urgences: number; motifs: Counted[]; patientsUniques: number; archivees: number; actuelles: number; delaiMoyen: number | null; delaiN: number; sexeRatio: number | null; garcons: number; filles: number };
   patients: { tranches: Counted[]; sexes: Counted[]; localites: Counted[]; provenances: Counted[] };
   affections: { diagnostics: Counted[]; groupes: Counted[] };
   hospitalisations: { admissions: number; journees: number; dms: number | null; occupation: Rate; litsConfigures: number };
@@ -642,6 +642,13 @@ function topCount(values: (string | null | undefined)[], limit = 10): Counted[] 
     m.set(k, (m.get(k) ?? 0) + 1);
   }
   return [...m.entries()].map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value).slice(0, limit);
+}
+
+/** Nombre de jours documenté entre la survenue et la consultation. */
+export function consultationDelayDays(c: Consultation): number | null {
+  if (!c.date_survenue || !c.date_consultation) return null;
+  const days = (new Date(c.date_consultation).getTime() - new Date(c.date_survenue).getTime()) / 86_400_000;
+  return Number.isFinite(days) && days >= 0 ? Math.round(days) : null;
 }
 
 const inRange = (d: string, from: string, to: string) => (!from || d >= from) && (!to || d <= to);
@@ -707,6 +714,9 @@ export function computeStats(ds: Dataset, nz: Normalizer, from: string, to: stri
   }
   let nouveaux = 0;
   for (const c of cons) if (firstCons.get(c.patient_id) === c.date_consultation) nouveaux++;
+  const delaisCons = cons.map(consultationDelayDays).filter((d): d is number => d !== null);
+  const garcons = cons.filter((c) => byId.get(c.patient_id)?.sexe === "M").length + archives.filter((a) => a.sexe === "M").length;
+  const filles = cons.filter((c) => byId.get(c.patient_id)?.sexe === "F").length + archives.filter((a) => a.sexe === "F").length;
 
   // Patients distincts du registre archivé : dédoublonnés par numéro de dossier quand il existe.
   const archivesPatients = new Set(archives.map((a) => (a.numero_dossier?.trim() ? `d:${a.numero_dossier.trim().toLowerCase()}` : `i:${a.id}`))).size;
@@ -789,8 +799,10 @@ export function computeStats(ds: Dataset, nz: Normalizer, from: string, to: stri
       total: cons.length + archives.length, actuelles: cons.length, archivees: archives.length,
       nouveaux, suivi: cons.length - nouveaux,
       urgences: cons.filter((c) => /urgen/i.test(c.motif ?? "")).length,
-      motifs: topCount(cons.map((c) => c.motif)),
+       motifs: topCount(cons.map((c) => c.motif), 20),
       patientsUniques: new Set(cons.map((c) => c.patient_id)).size + archivesPatients,
+       delaiMoyen: delaisCons.length ? Math.round(delaisCons.reduce((s, d) => s + d, 0) / delaisCons.length * 10) / 10 : null,
+       delaiN: delaisCons.length, sexeRatio: filles ? Math.round(garcons / filles * 100) / 100 : null, garcons, filles,
     },
     patients: {
       tranches: (Object.keys(TRANCHE_LABEL) as TrancheCons[]).map((t) => ({
