@@ -314,8 +314,10 @@ export function buildNormalizer(ds: Pick<Dataset, "pathologies" | "groupes" | "s
     for (const [name, gid] of pathoGroup.entries()) {
       if (!gid) continue;
       const n = normalizeLabel(name);
-      if (n.length < 6) continue;
-      if (key.includes(n) || n.includes(key)) {
+      // Le nom de référence doit être contenu dans le diagnostic saisi :
+      // un simple fragment commun conduirait à des rattachements erronés.
+      if (n.length < 8) continue;
+      if (key.includes(n)) {
         if (!best || n.length > best.len) best = { len: n.length, gid };
       }
     }
