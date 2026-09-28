@@ -686,16 +686,13 @@ function TopTable({
         <p className="px-4 py-8 text-center text-sm text-muted-foreground">{empty}</p>
       ) : (
         <ul className="divide-y">
-          {data.map((d) => (
-            <li
-              key={d.label}
-              className={`flex items-center justify-between px-4 py-2 text-sm ${onRow ? "cursor-pointer hover:bg-accent/40" : ""}`}
-              onClick={() => onRow?.(d.label)}
-            >
-              <span className="truncate pr-3">{d.label}</span>
-              <span className="font-semibold">{d.value}</span>
-            </li>
-          ))}
+           {[...data].sort((a, b) => b.value - a.value || a.label.localeCompare(b.label)).map((d) => (
+             <li key={d.label}>
+               {onRow ? <Button type="button" variant="ghost" className="h-auto w-full justify-between rounded-none px-4 py-2 text-left text-sm font-normal" onClick={() => onRow(d.label)}>
+                 <span className="min-w-0 truncate pr-3">{d.label}</span><span className="font-semibold">{d.value}</span>
+               </Button> : <div className="flex items-center justify-between px-4 py-2 text-sm"><span className="truncate pr-3">{d.label}</span><span className="font-semibold">{d.value}</span></div>}
+             </li>
+           ))}
         </ul>
       )}
     </div>
@@ -902,7 +899,7 @@ function AffectionsTable({ affections, rows, ds, nz, onOpen }: {
       const d = (new Date(b).getTime() - new Date(a).getTime()) / 86_400_000;
       return isNaN(d) || d < 0 ? null : Math.round(d);
     };
-    return affections.map((a) => {
+     return affections.map((a) => {
       const list = rows.filter((r) => nz.matches(r.diagnostic, a));
       const delais: number[] = [];
       for (const r of list) {
@@ -919,7 +916,7 @@ function AffectionsTable({ affections, rows, ds, nz, onOpen }: {
         patients: new Set(list.map((r) => r.patient.id)).size,
         moy, med, min: delais[0] ?? null, max: delais[delais.length - 1] ?? null, n: delais.length,
       };
-    });
+     }).sort((a, b) => b.total - a.total || a.a.localeCompare(b.a));
   }, [affections, rows, ds, nz]);
   const j = (v: number | null) => (v === null ? "—" : `${String(v).replace(".", ",")} j`);
   return (
