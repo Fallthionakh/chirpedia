@@ -556,7 +556,18 @@ export function buildClinicalRows(ds: Dataset, nz: Normalizer): ClinicalRow[] {
   return rows;
 }
 
-export function applyClinicalFilters(rows: ClinicalRow[], f: ClinicalFilters, nz: Normalizer): ClinicalRow[] {
+export function applyClinicalFilters(rows: ClinicalRow[], f: ClinicalFilters, nzRaw: Normalizer): ClinicalRow[] {
+  // Mise en cache par libellé distinct : les mêmes textes reviennent des milliers de fois.
+  const mk = (fn: (h: string | null | undefined, n: string) => boolean) => {
+    const c = new Map<string, Map<string, boolean>>();
+    return (h: string | null | undefined, n: string) => {
+      let m = c.get(n); if (!m) { m = new Map(); c.set(n, m); }
+      const k = h ?? "";
+      let v = m.get(k); if (v === undefined) { v = fn(h, n); m.set(k, v); }
+      return v;
+    };
+  };
+  const nz = { matches: mk(nzRaw.matches), matchesText: mk(nzRaw.matchesText) };
   return rows.filter((r) => {
     if (f.from && r.date < f.from) return false;
     if (f.to && r.date > f.to) return false;
