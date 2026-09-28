@@ -268,15 +268,24 @@ function CliniqueTab({
               {Object.entries(SEXE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
           </Field>
-          <Field label="Localité"><input className={input} value={f.localite} onChange={(e) => set("localite", e.target.value)} placeholder="Ex. Pikine" /></Field>
+          <Field label="Localité">
+            <input className={input} list="rech-localites" value={f.localite} onChange={(e) => set("localite", e.target.value)} placeholder="Ex. Pikine" />
+            <datalist id="rech-localites">{localitesSuggerees.map((v) => <option key={v} value={v} />)}</datalist>
+          </Field>
           <Field label="Provenance">
             <select className={input} value={f.provenance} onChange={(e) => set("provenance", e.target.value)}>
               <option value="">Toutes</option>
               {Object.entries(PROVENANCE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
           </Field>
-          <Field label="Motif de consultation"><input className={input} value={f.motif} onChange={(e) => set("motif", e.target.value)} /></Field>
-          <Field label="Affection / diagnostic"><input className={input} value={f.diagnostic} onChange={(e) => set("diagnostic", e.target.value)} placeholder="Ex. fx ou fracture" /></Field>
+          <Field label="Motif de consultation">
+            <input className={input} list="rech-motifs" value={f.motif} onChange={(e) => set("motif", e.target.value)} />
+            <datalist id="rech-motifs">{motifsSuggeres.map((v) => <option key={v} value={v} />)}</datalist>
+          </Field>
+          <Field label="Affection / diagnostic">
+            <input className={input} list="rech-diagnostics" value={f.diagnostic} onChange={(e) => set("diagnostic", e.target.value)} placeholder="Ex. fx, HO, fracture…" />
+            <datalist id="rech-diagnostics">{diagnosticsSuggeres.map((v) => <option key={v} value={v} />)}</datalist>
+          </Field>
           <Field label="Groupe d'affections">
             <select className={input} value={f.groupe} onChange={(e) => set("groupe", e.target.value)}>
               <option value="">Tous</option>
