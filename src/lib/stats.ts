@@ -582,7 +582,10 @@ export function applyClinicalFilters(rows: ClinicalRow[], f: ClinicalFilters, nz
     }
     if (f.localite && !nz.matchesText(r.patient.adresse, f.localite)) return false;
     if (f.motif && !nz.matchesText(r.motif, f.motif)) return false;
-    if (f.diagnostic && !nz.matches(r.diagnostic, f.diagnostic)) return false;
+    if (f.diagnostic) {
+      const terms = f.diagnostic.split(/[,;]/).map((t) => t.trim()).filter(Boolean);
+      if (!terms.every((t) => nz.matches(r.diagnostic, t))) return false;
+    }
     if (f.groupe && r.groupe !== f.groupe) return false;
     if (f.intervention && !nz.matchesText(r.acte, f.intervention)) return false;
     if (f.chirurgien && !nz.matchesText(r.chirurgien, f.chirurgien)) return false;

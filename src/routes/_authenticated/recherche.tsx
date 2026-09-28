@@ -238,102 +238,52 @@ function CliniqueTab({
     return [...s].sort((a, b) => a.localeCompare(b)).slice(0, 300);
   }, [rows]);
 
+  void motifsSuggeres; void localitesSuggerees; void groupes;
+  const sexStats = useMemo(() => {
+    let m = 0, fe = 0, nr = 0;
+    for (const r of filtered) {
+      const s = r.patient.sexe;
+      if (s === "M") m++; else if (s === "F") fe++; else nr++;
+    }
+    const ratio = fe > 0 ? m / fe : null;
+    return { m, fe, nr, ratio };
+  }, [filtered]);
+  const ratioTxt = sexStats.ratio === null ? "—" : `${sexStats.ratio.toFixed(2).replace(".", ",")} (${Math.round(sexStats.ratio * 100)} garçons pour 100 filles)`;
+
   const summary = filtersSummary([
     ["Du", appliedFilters.from], ["Au", appliedFilters.to], ["Tranche d'âge", appliedFilters.tranche && TRANCHE_LABEL[appliedFilters.tranche as keyof typeof TRANCHE_LABEL]],
-    ["Âge min", appliedFilters.ageMin], ["Âge max", appliedFilters.ageMax], ["Sexe", appliedFilters.sexe && (SEXE_LABEL[appliedFilters.sexe] ?? appliedFilters.sexe)],
-    ["Localité", appliedFilters.localite], ["Provenance", appliedFilters.provenance && (PROVENANCE_LABEL[appliedFilters.provenance] ?? appliedFilters.provenance)],
-    ["Motif", appliedFilters.motif], ["Affection", appliedFilters.diagnostic], ["Groupe", appliedFilters.groupe], ["Intervention", appliedFilters.intervention],
-    ["Chirurgien", appliedFilters.chirurgien], ["Prise en charge", appliedFilters.priseEnCharge], ["Statut", appliedFilters.statutHospit],
-    ["Complication", appliedFilters.complication], ["Issue", appliedFilters.issue && (DEVENIR_LABEL[appliedFilters.issue] ?? appliedFilters.issue)],
+    ["Âge min", appliedFilters.ageMin], ["Âge max", appliedFilters.ageMax], ["Affection", appliedFilters.diagnostic],
+    ["Garçons", String(sexStats.m)], ["Filles", String(sexStats.fe)], ["Sexe non renseigné", String(sexStats.nr)], ["Sexe ratio M/F", ratioTxt],
   ].filter(Boolean) as [string, string][]);
 
   return (
     <div className="space-y-4">
       <div className={card}>
         <div className="grid gap-3 md:grid-cols-3 lg:grid-cols-4">
+          <div className="md:col-span-3 lg:col-span-4">
+            <Field label="Affection / diagnostic (plusieurs termes séparés par une virgule)">
+              <input className={input} list="rech-diagnostics" value={f.diagnostic} onChange={(e) => set("diagnostic", e.target.value)} placeholder="Ex. fx, HO, fracture bois vert…" />
+              <SuggestList id="rech-diagnostics" values={diagnosticsSuggeres} query={appliedFilters.diagnostic.split(/[,;]/).pop() ?? ""} />
+            </Field>
+          </div>
           <PeriodPicker from={f.from} to={f.to} onChange={(a, b) => setF((st) => ({ ...st, from: a, to: b }))} />
+          <div className="grid grid-cols-2 gap-2">
+            <Field label="Âge min (ans)"><input type="number" min={0} className={input} value={f.ageMin} onChange={(e) => set("ageMin", e.target.value)} /></Field>
+            <Field label="Âge max (ans)"><input type="number" min={0} className={input} value={f.ageMax} onChange={(e) => set("ageMax", e.target.value)} /></Field>
+          </div>
           <Field label="Tranche d'âge">
             <select className={input} value={f.tranche} onChange={(e) => set("tranche", e.target.value)}>
               <option value="">Toutes</option>
               {Object.entries(TRANCHE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
           </Field>
-          <Field label="Type">
-            <select className={input} value={f.type} onChange={(e) => set("type", e.target.value)}>
-              <option value="">Tous</option>
-              {ROW_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
-            </select>
-          </Field>
-          <Field label="Données">
-            <select className={input} value={f.source} onChange={(e) => set("source", e.target.value)}>
-              <option value="">Actuelles + archives</option>
-              <option value="actuel">Actuelles</option>
-              <option value="archives">Archives</option>
-            </select>
-          </Field>
-          <div className="grid grid-cols-2 gap-2">
-            <Field label="Âge min (ans)"><input type="number" min={0} className={input} value={f.ageMin} onChange={(e) => set("ageMin", e.target.value)} /></Field>
-            <Field label="Âge max (ans)"><input type="number" min={0} className={input} value={f.ageMax} onChange={(e) => set("ageMax", e.target.value)} /></Field>
-          </div>
-          <Field label="Sexe">
-            <select className={input} value={f.sexe} onChange={(e) => set("sexe", e.target.value)}>
-              <option value="">Tous</option>
-              {Object.entries(SEXE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </select>
-          </Field>
-          <Field label="Localité">
-            <input className={input} list="rech-localites" value={f.localite} onChange={(e) => set("localite", e.target.value)} placeholder="Ex. Pikine" />
-            <SuggestList id="rech-localites" values={localitesSuggerees} query={appliedFilters.localite} />
-          </Field>
-          <Field label="Provenance">
-            <select className={input} value={f.provenance} onChange={(e) => set("provenance", e.target.value)}>
-              <option value="">Toutes</option>
-              {Object.entries(PROVENANCE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </select>
-          </Field>
-          <Field label="Motif de consultation">
-            <input className={input} list="rech-motifs" value={f.motif} onChange={(e) => set("motif", e.target.value)} />
-            <SuggestList id="rech-motifs" values={motifsSuggeres} query={appliedFilters.motif} />
-          </Field>
-          <Field label="Affection / diagnostic">
-            <input className={input} list="rech-diagnostics" value={f.diagnostic} onChange={(e) => set("diagnostic", e.target.value)} placeholder="Ex. fx, HO, fracture…" />
-            <SuggestList id="rech-diagnostics" values={diagnosticsSuggeres} query={appliedFilters.diagnostic} />
-          </Field>
-          <Field label="Groupe d'affections">
-            <select className={input} value={f.groupe} onChange={(e) => set("groupe", e.target.value)}>
-              <option value="">Tous</option>
-              {groupes.map((g) => <option key={g} value={g}>{g}</option>)}
-            </select>
-          </Field>
-          <Field label="Intervention"><input className={input} value={f.intervention} onChange={(e) => set("intervention", e.target.value)} /></Field>
-          <Field label="Chirurgien"><input className={input} value={f.chirurgien} onChange={(e) => set("chirurgien", e.target.value)} /></Field>
-          <Field label="Prise en charge">
-            <select className={input} value={f.priseEnCharge} onChange={(e) => set("priseEnCharge", e.target.value)}>
-              <option value="">Toutes</option>
-              <option value="urgence">Urgence</option>
-              <option value="programmee">Programmée</option>
-            </select>
-          </Field>
-          <Field label="Statut d'hospitalisation">
-            <select className={input} value={f.statutHospit} onChange={(e) => set("statutHospit", e.target.value)}>
-              <option value="">Tous</option>
-              <option value="en_cours">Séjour en cours</option>
-              <option value="cloturee">Séjour clôturé</option>
-            </select>
-          </Field>
-          <Field label="Complication">
-            <select className={input} value={f.complication} onChange={(e) => set("complication", e.target.value)}>
-              <option value="">Indifférent</option>
-              <option value="oui">Complication documentée</option>
-              <option value="non_renseigne">Non renseignée</option>
-            </select>
-          </Field>
-          <Field label="Issue de l'hospitalisation">
-            <select className={input} value={f.issue} onChange={(e) => set("issue", e.target.value)}>
-              <option value="">Toutes</option>
-              {Object.entries(DEVENIR_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </select>
-          </Field>
+        </div>
+
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-lg border p-3"><div className="text-xs text-muted-foreground">Dossiers</div><div className="text-xl font-semibold">{filtered.length}</div></div>
+          <div className="rounded-lg border p-3"><div className="text-xs text-muted-foreground">Garçons</div><div className="text-xl font-semibold">{sexStats.m}</div></div>
+          <div className="rounded-lg border p-3"><div className="text-xs text-muted-foreground">Filles</div><div className="text-xl font-semibold">{sexStats.fe}</div>{sexStats.nr > 0 && <div className="text-xs text-muted-foreground">{sexStats.nr} non renseigné(s)</div>}</div>
+          <div className="rounded-lg border bg-primary/5 p-3"><div className="text-xs text-muted-foreground">Sexe ratio M/F</div><div className="text-xl font-semibold">{sexStats.ratio === null ? "—" : sexStats.ratio.toFixed(2).replace(".", ",")}</div>{sexStats.ratio !== null && <div className="text-xs text-muted-foreground">{Math.round(sexStats.ratio * 100)} garçons pour 100 filles</div>}</div>
         </div>
 
         <div className="mt-4 flex flex-wrap items-center gap-2">
