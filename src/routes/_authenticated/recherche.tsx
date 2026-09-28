@@ -199,6 +199,31 @@ function CliniqueTab({
   const set = (k: keyof ClinicalFilters, v: string) => setF((s) => ({ ...s, [k]: v }));
   const filtered = useMemo(() => applyClinicalFilters(rows, f, nz), [rows, f, nz]);
   const groupes = useMemo(() => [...new Set(rows.map((r) => r.groupe))].sort(), [rows]);
+  // Suggestions alimentées par les libellés réellement présents dans les dossiers
+  // (consultations actuelles et registre des archives), après normalisation.
+  const diagnosticsSuggeres = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const r of rows) {
+      const d = r.diagnosticNormalise.trim();
+      if (!d || d === "(non précisé)") continue;
+      m.set(d, (m.get(d) ?? 0) + 1);
+    }
+    return [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 400).map(([d]) => d);
+  }, [rows]);
+  const motifsSuggeres = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const r of rows) {
+      const v = r.motif.trim();
+      if (!v) continue;
+      m.set(v, (m.get(v) ?? 0) + 1);
+    }
+    return [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 200).map(([d]) => d);
+  }, [rows]);
+  const localitesSuggerees = useMemo(() => {
+    const s = new Set<string>();
+    for (const r of rows) { const v = (r.patient.adresse ?? "").trim(); if (v) s.add(v); }
+    return [...s].sort((a, b) => a.localeCompare(b)).slice(0, 300);
+  }, [rows]);
 
   const summary = filtersSummary([
     ["Du", f.from], ["Au", f.to], ["Tranche d'âge", f.tranche && TRANCHE_LABEL[f.tranche as keyof typeof TRANCHE_LABEL]],
@@ -243,15 +268,24 @@ function CliniqueTab({
               {Object.entries(SEXE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
           </Field>
-          <Field label="Localité"><input className={input} value={f.localite} onChange={(e) => set("localite", e.target.value)} placeholder="Ex. Pikine" /></Field>
+          <Field label="Localité">
+            <input className={input} list="rech-localites" value={f.localite} onChange={(e) => set("localite", e.target.value)} placeholder="Ex. Pikine" />
+            <datalist id="rech-localites">{localitesSuggerees.map((v) => <option key={v} value={v} />)}</datalist>
+          </Field>
           <Field label="Provenance">
             <select className={input} value={f.provenance} onChange={(e) => set("provenance", e.target.value)}>
               <option value="">Toutes</option>
               {Object.entries(PROVENANCE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
           </Field>
-          <Field label="Motif de consultation"><input className={input} value={f.motif} onChange={(e) => set("motif", e.target.value)} /></Field>
-          <Field label="Affection / diagnostic"><input className={input} value={f.diagnostic} onChange={(e) => set("diagnostic", e.target.value)} placeholder="Ex. fx ou fracture" /></Field>
+          <Field label="Motif de consultation">
+            <input className={input} list="rech-motifs" value={f.motif} onChange={(e) => set("motif", e.target.value)} />
+            <datalist id="rech-motifs">{motifsSuggeres.map((v) => <option key={v} value={v} />)}</datalist>
+          </Field>
+          <Field label="Affection / diagnostic">
+            <input className={input} list="rech-diagnostics" value={f.diagnostic} onChange={(e) => set("diagnostic", e.target.value)} placeholder="Ex. fx, HO, fracture…" />
+            <datalist id="rech-diagnostics">{diagnosticsSuggeres.map((v) => <option key={v} value={v} />)}</datalist>
+          </Field>
           <Field label="Groupe d'affections">
             <select className={input} value={f.groupe} onChange={(e) => set("groupe", e.target.value)}>
               <option value="">Tous</option>

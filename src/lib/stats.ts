@@ -187,32 +187,191 @@ export type Normalizer = {
   matches: (haystack: string | null | undefined, needle: string) => boolean;
 };
 
+/**
+ * Abréviations cliniques couramment utilisées dans le service et absentes du
+ * référentiel : elles ne modifient aucune donnée, elles servent uniquement à
+ * comprendre les libellés saisis et à retrouver les dossiers.
+ * Les abréviations enregistrées en base restent prioritaires.
+ */
+const ABREVIATIONS_CLINIQUES: Record<string, string> = {
+  ho: "HERNIE OMBILICALE",
+  hi: "HERNIE INGUINALE",
+  hid: "HERNIE INGUINALE",
+  hig: "HERNIE INGUINALE",
+  his: "HERNIE INGUINO SCROTALE",
+  hio: "HERNIE OMBILICALE",
+  "hernie ombilical": "HERNIE OMBILICALE",
+  om: "OSTEOMYELITE",
+  oma: "OSTEOMYELITE AIGUE",
+  omc: "OSTEOMYELITE CHRONIQUE",
+  mar: "MALFORMATION ANORECTALE",
+  pcpv: "PIED BOT VARUS EQUIN",
+  pbve: "PIED BOT VARUS EQUIN",
+  vup: "VALVES DE L'URETRE POSTERIEUR",
+  rvu: "REFLUX VESICO URETERAL",
+  efs: "EPIPHYSIOLYSE FEMORALE SUPERIEURE",
+  ilmi: "INEGALITE DE LONGUEUR DES MEMBRES INFERIEURS",
+  iia: "INVAGINATION INTESTINALE AIGUE",
+  sop: "SYNDROME POLYMALFORMATIF",
+  tc: "TRAUMATISME CRANIEN",
+  fx: "FRACTURE",
+  fract: "FRACTURE",
+  app: "APPENDICITE",
+  dsd: "ANOMALIE DU DEVELOPPEMENT SEXUEL",
+  ist: "INFECTION",
+  iu: "INFECTION URINAIRE",
+  cat: "CRYPTORCHIDIE",
+  hlb: "HERNIE DE LA LIGNE BLANCHE",
+  hisd: "HERNIE INGUINO SCROTALE",
+  hisg: "HERNIE INGUINO SCROTALE",
+  hcs: "HERNIE DE LA LIGNE BLANCHE",
+  fsc: "FRACTURE SUPRACONDYLIENNE",
+  avp: "ACCIDENT DE LA VOIE PUBLIQUE",
+  tce: "TRAUMATISME CRANIO ENCEPHALIQUE",
+  adl: "ADENOLYMPHITE",
+  adp: "ADENOPATHIE",
+  bt: "BRULURE THERMIQUE",
+  ecmes: "EMBROCHAGE CENTRO MEDULLAIRE",
+  ogi: "ORGANES GENITAUX INTERNES",
+  oge: "ORGANES GENITAUX EXTERNES",
+  amos: "ATTEINTE MUSCULO OSSEUSE",
+  pcv: "PIED BOT VARUS EQUIN",
+};
+
+/**
+ * Racines cliniques permettant de rattacher un diagnostic à un groupe
+ * d'affections lorsque le libellé ne figure pas tel quel dans le référentiel.
+ * L'ordre va du plus spécifique au plus général.
+ */
+const REGLES_GROUPE: { mots: string[]; groupes: string[] }[] = [
+  { mots: ["hernie ombilicale", "ombilic", "omphalocele"], groupes: ["Hernie ombilicale", "Pathologies pariétales"] },
+  { mots: ["hydrocele"], groupes: ["Hydrocèle", "Pathologies urologiques"] },
+  { mots: ["brulure", "brulee", "echaudement"], groupes: ["Brûlures", "Traumatismes"] },
+  { mots: ["fracture ouverte", "fx ouverte"], groupes: ["fracture ouverte", "Fracture"] },
+  { mots: ["fracture", "fx", "motte de beurre", "fde", "decollement epiphysaire", "pseudarthrose", "cal vicieux", "retard de consolidation"], groupes: ["Fracture", "Pathologies orthopédiques"] },
+  { mots: ["contusion"], groupes: ["contusion", "Traumatismes"] },
+  { mots: ["myosite compliquee", "myosite arthrite"], groupes: ["Myosite compliquée d'arthrite", "Myosite"] },
+  { mots: ["myosite"], groupes: ["Myosite", "Infections chirurgicales"] },
+  { mots: ["arthrite", "osteoarthrite", "coxite", "sacroiliite", "caceoileite"], groupes: ["Arthrite", "Infections chirurgicales"] },
+  { mots: ["ressaut", "ressault"], groupes: ["ressaut", "Pathologies orthopédiques"] },
+  { mots: ["cicatrice", "cicatriciel", "bride", "cheloide"], groupes: ["Cicatrice"] },
+  { mots: ["osteomyelite", "osteite", "abces", "phlegmon", "panaris", "cellulite", "dermo hypodermite", "fistule", "suppuration", "septicopyoremie", "surinfect", "pyomyosite", "adenophlegmon", "adenite", "adenolymphite", "infection", "septique", "gangrene"], groupes: ["Infections chirurgicales", "Infections"] },
+  { mots: ["hernie inguinale", "hernie inguino", "hernie", "eventration", "laparoschisis", "parietal", "canal peritoneo"], groupes: ["Pathologies pariétales"] },
+  { mots: ["appendicite", "appendicul", "plastron", "invagination", "occlusion", "peritonite", "prolapsus", "constipation", "hirschsprung", "hirschprung", "hirsprung", "anorectale", "malformation anorectale", "encopresie", "incontinence fecale", "polype", "stenose du pylore", "atresie", "choledoque", "rectal", "anal", "anus", "abdominal", "digestif", "volvulus", "megacolon", "fissure anale", "hemorroid", "soilling", "duplication digestive", "colostomie", "stomie", "meconium"], groupes: ["Pathologies digestives"] },
+  { mots: ["phimosis", "phymosis", "posthite", "balanoposthite", "balanopostite", "cryptorchidie", "ectopie testiculaire", "hypospadias", "epispadias", "torsion", "testicul", "bourse", "penis", "penien", "verge", "prepuce", "uretre", "uretral", "vesical", "vessie", "miction", "mictionnel", "dysurie", "urinaire", "circoncision", "developpement sexuel", "ambiguite sexuelle", "varicocele", "reflux vesico", "genitaux", "genital", "enuresie"], groupes: ["Pathologies urologiques"] },
+  { mots: ["rein", "renal", "nephro", "hydronephrose", "uretero", "pyelique", "jonction pyelo"], groupes: ["Patholigie Rénale", "Pathologies urologiques"] },
+  { mots: ["neurologique", "hydrocephalie", "spina", "plexus brachial", "epilepsie", "paralysie", "spasticite", "cranien", "craniale", "encephalique", "cerebral", "meningo", "myelo", "convulsion"], groupes: ["Pathologie neurologique"] },
+  { mots: ["tumeur", "tumoral", "kyste", "nephroblastome", "neuroblastome", "sarcome", "teratome", "lipome", "masse", "blastome", "lymphangiome", "hemangiome", "adenome", "lymphome", "exostose", "excroissance", "bourgeon", "tumefaction"], groupes: ["Tumeurs"] },
+  { mots: ["malformation", "mal formation", "syndactylie", "polydactylie", "hexadactylie", "camptodactylie", "clinodactylie", "agenesie", "congenital", "congenitale", "pied bot", "varus equin", "genu varum", "genu valgum", "surnumeraire", "synostose", "syndrome polymalformatif", "polymalformatif", "duplication", "fente", "laryngomalacie", "coalescence", "coelescence", "maladie de blount", "blount"], groupes: ["Malformations congénitales"] },
+  { mots: ["neonatal", "nouveau ne", "crise genitale", "omphalite"], groupes: ["Pathologies néonatales"] },
+  { mots: ["gynecolog", "ovaire", "ovarien", "vulv", "synechie", "uterus", "hymen", "petites levres", "levres", "sein", "mammaire"], groupes: ["Pathologies gynécologiques"] },
+  { mots: ["traumatisme", "trauma", "plaie", "morsure", "hematome", "corps etranger", "corp etranger", "ingestion", "entorse", "luxation", "amputation", "polytrauma", "accident", "voie publique", "chute", "ecrasement", "doigt de porte", "sevices", "brulure"], groupes: ["Traumatismes", "TRAUMATOLOGIE"] },
+  { mots: ["orthoped", "boiterie", "boitrie", "epiphysiolyse", "raideur", "inegalite", "scoliose", "deformation", "pied equin", "torticolis", "necrose de la tete femorale", "instabilite", "elongation", "maladie constitutionnelle", "baving", "synovite", "gonalgie", "arthralgie", "douleur", "impotence", "pronation", "marche", "articul", "tendon", "apophysite", "osseuse", "osseux", "musculo", "tibia", "femur", "femoral", "humerus", "humerale", "radius", "cubitus", "clavicule", "cheville", "genou", "genoux", "coude", "poignet", "hanche", "epaule", "doigt", "orteil", "pouce", "index", "auriculaire", "main", "pied", "jambe", "bras", "cuisse", "mollet", "membre"], groupes: ["Pathologies orthopédiques"] },
+  // Filet de sécurité : un diagnostic renseigné mais non reconnu reste
+  // consultable via un groupe générique plutôt que d'être masqué.
+  { mots: [""], groupes: ["Autres", "PHATOLOGIE CHIRURGICALE"] },
+];
+
 export function buildNormalizer(ds: Pick<Dataset, "pathologies" | "groupes" | "synonymes">): Normalizer {
   const syn = new Map<string, Synonyme>();
   for (const s of ds.synonymes) syn.set(normalizeLabel(s.terme), s);
   const ambiguousShortWords = new Set(["a", "au", "aux", "d", "de", "des", "du", "en", "et", "l", "la", "le", "les", "ou", "un", "une"]);
   const groupById = new Map(ds.groupes.map((g) => [g.id, g.nom] as const));
+  const groupByName = new Map(ds.groupes.map((g) => [normalizeLabel(g.nom), g.nom] as const));
   const pathoGroup = new Map<string, string | null>();
   for (const p of ds.pathologies) pathoGroup.set(normalizeDiag(p.nom), p.groupe_id);
+
+  /** Nom réel du groupe correspondant au premier candidat existant. */
+  const resolveGroupName = (candidats: string[]): string | null => {
+    for (const c of candidats) {
+      const hit = groupByName.get(normalizeLabel(c));
+      if (hit) return hit;
+    }
+    return null;
+  };
+
+  /** Expansion d'une abréviation (base de données prioritaire, puis liste clinique). */
+  const expand = (key: string): string | null => {
+    const dbSyn = syn.get(key);
+    if (dbSyn) return dbSyn.libelle_normalise.toUpperCase();
+    const builtin = ABREVIATIONS_CLINIQUES[key];
+    return builtin ?? null;
+  };
+
+  /** Groupe déduit des racines cliniques du libellé. */
+  const inferGroup = (normalized: string): string | null => {
+    const motsLibelle = normalized.split(" ").filter(Boolean);
+    // Racine présente telle quelle, ou approchante pour absorber les fautes
+    // de frappe fréquentes (« CONRUSION », « APPENDICITE AIGUI »).
+    // Les règles sont parcourues du plus spécifique au plus général.
+    for (const regle of REGLES_GROUPE) {
+      const trouve = regle.mots.some((m) => {
+        if (normalized.includes(m)) return true;
+        if (m.includes(" ") || m.length < 6) return false;
+        const tol = m.length <= 8 ? 1 : 2;
+        return motsLibelle.some((w) => Math.abs(w.length - m.length) <= tol && editDistance(w, m) <= tol);
+      });
+      if (trouve) {
+        const g = resolveGroupName(regle.groupes);
+        if (g) return g;
+      }
+    }
+    return null;
+  };
+
+  /** Groupe issu du référentiel des pathologies, par rapprochement de libellé. */
+  const groupFromPathologies = (label: string, base: string): string | null => {
+    const direct = pathoGroup.get(label) ?? pathoGroup.get(base) ?? null;
+    if (direct) return groupById.get(direct) ?? null;
+    const key = normalizeLabel(label);
+    let best: { len: number; gid: string | null } | null = null;
+    for (const [name, gid] of pathoGroup.entries()) {
+      if (!gid) continue;
+      const n = normalizeLabel(name);
+      // Le nom de référence doit être contenu dans le diagnostic saisi :
+      // un simple fragment commun conduirait à des rattachements erronés.
+      if (n.length < 8) continue;
+      if (key.includes(n)) {
+        if (!best || n.length > best.len) best = { len: n.length, gid };
+      }
+    }
+    return best?.gid ? (groupById.get(best.gid) ?? null) : null;
+  };
 
   const canonical = (raw: string | null | undefined): { label: string; groupe: string | null } => {
     const base = normalizeDiag(raw);
     if (base === "(non précisé)") return { label: base, groupe: null };
     // 1) synonyme exact sur le libellé entier
-    const whole = syn.get(normalizeLabel(base));
-    if (whole) return { label: whole.libelle_normalise.toUpperCase(), groupe: whole.groupe_id ? (groupById.get(whole.groupe_id) ?? null) : null };
+    const wholeKey = normalizeLabel(base);
+    const whole = syn.get(wholeKey);
+    if (whole) {
+      const label = whole.libelle_normalise.toUpperCase();
+      const groupe = whole.groupe_id
+        ? (groupById.get(whole.groupe_id) ?? null)
+        : groupFromPathologies(label, base) ?? inferGroup(normalizeLabel(label));
+      return { label, groupe };
+    }
+    const builtinWhole = ABREVIATIONS_CLINIQUES[wholeKey];
+    if (builtinWhole) {
+      return {
+        label: builtinWhole,
+        groupe: groupFromPathologies(builtinWhole, base) ?? inferGroup(normalizeLabel(builtinWhole)),
+      };
+    }
     // 2) remplacement mot à mot des abréviations connues (fx -> fracture)
     const words = base.split(" ").map((w) => {
       const key = normalizeLabel(w);
       // Un terme pouvant être un mot courant (« de », « le »...) n'est pas
       // développé au milieu d'un diagnostic. Les autres abréviations courtes
       // restent prises en charge (ex. « FX du fémur »).
-      const m = ambiguousShortWords.has(key) ? undefined : syn.get(key);
-      return m ? m.libelle_normalise.toUpperCase() : w;
+      const m = ambiguousShortWords.has(key) ? null : expand(key);
+      return m ?? w;
     });
     const label = words.join(" ").replace(/\s+/g, " ").trim();
-    const gid = pathoGroup.get(label) ?? pathoGroup.get(base) ?? null;
-    return { label, groupe: gid ? (groupById.get(gid) ?? null) : null };
+    // 3) référentiel des pathologies, puis déduction par racines cliniques :
+    //    aucun diagnostic renseigné ne doit rester sans groupe.
+    const groupe = groupFromPathologies(label, base) ?? inferGroup(normalizeLabel(label));
+    return { label, groupe };
   };
 
   const normalize = (raw: string | null | undefined) => canonical(raw).label;
@@ -223,27 +382,36 @@ export function buildNormalizer(ds: Pick<Dataset, "pathologies" | "groupes" | "s
     if (!n) return true;
     const hay = normalizeLabel(haystack);
     const hayNorm = normalizeLabel(normalize(haystack));
+    if (!hay && !hayNorm) return false;
 
     // Une saisie qui correspond exactement à une abréviation enregistrée doit
     // rechercher son libellé médical, jamais la même suite de lettres au milieu
     // d'un autre mot (ex. « DE » ne doit pas correspondre à « déformation »).
-    const exactSynonym = syn.get(n);
+    const exactSynonym = expand(n);
     if (exactSynonym) {
-      const canonicalNeedle = normalizeLabel(exactSynonym.libelle_normalise);
-      return canonicalNeedle.length > 0 && hayNorm.includes(canonicalNeedle);
+      const canonicalNeedle = normalizeLabel(exactSynonym);
+      return canonicalNeedle.length > 0 && (hayNorm.includes(canonicalNeedle) || hay.includes(canonicalNeedle));
     }
 
     const variants = new Set<string>([n, normalizeLabel(canonical(needle).label)]);
+    const haystacks = [hay, hayNorm].filter(Boolean);
     for (const v of variants) {
       if (!v) continue;
-      if (hay.includes(v) || hayNorm.includes(v)) return true;
-      // tolérance aux fautes simples, mot par mot
-      const tol = v.length <= 4 ? 0 : v.length <= 8 ? 1 : 2;
-      if (tol > 0) {
-        for (const w of hay.split(" ")) {
-          if (Math.abs(w.length - v.length) <= tol && editDistance(w, v) <= tol) return true;
-        }
-      }
+      if (haystacks.some((h) => h.includes(v))) return true;
+      // Recherche par mots : chaque mot saisi doit se retrouver dans le libellé,
+      // avec tolérance aux fautes d'orthographe simples (ordre libre).
+      const mots = v.split(" ").filter(Boolean);
+      if (mots.length === 0) continue;
+      const okDans = (h: string) => {
+        const hMots = h.split(" ").filter(Boolean);
+        return mots.every((m) => {
+          if (h.includes(m)) return true;
+          const tol = m.length <= 4 ? 0 : m.length <= 7 ? 1 : 2;
+          if (tol === 0) return false;
+          return hMots.some((w) => Math.abs(w.length - m.length) <= tol && editDistance(w, m) <= tol);
+        });
+      };
+      if (haystacks.some(okDans)) return true;
     }
     return false;
   };
