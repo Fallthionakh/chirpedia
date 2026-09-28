@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -283,7 +283,7 @@ function CliniqueTab({
           </Field>
           <Field label="Localité">
             <input className={input} list="rech-localites" value={f.localite} onChange={(e) => set("localite", e.target.value)} placeholder="Ex. Pikine" />
-            <datalist id="rech-localites">{localitesSuggerees.map((v) => <option key={v} value={v} />)}</datalist>
+            <SuggestList id="rech-localites" values={localitesSuggerees} query={appliedFilters.localite} />
           </Field>
           <Field label="Provenance">
             <select className={input} value={f.provenance} onChange={(e) => set("provenance", e.target.value)}>
@@ -293,11 +293,11 @@ function CliniqueTab({
           </Field>
           <Field label="Motif de consultation">
             <input className={input} list="rech-motifs" value={f.motif} onChange={(e) => set("motif", e.target.value)} />
-            <datalist id="rech-motifs">{motifsSuggeres.map((v) => <option key={v} value={v} />)}</datalist>
+            <SuggestList id="rech-motifs" values={motifsSuggeres} query={appliedFilters.motif} />
           </Field>
           <Field label="Affection / diagnostic">
             <input className={input} list="rech-diagnostics" value={f.diagnostic} onChange={(e) => set("diagnostic", e.target.value)} placeholder="Ex. fx, HO, fracture…" />
-            <datalist id="rech-diagnostics">{diagnosticsSuggeres.map((v) => <option key={v} value={v} />)}</datalist>
+            <SuggestList id="rech-diagnostics" values={diagnosticsSuggeres} query={appliedFilters.diagnostic} />
           </Field>
           <Field label="Groupe d'affections">
             <select className={input} value={f.groupe} onChange={(e) => set("groupe", e.target.value)}>
@@ -368,7 +368,21 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
-function ResultsTable({ rows, nominatif }: { rows: ClinicalRow[]; nominatif: boolean }) {
+// Firefox devient très lent avec de longues listes de suggestions : on n'en
+// propose que 30, filtrées selon le texte saisi (après pause de saisie).
+const SuggestList = memo(function SuggestList({ id, values, query }: { id: string; values: string[]; query: string }) {
+  const opts = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const out: string[] = [];
+    for (const v of values) {
+      if (!q || v.toLowerCase().includes(q)) { out.push(v); if (out.length >= 30) break; }
+    }
+    return out;
+  }, [values, query]);
+  return <datalist id={id}>{opts.map((v) => <option key={v} value={v} />)}</datalist>;
+});
+
+const ResultsTable = memo(function ResultsTable({ rows, nominatif }: { rows: ClinicalRow[]; nominatif: boolean }) {
   return (
     <div className={`${card} overflow-x-auto p-0`}>
       <table className="w-full text-sm">
@@ -414,7 +428,7 @@ function ResultsTable({ rows, nominatif }: { rows: ClinicalRow[]; nominatif: boo
       {rows.length > 500 && <div className="border-t px-4 py-2 text-xs text-muted-foreground">Affichage des 500 premiers dossiers — affinez les filtres ou exportez la liste complète.</div>}
     </div>
   );
-}
+});
 
 /* --------------------------- Onglet statistiques -------------------------- */
 
