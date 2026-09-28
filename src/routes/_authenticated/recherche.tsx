@@ -40,7 +40,7 @@ const btnPrimary = "inline-flex items-center gap-2 rounded-md bg-primary px-3 py
 
 type TabKey = "patients" | "clinique" | "stats" | "referentiel";
 
-function useDebouncedValue<T>(value: T, delay = 250): T {
+function useDebouncedValue<T>(value: T, delay = 500): T {
   const [debounced, setDebounced] = useState(value);
   useEffect(() => {
     const timer = window.setTimeout(() => setDebounced(value), delay);
