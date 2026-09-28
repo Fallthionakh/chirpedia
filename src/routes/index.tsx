@@ -8,6 +8,8 @@ export const Route = createFileRoute("/")({
       { name: "description", content: "Application complète de gestion du service de chirurgie pédiatrique : patients, consultations, hospitalisations, interventions." },
       { property: "og:title", content: "CHIRPED — Gestion de la Chirurgie Pédiatrique" },
       { property: "og:description", content: "Plateforme hospitalière dédiée au service de chirurgie pédiatrique." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: Landing,

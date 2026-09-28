@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { Button } from "@/components/ui/button";
 import { memo, useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -12,7 +13,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth, useRoles } from "@/hooks/use-auth";
 import {
   applyClinicalFilters, buildClinicalRows, buildNormalizer, computeStats, EMPTY_FILTERS,
-  fetchDataset, periodePreset, DEVENIR_LABEL, PROVENANCE_LABEL, SEXE_LABEL, TRANCHE_LABEL, ROW_TYPES,
+   fetchDataset, periodePreset, consultationDelayDays, DEVENIR_LABEL, PROVENANCE_LABEL, SEXE_LABEL, TRANCHE_LABEL, ROW_TYPES,
   type ClinicalFilters, type ClinicalRow, type Dataset, type Stats,
 } from "@/lib/stats";
 import { exportRowsExcel, exportRowsPdf, exportStatsExcel, exportStatsPdf, filtersSummary } from "@/lib/stats-export";
@@ -394,6 +395,7 @@ function StatsTab({
   const [from, setFrom] = useState(periodePreset("mois").from);
   const [to, setTo] = useState(periodePreset("mois").to);
   const [drill, setDrill] = useState<{ titre: string; rows: ClinicalRow[] } | null>(null);
+  const [info, setInfo] = useState<{ titre: string; valeur: number | string; description: string } | null>(null);
   const [tranche, setTranche] = useState("");
   const [typeEvt, setTypeEvt] = useState("");
   const [source, setSource] = useState("");
@@ -434,6 +436,22 @@ function StatsTab({
   const summary = affections.length ? `${summaryBase} — Affections : ${affections.join(", ")}` : summaryBase;
 
   const open = (titre: string, list: ClinicalRow[]) => setDrill({ titre, rows: list });
+  const explain = (titre: string, valeur: number | string, description: string) => setInfo({ titre, valeur, description });
+  const consRows = inPeriod.filter((r) => r.type === "Consultation" || r.type === "Consultation archivée");
+  const uniqueConsRows = [...new Map(consRows.map((r) => [r.archive && r.patient.numero_dossier !== "—" ? `d:${r.patient.numero_dossier.trim().toLowerCase()}` : r.patient.id, r] as const)).values()];
+  const currentConsRows = consRows.filter((r) => r.type === "Consultation");
+  const consultById = useMemo(() => new Map(ds.consultations.map((c) => [c.id, c] as const)), [ds.consultations]);
+  const firstConsByPatient = useMemo(() => {
+    const dates = new Map<string, string>();
+    for (const c of ds.consultations) {
+      const previous = dates.get(c.patient_id);
+      if (!previous || c.date_consultation < previous) dates.set(c.patient_id, c.date_consultation);
+    }
+    return dates;
+  }, [ds.consultations]);
+  const newConsRows = currentConsRows.filter((r) => firstConsByPatient.get(r.patient.id) === r.date);
+  const interRows = inPeriod.filter((r) => r.type === "Intervention");
+  const hospRows = inPeriod.filter((r) => r.type === "Hospitalisation" || r.type === "Mise en observation");
   const pct = (r: Stats["hospitalisations"]["occupation"]) => (r ? `${Math.round((r.numerateur / r.denominateur) * 1000) / 10} %` : "Données insuffisantes");
 
   return (
@@ -503,32 +521,34 @@ function StatsTab({
       </div>
 
       <Section titre="Consultations">
-        <Stat label="Consultations" value={stats.consultations.total} onClick={() => open("Consultations de la période", inPeriod.filter((r) => r.type === "Consultation"))} />
-        <Stat label="Patients uniques" value={stats.consultations.patientsUniques} hint="Un même patient peut avoir plusieurs consultations." />
-        <Stat label="Nouveaux patients" value={stats.consultations.nouveaux} hint="Première consultation enregistrée dans l'application." />
-        <Stat label="Consultations de suivi" value={stats.consultations.suivi} />
-        <Stat label="Consultations en urgence" value={stats.consultations.urgences} hint="Motif mentionnant l'urgence." />
+        <Stat label="Consultations" value={stats.consultations.total} onClick={() => open("Consultations de la période", consRows)} />
+        <Stat label="Patients uniques" value={stats.consultations.patientsUniques} hint="Un même patient peut avoir plusieurs consultations." onClick={() => open("Patients vus en consultation (une ligne par patient)", uniqueConsRows)} />
+        <Stat label="Nouveaux patients" value={stats.consultations.nouveaux} hint="Première consultation enregistrée dans l'application." onClick={() => open("Nouveaux patients", newConsRows)} />
+        <Stat label="Consultations de suivi" value={stats.consultations.suivi} onClick={() => open("Consultations de suivi", currentConsRows.filter((r) => firstConsByPatient.get(r.patient.id) !== r.date))} />
+        <Stat label="Consultations en urgence" value={stats.consultations.urgences} hint="Motif mentionnant l'urgence." onClick={() => open("Consultations en urgence", currentConsRows.filter((r) => /urgen/i.test(consultById.get(r.recordId)?.motif ?? "")))} />
+        <Stat label="Délai de prise en charge" value={stats.consultations.delaiMoyen === null ? "—" : `${stats.consultations.delaiMoyen} j`} hint={`Survenue → consultation · ${stats.consultations.delaiN} délai(s) renseigné(s) ; archives sans date de survenue.`} onClick={() => open("Consultations avec délai documenté", currentConsRows.filter((r) => { const c = consultById.get(r.recordId); return c && consultationDelayDays(c) !== null; }))} />
+        <Stat label="Sexe ratio M/F" value={stats.consultations.sexeRatio === null ? "—" : stats.consultations.sexeRatio.toFixed(2).replace(".", ",")} hint={`${stats.consultations.garcons} garçons · ${stats.consultations.filles} filles (par consultation)`} onClick={() => open("Consultations par sexe", consRows.filter((r) => r.patient.sexe === "M" || r.patient.sexe === "F"))} />
       </Section>
       {affections.length > 0
         ? <AffectionsTable affections={affections} rows={inPeriod} ds={ds} nz={nz} onOpen={open} />
-        : <TopTable titre="Principaux motifs de consultation" data={stats.consultations.motifs} />}
+        : <TopTable titre="Principaux motifs de consultation" data={stats.consultations.motifs} onRow={(l) => open(`Motif : ${l}`, currentConsRows.filter((r) => consultById.get(r.recordId)?.motif?.trim() === l))} />}
 
       <Section titre="Patients">
-        <Stat label="Tranches d'âge renseignées" value={stats.patients.tranches.reduce((s, t) => s + t.value, 0)} />
-        <Stat label="Localités distinctes" value={stats.patients.localites.length} />
-        <Stat label="Provenances renseignées" value={stats.patients.provenances.reduce((s, t) => s + t.value, 0)} />
+        <Stat label="Tranches d'âge renseignées" value={stats.patients.tranches.reduce((s, t) => s + t.value, 0)} onClick={() => open("Tranches d'âge", consRows)} />
+        <Stat label="Localités distinctes" value={stats.patients.localites.length} onClick={() => open("Localités", consRows.filter((r) => r.patient.adresse?.trim()))} />
+        <Stat label="Provenances renseignées" value={stats.patients.provenances.reduce((s, t) => s + t.value, 0)} onClick={() => open("Provenances", currentConsRows.filter((r) => r.patient.structure_reference))} />
       </Section>
       <div className="grid gap-4 lg:grid-cols-2">
         <ChartBar titre="Répartition par tranche d'âge" data={stats.patients.tranches} />
         <ChartBar titre="Répartition par sexe" data={stats.patients.sexes} />
-        <TopTable titre="Localités" data={stats.patients.localites} />
-        <TopTable titre="Provenances" data={stats.patients.provenances} />
+        <TopTable titre="Localités" data={stats.patients.localites} onRow={(l) => open(`Localité : ${l}`, consRows.filter((r) => r.patient.adresse?.trim() === l))} />
+        <TopTable titre="Provenances" data={stats.patients.provenances} onRow={(l) => open(`Provenance : ${l}`, currentConsRows.filter((r) => (PROVENANCE_LABEL[r.patient.structure_reference ?? ""] ?? r.patient.structure_reference) === l))} />
       </div>
 
       <Section titre="Affections">
-        <Stat label="Affections distinctes" value={stats.affections.diagnostics.length} />
-        <Stat label="Groupes représentés" value={stats.affections.groupes.length} />
-        <Stat label="Diagnostics non classés" value={stats.qualite.diagnosticsNonNormalises} hint="À rattacher à un groupe dans l'onglet Abréviations." />
+        <Stat label="Affections distinctes" value={stats.affections.diagnostics.length} onClick={() => open("Affections", inPeriod.filter((r) => r.diagnostic && (r.type === "Consultation" || r.type === "Consultation archivée" || r.type === "Hospitalisation" || r.type === "Mise en observation")))} />
+        <Stat label="Groupes représentés" value={stats.affections.groupes.length} onClick={() => open("Groupes d'affections", inPeriod.filter((r) => r.groupe))} />
+        <Stat label="Diagnostics non classés" value={stats.qualite.diagnosticsNonNormalises} hint="À rattacher à un groupe dans l'onglet Abréviations." onClick={() => open("Diagnostics non classés", currentConsRows.filter((r) => r.diagnostic.trim() && nz.groupOf(r.diagnostic) === "(non classé)"))} />
       </Section>
       <div className="grid gap-4 lg:grid-cols-2">
         <TopTable titre="Affections les plus fréquentes (libellé normalisé)" data={stats.affections.diagnostics} onRow={(l) => open(`Affection : ${l}`, inPeriod.filter((r) => r.diagnosticNormalise === l))} />
@@ -536,28 +556,29 @@ function StatsTab({
       </div>
 
       <Section titre="Hospitalisations">
-        <Stat label="Admissions" value={stats.hospitalisations.admissions} onClick={() => open("Admissions de la période", inPeriod.filter((r) => r.type === "Hospitalisation" || r.type === "Mise en observation"))} />
-        <Stat label="Journées d'hospitalisation" value={stats.hospitalisations.journees} />
-        <Stat label="Durée moyenne de séjour" value={stats.hospitalisations.dms === null ? "Données insuffisantes" : `${stats.hospitalisations.dms} j`} hint="Séjours clôturés uniquement." />
+         <Stat label="Admissions" value={stats.hospitalisations.admissions} onClick={() => open("Admissions de la période", hospRows)} />
+         <Stat label="Journées d'hospitalisation" value={stats.hospitalisations.journees} onClick={() => open("Séjours de la période", hospRows)} />
+         <Stat label="Durée moyenne de séjour" value={stats.hospitalisations.dms === null ? "Données insuffisantes" : `${stats.hospitalisations.dms} j`} hint="Séjours clôturés uniquement." onClick={() => open("Séjours clôturés", hospRows.filter((r) => r.statut === "cloturee"))} />
         <Stat
           label="Taux d'occupation des lits"
           value={pct(stats.hospitalisations.occupation)}
           hint={stats.hospitalisations.occupation
             ? `${stats.hospitalisations.occupation.numerateur} journées sur ${stats.hospitalisations.occupation.denominateur} journées-lits possibles (${stats.hospitalisations.litsConfigures} lits) — ${stats.hospitalisations.occupation.formule}`
             : "Capacité en lits non renseignée."}
+           onClick={() => open("Séjours pris en compte pour l'occupation", hospRows)}
         />
       </Section>
 
       <Section titre="Interventions">
-        <Stat label="Programmées" value={stats.interventions.programmees} />
+        <Stat label="Programmées" value={stats.interventions.programmees} onClick={() => explain("Interventions programmées", stats.interventions.programmees, "Nombre de programmations sur la période. Les programmations sans intervention réalisée ne figurent pas dans la liste des soins ci-dessous.")} />
         <Stat label="Réalisées" value={stats.interventions.realisees} onClick={() => open("Interventions réalisées", inPeriod.filter((r) => r.type === "Intervention"))} />
         <Stat label="En urgence" value={stats.interventions.urgentes} onClick={() => open("Interventions en urgence", inPeriod.filter((r) => r.type === "Intervention" && r.urgence))} />
-        <Stat label="Annulées" value={stats.interventions.annulees} />
-        <Stat label="Reportées" value={stats.interventions.reportees} />
+        <Stat label="Annulées" value={stats.interventions.annulees} onClick={() => explain("Interventions annulées", stats.interventions.annulees, "Programmations annulées sur la période sélectionnée.")} />
+        <Stat label="Reportées" value={stats.interventions.reportees} onClick={() => explain("Interventions reportées", stats.interventions.reportees, "Programmations reportées sur la période sélectionnée.")} />
       </Section>
       <div className="grid gap-4 lg:grid-cols-2">
         <TopTable titre="Actes les plus fréquents" data={stats.interventions.actes} onRow={(l) => open(`Acte : ${l}`, inPeriod.filter((r) => r.acte === l))} />
-        <TopTable titre="Motifs d'annulation ou de report" data={stats.interventions.motifsAnnulation} empty="Aucun motif d'annulation renseigné." />
+        <TopTable titre="Motifs d'annulation ou de report" data={stats.interventions.motifsAnnulation} empty="Aucun motif d'annulation renseigné." onRow={(l) => explain(`Motif : ${l}`, stats.interventions.motifsAnnulation.find((x) => x.label === l)?.value ?? 0, "Programmations annulées ou reportées sur la période sélectionnée.")} />
       </div>
 
       <Section titre="Délais de prise en charge">
@@ -565,11 +586,13 @@ function StatsTab({
           label="Consultation → intervention programmée"
           value={stats.delais.consultationIntervention === null ? "Données insuffisantes" : `${stats.delais.consultationIntervention} j`}
           hint={`Calculé sur ${stats.delais.consultationInterventionN} intervention(s) disposant d'une consultation antérieure.`}
+           onClick={() => open("Interventions avec consultation antérieure", interRows)}
         />
         <Stat
           label="Admission → intervention urgente"
           value={stats.delais.admissionUrgence === null ? "Données insuffisantes" : `${stats.delais.admissionUrgence} j`}
           hint={`Calculé sur ${stats.delais.admissionUrgenceN} intervention(s) rattachée(s) à une hospitalisation.`}
+           onClick={() => open("Interventions urgentes après admission", interRows.filter((r) => r.urgence))}
         />
       </Section>
 
@@ -582,18 +605,18 @@ function StatsTab({
             : "Aucune suite opératoire renseignée sur la période."}
           onClick={() => open("Interventions avec complication documentée", inPeriod.filter((r) => r.type === "Intervention" && (r.complication ?? "").trim()))}
         />
-        <Stat label="Patients réopérés sur la période" value={stats.suivi.reprises} hint="Patients comptant plus d'une intervention dans la période." />
-        <Stat label="Patients réadmis" value={stats.suivi.reAdmissions} hint="Patients comptant plus d'une admission dans la période." />
-        <Stat label="Décès enregistrés" value={stats.suivi.deces} hint="Décès saisis pendant le séjour ou la consultation. Le suivi à 30 jours après la sortie n'est pas recueilli dans l'application." />
-        <Stat label="Rendez-vous honorés" value={stats.suivi.rdvHonores} />
-        <Stat label="Rendez-vous manqués ou annulés" value={stats.suivi.rdvManques} />
+        <Stat label="Patients réopérés sur la période" value={stats.suivi.reprises} hint="Patients comptant plus d'une intervention dans la période." onClick={() => { const counts = new Map<string, number>(); interRows.forEach((r) => counts.set(r.patient.id, (counts.get(r.patient.id) ?? 0) + 1)); open("Patients réopérés", interRows.filter((r) => (counts.get(r.patient.id) ?? 0) > 1)); }} />
+        <Stat label="Patients réadmis" value={stats.suivi.reAdmissions} hint="Patients comptant plus d'une admission dans la période." onClick={() => { const counts = new Map<string, number>(); hospRows.forEach((r) => counts.set(r.patient.id, (counts.get(r.patient.id) ?? 0) + 1)); open("Patients réadmis", hospRows.filter((r) => (counts.get(r.patient.id) ?? 0) > 1)); }} />
+        <Stat label="Décès enregistrés" value={stats.suivi.deces} hint="Décès saisis pendant le séjour ou la consultation. Le suivi à 30 jours après la sortie n'est pas recueilli dans l'application." onClick={() => open("Décès enregistrés", inPeriod.filter((r) => (r.type === "Hospitalisation" || r.type === "Mise en observation") ? r.issue === "decede" : r.type === "Consultation" && r.statut === "deces"))} />
+        <Stat label="Rendez-vous honorés" value={stats.suivi.rdvHonores} onClick={() => explain("Rendez-vous honorés", stats.suivi.rdvHonores, "Rendez-vous honorés sur la période sélectionnée.")} />
+        <Stat label="Rendez-vous manqués ou annulés" value={stats.suivi.rdvManques} onClick={() => explain("Rendez-vous manqués ou annulés", stats.suivi.rdvManques, "Rendez-vous annulés ou prévus à une date déjà passée.")} />
       </Section>
 
       <Section titre="Qualité des données">
-        <Stat label="Dossiers incomplets" value={stats.qualite.dossiersIncomplets} hint="Date de naissance, téléphone du parent ou adresse manquants." />
-        <Stat label="Diagnostics non normalisés" value={stats.qualite.diagnosticsNonNormalises} hint="À rattacher à un groupe d'affections." />
+        <Stat label="Dossiers incomplets" value={stats.qualite.dossiersIncomplets} hint="Date de naissance, téléphone du parent ou adresse manquants." onClick={() => open("Dossiers incomplets", inPeriod.filter((r) => !r.archive && (!r.patient.date_naissance || !r.patient.telephone_parent || !r.patient.adresse)))} />
+        <Stat label="Diagnostics non normalisés" value={stats.qualite.diagnosticsNonNormalises} hint="À rattacher à un groupe d'affections." onClick={() => open("Diagnostics non normalisés", currentConsRows.filter((r) => r.diagnostic.trim() && nz.groupOf(r.diagnostic) === "(non classé)"))} />
         <Stat label="Comptes rendus opératoires absents" value={stats.qualite.crAbsents} onClick={() => open("Interventions sans compte rendu", inPeriod.filter((r) => r.type === "Intervention"))} />
-        <Stat label="Issues d'hospitalisation non renseignées" value={stats.qualite.issuesNonRenseignees} hint="Séjours sortis sans devenir du patient." />
+        <Stat label="Issues d'hospitalisation non renseignées" value={stats.qualite.issuesNonRenseignees} hint="Séjours sortis sans devenir du patient." onClick={() => open("Issues d'hospitalisation non renseignées", hospRows.filter((r) => r.statut === "cloturee" && !r.issue))} />
       </Section>
 
       <div className={card}>
@@ -622,6 +645,12 @@ function StatsTab({
           {drill && <ResultsTable rows={drill.rows} nominatif={nominatif} />}
         </DialogContent>
       </Dialog>
+      <Dialog open={!!info} onOpenChange={(o) => !o && setInfo(null)}>
+        <DialogContent><DialogHeader><DialogTitle>{info?.titre}</DialogTitle></DialogHeader>
+          <p className="text-2xl font-semibold tabular-nums">{info?.valeur}</p>
+          <p className="text-sm text-muted-foreground">{info?.description}</p>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -637,14 +666,14 @@ function Section({ titre, children }: { titre: string; children: React.ReactNode
 
 function Stat({ label, value, hint, onClick }: { label: string; value: number | string; hint?: string; onClick?: () => void }) {
   return (
-    <div
-      className={`rounded-xl border bg-card p-4 shadow-sm ${onClick ? "cursor-pointer transition hover:border-primary hover:shadow-md" : ""}`}
+    <Button type="button" variant="outline"
+      className="h-auto min-h-24 w-full flex-col items-start justify-start whitespace-normal rounded-lg bg-card p-4 text-left shadow-sm hover:border-primary hover:bg-accent/40"
       onClick={onClick}
     >
       <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</div>
       <div className="mt-1 text-2xl font-semibold">{value}</div>
       {hint && <div className="mt-1 text-[11px] leading-snug text-muted-foreground">{hint}</div>}
-    </div>
+    </Button>
   );
 }
 
@@ -658,16 +687,13 @@ function TopTable({
         <p className="px-4 py-8 text-center text-sm text-muted-foreground">{empty}</p>
       ) : (
         <ul className="divide-y">
-          {data.map((d) => (
-            <li
-              key={d.label}
-              className={`flex items-center justify-between px-4 py-2 text-sm ${onRow ? "cursor-pointer hover:bg-accent/40" : ""}`}
-              onClick={() => onRow?.(d.label)}
-            >
-              <span className="truncate pr-3">{d.label}</span>
-              <span className="font-semibold">{d.value}</span>
-            </li>
-          ))}
+           {[...data].sort((a, b) => b.value - a.value || a.label.localeCompare(b.label)).map((d) => (
+             <li key={d.label}>
+               {onRow ? <Button type="button" variant="ghost" className="h-auto w-full justify-between rounded-none px-4 py-2 text-left text-sm font-normal" onClick={() => onRow(d.label)}>
+                 <span className="min-w-0 truncate pr-3">{d.label}</span><span className="font-semibold">{d.value}</span>
+               </Button> : <div className="flex items-center justify-between px-4 py-2 text-sm"><span className="truncate pr-3">{d.label}</span><span className="font-semibold">{d.value}</span></div>}
+             </li>
+           ))}
         </ul>
       )}
     </div>
@@ -874,7 +900,7 @@ function AffectionsTable({ affections, rows, ds, nz, onOpen }: {
       const d = (new Date(b).getTime() - new Date(a).getTime()) / 86_400_000;
       return isNaN(d) || d < 0 ? null : Math.round(d);
     };
-    return affections.map((a) => {
+     return affections.map((a) => {
       const list = rows.filter((r) => nz.matches(r.diagnostic, a));
       const delais: number[] = [];
       for (const r of list) {
@@ -891,7 +917,7 @@ function AffectionsTable({ affections, rows, ds, nz, onOpen }: {
         patients: new Set(list.map((r) => r.patient.id)).size,
         moy, med, min: delais[0] ?? null, max: delais[delais.length - 1] ?? null, n: delais.length,
       };
-    });
+     }).sort((a, b) => b.total - a.total || a.a.localeCompare(b.a));
   }, [affections, rows, ds, nz]);
   const j = (v: number | null) => (v === null ? "—" : `${String(v).replace(".", ",")} j`);
   return (

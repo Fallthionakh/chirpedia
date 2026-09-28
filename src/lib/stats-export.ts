@@ -64,6 +64,10 @@ export async function exportStatsExcel(stats: Stats, filtres: string, filename =
     ["Nouveaux patients", stats.consultations.nouveaux],
     ["Consultations de suivi", stats.consultations.suivi],
     ["Consultations en urgence", stats.consultations.urgences],
+    ["Délai moyen survenue → consultation (j)", stats.consultations.delaiMoyen ?? "Données insuffisantes"],
+    ["Consultations avec délai renseigné", stats.consultations.delaiN],
+    ["Sexe ratio M/F", stats.consultations.sexeRatio ?? "Non calculable"],
+    ["Garçons / Filles", `${stats.consultations.garcons} / ${stats.consultations.filles}`],
   ]);
   section("Hospitalisations", [
     ["Admissions", stats.hospitalisations.admissions],
@@ -111,6 +115,8 @@ export function exportStatsPdf(stats: Stats, filtres: string, filename = "rappor
       ["Nouveaux patients", String(stats.consultations.nouveaux)],
       ["Consultations de suivi", String(stats.consultations.suivi)],
       ["Consultations en urgence", String(stats.consultations.urgences)],
+       ["Délai moyen survenue → consultation", stats.consultations.delaiMoyen === null ? "Données insuffisantes" : `${stats.consultations.delaiMoyen} j (n=${stats.consultations.delaiN})`],
+       ["Sexe ratio M/F", stats.consultations.sexeRatio === null ? "Non calculable" : `${stats.consultations.sexeRatio} (${stats.consultations.garcons} M / ${stats.consultations.filles} F)`],
       ["Admissions", String(stats.hospitalisations.admissions)],
       ["Journées d'hospitalisation", String(stats.hospitalisations.journees)],
       ["Durée moyenne de séjour", stats.hospitalisations.dms === null ? "Données insuffisantes" : `${stats.hospitalisations.dms} j`],
