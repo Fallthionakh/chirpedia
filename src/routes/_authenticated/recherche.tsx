@@ -397,6 +397,23 @@ function StatsTab({
   const [tranche, setTranche] = useState("");
   const [typeEvt, setTypeEvt] = useState("");
   const [source, setSource] = useState("");
+  const [affections, setAffections] = useState<string[]>([]);
+  const [affInput, setAffInput] = useState("");
+  const affQuery = useDebouncedValue(affInput);
+  const affSuggest = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const r of rows) {
+      if (r.type === "Intervention") continue;
+      const d = r.diagnosticNormalise.trim();
+      if (d) m.set(d, (m.get(d) ?? 0) + 1);
+    }
+    return [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([d]) => d);
+  }, [rows]);
+  const addAff = (v: string) => {
+    const t = v.trim();
+    if (t && !affections.some((a) => a.toLowerCase() === t.toLowerCase())) setAffections([...affections, t]);
+    setAffInput("");
+  };
 
   useEffect(() => {
     if (preset === "perso") return;
@@ -405,14 +422,16 @@ function StatsTab({
   }, [preset]);
 
   const stats: Stats = useMemo(
-    () => computeStats(ds, nz, from, to, { tranche, type: typeEvt, source }),
-    [ds, nz, from, to, tranche, typeEvt, source],
+    () => computeStats(ds, nz, from, to, { tranche, type: typeEvt, source, affections }),
+    [ds, nz, from, to, tranche, typeEvt, source, affections],
   );
   const inPeriod = useMemo(
-    () => applyClinicalFilters(rows, { ...EMPTY_FILTERS, from, to, tranche, type: typeEvt, source }, nz),
-    [rows, from, to, tranche, typeEvt, source, nz],
+    () => applyClinicalFilters(rows, { ...EMPTY_FILTERS, from, to, tranche, type: typeEvt, source }, nz)
+      .filter((r) => !affections.length || affections.some((t) => nz.matches(r.diagnostic, t))),
+    [rows, from, to, tranche, typeEvt, source, nz, affections],
   );
-  const summary = `Période du ${from ? new Date(from).toLocaleDateString("fr-FR") : "début"} au ${to ? new Date(to).toLocaleDateString("fr-FR") : "aujourd'hui"}`;
+  const summaryBase = `Période du ${from ? new Date(from).toLocaleDateString("fr-FR") : "début"} au ${to ? new Date(to).toLocaleDateString("fr-FR") : "aujourd'hui"}`;
+  const summary = affections.length ? `${summaryBase} — Affections : ${affections.join(", ")}` : summaryBase;
 
   const open = (titre: string, list: ClinicalRow[]) => setDrill({ titre, rows: list });
   const pct = (r: Stats["hospitalisations"]["occupation"]) => (r ? `${Math.round((r.numerateur / r.denominateur) * 1000) / 10} %` : "Données insuffisantes");
@@ -451,6 +470,28 @@ function StatsTab({
             <option value="archives">Archives</option>
           </select>
         </Field>
+        <div className="min-w-[280px] flex-1">
+          <Field label="Affections à monitorer">
+            <div className="flex gap-2">
+              <input className={input} list="stats-affections" value={affInput} onChange={(e) => setAffInput(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addAff(affInput); } }}
+                placeholder="Tapez puis Entrée (ex. hernie, fx…)" />
+              <button type="button" className={btn} onClick={() => addAff(affInput)}>Ajouter</button>
+            </div>
+            <SuggestList id="stats-affections" values={affSuggest} query={affQuery} />
+          </Field>
+          {affections.length > 0 && (
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {affections.map((a) => (
+                <span key={a} className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">
+                  {a}
+                  <button type="button" aria-label={`Retirer ${a}`} onClick={() => setAffections(affections.filter((x) => x !== a))}>×</button>
+                </span>
+              ))}
+              <button type="button" className="text-xs text-muted-foreground underline" onClick={() => setAffections([])}>Tout retirer</button>
+            </div>
+          )}
+        </div>
         <div className="ml-auto flex gap-2">
           <button className={btn} onClick={() => exportStatsExcel(stats, summary)}><FileSpreadsheet className="h-4 w-4" /> Excel</button>
           <button className={btn} onClick={() => exportStatsPdf(stats, summary)}><FileText className="h-4 w-4" /> PDF</button>
