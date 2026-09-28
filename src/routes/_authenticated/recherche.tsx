@@ -438,6 +438,7 @@ function StatsTab({
   const open = (titre: string, list: ClinicalRow[]) => setDrill({ titre, rows: list });
   const explain = (titre: string, valeur: number | string, description: string) => setInfo({ titre, valeur, description });
   const consRows = inPeriod.filter((r) => r.type === "Consultation" || r.type === "Consultation archivée");
+  const uniqueConsRows = [...new Map(consRows.map((r) => [r.archive && r.patient.numero_dossier !== "—" ? `d:${r.patient.numero_dossier.trim().toLowerCase()}` : r.patient.id, r] as const)).values()];
   const currentConsRows = consRows.filter((r) => r.type === "Consultation");
   const consultById = useMemo(() => new Map(ds.consultations.map((c) => [c.id, c] as const)), [ds.consultations]);
   const firstConsByPatient = useMemo(() => {
@@ -521,7 +522,7 @@ function StatsTab({
 
       <Section titre="Consultations">
         <Stat label="Consultations" value={stats.consultations.total} onClick={() => open("Consultations de la période", consRows)} />
-        <Stat label="Patients uniques" value={stats.consultations.patientsUniques} hint="Un même patient peut avoir plusieurs consultations." onClick={() => open("Patients vus en consultation", consRows)} />
+        <Stat label="Patients uniques" value={stats.consultations.patientsUniques} hint="Un même patient peut avoir plusieurs consultations." onClick={() => open("Patients vus en consultation (une ligne par patient)", uniqueConsRows)} />
         <Stat label="Nouveaux patients" value={stats.consultations.nouveaux} hint="Première consultation enregistrée dans l'application." onClick={() => open("Nouveaux patients", newConsRows)} />
         <Stat label="Consultations de suivi" value={stats.consultations.suivi} onClick={() => open("Consultations de suivi", currentConsRows.filter((r) => firstConsByPatient.get(r.patient.id) !== r.date))} />
         <Stat label="Consultations en urgence" value={stats.consultations.urgences} hint="Motif mentionnant l'urgence." onClick={() => open("Consultations en urgence", currentConsRows.filter((r) => /urgen/i.test(consultById.get(r.recordId)?.motif ?? "")))} />
@@ -555,7 +556,7 @@ function StatsTab({
       </div>
 
       <Section titre="Hospitalisations">
-        <Stat label="Admissions" value={stats.hospitalisations.admissions} onClick={() => open("Admissions de la période", inPeriod.filter((r) => r.type === "Hospitalisation" || r.type === "Mise en observation"))} />
+         <Stat label="Admissions" value={stats.hospitalisations.admissions} onClick={() => open("Admissions de la période", hospRows)} />
          <Stat label="Journées d'hospitalisation" value={stats.hospitalisations.journees} onClick={() => open("Séjours de la période", hospRows)} />
          <Stat label="Durée moyenne de séjour" value={stats.hospitalisations.dms === null ? "Données insuffisantes" : `${stats.hospitalisations.dms} j`} hint="Séjours clôturés uniquement." onClick={() => open("Séjours clôturés", hospRows.filter((r) => r.statut === "cloturee"))} />
         <Stat
