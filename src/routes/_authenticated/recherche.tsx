@@ -52,7 +52,7 @@ function useDebouncedValue<T>(value: T, delay = 500): T {
 
 function RecherchePage() {
   const { user } = useAuth();
-  const { can } = useRoles(user?.id);
+  const { can, loading: rolesLoading } = useRoles(user?.id);
   const nominatif = can("recherche.nominatif");
   const isAdmin = can("recherche.admin");
   const [tab, setTab] = useState<TabKey>("patients");
@@ -73,6 +73,14 @@ function RecherchePage() {
     { key: "stats", label: "Statistiques" },
     ...(isAdmin ? [{ key: "referentiel" as TabKey, label: "Abréviations" }] : []),
   ];
+
+  if (!rolesLoading && !can("recherche.view")) {
+    return (
+      <div className="rounded-xl border bg-card p-6 text-sm text-muted-foreground">
+        Vous n'avez pas accès à la recherche et aux statistiques.
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
