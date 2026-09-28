@@ -190,6 +190,8 @@ export type Normalizer = {
   groupOf: (raw: string | null | undefined) => string;
   /** Vrai si le texte correspond à la recherche (accents, fautes simples, abréviations). */
   matches: (haystack: string | null | undefined, needle: string) => boolean;
+  /** Recherche textuelle tolérante sans classement médical (motif, localité, acte, chirurgien). */
+  matchesText: (haystack: string | null | undefined, needle: string) => boolean;
 };
 
 /**
@@ -285,6 +287,7 @@ export function buildNormalizer(ds: Pick<Dataset, "pathologies" | "groupes" | "s
   const groupByName = new Map(ds.groupes.map((g) => [normalizeLabel(g.nom), g.nom] as const));
   const pathoGroup = new Map<string, string | null>();
   for (const p of ds.pathologies) pathoGroup.set(normalizeDiag(p.nom), p.groupe_id);
+  const canonicalCache = new Map<string, { label: string; groupe: string | null }>();
 
   /** Nom réel du groupe correspondant au premier candidat existant. */
   const resolveGroupName = (candidats: string[]): string | null => {
@@ -345,6 +348,8 @@ export function buildNormalizer(ds: Pick<Dataset, "pathologies" | "groupes" | "s
 
   const canonical = (raw: string | null | undefined): { label: string; groupe: string | null } => {
     const base = normalizeDiag(raw);
+    const cached = canonicalCache.get(base);
+    if (cached) return cached;
     if (base === "(non précisé)") return { label: base, groupe: null };
     // 1) synonyme exact sur le libellé entier
     const wholeKey = normalizeLabel(base);
@@ -354,14 +359,18 @@ export function buildNormalizer(ds: Pick<Dataset, "pathologies" | "groupes" | "s
       const groupe = whole.groupe_id
         ? (groupById.get(whole.groupe_id) ?? null)
         : groupFromPathologies(label, base) ?? inferGroup(normalizeLabel(label));
-      return { label, groupe };
+      const result = { label, groupe };
+      canonicalCache.set(base, result);
+      return result;
     }
     const builtinWhole = ABREVIATIONS_CLINIQUES[wholeKey];
     if (builtinWhole) {
-      return {
+      const result = {
         label: builtinWhole,
         groupe: groupFromPathologies(builtinWhole, base) ?? inferGroup(normalizeLabel(builtinWhole)),
       };
+      canonicalCache.set(base, result);
+      return result;
     }
     // 2) remplacement mot à mot des abréviations connues (fx -> fracture)
     const words = base.split(" ").map((w) => {
@@ -376,11 +385,41 @@ export function buildNormalizer(ds: Pick<Dataset, "pathologies" | "groupes" | "s
     // 3) référentiel des pathologies, puis déduction par racines cliniques :
     //    aucun diagnostic renseigné ne doit rester sans groupe.
     const groupe = groupFromPathologies(label, base) ?? inferGroup(normalizeLabel(label));
-    return { label, groupe };
+    const result = { label, groupe };
+    canonicalCache.set(base, result);
+    return result;
   };
 
   const normalize = (raw: string | null | undefined) => canonical(raw).label;
   const groupOf = (raw: string | null | undefined) => canonical(raw).groupe ?? "(non classé)";
+
+  const fuzzyTextMatch = (haystacks: string[], variants: string[]) => {
+    for (const v of variants) {
+      if (!v) continue;
+      if (haystacks.some((h) => h.includes(v))) return true;
+      const mots = v.split(" ").filter(Boolean);
+      if (mots.length === 0) continue;
+      const okDans = (h: string) => {
+        const hMots = h.split(" ").filter(Boolean);
+        return mots.every((m) => {
+          if (h.includes(m)) return true;
+          const tol = m.length <= 4 ? 0 : m.length <= 7 ? 1 : 2;
+          if (tol === 0) return false;
+          return hMots.some((w) => Math.abs(w.length - m.length) <= tol && editDistance(w, m) <= tol);
+        });
+      };
+      if (haystacks.some(okDans)) return true;
+    }
+    return false;
+  };
+
+  const matchesText = (haystack: string | null | undefined, needle: string) => {
+    const n = normalizeLabel(needle);
+    if (!n) return true;
+    const hay = normalizeLabel(haystack);
+    if (!hay) return false;
+    return fuzzyTextMatch([hay], [n]);
+  };
 
   const matches = (haystack: string | null | undefined, needle: string) => {
     const n = normalizeLabel(needle);
@@ -400,28 +439,10 @@ export function buildNormalizer(ds: Pick<Dataset, "pathologies" | "groupes" | "s
 
     const variants = new Set<string>([n, normalizeLabel(canonical(needle).label)]);
     const haystacks = [hay, hayNorm].filter(Boolean);
-    for (const v of variants) {
-      if (!v) continue;
-      if (haystacks.some((h) => h.includes(v))) return true;
-      // Recherche par mots : chaque mot saisi doit se retrouver dans le libellé,
-      // avec tolérance aux fautes d'orthographe simples (ordre libre).
-      const mots = v.split(" ").filter(Boolean);
-      if (mots.length === 0) continue;
-      const okDans = (h: string) => {
-        const hMots = h.split(" ").filter(Boolean);
-        return mots.every((m) => {
-          if (h.includes(m)) return true;
-          const tol = m.length <= 4 ? 0 : m.length <= 7 ? 1 : 2;
-          if (tol === 0) return false;
-          return hMots.some((w) => Math.abs(w.length - m.length) <= tol && editDistance(w, m) <= tol);
-        });
-      };
-      if (haystacks.some(okDans)) return true;
-    }
-    return false;
+    return fuzzyTextMatch(haystacks, [...variants]);
   };
 
-  return { normalize, groupOf, matches };
+  return { normalize, groupOf, matches, matchesText };
 }
 
 /* ------------------------------- Filtres -------------------------------- */
@@ -548,12 +569,12 @@ export function applyClinicalFilters(rows: ClinicalRow[], f: ClinicalFilters, nz
       if (f.ageMin && a < Number(f.ageMin)) return false;
       if (f.ageMax && a > Number(f.ageMax)) return false;
     }
-    if (f.localite && !nz.matches(r.patient.adresse, f.localite)) return false;
-    if (f.motif && !nz.matches(r.motif, f.motif)) return false;
+    if (f.localite && !nz.matchesText(r.patient.adresse, f.localite)) return false;
+    if (f.motif && !nz.matchesText(r.motif, f.motif)) return false;
     if (f.diagnostic && !nz.matches(r.diagnostic, f.diagnostic)) return false;
     if (f.groupe && r.groupe !== f.groupe) return false;
-    if (f.intervention && !nz.matches(r.acte, f.intervention)) return false;
-    if (f.chirurgien && !nz.matches(r.chirurgien, f.chirurgien)) return false;
+    if (f.intervention && !nz.matchesText(r.acte, f.intervention)) return false;
+    if (f.chirurgien && !nz.matchesText(r.chirurgien, f.chirurgien)) return false;
     if (f.priseEnCharge === "urgence" && !r.urgence) return false;
     if (f.priseEnCharge === "programmee" && r.urgence) return false;
     if (f.type && r.type !== f.type) return false;
