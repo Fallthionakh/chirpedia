@@ -161,7 +161,7 @@ export async function fetchDataset(): Promise<Dataset> {
     fetchAll<Consultation>("consultations", "id,patient_id,date_consultation,motif,diagnostic_principal,statut,created_at", { aliveOnly: true }),
     fetchAll<Hospitalisation>("hospitalisations", "id,patient_id,date_entree,date_sortie,motif,diagnostic_entree,diagnostic_sortie,service,lit,devenir,hospitalization_status,type_sejour,pending_admission", { aliveOnly: true }),
     fetchAll<Intervention>("interventions", "id,patient_id,hospitalisation_id,date_operatoire,type_intervention,chirurgien,diagnostic_preop,diagnostic_postop,complications,evolution,compte_rendu,created_at", { aliveOnly: true }),
-    fetchAll<Programmation>("programmation_interventions", "id,patient_id,date_prevue,type_intervention,chirurgien,statut,commentaire,express,intervention_id,created_at", { aliveOnly: true }),
+    fetchAll<Programmation>("programmation_interventions", "id,patient_id,date_prevue,type_intervention,chirurgien,statut,commentaire,diagnostic,express,intervention_id,created_at", { aliveOnly: true }),
     fetchAll<RendezVous>("rendez_vous", "id,patient_id,date_rdv,statut,type,motif", { aliveOnly: true }),
     supabase.from("beds").select("id,label,service,status"),
     fetchAll<Patho>("pathologies", "id,nom,groupe_id"),
