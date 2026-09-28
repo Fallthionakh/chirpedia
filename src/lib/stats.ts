@@ -446,7 +446,7 @@ export function buildNormalizer(ds: Pick<Dataset, "pathologies" | "groupes" | "s
   const needleCache = new Map<string, string[]>();
   const needlePhrases = (n: string): { list: string[]; prefix: boolean } => {
     const exact = expandAll(n);
-    if (exact.length) return { list: exact.map((l) => normalizeLabel(normalize(l))).filter(Boolean), prefix: false };
+    if (exact.length) return { list: exact.map((l) => normalizeLabel(normalize(l))).filter(Boolean), prefix: true };
     let list = needleCache.get(n);
     if (!list) {
       list = [...new Set([normalizeLabel(normalize(n)), n].filter(Boolean))];
