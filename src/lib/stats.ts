@@ -120,31 +120,36 @@ async function fetchAll<T>(
   columns: string,
   opts: { aliveOnly?: boolean } = {},
 ): Promise<T[]> {
+  const PAGE = 1000;
+  const build = () => {
+    let q = supabase.from(table as never).select(columns, { count: "exact" }).order("id", { ascending: true });
+    if (opts.aliveOnly) q = (q as unknown as { is: (c: string, v: null) => typeof q }).is("deleted_at", null);
+    return q;
+  };
+  // 1re page + nombre total, puis toutes les pages restantes en parallèle.
+  const first = await build().range(0, PAGE - 1);
+  if (first.error) {
+    console.error(`[stats] lecture de ${table} impossible`, first.error);
+    return [];
+  }
+  const batches: unknown[][] = [(first.data ?? []) as unknown[]];
+  const total = first.count ?? 0;
+  const pages = Math.min(200, Math.ceil(total / PAGE));
+  if (pages > 1) {
+    const rest = await Promise.all(
+      Array.from({ length: pages - 1 }, (_, i) => build().range((i + 1) * PAGE, (i + 2) * PAGE - 1)),
+    );
+    for (const r of rest) batches.push((r.data ?? []) as unknown[]);
+  }
   const out: T[] = [];
   const seen = new Set<string>();
-  const PAGE = 1000;
-  for (let page = 0; page < 200; page++) {
-    // L'ordre explicite est indispensable : sans tri stable, la pagination
-    // peut renvoyer deux fois les mêmes lignes et en omettre d'autres.
-    let q = supabase
-      .from(table as never)
-      .select(columns)
-      .order("id", { ascending: true })
-      .range(page * PAGE, page * PAGE + PAGE - 1);
-    if (opts.aliveOnly) q = (q as unknown as { is: (c: string, v: null) => typeof q }).is("deleted_at", null);
-    const { data, error } = await q;
-    if (error) {
-      if (page === 0) console.error(`[stats] lecture de ${table} impossible`, error);
-      break;
-    }
-    const batch = (data ?? []) as unknown as T[];
+  for (const batch of batches) {
     for (const r of batch) {
-      const id = String((r as unknown as { id?: string }).id ?? "");
+      const id = String((r as { id?: string }).id ?? "");
       if (id && seen.has(id)) continue;
       if (id) seen.add(id);
-      out.push(r);
+      out.push(r as T);
     }
-    if (batch.length < PAGE) break;
   }
   return out;
 }
