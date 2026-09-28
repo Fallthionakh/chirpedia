@@ -50,7 +50,8 @@ function RecherchePage() {
   const { data: ds, isLoading, refetch, dataUpdatedAt } = useQuery({
     queryKey: ["recherche-dataset"],
     queryFn: fetchDataset,
-    staleTime: 60_000,
+    staleTime: 10 * 60_000,
+    gcTime: 30 * 60_000,
   });
 
   const nz = useMemo(() => (ds ? buildNormalizer(ds) : null), [ds]);
