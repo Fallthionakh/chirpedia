@@ -40,6 +40,15 @@ const btnPrimary = "inline-flex items-center gap-2 rounded-md bg-primary px-3 py
 
 type TabKey = "patients" | "clinique" | "stats" | "referentiel";
 
+function useDebouncedValue<T>(value: T, delay = 250): T {
+  const [debounced, setDebounced] = useState(value);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebounced(value), delay);
+    return () => window.clearTimeout(timer);
+  }, [value, delay]);
+  return debounced;
+}
+
 function RecherchePage() {
   const { user } = useAuth();
   const { can } = useRoles(user?.id);
@@ -198,7 +207,10 @@ function CliniqueTab({
 }) {
   const [f, setF] = useState<ClinicalFilters>(EMPTY_FILTERS);
   const set = (k: keyof ClinicalFilters, v: string) => setF((s) => ({ ...s, [k]: v }));
-  const filtered = useMemo(() => applyClinicalFilters(rows, f, nz), [rows, f, nz]);
+  // La saisie reste immédiate, tandis que le filtrage exhaustif attend une courte pause.
+  // Cela évite de recalculer des milliers de dossiers à chaque touche.
+  const appliedFilters = useDebouncedValue(f);
+  const filtered = useMemo(() => applyClinicalFilters(rows, appliedFilters, nz), [rows, appliedFilters, nz]);
   const groupes = useMemo(() => [...new Set(rows.map((r) => r.groupe))].sort(), [rows]);
   // Suggestions alimentées par les libellés réellement présents dans les dossiers
   // (consultations actuelles et registre des archives), après normalisation.
@@ -227,12 +239,12 @@ function CliniqueTab({
   }, [rows]);
 
   const summary = filtersSummary([
-    ["Du", f.from], ["Au", f.to], ["Tranche d'âge", f.tranche && TRANCHE_LABEL[f.tranche as keyof typeof TRANCHE_LABEL]],
-    ["Âge min", f.ageMin], ["Âge max", f.ageMax], ["Sexe", f.sexe && (SEXE_LABEL[f.sexe] ?? f.sexe)],
-    ["Localité", f.localite], ["Provenance", f.provenance && (PROVENANCE_LABEL[f.provenance] ?? f.provenance)],
-    ["Motif", f.motif], ["Affection", f.diagnostic], ["Groupe", f.groupe], ["Intervention", f.intervention],
-    ["Chirurgien", f.chirurgien], ["Prise en charge", f.priseEnCharge], ["Statut", f.statutHospit],
-    ["Complication", f.complication], ["Issue", f.issue && (DEVENIR_LABEL[f.issue] ?? f.issue)],
+    ["Du", appliedFilters.from], ["Au", appliedFilters.to], ["Tranche d'âge", appliedFilters.tranche && TRANCHE_LABEL[appliedFilters.tranche as keyof typeof TRANCHE_LABEL]],
+    ["Âge min", appliedFilters.ageMin], ["Âge max", appliedFilters.ageMax], ["Sexe", appliedFilters.sexe && (SEXE_LABEL[appliedFilters.sexe] ?? appliedFilters.sexe)],
+    ["Localité", appliedFilters.localite], ["Provenance", appliedFilters.provenance && (PROVENANCE_LABEL[appliedFilters.provenance] ?? appliedFilters.provenance)],
+    ["Motif", appliedFilters.motif], ["Affection", appliedFilters.diagnostic], ["Groupe", appliedFilters.groupe], ["Intervention", appliedFilters.intervention],
+    ["Chirurgien", appliedFilters.chirurgien], ["Prise en charge", appliedFilters.priseEnCharge], ["Statut", appliedFilters.statutHospit],
+    ["Complication", appliedFilters.complication], ["Issue", appliedFilters.issue && (DEVENIR_LABEL[appliedFilters.issue] ?? appliedFilters.issue)],
   ].filter(Boolean) as [string, string][]);
 
   return (
