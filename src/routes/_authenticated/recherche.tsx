@@ -52,7 +52,7 @@ function useDebouncedValue<T>(value: T, delay = 500): T {
 
 function RecherchePage() {
   const { user } = useAuth();
-  const { can } = useRoles(user?.id);
+  const { can, loading: rolesLoading } = useRoles(user?.id);
   const nominatif = can("recherche.nominatif");
   const isAdmin = can("recherche.admin");
   const [tab, setTab] = useState<TabKey>("patients");
