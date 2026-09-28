@@ -74,6 +74,14 @@ function RecherchePage() {
     ...(isAdmin ? [{ key: "referentiel" as TabKey, label: "Abréviations" }] : []),
   ];
 
+  if (!rolesLoading && !can("recherche.view")) {
+    return (
+      <div className="rounded-xl border bg-card p-6 text-sm text-muted-foreground">
+        Vous n'avez pas accès à la recherche et aux statistiques.
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
