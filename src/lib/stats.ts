@@ -300,9 +300,16 @@ export function buildNormalizer(ds: Pick<Dataset, "pathologies" | "groupes" | "s
   };
 
   /** Expansion d'une abréviation (base de données prioritaire, puis liste clinique). */
+  const labelsOf = (s: Synonyme) => s.libelle_normalise.split(/\s*[|;]\s*/).map((x) => x.trim().toUpperCase()).filter(Boolean);
+  const expandAll = (key: string): string[] => {
+    const dbSyn = syn.get(key);
+    if (dbSyn) return labelsOf(dbSyn);
+    const builtin = ABREVIATIONS_CLINIQUES[key];
+    return builtin ? [builtin] : [];
+  };
   const expand = (key: string): string | null => {
     const dbSyn = syn.get(key);
-    if (dbSyn) return dbSyn.libelle_normalise.toUpperCase();
+    if (dbSyn) return labelsOf(dbSyn)[0] ?? null;
     const builtin = ABREVIATIONS_CLINIQUES[key];
     return builtin ?? null;
   };
@@ -356,7 +363,7 @@ export function buildNormalizer(ds: Pick<Dataset, "pathologies" | "groupes" | "s
     const wholeKey = normalizeLabel(base);
     const whole = syn.get(wholeKey);
     if (whole) {
-      const label = whole.libelle_normalise.toUpperCase();
+      const label = labelsOf(whole)[0] ?? base;
       const groupe = whole.groupe_id
         ? (groupById.get(whole.groupe_id) ?? null)
         : groupFromPathologies(label, base) ?? inferGroup(normalizeLabel(label));
@@ -432,10 +439,13 @@ export function buildNormalizer(ds: Pick<Dataset, "pathologies" | "groupes" | "s
     // Une saisie qui correspond exactement à une abréviation enregistrée doit
     // rechercher son libellé médical, jamais la même suite de lettres au milieu
     // d'un autre mot (ex. « DE » ne doit pas correspondre à « déformation »).
-    const exactSynonym = expand(n);
-    if (exactSynonym) {
-      const canonicalNeedle = normalizeLabel(exactSynonym);
-      return canonicalNeedle.length > 0 && (hayNorm.includes(canonicalNeedle) || hay.includes(canonicalNeedle));
+    const exactSynonyms = expandAll(n);
+    if (exactSynonyms.length) {
+      // Un terme peut admettre plusieurs libellés : il suffit que l'un d'eux corresponde.
+      return exactSynonyms.some((lib) => {
+        const c = normalizeLabel(lib);
+        return c.length > 0 && (hayNorm.includes(c) || hay.includes(c));
+      });
     }
 
     const variants = new Set<string>([n, normalizeLabel(canonical(needle).label)]);
