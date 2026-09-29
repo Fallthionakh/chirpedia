@@ -473,6 +473,8 @@ function HospiDetail() {
           patientLabel={h.patient ? `${h.patient.prenom} ${h.patient.nom}` : "Patient"}
           bedLabel={h.lit}
           service={h.service}
+          locked={closed}
+          lockedReason="Patient sorti — consignes clôturées"
           onClose={() => setConsOpen(false)}
           onChanged={loadConsignes}
         />
