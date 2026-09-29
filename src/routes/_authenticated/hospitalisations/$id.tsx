@@ -462,13 +462,31 @@ function SurveillanceDialog({ open, onClose, hospitalisationId, patientId, onSav
   );
 }
 
-function ExeatDialog({ open, onClose, hospitalisation, onSaved }: { open: boolean; onClose: () => void; hospitalisation: Hospi; onSaved: () => void }) {
+function ExeatDialog({ open, onClose, hospitalisation, onSaved, editMode }: { open: boolean; onClose: () => void; hospitalisation: Hospi; onSaved: () => void; editMode?: boolean }) {
   const [f, setF] = useState({ discharge_date: new Date().toISOString().slice(0, 10), discharge_time: new Date().toTimeString().slice(0, 5), discharge_reason: "Guérison" as DischargeReason, discharge_detail: "", discharge_summary: "", discharge_treatment: "" });
   const [saving, setSaving] = useState(false);
   const [rdvOpen, setRdvOpen] = useState(false);
+  const [consignesOpen, setConsignesOpen] = useState(false);
   const [prescrireOpen, setPrescrireOpen] = useState(false);
   const [lignes, setLignes] = useState<TreatmentRow[]>([]);
   const cfg = detailConfig(f.discharge_reason);
+
+  // Correction d'un exéat déjà enregistré : on prérremplit avec les valeurs existantes
+  useEffect(() => {
+    if (!open || !editMode) return;
+    const raw = hospitalisation.discharge_reason ?? "";
+    const [base, ...rest] = raw.split(" — ");
+    const known = (DISCHARGE_REASONS as readonly string[]).includes(base) ? (base as DischargeReason) : "Autres";
+    setF({
+      discharge_date: hospitalisation.discharge_date ?? hospitalisation.date_sortie ?? new Date().toISOString().slice(0, 10),
+      discharge_time: (hospitalisation.discharge_time ?? "").slice(0, 5) || new Date().toTimeString().slice(0, 5),
+      discharge_reason: known,
+      discharge_detail: known === "Autres" && !rest.length ? raw : rest.join(" — "),
+      discharge_summary: hospitalisation.discharge_summary ?? "",
+      discharge_treatment: hospitalisation.discharge_treatment ?? "",
+    });
+  }, [open, editMode, hospitalisation]);
+
 
   const loadLignes = useCallback(async () => {
     try {
