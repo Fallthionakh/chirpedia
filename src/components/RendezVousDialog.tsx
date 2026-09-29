@@ -75,9 +75,10 @@ export function RendezVousDialog({ open, onClose, patientId, patientLabel, onSav
   useEffect(() => { if (open) setForceAdd(false); }, [open]);
 
   const saturated = enforceConsultationCap && f.type === "consultation" && (dayCount ?? 0) >= CAP;
-  const blocked = saturated && !forceAdd;
+  const blocked = (saturated && !forceAdd) || !!hospiActive;
 
   const save = async () => {
+    if (hospiActive) return toast.error("Patient encore hospitalisé : le rendez-vous ne peut être fixé qu'après son exéat.");
     if (!f.date_rdv) return toast.error("Date requise");
     if (blocked) return toast.error(`Limite de ${CAP} RDV atteinte pour ce jour`);
     setSaving(true);
