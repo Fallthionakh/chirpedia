@@ -47,7 +47,7 @@ type Surveillance = {
 
 };
 
-const DISCHARGE_REASONS = ["Guérison", "Amélioration", "État stable", "Référence", "Transfert", "Sortie contre avis médical", "Décès", "Rendez-vous", "Autres"] as const;
+const DISCHARGE_REASONS = ["Guérison", "Amélioration", "État stable", "Référence", "Transfert", "Sortie contre avis médical", "Décès", "Rendez-vous", "Suivi", "Autres"] as const;
 type DischargeReason = typeof DISCHARGE_REASONS[number];
 
 function detailConfig(r: DischargeReason): { label: string; required: boolean } | null {
@@ -83,6 +83,7 @@ function HospiDetail() {
   const [loading, setLoading] = useState(true);
   const [survOpen, setSurvOpen] = useState(false);
   const [exeatOpen, setExeatOpen] = useState(false);
+  const [exeatEditOpen, setExeatEditOpen] = useState(false);
   const [trtOpen, setTrtOpen] = useState(false);
   const [summary, setSummary] = useState<string[]>([]);
   const [consOpen, setConsOpen] = useState(false);
@@ -173,7 +174,11 @@ function HospiDetail() {
           <button onClick={() => setTrtOpen(true)} disabled={closed} className="inline-flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm hover:bg-accent disabled:opacity-50"><Pill className="h-4 w-4" />Traitement</button>
           <button onClick={() => setSurvOpen(true)} disabled={closed} className="inline-flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm hover:bg-accent disabled:opacity-50"><Activity className="h-4 w-4" />Surveillance</button>
           <button onClick={() => setConsOpen(true)} className="inline-flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm hover:bg-accent"><ClipboardList className="h-4 w-4" />Consignes</button>
-          <button onClick={() => setExeatOpen(true)} disabled={closed} className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"><LogOut className="h-4 w-4" />Exéat</button>
+          {closed ? (
+            <button onClick={() => setExeatEditOpen(true)} className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><LogOut className="h-4 w-4" />Modifier l'exéat</button>
+          ) : (
+            <button onClick={() => setExeatOpen(true)} className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><LogOut className="h-4 w-4" />Exéat</button>
+          )}
         </div>
       </div>
 
@@ -352,6 +357,7 @@ function HospiDetail() {
 
       <SurveillanceDialog open={survOpen} onClose={() => setSurvOpen(false)} hospitalisationId={id} patientId={h.patient_id} onSaved={load} />
       <ExeatDialog open={exeatOpen} onClose={() => setExeatOpen(false)} hospitalisation={h} onSaved={load} />
+      {exeatEditOpen && <ExeatDialog open editMode onClose={() => setExeatEditOpen(false)} hospitalisation={h} onSaved={load} />}
       <TraitementHospitalisationDialog open={trtOpen} onClose={() => setTrtOpen(false)} patientId={h.patient_id} patientLabel={h.patient ? `${h.patient.prenom} ${h.patient.nom}` : undefined} hospitalisationId={id} onSaved={load} />
       {consOpen && (
         <ConsignesDialog
@@ -462,13 +468,31 @@ function SurveillanceDialog({ open, onClose, hospitalisationId, patientId, onSav
   );
 }
 
-function ExeatDialog({ open, onClose, hospitalisation, onSaved }: { open: boolean; onClose: () => void; hospitalisation: Hospi; onSaved: () => void }) {
+function ExeatDialog({ open, onClose, hospitalisation, onSaved, editMode }: { open: boolean; onClose: () => void; hospitalisation: Hospi; onSaved: () => void; editMode?: boolean }) {
   const [f, setF] = useState({ discharge_date: new Date().toISOString().slice(0, 10), discharge_time: new Date().toTimeString().slice(0, 5), discharge_reason: "Guérison" as DischargeReason, discharge_detail: "", discharge_summary: "", discharge_treatment: "" });
   const [saving, setSaving] = useState(false);
   const [rdvOpen, setRdvOpen] = useState(false);
+  const [consignesOpen, setConsignesOpen] = useState(false);
   const [prescrireOpen, setPrescrireOpen] = useState(false);
   const [lignes, setLignes] = useState<TreatmentRow[]>([]);
   const cfg = detailConfig(f.discharge_reason);
+
+  // Correction d'un exéat déjà enregistré : on prérremplit avec les valeurs existantes
+  useEffect(() => {
+    if (!open || !editMode) return;
+    const raw = hospitalisation.discharge_reason ?? "";
+    const [base, ...rest] = raw.split(" — ");
+    const known = (DISCHARGE_REASONS as readonly string[]).includes(base) ? (base as DischargeReason) : "Autres";
+    setF({
+      discharge_date: hospitalisation.discharge_date ?? hospitalisation.date_sortie ?? new Date().toISOString().slice(0, 10),
+      discharge_time: (hospitalisation.discharge_time ?? "").slice(0, 5) || new Date().toTimeString().slice(0, 5),
+      discharge_reason: known,
+      discharge_detail: known === "Autres" && !rest.length ? raw : rest.join(" — "),
+      discharge_summary: hospitalisation.discharge_summary ?? "",
+      discharge_treatment: hospitalisation.discharge_treatment ?? "",
+    });
+  }, [open, editMode, hospitalisation]);
+
 
   const loadLignes = useCallback(async () => {
     try {
@@ -505,18 +529,29 @@ function ExeatDialog({ open, onClose, hospitalisation, onSaved }: { open: boolea
       const reasonWithDetail = f.discharge_detail.trim()
         ? `${f.discharge_reason} — ${f.discharge_detail.trim()}`
         : f.discharge_reason;
-      const { error } = await supabase.from("hospitalisations").update({
-        discharge_date: f.discharge_date,
-        discharge_time: f.discharge_time,
-        discharge_reason: reasonWithDetail,
-        discharge_summary: f.discharge_summary,
-        discharge_treatment: [lignes.map((t) => `${treatmentName(t)} — ${treatmentDosage(t)} — ${treatmentRhythm(t)}`).join("\n"), f.discharge_treatment.trim()].filter(Boolean).join("\n"),
-        hospitalization_status: "cloturee",
-        closed_at: new Date().toISOString(),
-        date_sortie: f.discharge_date,
-      } as never).eq("id", hospitalisation.id);
+      const payload = editMode
+        ? {
+            discharge_date: f.discharge_date,
+            discharge_time: f.discharge_time,
+            discharge_reason: reasonWithDetail,
+            discharge_summary: f.discharge_summary,
+            discharge_treatment: f.discharge_treatment,
+            date_sortie: f.discharge_date,
+            modifie_le: new Date().toISOString(),
+          }
+        : {
+            discharge_date: f.discharge_date,
+            discharge_time: f.discharge_time,
+            discharge_reason: reasonWithDetail,
+            discharge_summary: f.discharge_summary,
+            discharge_treatment: [lignes.map((t) => `${treatmentName(t)} — ${treatmentDosage(t)} — ${treatmentRhythm(t)}`).join("\n"), f.discharge_treatment.trim()].filter(Boolean).join("\n"),
+            hospitalization_status: "cloturee",
+            closed_at: new Date().toISOString(),
+            date_sortie: f.discharge_date,
+          };
+      const { error } = await supabase.from("hospitalisations").update(payload as never).eq("id", hospitalisation.id);
       if (error) throw error;
-      toast.success("Exéat enregistré, hospitalisation clôturée");
+      toast.success(editMode ? "Exéat modifié" : "Exéat enregistré, hospitalisation clôturée");
       onSaved(); onClose();
     } catch (e) { toast.error(e instanceof Error ? e.message : "Erreur"); }
     finally { setSaving(false); }
@@ -524,8 +559,13 @@ function ExeatDialog({ open, onClose, hospitalisation, onSaved }: { open: boolea
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-2xl">
-        <DialogHeader><DialogTitle>Exéat — Sortie du patient</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>{editMode ? "Modifier l'exéat" : "Exéat — Sortie du patient"}</DialogTitle></DialogHeader>
         <div className="grid gap-3 md:grid-cols-2">
+          <div className="md:col-span-2 flex justify-end">
+            <Button type="button" size="sm" variant="outline" onClick={() => setConsignesOpen(true)}>
+              <ClipboardList className="h-4 w-4" />Consignes au patient
+            </Button>
+          </div>
           <Field label="Date d'exéat" type="date" value={f.discharge_date} onChange={(v) => setF({ ...f, discharge_date: v })} />
           <Field label="Heure de sortie" type="time" value={f.discharge_time} onChange={(v) => setF({ ...f, discharge_time: v })} />
           <label className="block md:col-span-2">
@@ -535,7 +575,7 @@ function ExeatDialog({ open, onClose, hospitalisation, onSaved }: { open: boolea
               onChange={(e) => {
                 const v = e.target.value as DischargeReason;
                 setF({ ...f, discharge_reason: v, discharge_detail: "" });
-                if (v === "Rendez-vous") setRdvOpen(true);
+                if (v === "Rendez-vous" || v === "Suivi") setRdvOpen(true);
               }}
               className="w-full rounded-md border bg-background px-3 py-2 text-sm"
             >
@@ -548,9 +588,10 @@ function ExeatDialog({ open, onClose, hospitalisation, onSaved }: { open: boolea
               <textarea value={f.discharge_detail} onChange={(e) => setF({ ...f, discharge_detail: e.target.value })} rows={2} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
             </label>
           )}
-          {f.discharge_reason === "Rendez-vous" && (
+          {(f.discharge_reason === "Rendez-vous" || f.discharge_reason === "Suivi") && (
             <div className="md:col-span-2 rounded-md border border-primary/20 bg-primary/5 p-2 text-xs">
-              Créez le rendez-vous de suivi ci-contre. <button type="button" onClick={() => setRdvOpen(true)} className="ml-2 underline">Ouvrir la fenêtre de RDV</button>
+              {f.discharge_reason === "Suivi" ? "Sortie avec suivi : fixez le rendez-vous de contrôle." : "Créez le rendez-vous de suivi ci-contre."}
+              <button type="button" onClick={() => setRdvOpen(true)} className="ml-2 underline">Ouvrir la fenêtre de RDV</button>
             </div>
           )}
           <label className="block md:col-span-2"><span className="mb-1.5 block text-sm font-medium">Résumé de sortie</span><textarea value={f.discharge_summary} onChange={(e) => setF({ ...f, discharge_summary: e.target.value })} rows={4} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
@@ -609,6 +650,18 @@ function ExeatDialog({ open, onClose, hospitalisation, onSaved }: { open: boolea
           patientLabel={`${hospitalisation.patient.prenom} ${hospitalisation.patient.nom}`}
           defaultType="consultation"
           enforceConsultationCap
+          allowDuringHospitalisation
+          defaultMotif={f.discharge_reason === "Suivi" ? "Suivi après hospitalisation" : undefined}
+        />
+      )}
+      {consignesOpen && hospitalisation.patient && (
+        <ConsignesDialog
+          patientId={hospitalisation.patient_id}
+          hospitalisationId={hospitalisation.id}
+          patientLabel={`${hospitalisation.patient.prenom} ${hospitalisation.patient.nom}`}
+          service={hospitalisation.service}
+          bedLabel={hospitalisation.lit}
+          onClose={() => setConsignesOpen(false)}
         />
       )}
     </Dialog>

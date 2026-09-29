@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useFormDraft, clearFormDraft } from "@/hooks/use-form-draft";
 import { useNavigate } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -64,6 +65,23 @@ export function PatientForm({ mode = "route", onCreated, onCancel }: {
       : null;
 
   const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => setForm((f) => ({ ...f, [k]: v }));
+
+  const DRAFT_KEY = "patient-nouveau";
+  useFormDraft(
+    DRAFT_KEY,
+    { form, ageMode, ageAns, ageMois, ageInconnu },
+    (d) => {
+      setForm((prev) => ({ ...prev, ...d.form }));
+      setAgeMode(d.ageMode);
+      setAgeAns(d.ageAns);
+      setAgeMois(d.ageMois);
+      setAgeInconnu(d.ageInconnu);
+    },
+    {
+      label: "Saisie patient restaurée",
+      isEmpty: (v) => !v.form.prenom.trim() && !v.form.nom.trim() && !v.form.adresse.trim() && !v.form.telephone_parent.trim() && !v.form.ancien_numero_dossier.trim(),
+    },
+  );
 
   const enrichWithVisits = async (list: PatientRow[]): Promise<Match[]> => {
     if (list.length === 0) return [];
@@ -233,6 +251,7 @@ export function PatientForm({ mode = "route", onCreated, onCancel }: {
         data.numero_dossier = nouveau;
       }
       toast.success("Patient enregistré");
+      clearFormDraft(DRAFT_KEY);
       onCreated({
         id: data.id, prenom: data.prenom, nom: data.nom, numero_dossier: data.numero_dossier,
         ancien_numero_dossier: data.ancien_numero_dossier, telephone_parent: data.telephone_parent,
@@ -355,7 +374,7 @@ export function PatientForm({ mode = "route", onCreated, onCancel }: {
       <form onSubmit={onSubmit} className="space-y-6">
         <Section title="Informations administratives">
           <Grid>
-            <F label="Ancien numéro de dossier" value={form.ancien_numero_dossier} onChange={(v) => set("ancien_numero_dossier", v)} />
+            <F label="Numéro de dossier" value={form.ancien_numero_dossier} onChange={(v) => set("ancien_numero_dossier", v)} />
             <F label="Prénom *" value={form.prenom} onChange={(v) => set("prenom", v)} required />
             <F label="Nom *" value={form.nom} onChange={(v) => set("nom", v)} required />
             <Select label="Sexe *" value={form.sexe} onChange={(v) => set("sexe", v as "M" | "F" | "I")} options={[{ value: "M", label: "Garçon" }, { value: "F", label: "Fille" }, { value: "I", label: "Indéterminé" }]} />

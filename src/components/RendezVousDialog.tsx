@@ -16,11 +16,13 @@ type Props = {
   defaultType?: "consultation" | "hospitalisation" | "intervention" | "autre";
   enforceConsultationCap?: boolean;
   sousMotif?: SousMotif;
+  /** Autorise la prise de RDV alors que le patient est encore hospitalisé (cas de l'exéat en cours). */
+  allowDuringHospitalisation?: boolean;
 };
 
 const CAP = 30;
 
-export function RendezVousDialog({ open, onClose, patientId, patientLabel, onSaved, defaultMotif, defaultType, enforceConsultationCap, sousMotif }: Props) {
+export function RendezVousDialog({ open, onClose, patientId, patientLabel, onSaved, defaultMotif, defaultType, enforceConsultationCap, sousMotif, allowDuringHospitalisation }: Props) {
   const [f, setF] = useState({
     date_rdv: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10),
     heure_rdv: "09:00",
@@ -32,6 +34,28 @@ export function RendezVousDialog({ open, onClose, patientId, patientLabel, onSav
   const [saving, setSaving] = useState(false);
   const [dayCount, setDayCount] = useState<number | null>(null);
   const [forceAdd, setForceAdd] = useState(false);
+  const [hospiActive, setHospiActive] = useState<{ id: string; date_entree: string; service: string | null; lit: string | null } | null>(null);
+
+  // Un patient encore hospitalisé ne peut pas recevoir de rendez-vous
+  useEffect(() => {
+    if (!open || !patientId || allowDuringHospitalisation) { setHospiActive(null); return; }
+    let cancel = false;
+    (async () => {
+      const { data } = await supabase
+        .from("hospitalisations")
+        .select("id,date_entree,service,lit")
+        .eq("patient_id", patientId)
+        .is("date_sortie", null)
+        .is("deleted_at", null)
+        .neq("hospitalization_status", "cloturee")
+        .eq("pending_admission", false)
+        .order("date_entree", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (!cancel) setHospiActive(data ?? null);
+    })();
+    return () => { cancel = true; };
+  }, [open, patientId, allowDuringHospitalisation]);
 
   // Comptage RDV consultation le jour choisi
   useEffect(() => {
@@ -53,9 +77,10 @@ export function RendezVousDialog({ open, onClose, patientId, patientLabel, onSav
   useEffect(() => { if (open) setForceAdd(false); }, [open]);
 
   const saturated = enforceConsultationCap && f.type === "consultation" && (dayCount ?? 0) >= CAP;
-  const blocked = saturated && !forceAdd;
+  const blocked = (saturated && !forceAdd) || !!hospiActive;
 
   const save = async () => {
+    if (hospiActive) return toast.error("Patient encore hospitalisé : le rendez-vous ne peut être fixé qu'après son exéat.");
     if (!f.date_rdv) return toast.error("Date requise");
     if (blocked) return toast.error(`Limite de ${CAP} RDV atteinte pour ce jour`);
     setSaving(true);
@@ -109,6 +134,17 @@ export function RendezVousDialog({ open, onClose, patientId, patientLabel, onSav
           <DialogTitle>Nouveau rendez-vous{patientLabel ? ` — ${patientLabel}` : ""}</DialogTitle>
         </DialogHeader>
         <div className="grid gap-3 md:grid-cols-2">
+          {hospiActive && (
+            <div className="md:col-span-2 flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>
+                <b>Patient actuellement hospitalisé</b>
+                {hospiActive.service ? ` en ${hospiActive.service}` : ""}
+                {hospiActive.lit ? `, lit ${hospiActive.lit}` : ""} depuis le {new Date(hospiActive.date_entree).toLocaleDateString("fr-FR")}.
+                {" "}Un rendez-vous ne peut être fixé qu'après son exéat.
+              </span>
+            </div>
+          )}
           <label className="block">
             <span className="mb-1.5 block text-sm font-medium">Date</span>
             <input type="date" value={f.date_rdv} onChange={(e) => setF({ ...f, date_rdv: e.target.value })} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
