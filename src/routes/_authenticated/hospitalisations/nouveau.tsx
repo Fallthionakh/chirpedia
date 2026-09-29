@@ -69,7 +69,7 @@ function Page() {
         motif: h.motif ?? "",
         diagnostic_entree: h.diagnostic_entree ?? "",
         observations: h.observations ?? "",
-        type_sejour: (h.type_sejour === "observation" ? "observation" : "hospitalisation") as "hospitalisation" | "observation",
+        type_sejour: normSejour(h.type_sejour),
       });
 
     })();
@@ -207,12 +207,16 @@ function Page() {
           <Input label="N° dossier hospitalisation" value={f.numero_dossier_hospitalisation} onChange={(v) => setF({ ...f, numero_dossier_hospitalisation: v })} />
           <Input label="Date d'entrée *" type="date" value={f.date_entree} onChange={(v) => setF({ ...f, date_entree: v })} />
           <label className="block md:col-span-2"><span className="mb-1.5 block text-sm font-medium">Type de séjour *</span>
-            <select value={f.type_sejour} onChange={(e) => setF({ ...f, type_sejour: e.target.value as "hospitalisation" | "observation" })} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
-              <option value="hospitalisation">Hospitalisation</option>
-              <option value="observation">Mise en observation</option>
+            <select value={f.type_sejour} onChange={(e) => setF({ ...f, type_sejour: normSejour(e.target.value) })} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
+              {TYPES_SEJOUR.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
             </select>
           </label>
-          <Input label="Motif" value={f.motif} onChange={(v) => setF({ ...f, motif: v })} className="md:col-span-2" />
+          {f.type_sejour === "express" && (
+            <div className="md:col-span-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-xs text-amber-700 dark:text-amber-400">
+              Hospitalisation express : le motif est obligatoire.
+            </div>
+          )}
+          <Input label={f.type_sejour === "express" ? "Motif *" : "Motif"} value={f.motif} onChange={(v) => setF({ ...f, motif: v })} className="md:col-span-2" />
           <label className="block md:col-span-2"><span className="mb-1.5 block text-sm font-medium">Lit attribué *</span><BedPicker service={f.service} value={f.lit} onChange={(v) => setF({ ...f, lit: v })} onServiceChange={(s) => setF((prev) => ({ ...prev, service: s }))} excludeHospitalisationId={editing ? search.hospitalisation_id : undefined} /></label>
           <label className="block md:col-span-2"><span className="mb-1.5 block text-sm font-medium">Service</span><input value={f.service} disabled readOnly placeholder="Se remplit automatiquement selon le lit choisi" className="w-full cursor-not-allowed rounded-md border bg-muted px-3 py-2 text-sm text-muted-foreground" /></label>
           <div className="md:col-span-2 space-y-1.5">
