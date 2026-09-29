@@ -154,6 +154,7 @@ function Page() {
         const { data, error } = await supabase.from("hospitalisations").insert({ ...payload, created_by: u.user?.id } as any).select("id").single();
         if (error) throw error;
         setSavedId(data.id);
+        clearFormDraft(DRAFT_KEY);
         toast.success("Hospitalisation ajoutée");
         navigate({ to: "/hospitalisations" });
       }
