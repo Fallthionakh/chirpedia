@@ -104,6 +104,8 @@ export function ConsignesDialog({
   bedLabel,
   service,
   initialTab,
+  locked,
+  lockedReason,
   onClose,
   onChanged,
 }: {
@@ -113,6 +115,9 @@ export function ConsignesDialog({
   bedLabel?: string | null;
   service?: string | null;
   initialTab?: "actives" | "historique";
+  /** Patient déjà sorti : consultation seule, aucune nouvelle consigne. */
+  locked?: boolean;
+  lockedReason?: string;
   onClose: () => void;
   onChanged?: () => void;
 }) {
