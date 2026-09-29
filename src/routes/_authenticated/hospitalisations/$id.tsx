@@ -341,9 +341,13 @@ function HospiDetail() {
             <ClipboardList className="h-4 w-4" />
             Consignes &amp; actions à faire ({consignes.filter((c) => c.statut === "a_faire").length})
           </h3>
-          <button onClick={() => setConsOpen(true)} className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90">
-            <Plus className="h-3.5 w-3.5" />Nouvelle consigne
-          </button>
+          {closed ? (
+            <span className="rounded-full bg-muted px-3 py-1.5 text-[11px] font-medium text-muted-foreground">Patient sorti — consignes clôturées</span>
+          ) : (
+            <button onClick={() => setConsOpen(true)} className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90">
+              <Plus className="h-3.5 w-3.5" />Nouvelle consigne
+            </button>
+          )}
         </div>
         {consignes.length === 0 ? (
           <p className="text-sm italic text-muted-foreground">Aucune consigne. Les consignes données depuis le lit d'hospitalisation apparaissent ici.</p>
