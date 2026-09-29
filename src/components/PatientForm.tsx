@@ -66,6 +66,23 @@ export function PatientForm({ mode = "route", onCreated, onCancel }: {
 
   const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => setForm((f) => ({ ...f, [k]: v }));
 
+  const DRAFT_KEY = "patient-nouveau";
+  useFormDraft(
+    DRAFT_KEY,
+    { form, ageMode, ageAns, ageMois, ageInconnu },
+    (d) => {
+      setForm((prev) => ({ ...prev, ...d.form }));
+      setAgeMode(d.ageMode);
+      setAgeAns(d.ageAns);
+      setAgeMois(d.ageMois);
+      setAgeInconnu(d.ageInconnu);
+    },
+    {
+      label: "Saisie patient restaurée",
+      isEmpty: (v) => !v.form.prenom.trim() && !v.form.nom.trim() && !v.form.adresse.trim() && !v.form.telephone_parent.trim() && !v.form.ancien_numero_dossier.trim(),
+    },
+  );
+
   const enrichWithVisits = async (list: PatientRow[]): Promise<Match[]> => {
     if (list.length === 0) return [];
     const ids = list.map((p) => p.id);
@@ -234,6 +251,7 @@ export function PatientForm({ mode = "route", onCreated, onCancel }: {
         data.numero_dossier = nouveau;
       }
       toast.success("Patient enregistré");
+      clearFormDraft(DRAFT_KEY);
       onCreated({
         id: data.id, prenom: data.prenom, nom: data.nom, numero_dossier: data.numero_dossier,
         ancien_numero_dossier: data.ancien_numero_dossier, telephone_parent: data.telephone_parent,
