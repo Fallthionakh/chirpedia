@@ -55,7 +55,7 @@ export function RendezVousDialog({ open, onClose, patientId, patientLabel, onSav
       if (!cancel) setHospiActive(data ?? null);
     })();
     return () => { cancel = true; };
-  }, [open, patientId]);
+  }, [open, patientId, allowDuringHospitalisation]);
 
   // Comptage RDV consultation le jour choisi
   useEffect(() => {

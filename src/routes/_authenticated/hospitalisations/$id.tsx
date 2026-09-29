@@ -610,6 +610,8 @@ function ExeatDialog({ open, onClose, hospitalisation, onSaved }: { open: boolea
           patientLabel={`${hospitalisation.patient.prenom} ${hospitalisation.patient.nom}`}
           defaultType="consultation"
           enforceConsultationCap
+          allowDuringHospitalisation
+          defaultMotif={f.discharge_reason === "Suivi" ? "Suivi après hospitalisation" : undefined}
         />
       )}
     </Dialog>
