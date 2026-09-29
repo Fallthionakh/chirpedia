@@ -282,9 +282,9 @@ function CliniqueTab({
       <div className={card}>
         <div className="grid gap-3 md:grid-cols-3 lg:grid-cols-4">
           <div className="md:col-span-3 lg:col-span-4">
-            <Field label="Affection / diagnostic (plusieurs termes séparés par une virgule)">
-              <input className={input} list="rech-diagnostics" value={f.diagnostic} onChange={(e) => set("diagnostic", e.target.value)} placeholder="Ex. fx, HO, fracture bois vert…" />
-              <SuggestList id="rech-diagnostics" values={diagnosticsSuggeres} query={appliedFilters.diagnostic.split(/[,;]/).pop() ?? ""} />
+            <Field label="Affection / diagnostic — principal et secondaire (plusieurs termes séparés par un point-virgule « ; »)">
+              <input className={input} list="rech-diagnostics" value={f.diagnostic} onChange={(e) => set("diagnostic", e.target.value)} placeholder="Ex. HO ; fracture bois vert ; pseudarthrose" />
+              <SuggestList id="rech-diagnostics" values={diagnosticsSuggeres} query={appliedFilters.diagnostic.split(";").pop() ?? ""} />
             </Field>
           </div>
           <PeriodPicker from={f.from} to={f.to} onChange={(a, b) => setF((st) => ({ ...st, from: a, to: b }))} />

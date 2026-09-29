@@ -58,6 +58,8 @@ export type Dataset = {
   groupes: Groupe[];
   synonymes: Synonyme[];
   archives: ArchiveCons[];
+  /** Diagnostics secondaires des consultations (libellé), par consultation. */
+  consDiagSecondaires?: Record<string, string>;
   loadedAt: Date;
 };
 
@@ -170,6 +172,15 @@ export async function fetchDataset(): Promise<Dataset> {
     fetchAll<Synonyme>("diagnostic_synonymes", "id,terme,libelle_normalise,groupe_id,note"),
     fetchAll<ArchiveCons>("archives_consultations", "id,numero_dossier,nom,prenom,adresse,sexe,telephone,diagnostic,annee,mois,age_mois,age_texte"),
   ]);
+  const cd = await fetchAll<{ id: string; consultation_id: string; type: string; diagnostic_libre: string | null; pathologie_id: string | null }>("consultation_diagnostics", "id,consultation_id,type,diagnostic_libre,pathologie_id");
+  const pathoNom = new Map(pa.map((x) => [x.id, x.nom] as const));
+  const consDiagSecondaires: Record<string, string> = {};
+  for (const d of cd) {
+    if (d.type !== "secondaire") continue;
+    const lib = (d.diagnostic_libre || (d.pathologie_id ? pathoNom.get(d.pathologie_id) : "") || "").trim();
+    if (!lib) continue;
+    consDiagSecondaires[d.consultation_id] = consDiagSecondaires[d.consultation_id] ? `${consDiagSecondaires[d.consultation_id]} ; ${lib}` : lib;
+  }
   return {
     patients, consultations, hospitalisations, interventions, programmations, rendezVous,
     beds: (b.data ?? []) as Bed[],
@@ -177,6 +188,7 @@ export async function fetchDataset(): Promise<Dataset> {
     groupes: g,
     synonymes: sy,
     archives,
+    consDiagSecondaires,
     loadedAt: new Date(),
   };
 }
@@ -500,6 +512,8 @@ export type ClinicalRow = {
   motif: string;
   diagnostic: string;
   diagnosticNormalise: string;
+  /** Diagnostic(s) secondaire(s) éventuel(s). */
+  diagnosticSecondaire?: string;
   groupe: string;
   acte: string;
   chirurgien: string;
@@ -530,6 +544,7 @@ export function buildClinicalRows(ds: Dataset, nz: Normalizer): ClinicalRow[] {
     rows.push({
       key: `c-${c.id}`, patient: p, type: "Consultation", date: c.date_consultation,
       motif: c.motif ?? "", diagnostic: c.diagnostic_principal ?? "",
+      diagnosticSecondaire: ds.consDiagSecondaires?.[c.id] ?? "",
       diagnosticNormalise: nz.normalize(c.diagnostic_principal), groupe: nz.groupOf(c.diagnostic_principal),
       acte: "", chirurgien: "", urgence: /urgen/i.test(c.motif ?? ""), statut: c.statut,
       issue: "", complication: null, recordId: c.id, archive: false,
@@ -542,6 +557,7 @@ export function buildClinicalRows(ds: Dataset, nz: Normalizer): ClinicalRow[] {
       key: `h-${h.id}`, patient: p,
       type: h.type_sejour === "observation" ? "Mise en observation" : "Hospitalisation",
       date: h.date_entree, motif: h.motif ?? "", diagnostic: diag ?? "",
+      diagnosticSecondaire: h.diagnostic_sortie && h.diagnostic_entree && h.diagnostic_entree !== h.diagnostic_sortie ? h.diagnostic_entree : "",
       diagnosticNormalise: nz.normalize(diag), groupe: nz.groupOf(diag),
       acte: "", chirurgien: "", urgence: /urgen/i.test(h.motif ?? ""),
       statut: h.date_sortie || h.hospitalization_status === "cloturee" ? "cloturee" : "en_cours",
@@ -556,6 +572,7 @@ export function buildClinicalRows(ds: Dataset, nz: Normalizer): ClinicalRow[] {
     rows.push({
       key: `i-${i.id}`, patient: p, type: "Intervention", date: i.date_operatoire,
       motif: i.type_intervention ?? "", diagnostic: diag ?? "",
+      diagnosticSecondaire: i.diagnostic_postop && i.diagnostic_preop && i.diagnostic_preop !== i.diagnostic_postop ? i.diagnostic_preop : "",
       diagnosticNormalise: nz.normalize(diag), groupe: nz.groupOf(diag),
       acte: i.type_intervention ?? "", chirurgien: i.chirurgien ?? "",
       urgence: prog ? prog.express : true, statut: "realisee",
@@ -605,8 +622,10 @@ export function applyClinicalFilters(rows: ClinicalRow[], f: ClinicalFilters, nz
     if (f.localite && !nz.matchesText(r.patient.adresse, f.localite)) return false;
     if (f.motif && !nz.matchesText(r.motif, f.motif)) return false;
     if (f.diagnostic) {
-      const terms = f.diagnostic.split(/[,;]/).map((t) => t.trim()).filter(Boolean);
-      if (!terms.every((t) => nz.matches(r.diagnostic, t))) return false;
+      // Recherche limitée aux diagnostics principal et secondaire ; termes séparés par « ; » :
+      // un dossier est retenu s'il contient au moins un des termes saisis.
+      const terms = f.diagnostic.split(";").map((t) => t.trim()).filter(Boolean);
+      if (terms.length && !terms.some((t) => nz.matches(r.diagnostic, t) || (!!r.diagnosticSecondaire && nz.matches(r.diagnosticSecondaire, t)))) return false;
     }
     if (f.groupe && r.groupe !== f.groupe) return false;
     if (f.intervention && !nz.matchesText(r.acte, f.intervention)) return false;
