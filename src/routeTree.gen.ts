@@ -29,6 +29,7 @@ import { Route as AuthenticatedLitsIndexRouteImport } from './routes/_authentica
 import { Route as AuthenticatedInterventionsIndexRouteImport } from './routes/_authenticated/interventions/index'
 import { Route as AuthenticatedHospitalisationsIndexRouteImport } from './routes/_authenticated/hospitalisations/index'
 import { Route as AuthenticatedConsultationsIndexRouteImport } from './routes/_authenticated/consultations/index'
+import { Route as AuthenticatedConsignesIndexRouteImport } from './routes/_authenticated/consignes/index'
 import { Route as AuthenticatedArchivesIndexRouteImport } from './routes/_authenticated/archives/index'
 import { Route as ApiPublicPasswordResetRequestRouteImport } from './routes/api/public/password-reset-request'
 import { Route as AuthenticatedVpaIdRouteImport } from './routes/_authenticated/vpa/$id'
@@ -157,6 +158,12 @@ const AuthenticatedConsultationsIndexRoute =
   AuthenticatedConsultationsIndexRouteImport.update({
     id: '/consultations/',
     path: '/consultations/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedConsignesIndexRoute =
+  AuthenticatedConsignesIndexRouteImport.update({
+    id: '/consignes/',
+    path: '/consignes/',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedArchivesIndexRoute =
@@ -306,6 +313,7 @@ export interface FileRoutesByFullPath {
   '/vpa/$id': typeof AuthenticatedVpaIdRoute
   '/api/public/password-reset-request': typeof ApiPublicPasswordResetRequestRoute
   '/archives/': typeof AuthenticatedArchivesIndexRoute
+  '/consignes/': typeof AuthenticatedConsignesIndexRoute
   '/consultations/': typeof AuthenticatedConsultationsIndexRoute
   '/hospitalisations/': typeof AuthenticatedHospitalisationsIndexRoute
   '/interventions/': typeof AuthenticatedInterventionsIndexRoute
@@ -347,6 +355,7 @@ export interface FileRoutesByTo {
   '/vpa/$id': typeof AuthenticatedVpaIdRoute
   '/api/public/password-reset-request': typeof ApiPublicPasswordResetRequestRoute
   '/archives': typeof AuthenticatedArchivesIndexRoute
+  '/consignes': typeof AuthenticatedConsignesIndexRoute
   '/consultations': typeof AuthenticatedConsultationsIndexRoute
   '/hospitalisations': typeof AuthenticatedHospitalisationsIndexRoute
   '/interventions': typeof AuthenticatedInterventionsIndexRoute
@@ -390,6 +399,7 @@ export interface FileRoutesById {
   '/_authenticated/vpa/$id': typeof AuthenticatedVpaIdRoute
   '/api/public/password-reset-request': typeof ApiPublicPasswordResetRequestRoute
   '/_authenticated/archives/': typeof AuthenticatedArchivesIndexRoute
+  '/_authenticated/consignes/': typeof AuthenticatedConsignesIndexRoute
   '/_authenticated/consultations/': typeof AuthenticatedConsultationsIndexRoute
   '/_authenticated/hospitalisations/': typeof AuthenticatedHospitalisationsIndexRoute
   '/_authenticated/interventions/': typeof AuthenticatedInterventionsIndexRoute
@@ -433,6 +443,7 @@ export interface FileRouteTypes {
     | '/vpa/$id'
     | '/api/public/password-reset-request'
     | '/archives/'
+    | '/consignes/'
     | '/consultations/'
     | '/hospitalisations/'
     | '/interventions/'
@@ -474,6 +485,7 @@ export interface FileRouteTypes {
     | '/vpa/$id'
     | '/api/public/password-reset-request'
     | '/archives'
+    | '/consignes'
     | '/consultations'
     | '/hospitalisations'
     | '/interventions'
@@ -516,6 +528,7 @@ export interface FileRouteTypes {
     | '/_authenticated/vpa/$id'
     | '/api/public/password-reset-request'
     | '/_authenticated/archives/'
+    | '/_authenticated/consignes/'
     | '/_authenticated/consultations/'
     | '/_authenticated/hospitalisations/'
     | '/_authenticated/interventions/'
@@ -682,6 +695,13 @@ declare module '@tanstack/react-router' {
       path: '/consultations'
       fullPath: '/consultations/'
       preLoaderRoute: typeof AuthenticatedConsultationsIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/consignes/': {
+      id: '/_authenticated/consignes/'
+      path: '/consignes'
+      fullPath: '/consignes/'
+      preLoaderRoute: typeof AuthenticatedConsignesIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/archives/': {
@@ -861,6 +881,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedRapportsObservationsRoute: typeof AuthenticatedRapportsObservationsRoute
   AuthenticatedVpaIdRoute: typeof AuthenticatedVpaIdRoute
   AuthenticatedArchivesIndexRoute: typeof AuthenticatedArchivesIndexRoute
+  AuthenticatedConsignesIndexRoute: typeof AuthenticatedConsignesIndexRoute
   AuthenticatedConsultationsIndexRoute: typeof AuthenticatedConsultationsIndexRoute
   AuthenticatedHospitalisationsIndexRoute: typeof AuthenticatedHospitalisationsIndexRoute
   AuthenticatedInterventionsIndexRoute: typeof AuthenticatedInterventionsIndexRoute
@@ -899,6 +920,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
     AuthenticatedRapportsObservationsRoute,
   AuthenticatedVpaIdRoute: AuthenticatedVpaIdRoute,
   AuthenticatedArchivesIndexRoute: AuthenticatedArchivesIndexRoute,
+  AuthenticatedConsignesIndexRoute: AuthenticatedConsignesIndexRoute,
   AuthenticatedConsultationsIndexRoute: AuthenticatedConsultationsIndexRoute,
   AuthenticatedHospitalisationsIndexRoute:
     AuthenticatedHospitalisationsIndexRoute,

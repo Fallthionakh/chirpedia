@@ -36,7 +36,7 @@ function List() {
   const [items, setItems] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState("");
-  const [statut, setStatut] = useState<"tous" | "en_cours" | "cloturee">("tous");
+  const [statut, setStatut] = useState<"tous" | "en_cours" | "cloturee">("en_cours");
   const [typeSejour, setTypeSejour] = useState<"tous" | "hospitalisation" | "observation">("tous");
   const [motifSortie, setMotifSortie] = useState<string>("tous");
   const [service, setService] = useState("");

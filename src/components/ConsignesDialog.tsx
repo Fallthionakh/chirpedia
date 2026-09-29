@@ -104,6 +104,8 @@ export function ConsignesDialog({
   bedLabel,
   service,
   initialTab,
+  locked,
+  lockedReason,
   onClose,
   onChanged,
 }: {
@@ -113,6 +115,9 @@ export function ConsignesDialog({
   bedLabel?: string | null;
   service?: string | null;
   initialTab?: "actives" | "historique";
+  /** Patient déjà sorti : consultation seule, aucune nouvelle consigne. */
+  locked?: boolean;
+  lockedReason?: string;
   onClose: () => void;
   onChanged?: () => void;
 }) {
@@ -151,6 +156,7 @@ export function ConsignesDialog({
   const historique = useMemo(() => rows.filter((r) => r.statut !== "a_faire"), [rows]);
 
   const add = async () => {
+    if (locked) return toast.error(lockedReason ?? "Patient déjà sorti : aucune nouvelle consigne possible");
     if (!contenu.trim()) return toast.error("Décrivez la consigne à réaliser");
     setSaving(true);
     const { data: u } = await supabase.auth.getUser();
@@ -264,16 +270,22 @@ export function ConsignesDialog({
               Historique des soins
             </button>
           </div>
-          <button
-            onClick={() => setShowForm((s) => !s)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            Nouvelle consigne
-          </button>
+          {locked ? (
+            <span className="rounded-full bg-muted px-3 py-1.5 text-[11px] font-medium text-muted-foreground">
+              {lockedReason ?? "Patient sorti — consignes clôturées"}
+            </span>
+          ) : (
+            <button
+              onClick={() => setShowForm((s) => !s)}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Nouvelle consigne
+            </button>
+          )}
         </div>
 
-        {showForm && (
+        {showForm && !locked && (
           <div className="space-y-3 border-b bg-muted/30 px-5 py-4">
             <label className="block">
               <span className="mb-1 block text-xs font-medium">Consigne *</span>
