@@ -2,7 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDate } from "@/lib/medical";
-import { ArrowLeft, Activity, LogOut, Plus, Trash2, Pencil, Pill, ClipboardList, Check, AlertTriangle, Clock } from "lucide-react";
+import { ArrowLeft, Activity, LogOut, Plus, Trash2, Pencil, Pill, ClipboardList, Check, AlertTriangle, Clock, CalendarClock, History } from "lucide-react";
 import { ConsignesDialog, CONSIGNE_TYPES, PRIORITES, type Consigne } from "@/components/ConsignesDialog";
 import { getCurrentUserName } from "@/lib/current-user";
 import { toast } from "sonner";
@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { DISCHARGE_TAG, fetchTreatments, generateOrdonnanceSortiePdf, openPdf, printPdf, treatmentDosage, treatmentName, treatmentRhythm, treatmentRoute, type TreatmentRow } from "@/lib/ordonnance-sortie-pdf";
 import { buildHospitalisationSummary, downloadHospitalisationSummary, fetchHospitalisationSummary, printHospitalisationSummary, viewHospitalisationSummary } from "@/lib/encounter-summary";
 import { Download, Eye, Printer } from "lucide-react";
+import { RdvActionsDialog, type RdvActionRow } from "@/components/RdvActionsDialog";
 
 
 export const Route = createFileRoute("/_authenticated/hospitalisations/$id")({
@@ -45,6 +46,14 @@ type Surveillance = {
   poids: number | null;
   observations: string | null;
 
+};
+
+type PreviousHospitalisation = {
+  id: string;
+  date_entree: string;
+  date_sortie: string | null;
+  discharge_date: string | null;
+  type_sejour: string | null;
 };
 
 const DISCHARGE_REASONS = ["Guérison", "Amélioration", "État stable", "Référence", "Transfert", "Sortie contre avis médical", "Décès", "Rendez-vous", "Suivi", "Autres"] as const;
@@ -88,6 +97,9 @@ function HospiDetail() {
   const [summary, setSummary] = useState<string[]>([]);
   const [consOpen, setConsOpen] = useState(false);
   const [consignes, setConsignes] = useState<Consigne[]>([]);
+  const [nextRdv, setNextRdv] = useState<RdvActionRow | null>(null);
+  const [selectedRdv, setSelectedRdv] = useState<RdvActionRow | null>(null);
+  const [previousHospitalisations, setPreviousHospitalisations] = useState<PreviousHospitalisation[]>([]);
 
   const loadConsignes = useCallback(async () => {
     const { data } = await supabase
@@ -120,8 +132,37 @@ function HospiDetail() {
       supabase.from("hospitalisations").select("*,patient:patients!inner(id,prenom,nom,numero_dossier)").eq("id", id).maybeSingle(),
       supabase.from("hospital_surveillance" as never).select("*").eq("hospitalisation_id", id).is("deleted_at", null).order("observation_date"),
     ]);
-    setH(hd as unknown as Hospi);
+    const hospitalisation = hd as unknown as Hospi | null;
+    setH(hospitalisation);
     setItems((sd ?? []) as unknown as Surveillance[]);
+    if (hospitalisation) {
+      const today = new Date().toISOString().slice(0, 10);
+      const [{ data: rdvData }, { data: previousData }] = await Promise.all([
+        supabase
+          .from("rendez_vous")
+          .select("id,date_rdv,heure_rdv,type,statut,motif,commentaire,patient:patients(prenom,nom,numero_dossier)")
+          .eq("patient_id", hospitalisation.patient_id)
+          .is("deleted_at", null)
+          .in("statut", ["prevu", "reporte"])
+          .gte("date_rdv", hospitalisation.discharge_date ?? today)
+          .order("date_rdv", { ascending: true })
+          .order("heure_rdv", { ascending: true })
+          .limit(1)
+          .maybeSingle(),
+        supabase
+          .from("hospitalisations")
+          .select("id,date_entree,date_sortie,discharge_date,type_sejour")
+          .eq("patient_id", hospitalisation.patient_id)
+          .neq("id", hospitalisation.id)
+          .is("deleted_at", null)
+          .order("date_entree", { ascending: false }),
+      ]);
+      setNextRdv((rdvData as unknown as RdvActionRow | null) ?? null);
+      setPreviousHospitalisations((previousData ?? []) as PreviousHospitalisation[]);
+    } else {
+      setNextRdv(null);
+      setPreviousHospitalisations([]);
+    }
     setLoading(false);
   }, [id]);
 
@@ -191,6 +232,29 @@ function HospiDetail() {
           <KV k="Diagnostic d'entrée" v={h.diagnostic_entree} />
           <KV k="Diagnostic de sortie" v={h.diagnostic_sortie} />
           <KV k="Observations" v={h.observations} />
+          <div className="mt-4 border-t pt-3">
+            <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase text-muted-foreground">
+              <History className="h-3.5 w-3.5" />Anciennes hospitalisations
+            </div>
+            {previousHospitalisations.length === 0 ? (
+              <p className="text-sm italic text-muted-foreground">Aucune hospitalisation antérieure.</p>
+            ) : (
+              <div className="flex flex-wrap gap-2">
+                {previousHospitalisations.map((previous) => (
+                  <Link
+                    key={previous.id}
+                    to="/hospitalisations/$id"
+                    params={{ id: previous.id }}
+                    className="inline-flex items-center gap-1.5 rounded-md border bg-secondary/40 px-2.5 py-1.5 text-xs font-medium text-primary hover:border-primary/40 hover:bg-primary/10"
+                    title="Ouvrir cette hospitalisation"
+                  >
+                    {formatDate(previous.date_entree)}
+                    {(previous.discharge_date || previous.date_sortie) && ` → ${formatDate(previous.discharge_date ?? previous.date_sortie ?? "")}`}
+                  </Link>
+                ))}
+              </div>
+            )}
+          </div>
         </Card>
         <Card title="Exéat">
           {closed ? (
@@ -200,6 +264,45 @@ function HospiDetail() {
               <KV k="Motif" v={h.discharge_reason} />
               <KV k="Résumé de sortie" v={h.discharge_summary} />
               <KV k={h.discharge_reason === "Décès" ? "Circonstances du décès" : "Traitement de sortie"} v={h.discharge_treatment} />
+              <div className="mt-3 border-t pt-3">
+                <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase text-muted-foreground">
+                  <CalendarClock className="h-3.5 w-3.5" />Rendez-vous fixé
+                </div>
+                {nextRdv ? (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedRdv(nextRdv)}
+                    className="flex w-full items-center justify-between gap-3 rounded-md border border-primary/25 bg-primary/5 px-3 py-2 text-left hover:bg-primary/10"
+                    title="Modifier ce rendez-vous"
+                  >
+                    <span>
+                      <span className="block text-sm font-semibold text-primary">{formatDate(nextRdv.date_rdv)}{nextRdv.heure_rdv ? ` à ${nextRdv.heure_rdv.slice(0, 5)}` : ""}</span>
+                      <span className="block text-xs text-muted-foreground">{nextRdv.motif || "Rendez-vous de suivi"}</span>
+                    </span>
+                    <Pencil className="h-4 w-4 shrink-0 text-primary" />
+                  </button>
+                ) : (
+                  <p className="text-sm italic text-muted-foreground">Aucun rendez-vous actif.</p>
+                )}
+              </div>
+              <div className="mt-3 border-t pt-3">
+                <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase text-muted-foreground">
+                  <ClipboardList className="h-3.5 w-3.5" />Consignes
+                </div>
+                {h.discharge_treatment && <p className="mb-2 whitespace-pre-wrap text-sm">{h.discharge_treatment}</p>}
+                {consignes.length > 0 ? (
+                  <ul className="space-y-1.5">
+                    {consignes.map((consigne) => (
+                      <li key={consigne.id} className="rounded-md bg-secondary/50 px-2.5 py-2 text-xs">
+                        <span className="font-medium">{consigne.contenu}</span>
+                        <span className="ml-2 text-muted-foreground">· {consigne.statut === "faite" ? "Effectué" : "À faire"}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : !h.discharge_treatment ? (
+                  <p className="text-sm italic text-muted-foreground">Aucune consigne enregistrée.</p>
+                ) : null}
+              </div>
               {h.discharge_reason !== "Décès" && (
                 <div className="pt-2">
                   <Button size="sm" variant="outline" onClick={async () => {
@@ -370,6 +473,7 @@ function HospiDetail() {
           onChanged={loadConsignes}
         />
       )}
+      <RdvActionsDialog rdv={selectedRdv} onClose={() => setSelectedRdv(null)} onChange={() => void load()} />
     </div>
   );
 }
