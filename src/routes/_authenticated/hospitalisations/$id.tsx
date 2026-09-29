@@ -553,8 +553,13 @@ function ExeatDialog({ open, onClose, hospitalisation, onSaved, editMode }: { op
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-2xl">
-        <DialogHeader><DialogTitle>Exéat — Sortie du patient</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>{editMode ? "Modifier l'exéat" : "Exéat — Sortie du patient"}</DialogTitle></DialogHeader>
         <div className="grid gap-3 md:grid-cols-2">
+          <div className="md:col-span-2 flex justify-end">
+            <Button type="button" size="sm" variant="outline" onClick={() => setConsignesOpen(true)}>
+              <ClipboardList className="h-4 w-4" />Consignes au patient
+            </Button>
+          </div>
           <Field label="Date d'exéat" type="date" value={f.discharge_date} onChange={(v) => setF({ ...f, discharge_date: v })} />
           <Field label="Heure de sortie" type="time" value={f.discharge_time} onChange={(v) => setF({ ...f, discharge_time: v })} />
           <label className="block md:col-span-2">
