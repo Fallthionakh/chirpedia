@@ -32,6 +32,28 @@ export function RendezVousDialog({ open, onClose, patientId, patientLabel, onSav
   const [saving, setSaving] = useState(false);
   const [dayCount, setDayCount] = useState<number | null>(null);
   const [forceAdd, setForceAdd] = useState(false);
+  const [hospiActive, setHospiActive] = useState<{ id: string; date_entree: string; service: string | null; lit: string | null } | null>(null);
+
+  // Un patient encore hospitalisé ne peut pas recevoir de rendez-vous
+  useEffect(() => {
+    if (!open || !patientId) { setHospiActive(null); return; }
+    let cancel = false;
+    (async () => {
+      const { data } = await supabase
+        .from("hospitalisations")
+        .select("id,date_entree,service,lit")
+        .eq("patient_id", patientId)
+        .is("date_sortie", null)
+        .is("deleted_at", null)
+        .neq("hospitalization_status", "cloturee")
+        .eq("pending_admission", false)
+        .order("date_entree", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (!cancel) setHospiActive(data ?? null);
+    })();
+    return () => { cancel = true; };
+  }, [open, patientId]);
 
   // Comptage RDV consultation le jour choisi
   useEffect(() => {
