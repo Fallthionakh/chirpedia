@@ -523,18 +523,29 @@ function ExeatDialog({ open, onClose, hospitalisation, onSaved, editMode }: { op
       const reasonWithDetail = f.discharge_detail.trim()
         ? `${f.discharge_reason} — ${f.discharge_detail.trim()}`
         : f.discharge_reason;
-      const { error } = await supabase.from("hospitalisations").update({
-        discharge_date: f.discharge_date,
-        discharge_time: f.discharge_time,
-        discharge_reason: reasonWithDetail,
-        discharge_summary: f.discharge_summary,
-        discharge_treatment: [lignes.map((t) => `${treatmentName(t)} — ${treatmentDosage(t)} — ${treatmentRhythm(t)}`).join("\n"), f.discharge_treatment.trim()].filter(Boolean).join("\n"),
-        hospitalization_status: "cloturee",
-        closed_at: new Date().toISOString(),
-        date_sortie: f.discharge_date,
-      } as never).eq("id", hospitalisation.id);
+      const payload = editMode
+        ? {
+            discharge_date: f.discharge_date,
+            discharge_time: f.discharge_time,
+            discharge_reason: reasonWithDetail,
+            discharge_summary: f.discharge_summary,
+            discharge_treatment: f.discharge_treatment,
+            date_sortie: f.discharge_date,
+            modifie_le: new Date().toISOString(),
+          }
+        : {
+            discharge_date: f.discharge_date,
+            discharge_time: f.discharge_time,
+            discharge_reason: reasonWithDetail,
+            discharge_summary: f.discharge_summary,
+            discharge_treatment: [lignes.map((t) => `${treatmentName(t)} — ${treatmentDosage(t)} — ${treatmentRhythm(t)}`).join("\n"), f.discharge_treatment.trim()].filter(Boolean).join("\n"),
+            hospitalization_status: "cloturee",
+            closed_at: new Date().toISOString(),
+            date_sortie: f.discharge_date,
+          };
+      const { error } = await supabase.from("hospitalisations").update(payload as never).eq("id", hospitalisation.id);
       if (error) throw error;
-      toast.success("Exéat enregistré, hospitalisation clôturée");
+      toast.success(editMode ? "Exéat modifié" : "Exéat enregistré, hospitalisation clôturée");
       onSaved(); onClose();
     } catch (e) { toast.error(e instanceof Error ? e.message : "Erreur"); }
     finally { setSaving(false); }
