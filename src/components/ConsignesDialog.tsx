@@ -156,6 +156,7 @@ export function ConsignesDialog({
   const historique = useMemo(() => rows.filter((r) => r.statut !== "a_faire"), [rows]);
 
   const add = async () => {
+    if (locked) return toast.error(lockedReason ?? "Patient déjà sorti : aucune nouvelle consigne possible");
     if (!contenu.trim()) return toast.error("Décrivez la consigne à réaliser");
     setSaving(true);
     const { data: u } = await supabase.auth.getUser();
