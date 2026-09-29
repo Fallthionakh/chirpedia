@@ -42,6 +42,7 @@ const navItems: NavItem[] = [
   { to: "/hospitalisations", label: "Hospitalisations", icon: BedDouble, perm: "hospitalisations.read", group: "Soins" },
   { to: "/observations", label: "Mises en observation", icon: Eye, perm: "hospitalisations.read", group: "Soins" },
   { to: "/lits", label: "Lits", icon: BedDouble, perm: "lits.read", group: "Soins" },
+  { to: "/consignes", label: "Consignes", icon: ClipboardList, perm: "surveillance.read", group: "Soins" },
   { to: "/programme-operatoire", label: "Programme opératoire", icon: CalendarClock, perm: "programme.read", group: "Bloc" },
   { to: "/interventions", label: "Interventions", icon: Scissors, perm: "interventions.read", group: "Bloc" },
   { to: "/vpa", label: "Visite pré-anesthésique", icon: HeartPulse, perm: "vpa.read", group: "Bloc" },
