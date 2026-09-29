@@ -47,7 +47,7 @@ type Surveillance = {
 
 };
 
-const DISCHARGE_REASONS = ["Guérison", "Amélioration", "État stable", "Référence", "Transfert", "Sortie contre avis médical", "Décès", "Rendez-vous", "Autres"] as const;
+const DISCHARGE_REASONS = ["Guérison", "Amélioration", "État stable", "Référence", "Transfert", "Sortie contre avis médical", "Décès", "Rendez-vous", "Suivi", "Autres"] as const;
 type DischargeReason = typeof DISCHARGE_REASONS[number];
 
 function detailConfig(r: DischargeReason): { label: string; required: boolean } | null {
@@ -535,7 +535,7 @@ function ExeatDialog({ open, onClose, hospitalisation, onSaved }: { open: boolea
               onChange={(e) => {
                 const v = e.target.value as DischargeReason;
                 setF({ ...f, discharge_reason: v, discharge_detail: "" });
-                if (v === "Rendez-vous") setRdvOpen(true);
+                if (v === "Rendez-vous" || v === "Suivi") setRdvOpen(true);
               }}
               className="w-full rounded-md border bg-background px-3 py-2 text-sm"
             >
@@ -548,9 +548,10 @@ function ExeatDialog({ open, onClose, hospitalisation, onSaved }: { open: boolea
               <textarea value={f.discharge_detail} onChange={(e) => setF({ ...f, discharge_detail: e.target.value })} rows={2} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
             </label>
           )}
-          {f.discharge_reason === "Rendez-vous" && (
+          {(f.discharge_reason === "Rendez-vous" || f.discharge_reason === "Suivi") && (
             <div className="md:col-span-2 rounded-md border border-primary/20 bg-primary/5 p-2 text-xs">
-              Créez le rendez-vous de suivi ci-contre. <button type="button" onClick={() => setRdvOpen(true)} className="ml-2 underline">Ouvrir la fenêtre de RDV</button>
+              {f.discharge_reason === "Suivi" ? "Sortie avec suivi : fixez le rendez-vous de contrôle." : "Créez le rendez-vous de suivi ci-contre."}
+              <button type="button" onClick={() => setRdvOpen(true)} className="ml-2 underline">Ouvrir la fenêtre de RDV</button>
             </div>
           )}
           <label className="block md:col-span-2"><span className="mb-1.5 block text-sm font-medium">Résumé de sortie</span><textarea value={f.discharge_summary} onChange={(e) => setF({ ...f, discharge_summary: e.target.value })} rows={4} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
