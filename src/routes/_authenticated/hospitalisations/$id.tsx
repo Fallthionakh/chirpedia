@@ -648,6 +648,16 @@ function ExeatDialog({ open, onClose, hospitalisation, onSaved, editMode }: { op
           defaultMotif={f.discharge_reason === "Suivi" ? "Suivi après hospitalisation" : undefined}
         />
       )}
+      {consignesOpen && hospitalisation.patient && (
+        <ConsignesDialog
+          patientId={hospitalisation.patient_id}
+          hospitalisationId={hospitalisation.id}
+          patientLabel={`${hospitalisation.patient.prenom} ${hospitalisation.patient.nom}`}
+          service={hospitalisation.service}
+          bedLabel={hospitalisation.lit}
+          onClose={() => setConsignesOpen(false)}
+        />
+      )}
     </Dialog>
   );
 }
