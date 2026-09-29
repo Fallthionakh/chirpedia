@@ -132,6 +132,17 @@ export function RendezVousDialog({ open, onClose, patientId, patientLabel, onSav
           <DialogTitle>Nouveau rendez-vous{patientLabel ? ` — ${patientLabel}` : ""}</DialogTitle>
         </DialogHeader>
         <div className="grid gap-3 md:grid-cols-2">
+          {hospiActive && (
+            <div className="md:col-span-2 flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>
+                <b>Patient actuellement hospitalisé</b>
+                {hospiActive.service ? ` en ${hospiActive.service}` : ""}
+                {hospiActive.lit ? `, lit ${hospiActive.lit}` : ""} depuis le {new Date(hospiActive.date_entree).toLocaleDateString("fr-FR")}.
+                {" "}Un rendez-vous ne peut être fixé qu'après son exéat.
+              </span>
+            </div>
+          )}
           <label className="block">
             <span className="mb-1.5 block text-sm font-medium">Date</span>
             <input type="date" value={f.date_rdv} onChange={(e) => setF({ ...f, date_rdv: e.target.value })} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
