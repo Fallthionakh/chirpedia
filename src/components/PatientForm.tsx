@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useFormDraft, clearFormDraft } from "@/hooks/use-form-draft";
 import { useNavigate } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -355,7 +356,7 @@ export function PatientForm({ mode = "route", onCreated, onCancel }: {
       <form onSubmit={onSubmit} className="space-y-6">
         <Section title="Informations administratives">
           <Grid>
-            <F label="Ancien numéro de dossier" value={form.ancien_numero_dossier} onChange={(v) => set("ancien_numero_dossier", v)} />
+            <F label="Numéro de dossier" value={form.ancien_numero_dossier} onChange={(v) => set("ancien_numero_dossier", v)} />
             <F label="Prénom *" value={form.prenom} onChange={(v) => set("prenom", v)} required />
             <F label="Nom *" value={form.nom} onChange={(v) => set("nom", v)} required />
             <Select label="Sexe *" value={form.sexe} onChange={(v) => set("sexe", v as "M" | "F" | "I")} options={[{ value: "M", label: "Garçon" }, { value: "F", label: "Fille" }, { value: "I", label: "Indéterminé" }]} />
