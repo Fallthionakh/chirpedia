@@ -107,6 +107,18 @@ function Page() {
   }, [patient, editing]);
 
 
+  const DRAFT_KEY = "hospitalisation-nouvelle";
+  useFormDraft(
+    DRAFT_KEY,
+    f,
+    (d) => setF((prev) => ({ ...prev, ...d })),
+    {
+      enabled: !editing,
+      label: "Saisie d'hospitalisation restaurée",
+      isEmpty: (v) => !v.motif.trim() && !v.diagnostic_entree.trim() && !v.observations.trim() && !v.lit.trim() && !v.numero_dossier_hospitalisation.trim(),
+    },
+  );
+
   const doSave = async (motifModif?: string) => {
     if (saving) return;
     if (!patient) return toast.error("Sélectionnez un patient");
