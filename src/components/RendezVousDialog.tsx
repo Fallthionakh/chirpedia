@@ -16,11 +16,13 @@ type Props = {
   defaultType?: "consultation" | "hospitalisation" | "intervention" | "autre";
   enforceConsultationCap?: boolean;
   sousMotif?: SousMotif;
+  /** Autorise la prise de RDV alors que le patient est encore hospitalisé (cas de l'exéat en cours). */
+  allowDuringHospitalisation?: boolean;
 };
 
 const CAP = 30;
 
-export function RendezVousDialog({ open, onClose, patientId, patientLabel, onSaved, defaultMotif, defaultType, enforceConsultationCap, sousMotif }: Props) {
+export function RendezVousDialog({ open, onClose, patientId, patientLabel, onSaved, defaultMotif, defaultType, enforceConsultationCap, sousMotif, allowDuringHospitalisation }: Props) {
   const [f, setF] = useState({
     date_rdv: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10),
     heure_rdv: "09:00",
