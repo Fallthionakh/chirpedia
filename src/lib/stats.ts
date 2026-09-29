@@ -453,7 +453,11 @@ export function buildNormalizer(ds: Pick<Dataset, "pathologies" | "groupes" | "s
     if (!hay || !phrase) return false;
     const h = ` ${hay} `;
     if (h.includes(` ${phrase} `)) return true;
-    return allowPrefix && phrase.split(" ").pop()!.length >= 3 && h.includes(` ${phrase}`);
+    // L'ordre des mots est indifférent : chaque mot saisi doit figurer comme
+    // mot entier (ou début de mot, ≥ 3 lettres) dans le diagnostic.
+    const hMots = hay.split(" ");
+    return phrase.split(" ").filter(Boolean).every((m) =>
+      hMots.includes(m) || (allowPrefix && m.length >= 3 && hMots.some((w) => w.startsWith(m))));
   };
   const needleCache = new Map<string, string[]>();
   const needlePhrases = (n: string): { list: string[]; prefix: boolean } => {
