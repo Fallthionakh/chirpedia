@@ -38,7 +38,7 @@ export function RendezVousDialog({ open, onClose, patientId, patientLabel, onSav
 
   // Un patient encore hospitalisé ne peut pas recevoir de rendez-vous
   useEffect(() => {
-    if (!open || !patientId) { setHospiActive(null); return; }
+    if (!open || !patientId || allowDuringHospitalisation) { setHospiActive(null); return; }
     let cancel = false;
     (async () => {
       const { data } = await supabase
