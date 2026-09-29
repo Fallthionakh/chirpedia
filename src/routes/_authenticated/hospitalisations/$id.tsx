@@ -357,6 +357,7 @@ function HospiDetail() {
 
       <SurveillanceDialog open={survOpen} onClose={() => setSurvOpen(false)} hospitalisationId={id} patientId={h.patient_id} onSaved={load} />
       <ExeatDialog open={exeatOpen} onClose={() => setExeatOpen(false)} hospitalisation={h} onSaved={load} />
+      {exeatEditOpen && <ExeatDialog open editMode onClose={() => setExeatEditOpen(false)} hospitalisation={h} onSaved={load} />}
       <TraitementHospitalisationDialog open={trtOpen} onClose={() => setTrtOpen(false)} patientId={h.patient_id} patientLabel={h.patient ? `${h.patient.prenom} ${h.patient.nom}` : undefined} hospitalisationId={id} onSaved={load} />
       {consOpen && (
         <ConsignesDialog
