@@ -270,16 +270,22 @@ export function ConsignesDialog({
               Historique des soins
             </button>
           </div>
-          <button
-            onClick={() => setShowForm((s) => !s)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            Nouvelle consigne
-          </button>
+          {locked ? (
+            <span className="rounded-full bg-muted px-3 py-1.5 text-[11px] font-medium text-muted-foreground">
+              {lockedReason ?? "Patient sorti — consignes clôturées"}
+            </span>
+          ) : (
+            <button
+              onClick={() => setShowForm((s) => !s)}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Nouvelle consigne
+            </button>
+          )}
         </div>
 
-        {showForm && (
+        {showForm && !locked && (
           <div className="space-y-3 border-b bg-muted/30 px-5 py-4">
             <label className="block">
               <span className="mb-1 block text-xs font-medium">Consigne *</span>
