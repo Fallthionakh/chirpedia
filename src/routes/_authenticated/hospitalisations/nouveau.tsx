@@ -12,6 +12,7 @@ import { BackButton } from "@/components/BackButton";
 import { PrescriptionDialog } from "@/components/PrescriptionDialog";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { formatDate } from "@/lib/medical";
+import { useFormDraft, clearFormDraft } from "@/hooks/use-form-draft";
 
 
 const schema = z.object({ patient_id: z.string().optional(), hospitalisation_id: z.string().optional(), motif_modification: z.string().optional(), diagnostic: z.string().optional(), motif: z.string().optional(), sejour: z.enum(["hospitalisation", "observation", "express"]).optional() });
@@ -110,6 +111,7 @@ function Page() {
     if (saving) return;
     if (!patient) return toast.error("Sélectionnez un patient");
     if (!f.lit || !f.lit.trim()) return toast.error("Veuillez choisir un lit avant d'enregistrer");
+    if (f.type_sejour === "express" && !f.motif.trim()) return toast.error("Hospitalisation express : le motif est obligatoire");
     if (!editing && activeHosp) return toast.error("Une hospitalisation est déjà en cours pour ce patient.");
     setSaving(true);
     try {
