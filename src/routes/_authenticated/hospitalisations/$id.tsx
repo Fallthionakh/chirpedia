@@ -15,7 +15,7 @@ import { BackButton } from "@/components/BackButton";
 import { RendezVousDialog } from "@/components/RendezVousDialog";
 import { TraitementPrescriptionForm } from "@/components/TraitementDialog";
 import { Button } from "@/components/ui/button";
-import { DISCHARGE_TAG, fetchTreatments, generateOrdonnanceSortiePdf, openPdf, printPdf, treatmentDosage, treatmentName, treatmentRhythm, treatmentRoute, type TreatmentRow } from "@/lib/ordonnance-sortie-pdf";
+import { DISCHARGE_TAG, fetchTreatments, generateOrdonnanceSortiePdf, openPdf, printPdf, sharePdf, treatmentDosage, treatmentName, treatmentRhythm, treatmentRoute, type TreatmentRow } from "@/lib/ordonnance-sortie-pdf";
 import { buildHospitalisationSummary, downloadHospitalisationSummary, fetchHospitalisationSummary, printHospitalisationSummary, viewHospitalisationSummary } from "@/lib/encounter-summary";
 import { Download, Eye, Printer } from "lucide-react";
 import { RdvActionsDialog, type RdvActionRow } from "@/components/RdvActionsDialog";
@@ -628,6 +628,13 @@ function ExeatDialog({ open, onClose, hospitalisation, onSaved, editMode }: { op
     });
     print ? printPdf(doc) : openPdf(doc);
   };
+  const partagerOrdonnance = async () => {
+    try {
+      const doc = await generateOrdonnanceSortiePdf({ patientId: hospitalisation.patient_id, treatments: lignes, dischargeDate: f.discharge_date, diagnostic: hospitalisation.diagnostic_sortie ?? hospitalisation.diagnostic_entree, consignes: f.discharge_treatment });
+      const shared = await sharePdf(doc, `ordonnance-sortie-${f.discharge_date || "patient"}.pdf`, "Ordonnance de sortie");
+      toast.success(shared ? "Ordonnance prête à être partagée" : "Partage indisponible : ordonnance téléchargée");
+    } catch (error) { toast.error(error instanceof Error ? error.message : "Impossible de partager l'ordonnance"); }
+  };
 
   const save = async () => {
     if (cfg?.required && !f.discharge_detail.trim()) {
@@ -713,6 +720,7 @@ function ExeatDialog({ open, onClose, hospitalisation, onSaved, editMode }: { op
                   <Button type="button" size="sm" variant="outline" onClick={() => setPrescrireOpen(true)}><Plus className="h-4 w-4" />Ajouter un traitement</Button>
                   <Button type="button" size="sm" variant="outline" onClick={() => void ordonnance(false)}>Ordonnance</Button>
                   <Button type="button" size="sm" variant="outline" onClick={() => void ordonnance(true)}>Imprimer</Button>
+                  <Button type="button" size="sm" variant="outline" onClick={() => void partagerOrdonnance()}>Partager</Button>
                 </div>
               </div>
               {lignes.length === 0 ? (

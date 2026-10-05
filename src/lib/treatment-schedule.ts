@@ -40,6 +40,27 @@ export function buildTreatmentSchedule(
   return output;
 }
 
+/** Génère les administrations d'une prescription texte à des heures fixes chaque jour. */
+export function buildDailyTimeSchedule(startDate: string, durationDays: number, times: string[]): string[] {
+  if (!startDate || durationDays <= 0) return [];
+  const uniqueTimes = Array.from(new Set(times.filter((time) => /^([01]\d|2[0-3]):[0-5]\d$/.test(time)))).sort();
+  if (!uniqueTimes.length) return [];
+  const start = new Date(`${startDate}T00:00:00`);
+  if (!Number.isFinite(start.getTime())) return [];
+  const output: string[] = [];
+  for (let day = 0; day < durationDays && output.length < MAX_SCHEDULE_OCCURRENCES; day += 1) {
+    for (const time of uniqueTimes) {
+      const [hours, minutes] = time.split(":").map(Number);
+      const scheduled = new Date(start);
+      scheduled.setDate(start.getDate() + day);
+      scheduled.setHours(hours, minutes, 0, 0);
+      output.push(scheduled.toISOString());
+      if (output.length >= MAX_SCHEDULE_OCCURRENCES) break;
+    }
+  }
+  return output;
+}
+
 /**
  * Recale les administrations encore à venir en conservant le rythme prescrit :
  * chaque prise postérieure est décalée du même écart que la prise régularisée.
