@@ -3,16 +3,17 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { Activity, Calculator, Clock3, Droplets, FileText, FlaskConical, ListPlus, Plus, Printer, Stethoscope, Trash2, UserRound } from "lucide-react";
+import { Activity, Calculator, Clock3, Droplets, FileText, FlaskConical, ListPlus, Plus, Printer, Share2, Stethoscope, Trash2, UserRound } from "lucide-react";
 import { CreatableSelect } from "@/components/CreatableSelect";
 import { findSimilar } from "@/lib/similarity";
 import { describeWeight, getLatestWeight } from "@/lib/patient-weight";
 import { getCurrentUserName } from "@/lib/current-user";
 import { fetchTreatmentsByIds, generateOrdonnancePdf } from "@/lib/ordonnance-pdf";
-import { openPdf, printPdf } from "@/lib/ordonnance-sortie-pdf";
+import { openPdf, printPdf, sharePdf } from "@/lib/ordonnance-sortie-pdf";
 
 import {
   buildTreatmentSchedule,
+  buildDailyTimeSchedule,
   formatTreatmentDate,
   MAX_SCHEDULE_OCCURRENCES,
   type FrequencyUnit,
@@ -34,12 +35,15 @@ type Props = {
 type Unite = "minute" | "heure" | "jour";
 type PrescriptionType = "medicament" | "perfusion" | "acte";
 type QueuedPrescription = { payload: Record<string, unknown>; schedule: string[]; summary: string };
+type EntryMode = "texte" | "guide";
 
 function nowLocal() {
   const date = new Date();
   date.setMinutes(date.getMinutes() - date.getTimezoneOffset());
   return date.toISOString().slice(0, 16);
 }
+
+function todayLocal() { return nowLocal().slice(0, 10); }
 
 
 export function TraitementDialog({ open, onClose, patientId, patientLabel, consultationId, hospitalisationId, onSaved }: Props) {
@@ -63,6 +67,7 @@ export function TraitementPrescriptionForm({ patientId, consultationId, hospital
   instructionsTag?: string;
 }) {
   const [tab, setTab] = useState<PrescriptionType>("medicament");
+  const [entryMode, setEntryMode] = useState<EntryMode>("texte");
   const [formes, setFormes] = useState<Option[]>([]);
   const [voies, setVoies] = useState<Option[]>([]);
   const [actes, setActes] = useState<Option[]>([]);
@@ -98,6 +103,11 @@ export function TraitementPrescriptionForm({ patientId, consultationId, hospital
   const [additives, setAdditives] = useState<InfusionAdditive[]>([]);
   const [newAdditive, setNewAdditive] = useState({ product: "", amount: "", unit: "g" });
   const [actId, setActId] = useState("");
+  const [textPrescription, setTextPrescription] = useState("");
+  const [textStartDate, setTextStartDate] = useState(todayLocal());
+  const [textDurationDays, setTextDurationDays] = useState("1");
+  const [textTimes, setTextTimes] = useState<string[]>(["08:00"]);
+  const [customTime, setCustomTime] = useState("");
 
   const loadReferences = useCallback(async () => {
     const [{ data: f }, { data: v }, { data: a }, { data: m }] = await Promise.all([
@@ -161,6 +171,14 @@ export function TraitementPrescriptionForm({ patientId, consultationId, hospital
   const calculatedDose = Number(weight) > 0 && Number(dosePerKg) > 0 ? Number(weight) * Number(dosePerKg) : null;
   const effectiveDose = Number(doseValue) > 0 ? Number(doseValue) : calculatedDose;
   const schedule = useMemo(() => buildTreatmentSchedule(startAt, Number(frequencyValue), frequencyUnit, Number(dailyDoses), Number(durationDays)), [startAt, frequencyValue, frequencyUnit, dailyDoses, durationDays]);
+  const textSchedule = useMemo(() => buildDailyTimeSchedule(textStartDate, Number(textDurationDays), textTimes), [textStartDate, textDurationDays, textTimes]);
+
+  const toggleQuickTime = (time: string) => setTextTimes((current) => current.includes(time) ? current.filter((item) => item !== time) : [...current, time].sort());
+  const addCustomTime = () => {
+    if (!customTime) return;
+    setTextTimes((current) => Array.from(new Set([...current, customTime])).sort());
+    setCustomTime("");
+  };
 
   const choosePreset = (value: string) => {
     setMedicinePreset(value);
@@ -196,6 +214,15 @@ export function TraitementPrescriptionForm({ patientId, consultationId, hospital
   };
 
   const buildPrescription = async (): Promise<QueuedPrescription> => {
+    if (entryMode === "texte") {
+      const text = textPrescription.trim();
+      if (!text) throw new Error("Écrivez le traitement à administrer");
+      if (!prescriber.trim()) throw new Error("Renseignez le nom du prescripteur");
+      if (!textStartDate || Number(textDurationDays) <= 0 || textSchedule.length === 0) throw new Error("Choisissez une date, une durée et au moins une heure");
+      const { data: userData } = await supabase.auth.getUser();
+      const firstLine = text.split("\n").find(Boolean)?.slice(0, 180) || "Prescription texte";
+      return { payload: { patient_id: patientId, consultation_id: consultationId ?? null, hospitalisation_id: hospitalisationId ?? null, type: "medicament", medicament: firstLine, posologie: text, instructions: [instructionsTag, text].filter(Boolean).join(" — "), debut_at: textSchedule[0], duree_jours: Number(textDurationDays), retard_valeur: 30, retard_unite: "minute", frequence_valeur: textTimes.length, frequence_unite: "jour", frequence_heures: 24 / textTimes.length, nombre_prises: textTimes.length, cree_par: userData.user?.id, prescripteur_nom: prescriber.trim() }, schedule: textSchedule, summary: `${firstLine} · ${textTimes.join(", ")} · ${textDurationDays} j` };
+    }
     validate();
     const { data: userData } = await supabase.auth.getUser();
     const common = {
@@ -216,6 +243,7 @@ export function TraitementPrescriptionForm({ patientId, consultationId, hospital
   };
 
   const resetForm = () => {
+    setTextPrescription(""); setTextDurationDays("1"); setTextTimes(["08:00"]); setCustomTime("");
     setMedicinePreset(""); setMedicine(""); setFormId(""); setRouteId(""); setDosePerKg(""); setDoseValue("");
     setDailyDoses("1"); setFrequencyValue("1"); setFrequencyUnit("jour"); setDurationDays("1"); setNotes("");
     setRelayEnabled(false); setRelay({ medicine: "", dosage: "", frequencyValue: 1, frequencyUnit: "jour", durationDays: 1 });
@@ -268,6 +296,22 @@ export function TraitementPrescriptionForm({ patientId, consultationId, hospital
           <TextField label="Nom du prescripteur *" value={prescriber} onChange={setPrescriber} placeholder="Dr Prénom Nom" />
         </div>
       </section>
+      <div className="grid grid-cols-2 gap-2 rounded-md border bg-secondary/40 p-1">
+        <TypeButton active={entryMode === "texte"} onClick={() => setEntryMode("texte")} icon={<FileText />} label="Texte rapide" />
+        <TypeButton active={entryMode === "guide"} onClick={() => setEntryMode("guide")} icon={<Calculator />} label="Mode guidé" />
+      </div>
+
+      {entryMode === "texte" && (
+        <section className="space-y-4 rounded-md border border-primary/25 bg-primary/5 p-4">
+          <SectionTitle icon={<FileText />} title="Traitement à administrer" />
+          <label className="block"><span className="mb-1.5 block text-sm font-medium">Prescription en texte</span><textarea value={textPrescription} onChange={(event) => setTextPrescription(event.target.value)} rows={5} maxLength={2000} placeholder="Ex. Ceftriaxone 1 g IVD lente. Diluer selon protocole du service." className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
+          <div className="grid gap-3 sm:grid-cols-2"><TextField label="Date de début" value={textStartDate} onChange={setTextStartDate} type="date" /><div><TextField label="Durée (jours)" value={textDurationDays} onChange={setTextDurationDays} type="number" /><div className="mt-2 flex flex-wrap gap-1.5">{[1, 3, 5, 7].map((days) => <Button key={days} type="button" size="sm" variant={Number(textDurationDays) === days ? "secondary" : "outline"} onClick={() => setTextDurationDays(String(days))}>{days} j</Button>)}</div></div></div>
+          <div><div className="mb-2 text-sm font-medium">Heures d'administration</div><div className="flex flex-wrap gap-2">{["06:00", "08:00", "12:00", "14:00", "18:00", "20:00", "22:00"].map((time) => <Button key={time} type="button" size="sm" variant={textTimes.includes(time) ? "default" : "outline"} onClick={() => toggleQuickTime(time)}>{time.replace(":00", "h")}</Button>)}</div><div className="mt-2 flex max-w-xs gap-2"><input aria-label="Heure personnalisée" type="time" value={customTime} onChange={(event) => setCustomTime(event.target.value)} className="min-w-0 flex-1 rounded-md border bg-background px-3 py-2 text-sm" /><Button type="button" variant="outline" onClick={addCustomTime}><Plus />Ajouter</Button></div></div>
+          <div className="rounded-md border bg-background p-3 text-sm"><b>{textSchedule.length} administration{textSchedule.length > 1 ? "s" : ""} prévue{textSchedule.length > 1 ? "s" : ""}</b>{textSchedule.length > 0 && <p className="mt-1 text-muted-foreground">Du {formatTreatmentDate(textSchedule[0])} au {formatTreatmentDate(textSchedule[textSchedule.length - 1])}</p>}</div>
+        </section>
+      )}
+
+      {entryMode === "guide" && <>
       <div className="grid grid-cols-3 gap-2 rounded-md border bg-secondary/40 p-1">
         <TypeButton active={tab === "medicament"} onClick={() => setTab("medicament")} icon={<Activity />} label="Médicament" />
         <TypeButton active={tab === "perfusion"} onClick={() => setTab("perfusion")} icon={<Droplets />} label="Perfusion" />
@@ -306,6 +350,7 @@ export function TraitementPrescriptionForm({ patientId, consultationId, hospital
         <label className="block"><span className="mb-1.5 block text-sm font-medium">Instructions / observations</span><textarea value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000} rows={2} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
         <div className="rounded-md border bg-secondary/30 p-3"><div className="text-sm font-semibold">Aperçu · {schedule.length} administration{schedule.length > 1 ? "s" : ""}</div><div className="mt-2 flex flex-wrap gap-2">{schedule.slice(0, 8).map((date) => <span key={date} className="rounded-full border bg-background px-2.5 py-1 text-xs">{formatTreatmentDate(date)}</span>)}{schedule.length > 8 && <span className="px-2 py-1 text-xs text-muted-foreground">+ {schedule.length - 8} autres</span>}</div></div>
       </section>
+      </>}
       {queue.length > 0 && (
         <section className="rounded-md border border-primary/30 bg-primary/5 p-3">
           <div className="mb-2 text-sm font-semibold text-primary">Ordonnance en préparation · {queue.length} prescription{queue.length > 1 ? "s" : ""}</div>
@@ -349,11 +394,13 @@ function OrdonnanceDialog({ patientId, treatmentIds, prescripteur, onClose }: { 
     return generateOrdonnancePdf({ patientId, treatments, prescripteur });
   };
 
-  const run = async (mode: "open" | "print") => {
+  const run = async (mode: "open" | "print" | "share") => {
     setBusy(true);
     try {
       const doc = await build();
-      if (mode === "print") printPdf(doc); else openPdf(doc);
+      if (mode === "print") printPdf(doc);
+      else if (mode === "share") { const shared = await sharePdf(doc, `ordonnance-${new Date().toISOString().slice(0, 10)}.pdf`); toast.success(shared ? "Ordonnance prête à être partagée" : "Partage indisponible : ordonnance téléchargée"); }
+      else openPdf(doc);
     } catch (error) { toast.error(error instanceof Error ? error.message : "Impossible de générer l'ordonnance"); }
     finally { setBusy(false); }
   };
@@ -370,6 +417,7 @@ function OrdonnanceDialog({ patientId, treatmentIds, prescripteur, onClose }: { 
         <DialogFooter>
           <Button type="button" variant="outline" onClick={onClose}>Fermer</Button>
           <Button type="button" variant="outline" disabled={busy} onClick={() => void run("open")}><FileText />Télécharger l'ordonnance</Button>
+          <Button type="button" variant="outline" disabled={busy} onClick={() => void run("share")}><Share2 />Partager</Button>
           <Button type="button" disabled={busy} onClick={() => void run("print")}><Printer />Imprimer</Button>
         </DialogFooter>
       </DialogContent>

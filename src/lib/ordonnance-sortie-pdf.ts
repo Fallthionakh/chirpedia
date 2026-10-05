@@ -203,3 +203,12 @@ export async function generateFicheTraitementPdf(input: {
 
 export function openPdf(doc: jsPDF) { window.open(doc.output("bloburl"), "_blank"); }
 export function printPdf(doc: jsPDF) { doc.autoPrint(); window.open(doc.output("bloburl"), "_blank"); }
+export async function sharePdf(doc: jsPDF, filename: string, title = "Ordonnance") {
+  const file = new File([doc.output("blob")], filename, { type: "application/pdf" });
+  if (navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
+    await navigator.share({ title, files: [file] });
+    return true;
+  }
+  doc.save(filename);
+  return false;
+}
