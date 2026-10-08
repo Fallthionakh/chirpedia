@@ -295,7 +295,7 @@ function VpaList() {
     return searchAndScore(base, q, vpaFields).map((s) => s.row);
   }, [enriched, statut, periodBounds, q, vpaFields]);
 
-  const openDemande = (id: string) => navigate({ to: "/vpa/$id", params: { id }, search: { tab: "demande" } });
+  const openDemande = (id: string) => navigate({ to: "/vpa/$id", params: { id }, search: { tab: "fiche" } });
 
   const recevoirUrgence = async (r: VpaRow) => {
     // "tres_urgente" correspond au niveau d'urgence maximal autorisé par la base.
@@ -305,7 +305,7 @@ function VpaList() {
       .eq("id", r.id);
     if (error) { toast.error(error.message); return; }
     toast.success("Patient reçu en urgence");
-    navigate({ to: "/vpa/$id", params: { id: r.id }, search: { tab: "demande" } });
+    navigate({ to: "/vpa/$id", params: { id: r.id }, search: { tab: "fiche" } });
   };
 
   const onRowClick = (r: VpaRow & { display: string }) => {
