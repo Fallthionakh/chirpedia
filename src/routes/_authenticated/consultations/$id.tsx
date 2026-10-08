@@ -17,7 +17,7 @@ import { buildConsultationSummary, downloadConsultationSummary, fetchConsultatio
 export const Route = createFileRoute("/_authenticated/consultations/$id")({
   head: () => ({ meta: [{ title: "Consultation — CHIRPED" }] }),
   component: Page,
-  errorComponent: ({ error }) => <div className="p-6 text-sm text-destructive">Erreur : {error.message}</div>,
+  errorComponent: ({ error }) => <div className="p-6 text-sm text-destructive">Erreur : {(error as Error).message}</div>,
   notFoundComponent: () => <div className="p-6 text-sm">Consultation introuvable.</div>,
 });
 

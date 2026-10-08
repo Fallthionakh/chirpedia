@@ -57,7 +57,7 @@ function Page() {
     poids: "",
 
     conduite_a_tenir: "",
-    statut: "" as "" | "en_cours" | "termine" | "arrive_decede" | "hospitalise" | "observation" | "rdv",
+    statut: "" as "" | "en_cours" | "termine" | "arrive_decede" | "hospitalise" | "observation" | "rdv" | "attente_resultat",
   });
   const [saving, setSaving] = useState(false);
   const [savedId, setSavedId] = useState<string | null>(search.consultation_id ?? null);
@@ -70,7 +70,7 @@ function Page() {
   const [rdvSousMotif, setRdvSousMotif] = useState<"suivi" | "programmation" | "au_besoin" | null>(null);
   const [decesOpen, setDecesOpen] = useState(false);
   const [deces, setDeces] = useState<{ date: string; heure: string; motif: string }>({ date: "", heure: "", motif: "" });
-  const [prevStatut, setPrevStatut] = useState<"" | "en_cours" | "termine" | "arrive_decede" | "hospitalise" | "observation" | "rdv">("");
+  const [prevStatut, setPrevStatut] = useState<"" | "en_cours" | "termine" | "arrive_decede" | "hospitalise" | "observation" | "rdv" | "attente_resultat">("");
 
 
 
@@ -366,10 +366,12 @@ function Page() {
               <option value="en_cours">En cours</option>
               <option value="termine">Terminé</option>
               <option value="rdv">Rendez-vous</option>
+              <option value="attente_resultat">Rendez-vous avec résultat</option>
               <option value="hospitalise">Hospitalisé</option>
               <option value="observation">Mise en Observation</option>
               <option value="arrive_decede">Arrivé décédé</option>
             </select>
+            {f.statut === "attente_resultat" && <p className="mt-1 text-xs text-muted-foreground">Aucune date à fixer : le patient apparaîtra en haut de la liste des consultations jusqu'à son retour avec ses résultats.</p>}
             {!f.statut && <p className="mt-1 text-xs font-medium text-destructive">L'issue de la consultation est obligatoire.</p>}
             {f.statut === "arrive_decede" && deces.date && deces.heure && deces.motif && (
               <p className="mt-1 text-xs text-muted-foreground">

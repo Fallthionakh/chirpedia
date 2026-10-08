@@ -1762,7 +1762,7 @@ function VpaTab({ patientId }: { patientId: string }) {
                 <td className="px-3 py-2">{r.intervention_prevue ?? "—"}</td>
                 <td className="px-3 py-2">{statutLabel(r)}</td>
                 <td className="px-3 py-2 text-right">
-                  <button onClick={() => navigate({ to: "/vpa/$id", params: { id: r.id }, search: { tab: "demande" } })} className="inline-flex items-center gap-1 rounded-md border bg-card px-2 py-1 text-xs hover:bg-accent">
+                  <button onClick={() => navigate({ to: "/vpa/$id", params: { id: r.id }, search: { tab: "fiche" } })} className="inline-flex items-center gap-1 rounded-md border bg-card px-2 py-1 text-xs hover:bg-accent">
                     <Eye className="h-3.5 w-3.5" /> Ouvrir
                   </button>
                 </td>

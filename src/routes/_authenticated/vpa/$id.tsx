@@ -11,6 +11,7 @@ import { StatutBadge } from "./-components";
 import { useAuth, useRoles } from "@/hooks/use-auth";
 import { generateVpaSummaryPdf } from "@/lib/vpa-pdf";
 import { generateFicheAnesthesiePdf } from "@/lib/anesthesie-fiche-pdf";
+import { PathologieCombobox } from "@/components/PathologieCombobox";
 import { BackButton } from "@/components/BackButton";
 import { GROUPES_SANGUINS, ASA_VALUES, ETAT_GENERAL_TAGS, LAB_FIELDS, PLAN_ANESTH_TYPES } from "@/lib/medical";
 
@@ -674,10 +675,14 @@ function RealisationTab({ vpa, canManage, saving, save }: { vpa: Vpa; canManage:
 }
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  const [open, setOpen] = useState(title.startsWith("Identité"));
   return (
-    <div className="space-y-3 rounded-md border bg-muted/20 p-3">
-      <div className="text-sm font-semibold"><ListChecks className="mr-1 inline h-4 w-4" />{title}</div>
-      <div className="space-y-3">{children}</div>
+    <div className="rounded-md border bg-muted/20">
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex w-full items-center justify-between px-3 py-2.5 text-left text-sm font-semibold hover:bg-accent/40">
+        <span><ListChecks className="mr-1 inline h-4 w-4" />{title}</span>
+        <span className={`text-xs transition ${open ? "rotate-180" : ""}`}>▾</span>
+      </button>
+      {open && <div className="space-y-3 border-t p-3">{children}</div>}
     </div>
   );
 }
@@ -1106,7 +1111,7 @@ function FicheTab({ vpa, patient, canManage, saving, save }: { vpa: Vpa; patient
           </Field>
           <Field label="Profession"><input disabled={dis} value={f.profession ?? ""} onChange={(e) => upd("profession", e.target.value)} className={cls} /></Field>
           <Field label="Diagnostic" className="sm:col-span-2"><input disabled={dis} value={f.diagnostic ?? ""} onChange={(e) => upd("diagnostic", e.target.value)} className={cls} /></Field>
-          <Field label="Diagnostic d'intervention" className="sm:col-span-3"><input disabled={dis} value={f.diagnostic_intervention ?? ""} onChange={(e) => upd("diagnostic_intervention", e.target.value)} className={cls} /></Field>
+          <div className="sm:col-span-3"><PathologieCombobox label="Diagnostic d'intervention" value={f.diagnostic_intervention ?? ""} onChange={(v) => upd("diagnostic_intervention", v)} placeholder="Choisir dans la liste ou saisir une nouvelle pathologie…" /></div>
         </div>
       </Section>
 

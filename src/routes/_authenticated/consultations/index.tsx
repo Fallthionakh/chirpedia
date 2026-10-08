@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { downloadCsv } from "@/lib/csv-export";
 import { useIsSecretaire } from "@/hooks/use-role";
 import { useSoftDelete } from "@/components/DeleteReasonDialog";
+import { AttenteResultatsPanel } from "@/components/AttenteResultatsPanel";
 import { SmartSearch } from "@/components/SmartSearch";
 import { searchAndScore, type FieldSpec } from "@/lib/smart-search";
 import { useAuth, useRoles } from "@/hooks/use-auth";
@@ -276,6 +277,8 @@ function ConsultationsList() {
           {!isSecretaire && <Link to="/consultations/nouveau" className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Plus className="h-4 w-4" />Nouvelle consultation</Link>}
         </div>
       </div>
+
+      <AttenteResultatsPanel canAct={!isSecretaire} />
 
       <div className="flex flex-wrap items-center gap-3">
         <SmartSearch

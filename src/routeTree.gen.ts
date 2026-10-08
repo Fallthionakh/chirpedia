@@ -9,61 +9,55 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as ResetPasswordRouteImport } from './routes/reset-password'
-import { Route as McpRouteImport } from './routes/mcp'
-import { Route as ConfidentialiteRouteImport } from './routes/confidentialite'
-import { Route as AuthRouteImport } from './routes/auth'
-import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as AuthenticatedRechercheRouteImport } from './routes/_authenticated/recherche'
-import { Route as AuthenticatedPathologiesRouteImport } from './routes/_authenticated/pathologies'
-import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
-import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } from './routes/[.well-known]/oauth-protected-resource'
+import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
+import { Route as AuthRouteImport } from './routes/auth'
+import { Route as ConfidentialiteRouteImport } from './routes/confidentialite'
+import { Route as McpRouteImport } from './routes/mcp'
+import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as Char91DotmcpChar93ListToolsRouteImport } from './routes/[.mcp]/list-tools'
-import { Route as AuthenticatedVpaIndexRouteImport } from './routes/_authenticated/vpa/index'
-import { Route as AuthenticatedSuppressionsIndexRouteImport } from './routes/_authenticated/suppressions/index'
-import { Route as AuthenticatedProgrammeOperatoireIndexRouteImport } from './routes/_authenticated/programme-operatoire/index'
-import { Route as AuthenticatedPatientsIndexRouteImport } from './routes/_authenticated/patients/index'
-import { Route as AuthenticatedObservationsIndexRouteImport } from './routes/_authenticated/observations/index'
-import { Route as AuthenticatedLitsIndexRouteImport } from './routes/_authenticated/lits/index'
-import { Route as AuthenticatedInterventionsIndexRouteImport } from './routes/_authenticated/interventions/index'
-import { Route as AuthenticatedHospitalisationsIndexRouteImport } from './routes/_authenticated/hospitalisations/index'
-import { Route as AuthenticatedConsultationsIndexRouteImport } from './routes/_authenticated/consultations/index'
-import { Route as AuthenticatedConsignesIndexRouteImport } from './routes/_authenticated/consignes/index'
-import { Route as AuthenticatedArchivesIndexRouteImport } from './routes/_authenticated/archives/index'
-import { Route as ApiPublicPasswordResetRequestRouteImport } from './routes/api/public/password-reset-request'
-import { Route as AuthenticatedVpaIdRouteImport } from './routes/_authenticated/vpa/$id'
-import { Route as AuthenticatedRapportsObservationsRouteImport } from './routes/_authenticated/rapports/observations'
-import { Route as AuthenticatedRapportsInterventionsRouteImport } from './routes/_authenticated/rapports/interventions'
-import { Route as AuthenticatedRapportsHospitalisationsRouteImport } from './routes/_authenticated/rapports/hospitalisations'
-import { Route as AuthenticatedRapportsConsultationsRouteImport } from './routes/_authenticated/rapports/consultations'
-import { Route as AuthenticatedPatientsNouveauRouteImport } from './routes/_authenticated/patients/nouveau'
-import { Route as AuthenticatedPatientsIdRouteImport } from './routes/_authenticated/patients/$id'
-import { Route as AuthenticatedInterventionsNouveauRouteImport } from './routes/_authenticated/interventions/nouveau'
-import { Route as AuthenticatedHospitalisationsNouveauRouteImport } from './routes/_authenticated/hospitalisations/nouveau'
-import { Route as AuthenticatedHospitalisationsIdRouteImport } from './routes/_authenticated/hospitalisations/$id'
-import { Route as AuthenticatedConsultationsNouveauRouteImport } from './routes/_authenticated/consultations/nouveau'
-import { Route as AuthenticatedConsultationsIdRouteImport } from './routes/_authenticated/consultations/$id'
-import { Route as AuthenticatedArchivesRapportRouteImport } from './routes/_authenticated/archives/rapport'
-import { Route as AuthenticatedAdminUtilisateursRouteImport } from './routes/_authenticated/admin/utilisateurs'
-import { Route as AuthenticatedAdminAuditRouteImport } from './routes/_authenticated/admin/audit'
-import { Route as Char91DotmcpChar93InvokeToolToolRouteImport } from './routes/[.mcp]/invoke-tool/$tool'
+import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } from './routes/[.well-known]/oauth-protected-resource'
+import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
+import { Route as AuthenticatedPathologiesRouteImport } from './routes/_authenticated/pathologies'
+import { Route as AuthenticatedRechercheRouteImport } from './routes/_authenticated/recherche'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
+import { Route as Char91DotmcpChar93InvokeToolToolRouteImport } from './routes/[.mcp]/invoke-tool/$tool'
+import { Route as AuthenticatedAdminAuditRouteImport } from './routes/_authenticated/admin/audit'
+import { Route as AuthenticatedAdminUtilisateursRouteImport } from './routes/_authenticated/admin/utilisateurs'
+import { Route as AuthenticatedArchivesIndexRouteImport } from './routes/_authenticated/archives/index'
+import { Route as AuthenticatedArchivesRapportRouteImport } from './routes/_authenticated/archives/rapport'
+import { Route as AuthenticatedConsignesIndexRouteImport } from './routes/_authenticated/consignes/index'
+import { Route as AuthenticatedConsultationsIndexRouteImport } from './routes/_authenticated/consultations/index'
+import { Route as AuthenticatedConsultationsIdRouteImport } from './routes/_authenticated/consultations/$id'
+import { Route as AuthenticatedConsultationsNouveauRouteImport } from './routes/_authenticated/consultations/nouveau'
+import { Route as AuthenticatedHospitalisationsIndexRouteImport } from './routes/_authenticated/hospitalisations/index'
+import { Route as AuthenticatedHospitalisationsIdRouteImport } from './routes/_authenticated/hospitalisations/$id'
+import { Route as AuthenticatedHospitalisationsNouveauRouteImport } from './routes/_authenticated/hospitalisations/nouveau'
+import { Route as AuthenticatedInterventionsIndexRouteImport } from './routes/_authenticated/interventions/index'
+import { Route as AuthenticatedInterventionsNouveauRouteImport } from './routes/_authenticated/interventions/nouveau'
+import { Route as AuthenticatedLitsIndexRouteImport } from './routes/_authenticated/lits/index'
+import { Route as AuthenticatedObservationsIndexRouteImport } from './routes/_authenticated/observations/index'
+import { Route as AuthenticatedPatientsIndexRouteImport } from './routes/_authenticated/patients/index'
+import { Route as AuthenticatedPatientsIdRouteImport } from './routes/_authenticated/patients/$id'
+import { Route as AuthenticatedPatientsNouveauRouteImport } from './routes/_authenticated/patients/nouveau'
+import { Route as AuthenticatedProgrammeOperatoireIndexRouteImport } from './routes/_authenticated/programme-operatoire/index'
+import { Route as AuthenticatedRapportsConsultationsRouteImport } from './routes/_authenticated/rapports/consultations'
+import { Route as AuthenticatedRapportsHospitalisationsRouteImport } from './routes/_authenticated/rapports/hospitalisations'
+import { Route as AuthenticatedRapportsInterventionsRouteImport } from './routes/_authenticated/rapports/interventions'
+import { Route as AuthenticatedRapportsObservationsRouteImport } from './routes/_authenticated/rapports/observations'
+import { Route as AuthenticatedSuppressionsIndexRouteImport } from './routes/_authenticated/suppressions/index'
+import { Route as AuthenticatedVpaIndexRouteImport } from './routes/_authenticated/vpa/index'
+import { Route as AuthenticatedVpaIdRouteImport } from './routes/_authenticated/vpa/$id'
+import { Route as ApiPublicPasswordResetRequestRouteImport } from './routes/api/public/password-reset-request'
 import { Route as AuthenticatedPatientsIdDossierRouteImport } from './routes/_authenticated/patients/$id.dossier'
 
-const ResetPasswordRoute = ResetPasswordRouteImport.update({
-  id: '/reset-password',
-  path: '/reset-password',
+const IndexRoute = IndexRouteImport.update({
+  id: '/',
+  path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const McpRoute = McpRouteImport.update({
-  id: '/mcp',
-  path: '/mcp',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ConfidentialiteRoute = ConfidentialiteRouteImport.update({
-  id: '/confidentialite',
-  path: '/confidentialite',
+const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
+  id: '/_authenticated',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthRoute = AuthRouteImport.update({
@@ -71,18 +65,36 @@ const AuthRoute = AuthRouteImport.update({
   path: '/auth',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
-  id: '/_authenticated',
+const ConfidentialiteRoute = ConfidentialiteRouteImport.update({
+  id: '/confidentialite',
+  path: '/confidentialite',
   getParentRoute: () => rootRouteImport,
 } as any)
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
+const McpRoute = McpRouteImport.update({
+  id: '/mcp',
+  path: '/mcp',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AuthenticatedRechercheRoute = AuthenticatedRechercheRouteImport.update({
-  id: '/recherche',
-  path: '/recherche',
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const Char91DotmcpChar93ListToolsRoute =
+  Char91DotmcpChar93ListToolsRouteImport.update({
+    id: '/.mcp/list-tools',
+    path: '/.mcp/list-tools',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const Char91DotwellKnownChar93OauthProtectedResourceRoute =
+  Char91DotwellKnownChar93OauthProtectedResourceRouteImport.update({
+    id: '/.well-known/oauth-protected-resource',
+    path: '/.well-known/oauth-protected-resource',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedPathologiesRoute =
@@ -91,79 +103,31 @@ const AuthenticatedPathologiesRoute =
     path: '/pathologies',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
-  id: '/dashboard',
-  path: '/dashboard',
+const AuthenticatedRechercheRoute = AuthenticatedRechercheRouteImport.update({
+  id: '/recherche',
+  path: '/recherche',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const Char91DotwellKnownChar93OauthProtectedResourceRoute =
-  Char91DotwellKnownChar93OauthProtectedResourceRouteImport.update({
-    id: '/.well-known/oauth-protected-resource',
-    path: '/.well-known/oauth-protected-resource',
+const DotlovableOauthConsentRoute = DotlovableOauthConsentRouteImport.update({
+  id: '/.lovable/oauth/consent',
+  path: '/.lovable/oauth/consent',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const Char91DotmcpChar93InvokeToolToolRoute =
+  Char91DotmcpChar93InvokeToolToolRouteImport.update({
+    id: '/.mcp/invoke-tool/$tool',
+    path: '/.mcp/invoke-tool/$tool',
     getParentRoute: () => rootRouteImport,
   } as any)
-const Char91DotmcpChar93ListToolsRoute =
-  Char91DotmcpChar93ListToolsRouteImport.update({
-    id: '/.mcp/list-tools',
-    path: '/.mcp/list-tools',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const AuthenticatedVpaIndexRoute = AuthenticatedVpaIndexRouteImport.update({
-  id: '/vpa/',
-  path: '/vpa/',
+const AuthenticatedAdminAuditRoute = AuthenticatedAdminAuditRouteImport.update({
+  id: '/admin/audit',
+  path: '/admin/audit',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AuthenticatedSuppressionsIndexRoute =
-  AuthenticatedSuppressionsIndexRouteImport.update({
-    id: '/suppressions/',
-    path: '/suppressions/',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedProgrammeOperatoireIndexRoute =
-  AuthenticatedProgrammeOperatoireIndexRouteImport.update({
-    id: '/programme-operatoire/',
-    path: '/programme-operatoire/',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedPatientsIndexRoute =
-  AuthenticatedPatientsIndexRouteImport.update({
-    id: '/patients/',
-    path: '/patients/',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedObservationsIndexRoute =
-  AuthenticatedObservationsIndexRouteImport.update({
-    id: '/observations/',
-    path: '/observations/',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedLitsIndexRoute = AuthenticatedLitsIndexRouteImport.update({
-  id: '/lits/',
-  path: '/lits/',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
-const AuthenticatedInterventionsIndexRoute =
-  AuthenticatedInterventionsIndexRouteImport.update({
-    id: '/interventions/',
-    path: '/interventions/',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedHospitalisationsIndexRoute =
-  AuthenticatedHospitalisationsIndexRouteImport.update({
-    id: '/hospitalisations/',
-    path: '/hospitalisations/',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedConsultationsIndexRoute =
-  AuthenticatedConsultationsIndexRouteImport.update({
-    id: '/consultations/',
-    path: '/consultations/',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedConsignesIndexRoute =
-  AuthenticatedConsignesIndexRouteImport.update({
-    id: '/consignes/',
-    path: '/consignes/',
+const AuthenticatedAdminUtilisateursRoute =
+  AuthenticatedAdminUtilisateursRouteImport.update({
+    id: '/admin/utilisateurs',
+    path: '/admin/utilisateurs',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedArchivesIndexRoute =
@@ -172,74 +136,22 @@ const AuthenticatedArchivesIndexRoute =
     path: '/archives/',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const ApiPublicPasswordResetRequestRoute =
-  ApiPublicPasswordResetRequestRouteImport.update({
-    id: '/api/public/password-reset-request',
-    path: '/api/public/password-reset-request',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const AuthenticatedVpaIdRoute = AuthenticatedVpaIdRouteImport.update({
-  id: '/vpa/$id',
-  path: '/vpa/$id',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
-const AuthenticatedRapportsObservationsRoute =
-  AuthenticatedRapportsObservationsRouteImport.update({
-    id: '/rapports/observations',
-    path: '/rapports/observations',
+const AuthenticatedArchivesRapportRoute =
+  AuthenticatedArchivesRapportRouteImport.update({
+    id: '/archives/rapport',
+    path: '/archives/rapport',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const AuthenticatedRapportsInterventionsRoute =
-  AuthenticatedRapportsInterventionsRouteImport.update({
-    id: '/rapports/interventions',
-    path: '/rapports/interventions',
+const AuthenticatedConsignesIndexRoute =
+  AuthenticatedConsignesIndexRouteImport.update({
+    id: '/consignes/',
+    path: '/consignes/',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const AuthenticatedRapportsHospitalisationsRoute =
-  AuthenticatedRapportsHospitalisationsRouteImport.update({
-    id: '/rapports/hospitalisations',
-    path: '/rapports/hospitalisations',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedRapportsConsultationsRoute =
-  AuthenticatedRapportsConsultationsRouteImport.update({
-    id: '/rapports/consultations',
-    path: '/rapports/consultations',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedPatientsNouveauRoute =
-  AuthenticatedPatientsNouveauRouteImport.update({
-    id: '/patients/nouveau',
-    path: '/patients/nouveau',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedPatientsIdRoute = AuthenticatedPatientsIdRouteImport.update({
-  id: '/patients/$id',
-  path: '/patients/$id',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
-const AuthenticatedInterventionsNouveauRoute =
-  AuthenticatedInterventionsNouveauRouteImport.update({
-    id: '/interventions/nouveau',
-    path: '/interventions/nouveau',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedHospitalisationsNouveauRoute =
-  AuthenticatedHospitalisationsNouveauRouteImport.update({
-    id: '/hospitalisations/nouveau',
-    path: '/hospitalisations/nouveau',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedHospitalisationsIdRoute =
-  AuthenticatedHospitalisationsIdRouteImport.update({
-    id: '/hospitalisations/$id',
-    path: '/hospitalisations/$id',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedConsultationsNouveauRoute =
-  AuthenticatedConsultationsNouveauRouteImport.update({
-    id: '/consultations/nouveau',
-    path: '/consultations/nouveau',
+const AuthenticatedConsultationsIndexRoute =
+  AuthenticatedConsultationsIndexRouteImport.update({
+    id: '/consultations/',
+    path: '/consultations/',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedConsultationsIdRoute =
@@ -248,34 +160,122 @@ const AuthenticatedConsultationsIdRoute =
     path: '/consultations/$id',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const AuthenticatedArchivesRapportRoute =
-  AuthenticatedArchivesRapportRouteImport.update({
-    id: '/archives/rapport',
-    path: '/archives/rapport',
+const AuthenticatedConsultationsNouveauRoute =
+  AuthenticatedConsultationsNouveauRouteImport.update({
+    id: '/consultations/nouveau',
+    path: '/consultations/nouveau',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const AuthenticatedAdminUtilisateursRoute =
-  AuthenticatedAdminUtilisateursRouteImport.update({
-    id: '/admin/utilisateurs',
-    path: '/admin/utilisateurs',
+const AuthenticatedHospitalisationsIndexRoute =
+  AuthenticatedHospitalisationsIndexRouteImport.update({
+    id: '/hospitalisations/',
+    path: '/hospitalisations/',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const AuthenticatedAdminAuditRoute = AuthenticatedAdminAuditRouteImport.update({
-  id: '/admin/audit',
-  path: '/admin/audit',
+const AuthenticatedHospitalisationsIdRoute =
+  AuthenticatedHospitalisationsIdRouteImport.update({
+    id: '/hospitalisations/$id',
+    path: '/hospitalisations/$id',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedHospitalisationsNouveauRoute =
+  AuthenticatedHospitalisationsNouveauRouteImport.update({
+    id: '/hospitalisations/nouveau',
+    path: '/hospitalisations/nouveau',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedInterventionsIndexRoute =
+  AuthenticatedInterventionsIndexRouteImport.update({
+    id: '/interventions/',
+    path: '/interventions/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedInterventionsNouveauRoute =
+  AuthenticatedInterventionsNouveauRouteImport.update({
+    id: '/interventions/nouveau',
+    path: '/interventions/nouveau',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedLitsIndexRoute = AuthenticatedLitsIndexRouteImport.update({
+  id: '/lits/',
+  path: '/lits/',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const Char91DotmcpChar93InvokeToolToolRoute =
-  Char91DotmcpChar93InvokeToolToolRouteImport.update({
-    id: '/.mcp/invoke-tool/$tool',
-    path: '/.mcp/invoke-tool/$tool',
+const AuthenticatedObservationsIndexRoute =
+  AuthenticatedObservationsIndexRouteImport.update({
+    id: '/observations/',
+    path: '/observations/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedPatientsIndexRoute =
+  AuthenticatedPatientsIndexRouteImport.update({
+    id: '/patients/',
+    path: '/patients/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedPatientsIdRoute = AuthenticatedPatientsIdRouteImport.update({
+  id: '/patients/$id',
+  path: '/patients/$id',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedPatientsNouveauRoute =
+  AuthenticatedPatientsNouveauRouteImport.update({
+    id: '/patients/nouveau',
+    path: '/patients/nouveau',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedProgrammeOperatoireIndexRoute =
+  AuthenticatedProgrammeOperatoireIndexRouteImport.update({
+    id: '/programme-operatoire/',
+    path: '/programme-operatoire/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedRapportsConsultationsRoute =
+  AuthenticatedRapportsConsultationsRouteImport.update({
+    id: '/rapports/consultations',
+    path: '/rapports/consultations',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedRapportsHospitalisationsRoute =
+  AuthenticatedRapportsHospitalisationsRouteImport.update({
+    id: '/rapports/hospitalisations',
+    path: '/rapports/hospitalisations',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedRapportsInterventionsRoute =
+  AuthenticatedRapportsInterventionsRouteImport.update({
+    id: '/rapports/interventions',
+    path: '/rapports/interventions',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedRapportsObservationsRoute =
+  AuthenticatedRapportsObservationsRouteImport.update({
+    id: '/rapports/observations',
+    path: '/rapports/observations',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedSuppressionsIndexRoute =
+  AuthenticatedSuppressionsIndexRouteImport.update({
+    id: '/suppressions/',
+    path: '/suppressions/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedVpaIndexRoute = AuthenticatedVpaIndexRouteImport.update({
+  id: '/vpa/',
+  path: '/vpa/',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedVpaIdRoute = AuthenticatedVpaIdRouteImport.update({
+  id: '/vpa/$id',
+  path: '/vpa/$id',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const ApiPublicPasswordResetRequestRoute =
+  ApiPublicPasswordResetRequestRouteImport.update({
+    id: '/api/public/password-reset-request',
+    path: '/api/public/password-reset-request',
     getParentRoute: () => rootRouteImport,
   } as any)
-const DotlovableOauthConsentRoute = DotlovableOauthConsentRouteImport.update({
-  id: '/.lovable/oauth/consent',
-  path: '/.lovable/oauth/consent',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const AuthenticatedPatientsIdDossierRoute =
   AuthenticatedPatientsIdDossierRouteImport.update({
     id: '/dossier',
@@ -557,32 +557,11 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/reset-password': {
-      id: '/reset-password'
-      path: '/reset-password'
-      fullPath: '/reset-password'
-      preLoaderRoute: typeof ResetPasswordRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/mcp': {
-      id: '/mcp'
-      path: '/mcp'
-      fullPath: '/mcp'
-      preLoaderRoute: typeof McpRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/confidentialite': {
-      id: '/confidentialite'
-      path: '/confidentialite'
-      fullPath: '/confidentialite'
-      preLoaderRoute: typeof ConfidentialiteRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/auth': {
-      id: '/auth'
-      path: '/auth'
-      fullPath: '/auth'
-      preLoaderRoute: typeof AuthRouteImport
+    '/': {
+      id: '/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated': {
@@ -592,39 +571,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
+    '/auth': {
+      id: '/auth'
+      path: '/auth'
+      fullPath: '/auth'
+      preLoaderRoute: typeof AuthRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_authenticated/recherche': {
-      id: '/_authenticated/recherche'
-      path: '/recherche'
-      fullPath: '/recherche'
-      preLoaderRoute: typeof AuthenticatedRechercheRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
+    '/confidentialite': {
+      id: '/confidentialite'
+      path: '/confidentialite'
+      fullPath: '/confidentialite'
+      preLoaderRoute: typeof ConfidentialiteRouteImport
+      parentRoute: typeof rootRouteImport
     }
-    '/_authenticated/pathologies': {
-      id: '/_authenticated/pathologies'
-      path: '/pathologies'
-      fullPath: '/pathologies'
-      preLoaderRoute: typeof AuthenticatedPathologiesRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
+    '/mcp': {
+      id: '/mcp'
+      path: '/mcp'
+      fullPath: '/mcp'
+      preLoaderRoute: typeof McpRouteImport
+      parentRoute: typeof rootRouteImport
     }
-    '/_authenticated/dashboard': {
-      id: '/_authenticated/dashboard'
-      path: '/dashboard'
-      fullPath: '/dashboard'
-      preLoaderRoute: typeof AuthenticatedDashboardRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/.well-known/oauth-protected-resource': {
-      id: '/.well-known/oauth-protected-resource'
-      path: '/.well-known/oauth-protected-resource'
-      fullPath: '/.well-known/oauth-protected-resource'
-      preLoaderRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRouteImport
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/.mcp/list-tools': {
@@ -634,179 +606,53 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof Char91DotmcpChar93ListToolsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_authenticated/vpa/': {
-      id: '/_authenticated/vpa/'
-      path: '/vpa'
-      fullPath: '/vpa/'
-      preLoaderRoute: typeof AuthenticatedVpaIndexRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/suppressions/': {
-      id: '/_authenticated/suppressions/'
-      path: '/suppressions'
-      fullPath: '/suppressions/'
-      preLoaderRoute: typeof AuthenticatedSuppressionsIndexRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/programme-operatoire/': {
-      id: '/_authenticated/programme-operatoire/'
-      path: '/programme-operatoire'
-      fullPath: '/programme-operatoire/'
-      preLoaderRoute: typeof AuthenticatedProgrammeOperatoireIndexRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/patients/': {
-      id: '/_authenticated/patients/'
-      path: '/patients'
-      fullPath: '/patients/'
-      preLoaderRoute: typeof AuthenticatedPatientsIndexRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/observations/': {
-      id: '/_authenticated/observations/'
-      path: '/observations'
-      fullPath: '/observations/'
-      preLoaderRoute: typeof AuthenticatedObservationsIndexRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/lits/': {
-      id: '/_authenticated/lits/'
-      path: '/lits'
-      fullPath: '/lits/'
-      preLoaderRoute: typeof AuthenticatedLitsIndexRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/interventions/': {
-      id: '/_authenticated/interventions/'
-      path: '/interventions'
-      fullPath: '/interventions/'
-      preLoaderRoute: typeof AuthenticatedInterventionsIndexRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/hospitalisations/': {
-      id: '/_authenticated/hospitalisations/'
-      path: '/hospitalisations'
-      fullPath: '/hospitalisations/'
-      preLoaderRoute: typeof AuthenticatedHospitalisationsIndexRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/consultations/': {
-      id: '/_authenticated/consultations/'
-      path: '/consultations'
-      fullPath: '/consultations/'
-      preLoaderRoute: typeof AuthenticatedConsultationsIndexRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/consignes/': {
-      id: '/_authenticated/consignes/'
-      path: '/consignes'
-      fullPath: '/consignes/'
-      preLoaderRoute: typeof AuthenticatedConsignesIndexRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/archives/': {
-      id: '/_authenticated/archives/'
-      path: '/archives'
-      fullPath: '/archives/'
-      preLoaderRoute: typeof AuthenticatedArchivesIndexRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/api/public/password-reset-request': {
-      id: '/api/public/password-reset-request'
-      path: '/api/public/password-reset-request'
-      fullPath: '/api/public/password-reset-request'
-      preLoaderRoute: typeof ApiPublicPasswordResetRequestRouteImport
+    '/.well-known/oauth-protected-resource': {
+      id: '/.well-known/oauth-protected-resource'
+      path: '/.well-known/oauth-protected-resource'
+      fullPath: '/.well-known/oauth-protected-resource'
+      preLoaderRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_authenticated/vpa/$id': {
-      id: '/_authenticated/vpa/$id'
-      path: '/vpa/$id'
-      fullPath: '/vpa/$id'
-      preLoaderRoute: typeof AuthenticatedVpaIdRouteImport
+    '/_authenticated/dashboard': {
+      id: '/_authenticated/dashboard'
+      path: '/dashboard'
+      fullPath: '/dashboard'
+      preLoaderRoute: typeof AuthenticatedDashboardRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/rapports/observations': {
-      id: '/_authenticated/rapports/observations'
-      path: '/rapports/observations'
-      fullPath: '/rapports/observations'
-      preLoaderRoute: typeof AuthenticatedRapportsObservationsRouteImport
+    '/_authenticated/pathologies': {
+      id: '/_authenticated/pathologies'
+      path: '/pathologies'
+      fullPath: '/pathologies'
+      preLoaderRoute: typeof AuthenticatedPathologiesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/rapports/interventions': {
-      id: '/_authenticated/rapports/interventions'
-      path: '/rapports/interventions'
-      fullPath: '/rapports/interventions'
-      preLoaderRoute: typeof AuthenticatedRapportsInterventionsRouteImport
+    '/_authenticated/recherche': {
+      id: '/_authenticated/recherche'
+      path: '/recherche'
+      fullPath: '/recherche'
+      preLoaderRoute: typeof AuthenticatedRechercheRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/rapports/hospitalisations': {
-      id: '/_authenticated/rapports/hospitalisations'
-      path: '/rapports/hospitalisations'
-      fullPath: '/rapports/hospitalisations'
-      preLoaderRoute: typeof AuthenticatedRapportsHospitalisationsRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
+    '/.lovable/oauth/consent': {
+      id: '/.lovable/oauth/consent'
+      path: '/.lovable/oauth/consent'
+      fullPath: '/.lovable/oauth/consent'
+      preLoaderRoute: typeof DotlovableOauthConsentRouteImport
+      parentRoute: typeof rootRouteImport
     }
-    '/_authenticated/rapports/consultations': {
-      id: '/_authenticated/rapports/consultations'
-      path: '/rapports/consultations'
-      fullPath: '/rapports/consultations'
-      preLoaderRoute: typeof AuthenticatedRapportsConsultationsRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
+    '/.mcp/invoke-tool/$tool': {
+      id: '/.mcp/invoke-tool/$tool'
+      path: '/.mcp/invoke-tool/$tool'
+      fullPath: '/.mcp/invoke-tool/$tool'
+      preLoaderRoute: typeof Char91DotmcpChar93InvokeToolToolRouteImport
+      parentRoute: typeof rootRouteImport
     }
-    '/_authenticated/patients/nouveau': {
-      id: '/_authenticated/patients/nouveau'
-      path: '/patients/nouveau'
-      fullPath: '/patients/nouveau'
-      preLoaderRoute: typeof AuthenticatedPatientsNouveauRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/patients/$id': {
-      id: '/_authenticated/patients/$id'
-      path: '/patients/$id'
-      fullPath: '/patients/$id'
-      preLoaderRoute: typeof AuthenticatedPatientsIdRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/interventions/nouveau': {
-      id: '/_authenticated/interventions/nouveau'
-      path: '/interventions/nouveau'
-      fullPath: '/interventions/nouveau'
-      preLoaderRoute: typeof AuthenticatedInterventionsNouveauRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/hospitalisations/nouveau': {
-      id: '/_authenticated/hospitalisations/nouveau'
-      path: '/hospitalisations/nouveau'
-      fullPath: '/hospitalisations/nouveau'
-      preLoaderRoute: typeof AuthenticatedHospitalisationsNouveauRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/hospitalisations/$id': {
-      id: '/_authenticated/hospitalisations/$id'
-      path: '/hospitalisations/$id'
-      fullPath: '/hospitalisations/$id'
-      preLoaderRoute: typeof AuthenticatedHospitalisationsIdRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/consultations/nouveau': {
-      id: '/_authenticated/consultations/nouveau'
-      path: '/consultations/nouveau'
-      fullPath: '/consultations/nouveau'
-      preLoaderRoute: typeof AuthenticatedConsultationsNouveauRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/consultations/$id': {
-      id: '/_authenticated/consultations/$id'
-      path: '/consultations/$id'
-      fullPath: '/consultations/$id'
-      preLoaderRoute: typeof AuthenticatedConsultationsIdRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/archives/rapport': {
-      id: '/_authenticated/archives/rapport'
-      path: '/archives/rapport'
-      fullPath: '/archives/rapport'
-      preLoaderRoute: typeof AuthenticatedArchivesRapportRouteImport
+    '/_authenticated/admin/audit': {
+      id: '/_authenticated/admin/audit'
+      path: '/admin/audit'
+      fullPath: '/admin/audit'
+      preLoaderRoute: typeof AuthenticatedAdminAuditRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/admin/utilisateurs': {
@@ -816,25 +662,179 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminUtilisateursRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/admin/audit': {
-      id: '/_authenticated/admin/audit'
-      path: '/admin/audit'
-      fullPath: '/admin/audit'
-      preLoaderRoute: typeof AuthenticatedAdminAuditRouteImport
+    '/_authenticated/archives/': {
+      id: '/_authenticated/archives/'
+      path: '/archives'
+      fullPath: '/archives/'
+      preLoaderRoute: typeof AuthenticatedArchivesIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/.mcp/invoke-tool/$tool': {
-      id: '/.mcp/invoke-tool/$tool'
-      path: '/.mcp/invoke-tool/$tool'
-      fullPath: '/.mcp/invoke-tool/$tool'
-      preLoaderRoute: typeof Char91DotmcpChar93InvokeToolToolRouteImport
-      parentRoute: typeof rootRouteImport
+    '/_authenticated/archives/rapport': {
+      id: '/_authenticated/archives/rapport'
+      path: '/archives/rapport'
+      fullPath: '/archives/rapport'
+      preLoaderRoute: typeof AuthenticatedArchivesRapportRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/.lovable/oauth/consent': {
-      id: '/.lovable/oauth/consent'
-      path: '/.lovable/oauth/consent'
-      fullPath: '/.lovable/oauth/consent'
-      preLoaderRoute: typeof DotlovableOauthConsentRouteImport
+    '/_authenticated/consignes/': {
+      id: '/_authenticated/consignes/'
+      path: '/consignes'
+      fullPath: '/consignes/'
+      preLoaderRoute: typeof AuthenticatedConsignesIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/consultations/': {
+      id: '/_authenticated/consultations/'
+      path: '/consultations'
+      fullPath: '/consultations/'
+      preLoaderRoute: typeof AuthenticatedConsultationsIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/consultations/$id': {
+      id: '/_authenticated/consultations/$id'
+      path: '/consultations/$id'
+      fullPath: '/consultations/$id'
+      preLoaderRoute: typeof AuthenticatedConsultationsIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/consultations/nouveau': {
+      id: '/_authenticated/consultations/nouveau'
+      path: '/consultations/nouveau'
+      fullPath: '/consultations/nouveau'
+      preLoaderRoute: typeof AuthenticatedConsultationsNouveauRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/hospitalisations/': {
+      id: '/_authenticated/hospitalisations/'
+      path: '/hospitalisations'
+      fullPath: '/hospitalisations/'
+      preLoaderRoute: typeof AuthenticatedHospitalisationsIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/hospitalisations/$id': {
+      id: '/_authenticated/hospitalisations/$id'
+      path: '/hospitalisations/$id'
+      fullPath: '/hospitalisations/$id'
+      preLoaderRoute: typeof AuthenticatedHospitalisationsIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/hospitalisations/nouveau': {
+      id: '/_authenticated/hospitalisations/nouveau'
+      path: '/hospitalisations/nouveau'
+      fullPath: '/hospitalisations/nouveau'
+      preLoaderRoute: typeof AuthenticatedHospitalisationsNouveauRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/interventions/': {
+      id: '/_authenticated/interventions/'
+      path: '/interventions'
+      fullPath: '/interventions/'
+      preLoaderRoute: typeof AuthenticatedInterventionsIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/interventions/nouveau': {
+      id: '/_authenticated/interventions/nouveau'
+      path: '/interventions/nouveau'
+      fullPath: '/interventions/nouveau'
+      preLoaderRoute: typeof AuthenticatedInterventionsNouveauRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/lits/': {
+      id: '/_authenticated/lits/'
+      path: '/lits'
+      fullPath: '/lits/'
+      preLoaderRoute: typeof AuthenticatedLitsIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/observations/': {
+      id: '/_authenticated/observations/'
+      path: '/observations'
+      fullPath: '/observations/'
+      preLoaderRoute: typeof AuthenticatedObservationsIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/patients/': {
+      id: '/_authenticated/patients/'
+      path: '/patients'
+      fullPath: '/patients/'
+      preLoaderRoute: typeof AuthenticatedPatientsIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/patients/$id': {
+      id: '/_authenticated/patients/$id'
+      path: '/patients/$id'
+      fullPath: '/patients/$id'
+      preLoaderRoute: typeof AuthenticatedPatientsIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/patients/nouveau': {
+      id: '/_authenticated/patients/nouveau'
+      path: '/patients/nouveau'
+      fullPath: '/patients/nouveau'
+      preLoaderRoute: typeof AuthenticatedPatientsNouveauRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/programme-operatoire/': {
+      id: '/_authenticated/programme-operatoire/'
+      path: '/programme-operatoire'
+      fullPath: '/programme-operatoire/'
+      preLoaderRoute: typeof AuthenticatedProgrammeOperatoireIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/rapports/consultations': {
+      id: '/_authenticated/rapports/consultations'
+      path: '/rapports/consultations'
+      fullPath: '/rapports/consultations'
+      preLoaderRoute: typeof AuthenticatedRapportsConsultationsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/rapports/hospitalisations': {
+      id: '/_authenticated/rapports/hospitalisations'
+      path: '/rapports/hospitalisations'
+      fullPath: '/rapports/hospitalisations'
+      preLoaderRoute: typeof AuthenticatedRapportsHospitalisationsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/rapports/interventions': {
+      id: '/_authenticated/rapports/interventions'
+      path: '/rapports/interventions'
+      fullPath: '/rapports/interventions'
+      preLoaderRoute: typeof AuthenticatedRapportsInterventionsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/rapports/observations': {
+      id: '/_authenticated/rapports/observations'
+      path: '/rapports/observations'
+      fullPath: '/rapports/observations'
+      preLoaderRoute: typeof AuthenticatedRapportsObservationsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/suppressions/': {
+      id: '/_authenticated/suppressions/'
+      path: '/suppressions'
+      fullPath: '/suppressions/'
+      preLoaderRoute: typeof AuthenticatedSuppressionsIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/vpa/': {
+      id: '/_authenticated/vpa/'
+      path: '/vpa'
+      fullPath: '/vpa/'
+      preLoaderRoute: typeof AuthenticatedVpaIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/vpa/$id': {
+      id: '/_authenticated/vpa/$id'
+      path: '/vpa/$id'
+      fullPath: '/vpa/$id'
+      preLoaderRoute: typeof AuthenticatedVpaIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/api/public/password-reset-request': {
+      id: '/api/public/password-reset-request'
+      path: '/api/public/password-reset-request'
+      fullPath: '/api/public/password-reset-request'
+      preLoaderRoute: typeof ApiPublicPasswordResetRequestRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/patients/$id/dossier': {
