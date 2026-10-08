@@ -11,6 +11,7 @@ import { StatutBadge } from "./-components";
 import { useAuth, useRoles } from "@/hooks/use-auth";
 import { generateVpaSummaryPdf } from "@/lib/vpa-pdf";
 import { generateFicheAnesthesiePdf } from "@/lib/anesthesie-fiche-pdf";
+import { PathologieCombobox } from "@/components/PathologieCombobox";
 import { BackButton } from "@/components/BackButton";
 import { GROUPES_SANGUINS, ASA_VALUES, ETAT_GENERAL_TAGS, LAB_FIELDS, PLAN_ANESTH_TYPES } from "@/lib/medical";
 
@@ -1106,7 +1107,7 @@ function FicheTab({ vpa, patient, canManage, saving, save }: { vpa: Vpa; patient
           </Field>
           <Field label="Profession"><input disabled={dis} value={f.profession ?? ""} onChange={(e) => upd("profession", e.target.value)} className={cls} /></Field>
           <Field label="Diagnostic" className="sm:col-span-2"><input disabled={dis} value={f.diagnostic ?? ""} onChange={(e) => upd("diagnostic", e.target.value)} className={cls} /></Field>
-          <Field label="Diagnostic d'intervention" className="sm:col-span-3"><input disabled={dis} value={f.diagnostic_intervention ?? ""} onChange={(e) => upd("diagnostic_intervention", e.target.value)} className={cls} /></Field>
+          <div className="sm:col-span-3"><PathologieCombobox label="Diagnostic d'intervention" value={f.diagnostic_intervention ?? ""} onChange={(v) => upd("diagnostic_intervention", v)} placeholder="Choisir dans la liste ou saisir une nouvelle pathologie…" /></div>
         </div>
       </Section>
 
