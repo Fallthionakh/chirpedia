@@ -216,6 +216,11 @@ function Page() {
       }
       await saveConsultDiagnostics(consultId, principal, secondaire);
       setSavedId(consultId);
+      // Rattacher les prescriptions faites avant l'enregistrement (sans consultation liée) du jour
+      if (patient) {
+        const jour = new Date().toISOString().slice(0, 10);
+        await supabase.from("prescriptions").update({ consultation_id: consultId }).eq("patient_id", patient.id).is("consultation_id", null).is("hospitalisation_id", null).gte("date_prescription", jour);
+      }
       // Actions post-enregistrement selon l'issue de la consultation
       if (f.statut === "hospitalise" || f.statut === "observation") {
         // Créer une admission en attente (à admettre) — le lit sera attribué depuis l'onglet Hospitalisations
