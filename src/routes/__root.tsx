@@ -64,7 +64,8 @@ function isHydrationError(error: Error): boolean {
   return /hydrat/i.test(String(error?.message ?? ""));
 }
 
-function ErrorComponent({ error, reset }: { error: unknown; reset: () => void }) {
+function ErrorComponent({ error: rawError, reset }: { error: unknown; reset: () => void }) {
+  const error = rawError as Error;
   console.error(error);
   const router = useRouter();
 
