@@ -13,7 +13,7 @@ export const Route = createFileRoute("/_authenticated/admin/audit")({
     <div className="mx-auto max-w-lg rounded-lg border bg-card p-6 text-center">
       <ShieldAlert className="mx-auto h-8 w-8 text-destructive" />
       <h1 className="mt-3 text-lg font-semibold">Erreur du journal d'audit</h1>
-      <p className="mt-1 text-sm text-muted-foreground">{error?.message ?? "Erreur inconnue"}</p>
+      <p className="mt-1 text-sm text-muted-foreground">{(error as Error | undefined)?.message ?? "Erreur inconnue"}</p>
     </div>
   ),
   notFoundComponent: () => <div className="p-6 text-sm">Page introuvable.</div>,
