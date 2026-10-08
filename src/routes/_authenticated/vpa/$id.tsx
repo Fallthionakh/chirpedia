@@ -675,10 +675,14 @@ function RealisationTab({ vpa, canManage, saving, save }: { vpa: Vpa; canManage:
 }
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  const [open, setOpen] = useState(title.startsWith("Identité"));
   return (
-    <div className="space-y-3 rounded-md border bg-muted/20 p-3">
-      <div className="text-sm font-semibold"><ListChecks className="mr-1 inline h-4 w-4" />{title}</div>
-      <div className="space-y-3">{children}</div>
+    <div className="rounded-md border bg-muted/20">
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex w-full items-center justify-between px-3 py-2.5 text-left text-sm font-semibold hover:bg-accent/40">
+        <span><ListChecks className="mr-1 inline h-4 w-4" />{title}</span>
+        <span className={`text-xs transition ${open ? "rotate-180" : ""}`}>▾</span>
+      </button>
+      {open && <div className="space-y-3 border-t p-3">{children}</div>}
     </div>
   );
 }
