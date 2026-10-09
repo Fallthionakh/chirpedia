@@ -5,6 +5,7 @@
 const DISPLAY: Record<string, { label: string; cls: string }> = {
   demande: { label: "Demande", cls: "bg-sky-100 text-sky-700" },
   en_attente: { label: "En attente", cls: "bg-amber-100 text-amber-700" },
+  realisee: { label: "Réalisée", cls: "bg-blue-100 text-blue-700" },
   validee: { label: "Apte", cls: "bg-emerald-100 text-emerald-700" },
   non_validee: { label: "Inapte", cls: "bg-rose-100 text-rose-700" },
   reportee: { label: "Reporté", cls: "bg-yellow-100 text-yellow-700" },
@@ -15,6 +16,7 @@ const DISPLAY: Record<string, { label: string; cls: string }> = {
 
 function toDisplay(statut: string, hasRdv = true): keyof typeof DISPLAY {
   if (statut === "validee" || statut === "non_validee" || statut === "reportee" || statut === "annulee" || statut === "hospitaliser" || statut === "hospitalise") return statut;
+  if (statut === "vpa_en_cours") return "realisee";
   if (statut === "rdv_non_fixe" || !hasRdv) return "demande";
   return "en_attente";
 }
