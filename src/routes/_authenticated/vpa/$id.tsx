@@ -2,7 +2,7 @@ import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDate, ageDisplay } from "@/lib/medical";
-import { Save, FlaskConical, Stethoscope, ClipboardCheck, ListChecks, History as HistoryIcon, AlertTriangle, CheckCircle2, XCircle, FileText, Download, Printer, Plus, ClipboardList, BedDouble, Pill, CalendarClock } from "lucide-react";
+import { Pencil, Save, FlaskConical, Stethoscope, ClipboardCheck, ListChecks, History as HistoryIcon, AlertTriangle, CheckCircle2, XCircle, FileText, Download, Printer, Plus, ClipboardList, BedDouble, Pill, CalendarClock } from "lucide-react";
 import { TraitementVpaDialog } from "@/components/TraitementVpaDialog";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -954,6 +954,14 @@ function ExtensibleChipsMulti({ table, disabled, values, onChange, seed }: {
 function FicheTab({ vpa, patient, canManage, saving, save }: { vpa: Vpa; patient: { id: string; prenom: string; nom: string; numero_dossier: string; sexe: string | null; date_naissance: string | null } | null; canManage: boolean; saving: boolean; save: (p: Partial<Vpa>, m?: string) => Promise<void> }) {
   const [f, setF] = useState<Vpa>(vpa);
   useEffect(() => { setF(vpa); }, [vpa]);
+  const [mode, setMode] = useState<"edit" | "view">(vpa.date_realisation_vpa ? "view" : "edit");
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (mode !== "view") return;
+    const u = URL.createObjectURL(generateFicheAnesthesiePdf(vpa, patient).output("blob"));
+    setPreviewUrl(u);
+    return () => URL.revokeObjectURL(u);
+  }, [mode, vpa, patient]);
   const upd = (k: string, v: unknown) => setF((s: Vpa) => ({ ...s, [k]: v }));
   const cls = "w-full rounded-md border bg-background px-3 py-2 text-sm";
   const dis = !canManage;
@@ -1016,8 +1024,9 @@ function FicheTab({ vpa, patient, canManage, saving, save }: { vpa: Vpa; patient
     toast.success("Champs pré-remplis (non enregistrés)");
   };
 
-  const submit = () => save({
+  const submit = async () => { await save({
     date_fiche: f.date_fiche || new Date().toISOString().slice(0, 10),
+    date_realisation_vpa: f.date_realisation_vpa || new Date().toISOString().slice(0, 10),
     numero_vpa_libre: f.numero_vpa_libre || null,
     profession: f.profession || null,
     service: f.service || null,
@@ -1069,7 +1078,7 @@ function FicheTab({ vpa, patient, canManage, saving, save }: { vpa: Vpa; patient
     groupe_sanguin: f.groupe_sanguin || null,
     // Laboratoire
     ...Object.fromEntries(LAB_FIELDS.map((L) => [L.key, (f[L.key] as string | null) || null])),
-  }, "Fiche d'anesthésie enregistrée");
+  }, "Fiche d'anesthésie enregistrée — VPA réalisée"); setMode("view"); window.scrollTo({ top: 0, behavior: "smooth" }); };
 
   const telecharger = () => {
     const doc = generateFicheAnesthesiePdf(f, patient);
@@ -1085,14 +1094,33 @@ function FicheTab({ vpa, patient, canManage, saving, save }: { vpa: Vpa; patient
   const tags: string[] = Array.isArray(f.etat_general_tags) ? f.etat_general_tags : [];
   const toggleTag = (t: string) => upd("etat_general_tags", tags.includes(t) ? tags.filter((x) => x !== t) : [...tags, t]);
 
+  if (mode === "view") {
+    const url = previewUrl;
+    return (
+      <div className="space-y-3 rounded-md border bg-card p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="text-sm"><span className="inline-flex rounded-full bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-700">Réalisée</span> <span className="ml-2 text-muted-foreground">Fiche du {formatDate(vpa.date_realisation_vpa || vpa.date_fiche)}</span></div>
+          <div className="flex flex-wrap gap-2">
+            {canManage && <button onClick={() => setMode("edit")} className="inline-flex items-center gap-1 rounded-md border bg-card px-3 py-1.5 text-xs hover:bg-accent"><Pencil className="h-3.5 w-3.5" />Modifier la fiche</button>}
+            <button onClick={telecharger} className="inline-flex items-center gap-1 rounded-md border bg-card px-3 py-1.5 text-xs hover:bg-accent"><Download className="h-3.5 w-3.5" />Télécharger PDF</button>
+            <button onClick={imprimer} className="inline-flex items-center gap-1 rounded-md bg-primary px-3 py-1.5 text-xs text-primary-foreground hover:bg-primary/90"><Printer className="h-3.5 w-3.5" />Imprimer</button>
+          </div>
+        </div>
+        {url ? <iframe title="Fiche d'anesthésie" src={url} className="h-[80vh] w-full rounded-md border" /> : <div className="text-sm text-muted-foreground">Préparation de l'aperçu…</div>}
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4 rounded-md border bg-card p-4">
       <div className="flex flex-wrap items-center justify-end gap-2">
+        {vpa.date_realisation_vpa && <button onClick={() => { setF(vpa); setMode("view"); }} className="inline-flex items-center gap-1 rounded-md border bg-card px-3 py-1.5 text-xs hover:bg-accent">Annuler la modification</button>}
         {canManage && <button onClick={prefill} className="inline-flex items-center gap-1 rounded-md border bg-card px-3 py-1.5 text-xs hover:bg-accent">Pré-remplir</button>}
         <button onClick={telecharger} className="inline-flex items-center gap-1 rounded-md border bg-card px-3 py-1.5 text-xs hover:bg-accent"><Download className="h-3.5 w-3.5" />Fiche PDF</button>
         <button onClick={imprimer} className="inline-flex items-center gap-1 rounded-md border bg-card px-3 py-1.5 text-xs hover:bg-accent"><Printer className="h-3.5 w-3.5" />Imprimer</button>
         {canManage && <button onClick={submit} disabled={saving} className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-1.5 text-xs text-primary-foreground hover:bg-primary/90 disabled:opacity-60"><Save className="h-3.5 w-3.5" />Enregistrer</button>}
       </div>
+
 
       <Section title="Identité & contexte">
         <div className="grid gap-3 sm:grid-cols-3">
