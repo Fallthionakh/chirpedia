@@ -16,9 +16,11 @@ import autoTable from "jspdf-autotable";
 import { zodValidator, fallback } from "@tanstack/zod-adapter";
 import { z } from "zod";
 import { useSoftDelete } from "@/components/DeleteReasonDialog";
+import { AnestheticMonitoringSection } from "@/components/AnestheticMonitoringSection";
+import { Button } from "@/components/ui/button";
 
 const interventionsSearch = z.object({
-  tab: fallback(z.enum(["programme", "realisees"]), "programme").default("programme"),
+  tab: fallback(z.enum(["programme", "anesthesie", "realisees"]), "programme").default("programme"),
   q: fallback(z.string(), "").default(""),
   debut: fallback(z.string(), "").default(""),
   fin: fallback(z.string(), "").default(""),
@@ -34,7 +36,13 @@ const interventionsSearch = z.object({
 });
 
 export const Route = createFileRoute("/_authenticated/interventions/")({
-  head: () => ({ meta: [{ title: "Interventions — CHIRPED" }] }),
+  head: () => ({ meta: [
+    { title: "Interventions et surveillance anesthésique — CHIRPEDIA" },
+    { name: "description", content: "Programme opératoire, surveillance anesthésique peropératoire et interventions réalisées dans CHIRPEDIA." },
+    { property: "og:title", content: "Interventions et surveillance anesthésique — CHIRPEDIA" },
+    { property: "og:description", content: "Suivi du bloc opératoire : programmation, fiche de surveillance anesthésique et historique des interventions." },
+    { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" },
+  ] }),
   validateSearch: zodValidator(interventionsSearch),
   component: List,
 });
@@ -69,7 +77,7 @@ function List() {
   const typeF = search.type;
   const chirF = search.chir;
   const evoF = search.evo;
-  const setTab = (t: "programme" | "realisees") => navigate({ search: (s: typeof search) => ({ ...s, tab: t }) });
+  const setTab = (t: "programme" | "anesthesie" | "realisees") => navigate({ search: (s: typeof search) => ({ ...s, tab: t }) });
   const setQ = (v: string) => navigate({ search: (s: typeof search) => ({ ...s, q: v }) });
   const setDebut = (v: string) => navigate({ search: (s: typeof search) => ({ ...s, debut: v }) });
   const setFin = (v: string) => navigate({ search: (s: typeof search) => ({ ...s, fin: v }) });
@@ -193,15 +201,14 @@ function List() {
       </div>
 
       {!isSecretaire && (
-        <div className="flex gap-1 border-b">
-          <button onClick={() => setTab("programme")} className={`border-b-2 px-4 py-2 text-sm font-medium ${tab === "programme" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>Programme opératoire</button>
-          <button onClick={() => setTab("realisees")} className={`border-b-2 px-4 py-2 text-sm font-medium ${tab === "realisees" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>Interventions réalisées</button>
+        <div className="flex flex-wrap gap-1 border-b" role="tablist" aria-label="Interventions">
+          {(["programme", "anesthesie", "realisees"] as const).map(t => <Button key={t} role="tab" aria-selected={tab === t} variant="ghost" onClick={() => setTab(t)} className={`h-auto whitespace-normal rounded-none border-b-2 px-4 py-2 text-sm font-medium ${tab === t ? "border-primary text-primary" : "border-transparent text-muted-foreground"}`}>{t === "programme" ? "Programme opératoire" : t === "anesthesie" ? "Surveillance anesthésique" : "Interventions réalisées"}</Button>)}
         </div>
       )}
 
       {tab === "programme" ? (
         <ProgrammeSection reload={reload} onReload={() => setReload((x) => x + 1)} onEdit={(p) => { if (p.express) { setExpressEdit(p); setExpressDialog(true); } else { setProgEdit(p); setProgDialog(true); } }} />
-      ) : (
+      ) : tab === "anesthesie" ? <AnestheticMonitoringSection /> : (
         <>
           <SmartSearch
             value={q}
