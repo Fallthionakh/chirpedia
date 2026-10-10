@@ -32,6 +32,67 @@ export type Database = {
         }
         Relationships: []
       }
+      anesthetic_monitoring: {
+        Row: {
+          created_at: string
+          created_by: string
+          data: Json
+          id: string
+          intervention_id: string | null
+          patient_id: string
+          programmation_id: string | null
+          status: string
+          updated_at: string
+          updated_by: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string
+          data?: Json
+          id?: string
+          intervention_id?: string | null
+          patient_id: string
+          programmation_id?: string | null
+          status?: string
+          updated_at?: string
+          updated_by?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          data?: Json
+          id?: string
+          intervention_id?: string | null
+          patient_id?: string
+          programmation_id?: string | null
+          status?: string
+          updated_at?: string
+          updated_by?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "anesthetic_monitoring_intervention_id_fkey"
+            columns: ["intervention_id"]
+            isOneToOne: true
+            referencedRelation: "interventions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "anesthetic_monitoring_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "anesthetic_monitoring_programmation_id_fkey"
+            columns: ["programmation_id"]
+            isOneToOne: true
+            referencedRelation: "programmation_interventions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       archives_consultations: {
         Row: {
           adresse: string | null
