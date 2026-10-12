@@ -70,7 +70,7 @@ function Page() {
   const [rdvSousMotif, setRdvSousMotif] = useState<"suivi" | "programmation" | "au_besoin" | null>(null);
   const [decesOpen, setDecesOpen] = useState(false);
   const [deces, setDeces] = useState<{ date: string; heure: string; motif: string }>({ date: "", heure: "", motif: "" });
-  const [prevStatut, setPrevStatut] = useState<"" | "en_cours" | "termine" | "arrive_decede" | "hospitalise" | "observation" | "rdv" | "attente_resultat">("");
+  const [prevStatut, setPrevStatut] = useState<typeof f.statut>("");
 
 
 
