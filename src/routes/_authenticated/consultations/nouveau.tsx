@@ -57,7 +57,7 @@ function Page() {
     poids: "",
 
     conduite_a_tenir: "",
-    statut: "" as "" | "en_cours" | "termine" | "arrive_decede" | "hospitalise" | "observation" | "rdv" | "attente_resultat",
+    statut: "" as "" | "en_cours" | "termine" | "arrive_decede" | "hospitalise" | "observation" | "rdv" | "rdv_vpa" | "attente_resultat",
   });
   const [saving, setSaving] = useState(false);
   const [savedId, setSavedId] = useState<string | null>(search.consultation_id ?? null);
@@ -191,7 +191,7 @@ function Page() {
         poids: f.poids ? Number(f.poids) : null,
 
         conduite_a_tenir: f.conduite_a_tenir,
-        statut: f.statut === "rdv" ? "termine" : (f.statut === "observation" ? "hospitalise" : f.statut),
+        statut: f.statut === "rdv" || f.statut === "rdv_vpa" ? "termine" : (f.statut === "observation" ? "hospitalise" : f.statut),
         patient_id: patient.id,
         diagnostic_principal: diagnosticPrincipalTxt,
         diagnostic_principal_pathologie_id: principal[0]?.id ?? null,
@@ -243,6 +243,26 @@ function Page() {
           toast.success(typeSejour === "observation" ? "Patient placé en file « Mise en observation »" : "Patient placé en file « À admettre »");
         }
         navigate({ to: "/hospitalisations" });
+        return;
+      }
+      if (f.statut === "rdv_vpa") {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const { data: existing } = await (supabase.from("vpa_requests") as any).select("id").eq("patient_id", patient.id).is("deleted_at", null).is("decision", null).limit(1).maybeSingle();
+        if (existing?.id) {
+          toast.info("Une demande VPA est déjà en cours pour ce patient.");
+        } else {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const { error: vErr } = await (supabase.from("vpa_requests") as any).insert({
+            patient_id: patient.id,
+            consultation_id: consultId,
+            diagnostic: diagnosticPrincipalTxt || null,
+            chirurgien_id: u.user?.id ?? null,
+            created_by: u.user?.id ?? null,
+            poids_demande: f.poids ? Number(f.poids) : null,
+          });
+          if (vErr) toast.error(vErr.message); else toast.success("Patient ajouté aux demandes de visite pré-anesthésique");
+        }
+        navigate({ to: "/vpa" });
         return;
       }
       // Sinon, retour à la liste des consultations
@@ -371,6 +391,7 @@ function Page() {
               <option value="en_cours">En cours</option>
               <option value="termine">Terminé</option>
               <option value="rdv">Rendez-vous</option>
+              <option value="rdv_vpa">Rendez-vous pour VPA</option>
               <option value="attente_resultat">Rendez-vous avec résultat</option>
               <option value="hospitalise">Hospitalisé</option>
               <option value="observation">Mise en Observation</option>

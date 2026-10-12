@@ -1028,6 +1028,7 @@ function FicheTab({ vpa, patient, canManage, saving, save }: { vpa: Vpa; patient
     date_fiche: f.date_fiche || new Date().toISOString().slice(0, 10),
     date_realisation_vpa: f.date_realisation_vpa || new Date().toISOString().slice(0, 10),
     numero_vpa_libre: f.numero_vpa_libre || null,
+    anesthesiste_nom: f.anesthesiste_nom?.trim() || null,
     profession: f.profession || null,
     service: f.service || null,
     date_entree_hospitalisation: f.date_entree_hospitalisation || null,
