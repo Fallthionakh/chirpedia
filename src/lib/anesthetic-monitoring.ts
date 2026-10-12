@@ -41,6 +41,9 @@ export function monitoringTotals(data: MonitoringData) {
   return { intake, blood, urine, balance: intake - blood - urine };
 }
 export const dateTimeLabel = (time: string) => time ? new Date(time).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }) : "—";
-export function chartPoints(data: MonitoringData) {
-  return [...data.points].sort((a, b) => a.time.localeCompare(b.time)).map(p => ({ time: dateTimeLabel(p.time), ...Object.fromEntries(["pulse", "systolic", "diastolic"].map(k => { const v = p[k as keyof MonitorPoint]; return [k, v && Number.isFinite(Number(v)) ? Number(v) : null]; })) }));
+export type ChartPoint = { time: string; pulse: number | null; systolic: number | null; diastolic: number | null };
+export function chartPoints(data: MonitoringData): ChartPoint[] {
+  const num = (v: unknown) => (v && Number.isFinite(Number(v)) ? Number(v) : null);
+  const rec = (p: MonitorPoint) => p as unknown as Record<string, string | undefined>;
+  return [...data.points].sort((a, b) => a.time.localeCompare(b.time)).map(p => ({ time: dateTimeLabel(p.time), pulse: num(rec(p).pulse), systolic: num(rec(p).systolic), diastolic: num(rec(p).diastolic) }));
 }

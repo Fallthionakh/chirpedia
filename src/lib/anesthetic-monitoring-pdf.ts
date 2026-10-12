@@ -30,7 +30,7 @@ export function generateMonitoringPdf(data: MonitoringData, source: MonitoringSo
     for (let v = 0; v <= ceiling; v += 50) { const gy = top + ch - v / ceiling * ch; doc.setDrawColor(210); doc.line(left, gy, left + cw, gy); doc.text(String(v), 14, gy + 1); }
     const series = [["pulse", "Pouls (X)", [35, 90, 140]], ["systolic", "TA systolique", [170, 50, 50]], ["diastolic", "TA diastolique", [30, 120, 85]]] as const;
     series.forEach(([key, label, color], si) => {
-      doc.setDrawColor(...color); doc.setTextColor(...color); doc.text(label, left + si * 70, top + ch + 17);
+      doc.setDrawColor(color[0], color[1], color[2]); doc.setTextColor(color[0], color[1], color[2]); doc.text(label, left + si * 70, top + ch + 17);
       let previous: { x: number; y: number } | null = null;
       points.forEach((p, i) => { const value = p[key]; if (typeof value !== "number") { previous = null; return; }
         const x = left + i / Math.max(1, points.length - 1) * cw, py = top + ch - value / ceiling * ch;
