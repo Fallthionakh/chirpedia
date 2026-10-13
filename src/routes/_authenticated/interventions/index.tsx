@@ -345,7 +345,7 @@ function ProgrammeSection({ reload, focusDate, onReload, onEdit }: { reload: num
     if (!focusDate) return;
     setStatutF("tous"); setFiltreSup("actifs");
     setMode((m) => (m === "custom" ? "semaine" : m));
-    setAnchor(new Date(focusDate + "T12:00:00"));
+    setAnchor(focusDate);
   }, [focusDate, reload]);
 
   useEffect(() => {
