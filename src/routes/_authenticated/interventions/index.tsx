@@ -649,17 +649,13 @@ function ProgrammerDialog({ initial, prefill, onClose, onSaved }: { initial: Pro
         const out: T[] = [];
         for (let s = 0; ; s += 1000) { const { data } = await q(s, s + 999); out.push(...(data ?? [])); if (!data || data.length < 1000) return out; }
       };
-      const [cons, vpas] = await Promise.all([
-        fetchAll<{ patient_id: string }>((a, b) => supabase.from("consultations").select("patient_id").is("deleted_at", null).order("id").range(a, b)),
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        fetchAll<{ patient_id: string; decision: string | null; statut: string | null }>((a, b) => (supabase.from("vpa_requests") as any).select("patient_id,decision,statut").is("deleted_at", null).order("id").range(a, b)),
-      ]);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const vpas = await fetchAll<{ patient_id: string; decision: string | null; statut: string | null }>((a, b) => (supabase.from("vpa_requests") as any).select("patient_id,decision,statut").is("deleted_at", null).order("id").range(a, b));
       const pending = new Set(vpas.filter((v) => !v.decision && v.statut !== "annulee").map((v) => v.patient_id));
-      const all = new Set<string>([...cons.map((c) => c.patient_id), ...vpas.filter((v) => v.decision === "validee").map((v) => v.patient_id)]);
-      const ids = Array.from(all).filter((id) => !pending.has(id));
+      const ids = Array.from(pending);
       setValidatedIds(ids);
       const loadPatientId = initial?.patient_id ?? prefill?.patientId;
-      if (loadPatientId && (initial || ids.includes(loadPatientId))) {
+      if (loadPatientId && (initial || !pending.has(loadPatientId))) {
         const { data: p } = await supabase.from("patients").select("id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent,sexe,date_naissance,tranche_age").eq("id", loadPatientId).maybeSingle();
         if (p) setPatient(p as PickedPatient);
       } else if (loadPatientId) {
@@ -783,8 +779,8 @@ function ProgrammerDialog({ initial, prefill, onClose, onSaved }: { initial: Pro
         <div className="space-y-3">
           {!addPatientMode ? (
             <>
-              <PatientPicker value={patient} onChange={setPatient} includeIds={validatedIds ?? []} />
-              {!initial && <p className="text-xs text-muted-foreground">Seuls les patients avec une VPA validée sont proposés.</p>}
+              <PatientPicker value={patient} onChange={setPatient} excludeIds={validatedIds ?? undefined} />
+              {!initial && <p className="text-xs text-muted-foreground">Tous les patients consultés sont disponibles, à l'exception de ceux ayant un rendez-vous VPA en attente.</p>}
             </>
           ) : (
             <NouveauPatientInline

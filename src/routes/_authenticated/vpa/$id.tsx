@@ -14,6 +14,46 @@ import { generateFicheAnesthesiePdf } from "@/lib/anesthesie-fiche-pdf";
 import { PathologieCombobox } from "@/components/PathologieCombobox";
 import { BackButton } from "@/components/BackButton";
 import { GROUPES_SANGUINS, ASA_VALUES, ETAT_GENERAL_TAGS, LAB_FIELDS, PLAN_ANESTH_TYPES } from "@/lib/medical";
+import { useServerFn } from "@tanstack/react-start";
+import { fixerRdvVpa } from "@/lib/vpa.functions";
+
+function RdvEditDialog({ vpa, onClose, onSaved }: { vpa: { id: string; patient_id: string; rdv_date?: string | null; rdv_heure?: string | null; rdv_lieu?: string | null; anesthesiste_nom?: string | null; intervention_prevue?: string | null }; onClose: () => void; onSaved: () => void | Promise<void> }) {
+  const fixer = useServerFn(fixerRdvVpa);
+  const [date, setDate] = useState(vpa.rdv_date ?? "");
+  const [heure, setHeure] = useState((vpa.rdv_heure ?? "").slice(0, 5));
+  const [lieu, setLieu] = useState(vpa.rdv_lieu ?? "");
+  const [anes, setAnes] = useState(vpa.anesthesiste_nom ?? "");
+  const [busy, setBusy] = useState(false);
+  const submit = async () => {
+    if (!date) { toast.error("Date requise"); return; }
+    setBusy(true);
+    try {
+      await fixer({ data: { vpa_id: vpa.id, patient_id: vpa.patient_id, rdv_date: date, previous_rdv_date: vpa.rdv_date ?? null, rdv_heure: heure || null, rdv_lieu: lieu || null, anesthesiste_nom: anes || null, intervention_prevue: vpa.intervention_prevue ?? null } });
+      toast.success("Rendez-vous enregistré");
+      await onSaved();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Erreur");
+    } finally { setBusy(false); }
+  };
+  const inp = "w-full rounded-md border bg-background px-3 py-2 text-sm";
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-md">
+        <DialogHeader><DialogTitle>Rendez-vous VPA</DialogTitle></DialogHeader>
+        <div className="grid gap-3">
+          <label className="text-sm">Date *<input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={inp} /></label>
+          <label className="text-sm">Heure<input type="time" value={heure} onChange={(e) => setHeure(e.target.value)} className={inp} /></label>
+          <label className="text-sm">Lieu<input value={lieu} onChange={(e) => setLieu(e.target.value)} className={inp} /></label>
+          <label className="text-sm">Anesthésiste<input value={anes} onChange={(e) => setAnes(e.target.value)} className={inp} /></label>
+        </div>
+        <DialogFooter>
+          <button onClick={onClose} className="rounded-md border px-3 py-1.5 text-sm">Annuler</button>
+          <button disabled={busy} onClick={submit} className="rounded-md bg-primary px-3 py-1.5 text-sm text-primary-foreground disabled:opacity-60">{busy ? "Enregistrement…" : "Enregistrer"}</button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
 
 const TABS = ["demande", "exams", "vpa", "fiche", "resume", "decision"] as const;
 type TabKey = typeof TABS[number];
@@ -111,6 +151,7 @@ function VpaDetail() {
   const [activeHospi, setActiveHospi] = useState<{ id: string; date_entree: string; service: string | null; lit: string | null } | null>(null);
 
   const [saving, setSaving] = useState(false);
+  const [rdvOpen, setRdvOpen] = useState(false);
 
   const load = useCallback(async () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -220,6 +261,16 @@ function VpaDetail() {
             </Link>
           ) : (
             <StatutBadge statut={vpa.statut} />
+          )}
+          <button onClick={() => setRdvOpen(true)} className="inline-flex items-center gap-1 rounded-md border border-primary/40 bg-primary/5 px-3 py-1.5 text-xs text-primary hover:bg-primary/10">
+            <CalendarClock className="h-3.5 w-3.5" /> {vpa.rdv_date ? "Modifier le rendez-vous" : "Fixer le rendez-vous"}
+          </button>
+          {rdvOpen && (
+            <RdvEditDialog
+              vpa={vpa}
+              onClose={() => setRdvOpen(false)}
+              onSaved={async () => { setRdvOpen(false); await load(); }}
+            />
           )}
           {canManage && vpa.statut !== "annulee" && vpa.decision !== "validee" && (
             <button onClick={annuler} className="rounded-md border bg-card px-3 py-1.5 text-xs hover:bg-destructive/10 hover:text-destructive">Annuler la demande</button>
