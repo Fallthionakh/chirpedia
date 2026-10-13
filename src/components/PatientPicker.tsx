@@ -16,12 +16,13 @@ function patientMeta(p: PickedPatient): string {
   return parts.join(" · ");
 }
 
-export function PatientPicker({ value, onChange, label = "Patient *", excludeIds, includeIds, showHospitalisationInfo = false }: { value: PickedPatient | null; onChange: (p: PickedPatient | null) => void; label?: string; excludeIds?: string[]; includeIds?: string[]; showHospitalisationInfo?: boolean }) {
+export function PatientPicker({ value, onChange, label = "Patient *", excludeIds, includeIds, showHospitalisationInfo = false, priorityIds }: { priorityIds?: string[]; value: PickedPatient | null; onChange: (p: PickedPatient | null) => void; label?: string; excludeIds?: string[]; includeIds?: string[]; showHospitalisationInfo?: boolean }) {
   const [q, setQ] = useState("");
   const [submitted, setSubmitted] = useState("");
   const [items, setItems] = useState<PickedPatient[]>([]);
   const [hospiInfo, setHospiInfo] = useState<Record<string, { active: boolean; date: string; service: string | null }>>({});
   const [open, setOpen] = useState(false);
+  const [prioSet, setPrioSet] = useState<Set<string>>(new Set());
   const ref = useRef<HTMLDivElement>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -85,9 +86,21 @@ export function PatientPicker({ value, onChange, label = "Patient *", excludeIds
         setHospiInfo({});
       }
 
+      if (priorityIds && priorityIds.length) {
+        const pr = new Set(priorityIds);
+        if (!term) {
+          const missing = priorityIds.filter((id) => !list.some((p) => p.id === id)).slice(0, 200);
+          if (missing.length) {
+            const { data: extra } = await supabase.from("patients").select(cols).in("id", missing);
+            list = [...((extra ?? []) as typeof list), ...list];
+          }
+        }
+        list = [...list.filter((p) => pr.has(p.id)), ...list.filter((p) => !pr.has(p.id))];
+        setPrioSet(pr);
+      }
       setItems(list);
     })();
-  }, [submitted, value, excludeIds, includeIds, showHospitalisationInfo]);
+  }, [submitted, value, excludeIds, includeIds, showHospitalisationInfo, priorityIds]);
 
 
   useEffect(() => {
@@ -146,7 +159,7 @@ export function PatientPicker({ value, onChange, label = "Patient *", excludeIds
                 return (
                 <button type="button" key={p.id} onClick={() => { onChange(p); setOpen(false); setQ(""); setSubmitted(""); }} className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-accent">
                   <div className="min-w-0">
-                    <div className="text-sm font-medium">{p.prenom} {p.nom}</div>
+                    <div className="text-sm font-medium">{p.prenom} {p.nom}{prioSet.has(p.id) && <span className="ml-2 rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-medium text-primary">Programmé</span>}</div>
                     <div className="text-xs text-muted-foreground">N° {p.numero_dossier}{p.ancien_numero_dossier ? ` · ancien ${p.ancien_numero_dossier}` : ""}</div>
                     {patientMeta(p) && <div className="text-xs text-muted-foreground">{patientMeta(p)}</div>}
                     {hi && (

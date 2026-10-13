@@ -66,8 +66,7 @@ function Page() {
   useEffect(() => {
     if (editId) return;
     (async () => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { data } = await (supabase.from("vpa_requests") as any).select("patient_id").eq("decision", "validee");
+      const { data } = await supabase.from("programmation_interventions").select("patient_id").in("statut", ["programme", "reporte"]).is("deleted_at", null).limit(1000);
       const ids = Array.from(new Set(((data ?? []) as { patient_id: string }[]).map((r) => r.patient_id)));
       setProgrammeIds(ids);
     })();
@@ -214,8 +213,8 @@ function Page() {
           </div>
         ) : (
           <>
-            <p className="mb-2 text-xs text-muted-foreground">Seuls les patients avec une VPA validée sont proposés.</p>
-            <PatientPicker value={patient} onChange={setPatient} includeIds={programmeIds ?? []} />
+            <p className="mb-2 text-xs text-muted-foreground">Tous les patients sont recherchables ; ceux du programme opératoire apparaissent en premier.</p>
+            <PatientPicker value={patient} onChange={setPatient} priorityIds={programmeIds ?? []} />
           </>
         )}
       </div>
