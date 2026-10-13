@@ -90,6 +90,7 @@ function List() {
   const [progEdit, setProgEdit] = useState<Prog | null>(null);
   const [progPrefill, setProgPrefill] = useState<{ patientId?: string; diagnostic?: string; indication?: string } | null>(null);
   const [expressDialog, setExpressDialog] = useState(false);
+  const [focusDate, setFocusDate] = useState<string | null>(null);
   const [expressEdit, setExpressEdit] = useState<Prog | null>(null);
   const [reload, setReload] = useState(0);
   const [filtreSup, setFiltreSup] = useState<"actifs" | "supprimes" | "tous">("actifs");
@@ -207,7 +208,7 @@ function List() {
       )}
 
       {tab === "programme" ? (
-        <ProgrammeSection reload={reload} onReload={() => setReload((x) => x + 1)} onEdit={(p) => { if (p.express) { setExpressEdit(p); setExpressDialog(true); } else { setProgEdit(p); setProgDialog(true); } }} />
+        <ProgrammeSection reload={reload} focusDate={focusDate} onReload={() => setReload((x) => x + 1)} onEdit={(p) => { if (p.express) { setExpressEdit(p); setExpressDialog(true); } else { setProgEdit(p); setProgDialog(true); } }} />
       ) : tab === "anesthesie" ? <AnestheticMonitoringSection /> : (
         <>
           <SmartSearch
@@ -299,7 +300,7 @@ function List() {
 
       {deleteDialog}
 
-      {progDialog && <ProgrammerDialog initial={progEdit} prefill={progPrefill} onClose={() => { setProgDialog(false); setProgPrefill(null); }} onSaved={() => { setProgDialog(false); setProgPrefill(null); setReload((x) => x + 1); }} />}
+      {progDialog && <ProgrammerDialog initial={progEdit} prefill={progPrefill} onClose={() => { setProgDialog(false); setProgPrefill(null); }} onSaved={(d) => { setProgDialog(false); setProgPrefill(null); if (d) setFocusDate(d); setReload((x) => x + 1); }} />}
       {expressDialog && <ProgrammerExpressDialog initial={expressEdit} onClose={() => setExpressDialog(false)} onSaved={() => { setExpressDialog(false); setReload((x) => x + 1); }} />}
     </div>
   );
@@ -324,7 +325,7 @@ function rangeForMode(mode: PeriodMode, anchor: string): { debut: string; fin: s
   return { debut: anchor, fin: anchor };
 }
 
-function ProgrammeSection({ reload, onReload, onEdit }: { reload: number; onReload: () => void; onEdit: (p: Prog) => void }) {
+function ProgrammeSection({ reload, focusDate, onReload, onEdit }: { reload: number; focusDate?: string | null; onReload: () => void; onEdit: (p: Prog) => void }) {
   const isSecretaire = useIsSecretaire();
   const today = new Date().toISOString().slice(0, 10);
   const [mode, setMode] = useState<PeriodMode>("semaine");
@@ -339,6 +340,13 @@ function ProgrammeSection({ reload, onReload, onEdit }: { reload: number; onRelo
   const [voir, setVoir] = useState<Prog | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const { ask: askDelete, dialog: deleteDialog } = useSoftDelete();
+
+  useEffect(() => {
+    if (!focusDate) return;
+    setStatutF("tous"); setFiltreSup("actifs");
+    setMode((m) => (m === "custom" ? "semaine" : m));
+    setAnchor(focusDate);
+  }, [focusDate, reload]);
 
   useEffect(() => {
     if (mode === "custom") return;
@@ -613,7 +621,7 @@ function StatutBadge({ s }: { s: string }) {
   return <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${map[s] ?? ""}`}>{statutLabel(s)}</span>;
 }
 
-function ProgrammerDialog({ initial, prefill, onClose, onSaved }: { initial: Prog | null; prefill?: { patientId?: string; diagnostic?: string; indication?: string } | null; onClose: () => void; onSaved: () => void }) {
+function ProgrammerDialog({ initial, prefill, onClose, onSaved }: { initial: Prog | null; prefill?: { patientId?: string; diagnostic?: string; indication?: string } | null; onClose: () => void; onSaved: (date?: string) => void }) {
   const [patient, setPatient] = useState<PickedPatient | null>(null);
   const [addPatientMode, setAddPatientMode] = useState(false);
   const [date, setDate] = useState(initial?.date_prevue ?? new Date().toISOString().slice(0, 10));
@@ -769,7 +777,7 @@ function ProgrammerDialog({ initial, prefill, onClose, onSaved }: { initial: Pro
     }
     setSaving(false);
     if (error) return toast.error(error.message);
-    toast.success(initial ? "Modifié" : "Programmé"); onSaved();
+    toast.success(initial ? "Modifié" : "Programmé — ajouté au programme opératoire"); onSaved(date);
   };
 
   return (
