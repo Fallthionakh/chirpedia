@@ -775,8 +775,8 @@ function ProgrammerDialog({ initial, prefill, onClose, onSaved }: { initial: Pro
         <div className="space-y-3">
           {!addPatientMode ? (
             <>
-              <PatientPicker value={patient} onChange={setPatient} excludeIds={validatedIds ?? undefined} />
-              {!initial && <p className="text-xs text-muted-foreground">Tous les patients consultés sont disponibles, à l'exception de ceux ayant un rendez-vous VPA en attente.</p>}
+              <PatientPicker value={patient} onChange={setPatient} />
+              {!initial && <p className="text-xs text-muted-foreground">Tous les patients sont disponibles, y compris ceux ayant une VPA en attente de décision.</p>}
             </>
           ) : (
             <NouveauPatientInline
