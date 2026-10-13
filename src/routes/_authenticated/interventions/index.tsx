@@ -643,18 +643,27 @@ function ProgrammerDialog({ initial, prefill, onClose, onSaved }: { initial: Pro
       const { data } = await supabase.from("types_interventions").select("nom").order("nom");
       setTypes((data ?? []).map((d) => d.nom));
     })();
-    // Patients avec VPA validée
+    // Patients vus en consultation ou avec VPA validée, sauf ceux ayant une VPA en attente (rendez-vous VPA non décidé)
     (async () => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { data } = await (supabase.from("vpa_requests") as any).select("patient_id").eq("decision", "validee");
-      const ids = Array.from(new Set(((data ?? []) as { patient_id: string }[]).map((r) => r.patient_id)));
+      const fetchAll = async <T,>(q: (from: number, to: number) => PromiseLike<{ data: T[] | null }>) => {
+        const out: T[] = [];
+        for (let s = 0; ; s += 1000) { const { data } = await q(s, s + 999); out.push(...(data ?? [])); if (!data || data.length < 1000) return out; }
+      };
+      const [cons, vpas] = await Promise.all([
+        fetchAll<{ patient_id: string }>((a, b) => supabase.from("consultations").select("patient_id").is("deleted_at", null).order("id").range(a, b)),
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        fetchAll<{ patient_id: string; decision: string | null; statut: string | null }>((a, b) => (supabase.from("vpa_requests") as any).select("patient_id,decision,statut").is("deleted_at", null).order("id").range(a, b)),
+      ]);
+      const pending = new Set(vpas.filter((v) => !v.decision && v.statut !== "annulee").map((v) => v.patient_id));
+      const all = new Set<string>([...cons.map((c) => c.patient_id), ...vpas.filter((v) => v.decision === "validee").map((v) => v.patient_id)]);
+      const ids = Array.from(all).filter((id) => !pending.has(id));
       setValidatedIds(ids);
       const loadPatientId = initial?.patient_id ?? prefill?.patientId;
       if (loadPatientId && (initial || ids.includes(loadPatientId))) {
         const { data: p } = await supabase.from("patients").select("id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent,sexe,date_naissance,tranche_age").eq("id", loadPatientId).maybeSingle();
         if (p) setPatient(p as PickedPatient);
       } else if (loadPatientId) {
-        toast.error("Ce patient n'a pas de VPA validée");
+        toast.error("Ce patient a un rendez-vous VPA en attente");
       }
     })();
   }, [initial, prefill]);

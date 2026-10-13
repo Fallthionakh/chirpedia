@@ -543,7 +543,7 @@ function VpaList() {
                           <CalendarClock className="h-3.5 w-3.5" /> Fixer RDV
                         </button>
                       )}
-                      {r.rdv_date && r.statut !== "annulee" && r.decision !== "validee" && (
+                      {r.rdv_date && (
                         <button onClick={() => setRdvFor(r)} className="inline-flex items-center gap-1 rounded-md border bg-card px-2 py-1 text-xs hover:bg-accent">
                           <CalendarClock className="h-3.5 w-3.5" /> Modifier RDV
                         </button>
