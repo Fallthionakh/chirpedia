@@ -1,3 +1,4 @@
+import { ExamensAutresFields, type ExamenAutre } from "@/components/ExamensAutresFields";
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -1130,6 +1131,7 @@ function FicheTab({ vpa, patient, canManage, saving, save }: { vpa: Vpa; patient
     groupe_sanguin: f.groupe_sanguin || null,
     // Laboratoire
     ...Object.fromEntries(LAB_FIELDS.map((L) => [L.key, (f[L.key] as string | null) || null])),
+    lab_autres: (Array.isArray(f.lab_autres) ? f.lab_autres : []).filter((x: ExamenAutre) => x?.libelle),
   }, "Fiche d'anesthésie enregistrée — VPA réalisée"); setMode("view"); window.scrollTo({ top: 0, behavior: "smooth" }); };
 
   const telecharger = () => {
@@ -1270,6 +1272,7 @@ function FicheTab({ vpa, patient, canManage, saving, save }: { vpa: Vpa; patient
             </Field>
           ))}
         </div>
+        <ExamensAutresFields value={Array.isArray(f.lab_autres) ? f.lab_autres : []} onChange={(v) => upd("lab_autres", v)} disabled={dis} exclude={LAB_FIELDS.map((L) => L.label)} inputClass={cls} />
       </Section>
 
       <Section title="Plan anesthésique">
