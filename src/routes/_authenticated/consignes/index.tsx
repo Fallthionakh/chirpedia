@@ -1,3 +1,4 @@
+import { SmartSearch } from "@/components/SmartSearch";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -214,15 +215,7 @@ function ConsignesPage() {
       </div>
 
       <div className="space-y-3 rounded-xl border bg-card p-4 shadow-sm">
-        <label className="relative block">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Rechercher : nom, numéro de dossier, service, lit, contenu de la consigne, auteur…"
-            className="w-full rounded-lg border bg-background py-2.5 pl-9 pr-3 text-sm"
-          />
-        </label>
+        <SmartSearch value={q} onSubmit={setQ} placeholder="Rechercher : nom, numéro de dossier, service, lit, contenu de la consigne, auteur…" resultsCount={q.trim() ? filtered.length : undefined} />
         <div className="grid gap-3 sm:grid-cols-3">
           <Select label="Statut du patient" value={statutPatient} onChange={(v) => setStatutPatient(v as PatientStatut | "tous")}
             options={[["tous", "Tous"], ["consultation", "Consultation"], ["hospitalisation", "Hospitalisation"], ["exeat", "Exéat"]]} />

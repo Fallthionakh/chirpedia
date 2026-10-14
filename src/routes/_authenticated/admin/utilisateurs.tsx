@@ -1,3 +1,4 @@
+import { SmartSearch, matchesQuery } from "@/components/SmartSearch";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -95,6 +96,7 @@ function AdminUsersPage() {
     onError: (e: Error) => toast.error(e.message),
   });
 
+  const [uq, setUq] = useState("");
   const [editing, setEditing] = useState<null | { id: string; email: string; prenom: string; nom: string; roles: AppRole[]; password: string; showPwd: boolean; permissions: PermissionMap }>(null);
 
   // charger permissions à l'ouverture
@@ -214,6 +216,7 @@ function AdminUsersPage() {
           <div className="p-4 text-sm text-muted-foreground">Chargement…</div>
         ) : (
           <div className="overflow-x-auto">
+            <div className="p-2"><SmartSearch value={uq} onSubmit={setUq} placeholder="Rechercher : nom, prénom, email, rôle…" /></div>
             <table className="w-full text-sm">
               <thead className="bg-muted/40 text-left text-xs uppercase text-muted-foreground">
                 <tr>
@@ -227,7 +230,7 @@ function AdminUsersPage() {
                 </tr>
               </thead>
               <tbody>
-                {users?.map((u) => (
+                {users?.filter((u) => matchesQuery([u.email, u.prenom, u.nom, (u as { roles?: string[] }).roles?.map((r) => ROLE_LABELS[r as AppRole] ?? r)], uq)).map((u) => (
                   <tr key={u.id} className="border-t">
                     <td className="px-4 py-2">{u.email}</td>
                     <td className="px-4 py-2">{[u.prenom, u.nom].filter(Boolean).join(" ") || "—"}</td>

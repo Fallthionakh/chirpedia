@@ -1,3 +1,4 @@
+import { SmartSearch, matchesQuery } from "@/components/SmartSearch";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -82,7 +83,9 @@ function SuppressionsPage() {
   const isAdmin = roles.includes("administrateur");
 
   const [tab, setTab] = useState<TabId>("consultations");
-  const [rows, setRows] = useState<Row[]>([]);
+  const [allRows, setRows] = useState<Row[]>([]);
+  const [q, setQ] = useState("");
+  const rows = allRows.filter((r) => matchesQuery([r.label, r.sublabel, r.patient_label, r.deletion_reason, new Date(r.deleted_at).toLocaleString("fr-FR")], q));
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<{ open: boolean; kind: "restore" | "hard"; row: Row | null }>({ open: false, kind: "restore", row: null });
@@ -165,6 +168,7 @@ function SuppressionsPage() {
         })}
       </div>
 
+      <SmartSearch value={q} onSubmit={setQ} placeholder="Rechercher : patient, n° dossier, élément, motif de suppression, date…" resultsCount={q.trim() ? rows.length : undefined} totalCount={allRows.length} />
       <div className="overflow-hidden rounded-lg border bg-card shadow-sm">
         <table className="w-full text-sm">
           <thead className="bg-secondary/60 text-left text-xs uppercase text-muted-foreground">
