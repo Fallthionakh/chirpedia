@@ -8,6 +8,13 @@
       "when": 1791670360091,
       "tag": "0000_add_anesthetic_monitoring",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1791987003955,
+      "tag": "0001_vpa_lab_autres",
+      "breakpoints": true
     }
   ]
 }
