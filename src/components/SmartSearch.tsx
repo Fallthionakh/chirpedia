@@ -118,3 +118,12 @@ export function SmartSearch({
     </div>
   );
 }
+
+const norm = (v: string) => v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+/** Recherche multicritère : chaque mot (séparé par espace ou ;) doit figurer dans l'un des champs. */
+export function matchesQuery(fields: unknown[], q: string): boolean {
+  const terms = norm(q).split(/[\s;]+/).filter(Boolean);
+  if (!terms.length) return true;
+  const hay = norm(fields.map((f) => (f == null ? "" : typeof f === "object" ? JSON.stringify(f) : String(f))).join(" "));
+  return terms.every((t) => hay.includes(t));
+}

@@ -1,3 +1,4 @@
+import { SmartSearch, matchesQuery } from "@/components/SmartSearch";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -15,6 +16,7 @@ type Patho = { id: string; nom: string; groupe_id: string | null };
 function PathologiesPage() {
   const [groupes, setGroupes] = useState<Groupe[]>([]);
   const [pathos, setPathos] = useState<Patho[]>([]);
+  const [q, setQ] = useState("");
   const [newGroupe, setNewGroupe] = useState("");
   const [newPathoNom, setNewPathoNom] = useState("");
   const [newPathoGroupe, setNewPathoGroupe] = useState("");
@@ -60,6 +62,7 @@ function PathologiesPage() {
         <p className="text-sm text-muted-foreground">Gérez la liste référentielle utilisée dans les consultations.</p>
       </div>
 
+      <SmartSearch value={q} onSubmit={setQ} placeholder="Rechercher une pathologie ou un groupe diagnostique…" />
       <div className="grid gap-5 lg:grid-cols-2">
         <div className="rounded-lg border bg-card p-5 shadow-sm">
           <h2 className="mb-3 font-semibold">Groupes diagnostiques</h2>
@@ -68,7 +71,7 @@ function PathologiesPage() {
             <button onClick={addGroupe} className="inline-flex items-center gap-1 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Plus className="h-4 w-4" />Ajouter</button>
           </div>
           <ul className="divide-y">
-            {groupes.map((g) => (
+            {groupes.filter((g) => matchesQuery([g.nom], q)).map((g) => (
               <li key={g.id} className="flex items-center justify-between py-2 text-sm">
                 <span>{g.nom}</span>
                 <button onClick={() => delGroupe(g.id)} className="text-destructive hover:underline"><Trash2 className="h-4 w-4" /></button>
@@ -90,7 +93,7 @@ function PathologiesPage() {
           </div>
           <div className="max-h-[480px] overflow-y-auto">
             <ul className="divide-y">
-              {pathos.map((p) => {
+              {pathos.filter((p) => matchesQuery([p.nom, groupes.find((x) => x.id === p.groupe_id)?.nom], q)).map((p) => {
                 const g = groupes.find((x) => x.id === p.groupe_id);
                 return (
                   <li key={p.id} className="flex items-center justify-between py-2 text-sm">

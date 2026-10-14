@@ -1,3 +1,4 @@
+import { SmartSearch, matchesQuery } from "@/components/SmartSearch";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
@@ -26,6 +27,7 @@ function AuditPage() {
   const list = useServerFn(listAuditLog);
 
   const [module, setModule] = useState("");
+  const [q, setQ] = useState("");
   const { data, isLoading } = useQuery({
     queryKey: ["audit", { module }],
     queryFn: () => list({ data: { module: module || undefined, limit: 500 } }),
@@ -87,6 +89,7 @@ function AuditPage() {
         </div>
       </div>
 
+      <SmartSearch value={q} onSubmit={setQ} placeholder="Rechercher : utilisateur, email, action, module, référence, détails…" />
       <div className="rounded-lg border bg-card">
         {isLoading ? (
           <div className="p-4 text-sm text-muted-foreground">Chargement…</div>
@@ -104,7 +107,7 @@ function AuditPage() {
                 </tr>
               </thead>
               <tbody>
-                {(data ?? []).map((r) => (
+                {(data ?? []).filter((r) => matchesQuery([r.user_name, r.user_email, r.action, r.table_name, r.row_id, r.details, new Date(r.created_at).toLocaleString("fr-FR")], q)).map((r) => (
                   <tr key={r.id} className="border-t align-top">
                     <td className="px-3 py-2 whitespace-nowrap">{new Date(r.created_at).toLocaleString("fr-FR")}</td>
                     <td className="px-3 py-2">
