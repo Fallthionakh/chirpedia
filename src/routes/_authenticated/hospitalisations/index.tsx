@@ -37,7 +37,7 @@ function List() {
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState("");
   const [statut, setStatut] = useState<"tous" | "en_cours" | "cloturee">("en_cours");
-  const [typeSejour, setTypeSejour] = useState<"tous" | "hospitalisation" | "observation">("tous");
+  const [typeSejour, setTypeSejour] = useState<"tous" | "hospitalisation" | "observation" | "express">("tous");
   const [motifSortie, setMotifSortie] = useState<string>("tous");
   const [service, setService] = useState("");
   const [debut, setDebut] = useState("");
