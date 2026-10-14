@@ -4,7 +4,7 @@ import { useIsSecretaire } from "@/hooks/use-role";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDate, ageDisplay } from "@/lib/medical";
 import { Plus, Scissors, CalendarPlus, Download, Eye, Pencil, X, Check, Printer, Trash2, Droplet, Zap } from "lucide-react";
-import { SmartSearch } from "@/components/SmartSearch";
+import { SmartSearch, matchesQuery } from "@/components/SmartSearch";
 import { searchAndScore, type FieldSpec } from "@/lib/smart-search";
 import { PatientPicker, type PickedPatient } from "@/components/PatientPicker";
 import { PatientForm } from "@/components/PatientForm";
@@ -335,7 +335,9 @@ function ProgrammeSection({ reload, focusDate, onReload, onEdit }: { reload: num
   const [fin, setFin] = useState(initial.fin);
   const [statutF, setStatutF] = useState<string>("tous");
   const [filtreSup, setFiltreSup] = useState<"actifs" | "supprimes" | "tous">("actifs");
-  const [rows, setRows] = useState<Prog[]>([]);
+  const [allRows, setRows] = useState<Prog[]>([]);
+  const [progQ, setProgQ] = useState("");
+  const rows = useMemo(() => allRows.filter((r) => matchesQuery([r.patient?.prenom, r.patient?.nom, r.patient?.numero_dossier, r.patient?.ancien_numero_dossier, r.type_intervention, r.diagnostic, r.indication, r.chirurgien, r.salle, r.numero_vpa, r.numero_vpa_texte, r.responsable_vpa, r.commentaire, r.statut, r.date_prevue, formatDate(r.date_prevue)], progQ)), [allRows, progQ]);
   const [bloodSet, setBloodSet] = useState<Set<string>>(new Set());
   const [voir, setVoir] = useState<Prog | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -483,6 +485,7 @@ function ProgrammeSection({ reload, focusDate, onReload, onEdit }: { reload: num
 
   return (
     <div className="space-y-3">
+      <SmartSearch value={progQ} onSubmit={setProgQ} placeholder="Rechercher : patient, n° dossier, intervention, diagnostic, chirurgien, salle, VPA…" resultsCount={progQ.trim() ? rows.length : undefined} totalCount={allRows.length} />
       <div className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-4">
         <div className="flex rounded-md border bg-background overflow-hidden">
           {(["jour", "semaine", "mois", "custom"] as PeriodMode[]).map((m) => (
