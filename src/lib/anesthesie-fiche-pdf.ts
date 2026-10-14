@@ -115,6 +115,11 @@ export function generateFicheAnesthesiePdf(vpa: Any, patient: Any): jsPDF {
     const b = LAB_FIELDS[i + 1];
     rows.push([a.label, v(vpa[a.key]), b ? b.label : "", b ? v(vpa[b.key]) : ""]);
   }
+  const autres: { libelle: string; valeur: string }[] = Array.isArray(vpa.lab_autres) ? vpa.lab_autres : [];
+  for (let i = 0; i < autres.length; i += 2) {
+    const a = autres[i]; const b = autres[i + 1];
+    rows.push([a.libelle, v(a.valeur), b ? b.libelle : "", b ? v(b.valeur) : ""]);
+  }
   autoTable(doc, {
     startY: y3,
     theme: "grid",

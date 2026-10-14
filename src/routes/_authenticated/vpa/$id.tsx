@@ -1272,7 +1272,7 @@ function FicheTab({ vpa, patient, canManage, saving, save }: { vpa: Vpa; patient
             </Field>
           ))}
         </div>
-        <ExamensAutresFields value={Array.isArray(f.lab_autres) ? f.lab_autres : []} onChange={(v) => upd("lab_autres", v)} disabled={dis} exclude={LAB_FIELDS.map((L) => L.label)} inputClass={cls} />
+        <ExamensAutresFields value={Array.isArray(f.lab_autres) ? f.lab_autres : []} onChange={(v: ExamenAutre[]) => upd("lab_autres", v)} disabled={dis} exclude={LAB_FIELDS.map((L) => L.label)} inputClass={cls} />
       </Section>
 
       <Section title="Plan anesthésique">
