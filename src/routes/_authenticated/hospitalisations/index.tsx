@@ -37,7 +37,7 @@ function List() {
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState("");
   const [statut, setStatut] = useState<"tous" | "en_cours" | "cloturee">("en_cours");
-  const [typeSejour, setTypeSejour] = useState<"tous" | "hospitalisation" | "observation">("tous");
+  const [typeSejour, setTypeSejour] = useState<"tous" | "hospitalisation" | "observation" | "express">("tous");
   const [motifSortie, setMotifSortie] = useState<string>("tous");
   const [service, setService] = useState("");
   const [debut, setDebut] = useState("");
@@ -343,7 +343,7 @@ function List() {
         </label>
         <label className="block"><span className="mb-1 block text-xs font-medium">Type de séjour</span>
           <select value={typeSejour} onChange={(e) => setTypeSejour(e.target.value as typeof typeSejour)} className="rounded-md border bg-background px-3 py-2 text-sm">
-            <option value="tous">Tous</option><option value="hospitalisation">Hospitalisation</option><option value="observation">Mise en observation</option>
+            <option value="tous">Tous</option><option value="hospitalisation">Hospitalisation</option><option value="observation">Mise en observation</option><option value="express">Hospitalisation express</option>
           </select>
         </label>
         <label className="block"><span className="mb-1 block text-xs font-medium">Motif de sortie</span>

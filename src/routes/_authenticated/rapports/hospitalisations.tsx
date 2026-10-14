@@ -90,7 +90,7 @@ export function RapportSejour({ lockedType }: { lockedType: "hospitalisation" | 
           .select("id, date_entree, date_sortie, diagnostic_sortie, diagnostic_entree, discharge_reason, patient_id, type_sejour, patients!inner(id, prenom, nom, numero_dossier, date_naissance, sexe, tranche_age, deleted_at)")
           .is("deleted_at", null)
           .is("patients.deleted_at", null)
-          .eq("type_sejour", typeSejour)
+          .in("type_sejour", typeSejour === "observation" ? ["observation"] : ["hospitalisation", "express"])
           .eq("pending_admission", false)
           .gte("date_entree", from)
           .lte("date_entree", to)

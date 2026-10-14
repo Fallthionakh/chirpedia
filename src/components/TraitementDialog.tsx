@@ -171,7 +171,8 @@ export function TraitementPrescriptionForm({ patientId, consultationId, hospital
   const calculatedDose = Number(weight) > 0 && Number(dosePerKg) > 0 ? Number(weight) * Number(dosePerKg) : null;
   const effectiveDose = Number(doseValue) > 0 ? Number(doseValue) : calculatedDose;
   const schedule = useMemo(() => buildTreatmentSchedule(startAt, Number(frequencyValue), frequencyUnit, Number(dailyDoses), Number(durationDays)), [startAt, frequencyValue, frequencyUnit, dailyDoses, durationDays]);
-  const textSchedule = useMemo(() => buildDailyTimeSchedule(textStartDate, Number(textDurationDays), textTimes), [textStartDate, textDurationDays, textTimes]);
+  // Les heures déjà passées du premier jour ne sont pas planifiées (sinon la prise serait immédiatement en retard).
+  const textSchedule = useMemo(() => { const now = Date.now(); return buildDailyTimeSchedule(textStartDate, Number(textDurationDays), textTimes).filter((iso) => new Date(iso).getTime() >= now - 60_000); }, [textStartDate, textDurationDays, textTimes]);
 
   const toggleQuickTime = (time: string) => setTextTimes((current) => current.includes(time) ? current.filter((item) => item !== time) : [...current, time].sort());
   const addCustomTime = () => {
