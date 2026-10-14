@@ -2353,6 +2353,7 @@ export type Database = {
           intubation_difficile: boolean | null
           jeune_conforme: boolean | null
           lab_albumine: string | null
+          lab_autres: Json
           lab_cl: string | null
           lab_creatinine: string | null
           lab_fibrinogene: string | null
@@ -2490,6 +2491,7 @@ export type Database = {
           intubation_difficile?: boolean | null
           jeune_conforme?: boolean | null
           lab_albumine?: string | null
+          lab_autres?: Json
           lab_cl?: string | null
           lab_creatinine?: string | null
           lab_fibrinogene?: string | null
@@ -2627,6 +2629,7 @@ export type Database = {
           intubation_difficile?: boolean | null
           jeune_conforme?: boolean | null
           lab_albumine?: string | null
+          lab_autres?: Json
           lab_cl?: string | null
           lab_creatinine?: string | null
           lab_fibrinogene?: string | null
