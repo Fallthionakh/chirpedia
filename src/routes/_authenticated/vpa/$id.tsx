@@ -5,6 +5,7 @@ import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDate, ageDisplay } from "@/lib/medical";
+import { PatientAgeFix } from "@/components/PatientAgeFix";
 import { Pencil, Save, FlaskConical, Stethoscope, ClipboardCheck, ListChecks, History as HistoryIcon, AlertTriangle, CheckCircle2, XCircle, FileText, Download, Printer, Plus, ClipboardList, BedDouble, Pill, CalendarClock } from "lucide-react";
 import { TraitementVpaDialog } from "@/components/TraitementVpaDialog";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
@@ -293,7 +294,7 @@ function VpaDetail() {
 
         <TabsContent value="demande"><DemandeTab vpa={vpa} patient={patient} /></TabsContent>
         <TabsContent value="exams"><ExamsTab items={items} canExams={canExams} saveItem={saveItem} reload={load} /></TabsContent>
-        <TabsContent value="vpa"><RealisationTab vpa={vpa} canManage={canManage} saving={saving} save={save} /></TabsContent>
+        <TabsContent value="vpa"><RealisationTab vpa={vpa} canManage={canManage} saving={saving} save={save} onPatientChange={(x) => setPatient((p) => (p ? { ...p, ...x } : p))} /></TabsContent>
         <TabsContent value="fiche"><FicheTab vpa={vpa} patient={patient} canManage={canManage} saving={saving} save={save} /></TabsContent>
         <TabsContent value="resume"><ResumeTab vpa={vpa} patient={patient} items={items} canManage={canManage} saving={saving} save={save} /></TabsContent>
         <TabsContent value="decision"><DecisionTab vpa={vpa} canManage={canManage} saving={saving} save={save} navigate={navigate} activeHospi={activeHospi} /></TabsContent>
@@ -361,7 +362,7 @@ function DemandeTab({ vpa, patient }: { vpa: Vpa; patient: { numero_dossier: str
 }
 
 
-function ResumeTab({ vpa, patient, items, canManage, saving, save }: { vpa: Vpa; patient: { numero_dossier: string; prenom: string; nom: string; sexe: string | null; date_naissance: string | null } | null; items: ExamItem[]; canManage: boolean; saving: boolean; save: (p: Partial<Vpa>, m?: string) => Promise<void> }) {
+function ResumeTab({ vpa, patient, items, canManage, saving, save }: { vpa: Vpa; patient: { numero_dossier: string; prenom: string; nom: string; sexe: string | null; date_naissance: string | null } | null; items: ExamItem[]; canManage: boolean; saving: boolean; save: (p: Partial<Vpa>, m?: string) => Promise<void>; onPatientChange?: (p: { date_naissance?: string | null; tranche_age?: string | null; sexe?: string | null }) => void }) {
   const [edit, setEdit] = useState(false);
   const [recommandations, setReco] = useState<string>(vpa.recommandations ?? "");
   const [observations, setObs] = useState<string>(vpa.observations_cliniques ?? "");
@@ -583,7 +584,7 @@ function ExamsTab({ items, canExams, saveItem, reload }: { items: ExamItem[]; ca
   );
 }
 
-function RealisationTab({ vpa, canManage, saving, save }: { vpa: Vpa; canManage: boolean; saving: boolean; save: (p: Partial<Vpa>, m?: string) => Promise<void> }) {
+function RealisationTab({ vpa, canManage, saving, save }: { vpa: Vpa; canManage: boolean; saving: boolean; save: (p: Partial<Vpa>, m?: string) => Promise<void>; onPatientChange?: (p: { date_naissance?: string | null; tranche_age?: string | null; sexe?: string | null }) => void }) {
   const [f, setF] = useState<Vpa>(vpa);
   useEffect(() => { setF(vpa); }, [vpa]);
   const upd = (k: string, v: unknown) => setF((s: Vpa) => ({ ...s, [k]: v }));
@@ -1005,7 +1006,7 @@ function ExtensibleChipsMulti({ table, disabled, values, onChange, seed }: {
   );
 }
 
-function FicheTab({ vpa, patient, canManage, saving, save }: { vpa: Vpa; patient: { id: string; prenom: string; nom: string; numero_dossier: string; sexe: string | null; date_naissance: string | null; tranche_age?: string | null } | null; canManage: boolean; saving: boolean; save: (p: Partial<Vpa>, m?: string) => Promise<void> }) {
+function FicheTab({ vpa, patient, canManage, saving, save, onPatientChange }: { vpa: Vpa; patient: { id: string; prenom: string; nom: string; numero_dossier: string; sexe: string | null; date_naissance: string | null; tranche_age?: string | null } | null; canManage: boolean; saving: boolean; save: (p: Partial<Vpa>, m?: string) => Promise<void>; onPatientChange?: (p: { date_naissance?: string | null; tranche_age?: string | null; sexe?: string | null }) => void }) {
   const [f, setF] = useState<Vpa>(vpa);
   useEffect(() => { setF(vpa); }, [vpa]);
   const [mode, setMode] = useState<"edit" | "view">(vpa.date_realisation_vpa ? "view" : "edit");
@@ -1268,6 +1269,7 @@ function FicheTab({ vpa, patient, canManage, saving, save }: { vpa: Vpa; patient
       </Section>
 
       <Section title="Examens de laboratoire & imagerie">
+        {patient && <PatientAgeFix patient={patient} onSaved={(x) => onPatientChange?.(x)} />}
         <div className="grid gap-3 sm:grid-cols-4">
           {LAB_FIELDS.map((L) => (
             <Field key={L.key} label={L.label}>
