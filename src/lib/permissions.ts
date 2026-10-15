@@ -167,7 +167,7 @@ export const ROLE_PERMISSIONS: Record<AppRole, Permission[]> = {
   ],
   ssi: [
     "rapports.view",
-    "archives.read","biologie.manage",
+    "archives.read",
     "recherche.view",
   ],
 

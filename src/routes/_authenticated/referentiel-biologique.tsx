@@ -53,7 +53,7 @@ function Page() {
   };
   const add = () => setRows((s) => [{ examen: "", synonymes: "", unite: "", sexe: "tous", age_min_jours: 0, age_max_jours: 99999, borne_basse: null, borne_haute: null, critique_basse: null, critique_haute: null, explication_basse: "", explication_haute: "", actif: true, _dirty: true }, ...s]);
   const c = "w-full rounded border bg-background px-2 py-1 text-xs";
-  const shown = rows.map((r, i) => ({ r, i })).filter(({ r }) => !r.id || matchesQuery([r.examen, r.synonymes, r.unite].join(" "), q));
+  const shown = rows.map((r, i) => ({ r, i })).filter(({ r }) => !r.id || matchesQuery([r.examen, r.synonymes, r.unite], q));
 
   return (
     <div className="space-y-4 p-4">
