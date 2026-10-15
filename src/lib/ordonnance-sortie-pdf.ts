@@ -6,6 +6,8 @@ import type { InfusionAdditive, OralRelay } from "@/lib/treatment-schedule";
 export const DISCHARGE_TAG = "Traitement de sortie";
 
 export type TreatmentRow = {
+  ordonnance_id?: string | null;
+  prescription_lines?: unknown;
   id: string;
   type: string;
   medicament: string | null;
@@ -36,7 +38,7 @@ export type TreatmentRow = {
 };
 
 export const TREATMENT_PDF_SELECT =
-  "id,type,medicament,posologie,instructions,debut_at,duree_jours,nombre_prises,frequence_valeur,frequence_unite,dosage_valeur,dosage_unite,poids_prescription,dose_par_kg,perfusion_volume_ml,perfusion_duree_minutes,perfusion_debit_gouttes_min,perfusion_ajouts,relais_oral,relais_statut,suspended_at,suspension_reason,created_at,prescripteur_nom,forme:formes_pharmaceutiques(libelle),voie:voies_administration(libelle),acte:actes_infirmiers(libelle)";
+  "id,ordonnance_id,prescription_lines,type,medicament,posologie,instructions,debut_at,duree_jours,nombre_prises,frequence_valeur,frequence_unite,dosage_valeur,dosage_unite,poids_prescription,dose_par_kg,perfusion_volume_ml,perfusion_duree_minutes,perfusion_debit_gouttes_min,perfusion_ajouts,relais_oral,relais_statut,suspended_at,suspension_reason,created_at,prescripteur_nom,forme:formes_pharmaceutiques(libelle),voie:voies_administration(libelle),acte:actes_infirmiers(libelle)";
 
 const SELECT = TREATMENT_PDF_SELECT;
 

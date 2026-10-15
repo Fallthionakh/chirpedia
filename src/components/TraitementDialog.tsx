@@ -60,10 +60,11 @@ export function TraitementDialog({ open, onClose, patientId, patientLabel, consu
   );
 }
 
-export function TraitementPrescriptionForm({ patientId, consultationId, hospitalisationId, onSaved, onCancel, submitLabel = "Prescrire", instructionsTag, ordonnance = false }: {
+export function TraitementPrescriptionForm({ patientId, consultationId, hospitalisationId, vpaId, onSaved, onCancel, submitLabel = "Prescrire", instructionsTag, ordonnance = false }: {
   patientId: string;
   consultationId?: string | null;
   hospitalisationId?: string | null;
+  vpaId?: string;
   onSaved?: () => void;
   onCancel?: () => void;
   submitLabel?: string;
@@ -288,8 +289,9 @@ export function TraitementPrescriptionForm({ patientId, consultationId, hospital
   const persist = async (items: QueuedPrescription[]) => {
     let total = 0;
     const ids: string[] = [];
+    const ordonnanceId = crypto.randomUUID();
     for (const item of items) {
-      const { data: treatment, error } = await supabase.from("traitements").insert(item.payload as never).select("id").single();
+      const { data: treatment, error } = await supabase.from("traitements").insert({ ...item.payload, vpa_id: vpaId ?? null, ordonnance_id: ordonnanceId, prescription_lines: item.lines } as never).select("id").single();
       if (error) throw error;
       ids.push(treatment.id);
       if (item.schedule.length === 0) continue;
@@ -413,7 +415,7 @@ export function TraitementPrescriptionForm({ patientId, consultationId, hospital
           <ul className="space-y-2">
             {queue.map((item, index) => (
               <li key={`${item.summary}-${index}`} className="flex items-center justify-between rounded bg-background px-3 py-2 text-sm">
-                <span className="whitespace-pre-line">{item.lines.join("\n")}</span>
+                <span className="flex min-w-0 gap-3"><b>{index + 1}.</b><span className="whitespace-pre-line break-words">{item.lines.join("\n")}</span></span>
                 <Button type="button" variant="ghost" size="icon" aria-label="Retirer" onClick={() => setQueue((current) => current.filter((_, i) => i !== index))}><Trash2 /></Button>
               </li>
             ))}

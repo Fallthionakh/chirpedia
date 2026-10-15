@@ -1,12 +1,8 @@
 import jsPDF from "jspdf";
-import autoTable from "jspdf-autotable";
+import { prescriptionLines } from "@/lib/prescription-lines";
 import { supabase } from "@/integrations/supabase/client";
 import {
   TREATMENT_PDF_SELECT,
-  treatmentDosage,
-  treatmentName,
-  treatmentRhythm,
-  treatmentRoute,
   type TreatmentRow,
 } from "@/lib/ordonnance-sortie-pdf";
 
@@ -52,9 +48,10 @@ export async function generateOrdonnancePdf(input: { patientId: string; treatmen
   doc.text(`Poids : ${weight ? `${weight} kg` : "—"}`, 14, y);
   doc.text(`Date : ${dateLabel}`, 110, y); y += 7;
 
-  if (input.entries && input.entries.length) {
+  const entries = input.entries?.length ? input.entries : input.treatments.map(prescriptionLines);
+  if (entries.length) {
     y += 2;
-    input.entries.forEach((lines, i) => {
+    entries.forEach((lines, i) => {
       if (y > H - 45) { doc.addPage(); y = 20; }
       doc.setFont("helvetica", "bold"); doc.setFontSize(10);
       doc.text(`${i + 1}.`, 14, y);
@@ -65,18 +62,10 @@ export async function generateOrdonnancePdf(input: { patientId: string; treatmen
       });
       y += 3;
     });
-  } else autoTable(doc, {
-    startY: y,
-    head: [["#", "Traitement", "Dosage", "Voie / Forme", "Rythme et durée", "Instructions"]],
-    body: input.treatments.length
-      ? input.treatments.map((t, i) => [String(i + 1), treatmentName(t), treatmentDosage(t), treatmentRoute(t), treatmentRhythm(t), t.instructions || "—"])
-      : [["—", "Aucun traitement", "", "", "", ""]],
-    styles: { fontSize: 9, cellPadding: 3, overflow: "linebreak" },
-    headStyles: { fillColor: [30, 64, 175] },
-    columnStyles: { 0: { cellWidth: 8, halign: "center" } },
-  });
+  }
 
   doc.setFontSize(9);
+  doc.setFont("helvetica", "normal");
   doc.text(`Prescripteur : ${input.prescripteur || "—"}`, 14, H - 25);
   doc.text("Signature / Cachet :", W - 80, H - 25);
   doc.line(W - 80, H - 12, W - 14, H - 12);
