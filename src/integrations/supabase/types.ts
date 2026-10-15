@@ -2477,6 +2477,7 @@ export type Database = {
           lab_tck: string | null
           lab_test_emmel: string | null
           lab_tp: string | null
+          lab_unites: Json
           lab_uree: string | null
           lab_urine: string | null
           lab_vgm: string | null
@@ -2615,6 +2616,7 @@ export type Database = {
           lab_tck?: string | null
           lab_test_emmel?: string | null
           lab_tp?: string | null
+          lab_unites?: Json
           lab_uree?: string | null
           lab_urine?: string | null
           lab_vgm?: string | null
@@ -2753,6 +2755,7 @@ export type Database = {
           lab_tck?: string | null
           lab_test_emmel?: string | null
           lab_tp?: string | null
+          lab_unites?: Json
           lab_uree?: string | null
           lab_urine?: string | null
           lab_vgm?: string | null
