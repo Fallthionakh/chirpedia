@@ -1,6 +1,6 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
-  LayoutDashboard, Users, Stethoscope, BedDouble, Scissors, ListTree, LogOut,
+  LayoutDashboard, Users, Stethoscope, BedDouble, Scissors, ListTree, FlaskConical, LogOut,
   Menu, X, FileBarChart2, ClipboardList, ShieldCheck, CalendarClock, History,
   HeartPulse, ChevronRight, ChevronLeft, ChevronDown, Trash2, Eye, Archive, BarChart3,
   Activity, BookOpenCheck, BriefcaseMedical, Settings2,
@@ -47,6 +47,7 @@ const navItems: NavItem[] = [
   { to: "/interventions", label: "Interventions", icon: Scissors, perm: "interventions.read", group: "Bloc" },
   { to: "/vpa", label: "Visite pré-anesthésique", icon: HeartPulse, perm: "vpa.read", group: "Bloc" },
   { to: "/pathologies", label: "Pathologies", icon: ListTree, perm: "pathologies.read", group: "Référentiels" },
+  { to: "/referentiel-biologique", label: "Référentiel biologique", icon: FlaskConical, perm: "biologie.manage", group: "Référentiels" },
   { to: "/rapports/consultations", label: "Rapport consultations", icon: ClipboardList, perm: "rapports.view", group: "Rapports" },
   { to: "/rapports/hospitalisations", label: "Rapport hospitalisations", icon: FileBarChart2, perm: "rapports.view", group: "Rapports" },
   { to: "/rapports/observations", label: "Rapport mises en observation", icon: FileBarChart2, perm: "rapports.view", group: "Rapports" },

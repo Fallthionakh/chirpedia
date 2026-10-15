@@ -20,6 +20,7 @@ import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } fr
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedPathologiesRouteImport } from './routes/_authenticated/pathologies'
 import { Route as AuthenticatedRechercheRouteImport } from './routes/_authenticated/recherche'
+import { Route as AuthenticatedReferentielBiologiqueRouteImport } from './routes/_authenticated/referentiel-biologique'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
 import { Route as Char91DotmcpChar93InvokeToolToolRouteImport } from './routes/[.mcp]/invoke-tool/$tool'
 import { Route as AuthenticatedAdminAuditRouteImport } from './routes/_authenticated/admin/audit'
@@ -108,6 +109,12 @@ const AuthenticatedRechercheRoute = AuthenticatedRechercheRouteImport.update({
   path: '/recherche',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedReferentielBiologiqueRoute =
+  AuthenticatedReferentielBiologiqueRouteImport.update({
+    id: '/referentiel-biologique',
+    path: '/referentiel-biologique',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const DotlovableOauthConsentRoute = DotlovableOauthConsentRouteImport.update({
   id: '/.lovable/oauth/consent',
   path: '/.lovable/oauth/consent',
@@ -294,6 +301,7 @@ export interface FileRoutesByFullPath {
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/pathologies': typeof AuthenticatedPathologiesRoute
   '/recherche': typeof AuthenticatedRechercheRoute
+  '/referentiel-biologique': typeof AuthenticatedReferentielBiologiqueRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/admin/audit': typeof AuthenticatedAdminAuditRoute
@@ -336,6 +344,7 @@ export interface FileRoutesByTo {
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/pathologies': typeof AuthenticatedPathologiesRoute
   '/recherche': typeof AuthenticatedRechercheRoute
+  '/referentiel-biologique': typeof AuthenticatedReferentielBiologiqueRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/admin/audit': typeof AuthenticatedAdminAuditRoute
@@ -380,6 +389,7 @@ export interface FileRoutesById {
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/pathologies': typeof AuthenticatedPathologiesRoute
   '/_authenticated/recherche': typeof AuthenticatedRechercheRoute
+  '/_authenticated/referentiel-biologique': typeof AuthenticatedReferentielBiologiqueRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/_authenticated/admin/audit': typeof AuthenticatedAdminAuditRoute
@@ -424,6 +434,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/pathologies'
     | '/recherche'
+    | '/referentiel-biologique'
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
     | '/admin/audit'
@@ -466,6 +477,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/pathologies'
     | '/recherche'
+    | '/referentiel-biologique'
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
     | '/admin/audit'
@@ -509,6 +521,7 @@ export interface FileRouteTypes {
     | '/_authenticated/dashboard'
     | '/_authenticated/pathologies'
     | '/_authenticated/recherche'
+    | '/_authenticated/referentiel-biologique'
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
     | '/_authenticated/admin/audit'
@@ -632,6 +645,13 @@ declare module '@tanstack/react-router' {
       path: '/recherche'
       fullPath: '/recherche'
       preLoaderRoute: typeof AuthenticatedRechercheRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/referentiel-biologique': {
+      id: '/_authenticated/referentiel-biologique'
+      path: '/referentiel-biologique'
+      fullPath: '/referentiel-biologique'
+      preLoaderRoute: typeof AuthenticatedReferentielBiologiqueRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/.lovable/oauth/consent': {
@@ -865,6 +885,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedPathologiesRoute: typeof AuthenticatedPathologiesRoute
   AuthenticatedRechercheRoute: typeof AuthenticatedRechercheRoute
+  AuthenticatedReferentielBiologiqueRoute: typeof AuthenticatedReferentielBiologiqueRoute
   AuthenticatedAdminAuditRoute: typeof AuthenticatedAdminAuditRoute
   AuthenticatedAdminUtilisateursRoute: typeof AuthenticatedAdminUtilisateursRoute
   AuthenticatedArchivesRapportRoute: typeof AuthenticatedArchivesRapportRoute
@@ -897,6 +918,8 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedPathologiesRoute: AuthenticatedPathologiesRoute,
   AuthenticatedRechercheRoute: AuthenticatedRechercheRoute,
+  AuthenticatedReferentielBiologiqueRoute:
+    AuthenticatedReferentielBiologiqueRoute,
   AuthenticatedAdminAuditRoute: AuthenticatedAdminAuditRoute,
   AuthenticatedAdminUtilisateursRoute: AuthenticatedAdminUtilisateursRoute,
   AuthenticatedArchivesRapportRoute: AuthenticatedArchivesRapportRoute,

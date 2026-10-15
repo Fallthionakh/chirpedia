@@ -55,7 +55,7 @@ export type Permission =
   | "vpa.read" | "vpa.request" | "vpa.manage" | "vpa.exams"
   | "rapports.view"
   | "recherche.view" | "recherche.nominatif" | "recherche.admin"
-  | "archives.read"
+  | "archives.read" | "biologie.manage"
   | "admin.users" | "admin.settings" | "audit.view";
 
 const ALL: Permission[] = [
@@ -76,7 +76,7 @@ const ALL: Permission[] = [
   "vpa.read","vpa.request","vpa.manage","vpa.exams",
   "rapports.view",
   "recherche.view","recherche.nominatif","recherche.admin",
-  "archives.read",
+  "archives.read","biologie.manage",
   "admin.users","admin.settings","audit.view",
 ];
 
@@ -100,7 +100,7 @@ export const ROLE_PERMISSIONS: Record<AppRole, Permission[]> = {
     "programme.read","programme.write",
     "vpa.read","vpa.request",
     "rapports.view",
-    "archives.read",
+    "archives.read","biologie.manage",
     "recherche.view","recherche.nominatif",
   ],
   medecin_anesthesiste: [
@@ -120,7 +120,7 @@ export const ROLE_PERMISSIONS: Record<AppRole, Permission[]> = {
     "programme.read","programme.write",
     "vpa.read","vpa.manage","vpa.exams","vpa.request",
     "rapports.view",
-    "archives.read",
+    "archives.read","biologie.manage",
     "recherche.view","recherche.nominatif",
   ],
   infirmier: [
