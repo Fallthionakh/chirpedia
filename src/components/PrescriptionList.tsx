@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { useSoftDeleteCtx } from "@/components/DeleteReasonDialog";
 import { SpecialtyPrescriptionDialog } from "@/components/SpecialtyPrescriptionDialog";
+import { PrescriptionDialog } from "@/components/PrescriptionDialog";
 import { useAuth, useRoles } from "@/hooks/use-auth";
 import { TREATMENT_PDF_SELECT, type TreatmentRow, printPdf } from "@/lib/ordonnance-sortie-pdf";
 import { generateOrdonnancePdf } from "@/lib/ordonnance-pdf";
@@ -26,6 +27,7 @@ export function PrescriptionList({ patientId, patientLabel = "", consultationId,
   const [lines, setLines] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [search, setSearch] = useState("");
+  const [creating, setCreating] = useState(false);
   const ask = useSoftDeleteCtx();
   const { user } = useAuth();
   const { can } = useRoles(user?.id);
@@ -82,7 +84,7 @@ export function PrescriptionList({ patientId, patientLabel = "", consultationId,
   };
   const filtered = items.filter((r) => search.toLocaleLowerCase().split(/[;\s]+/).filter(Boolean).every((term) => `${r.label} ${r.lines.join(" ")} ${r.date}`.toLocaleLowerCase().includes(term)));
   return <section className="space-y-3 border-t py-5">
-    <h3 className="flex items-center gap-2 font-semibold"><FileText className="h-4 w-4 text-primary" />Prescriptions enregistrées</h3>
+    <div className="flex items-center justify-between gap-2"><h3 className="flex items-center gap-2 font-semibold"><FileText className="h-4 w-4 text-primary" />Prescriptions enregistrées</h3>{writable && <Button variant="outline" onClick={() => setCreating(true)}><FileText />Prescrire</Button>}</div>
     <input aria-label="Rechercher une prescription" placeholder="Rechercher une prescription…" value={search} onChange={(e) => setSearch(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
     {loading ? <p className="text-sm text-muted-foreground">Chargement…</p> : error ? <div role="alert" className="text-sm text-destructive">{error}<Button variant="outline" onClick={() => void load()}>Réessayer</Button></div> : <div className="divide-y">
       {filtered.length === 0 && <p className="py-4 text-sm text-muted-foreground">Aucune prescription.</p>}
@@ -96,5 +98,6 @@ export function PrescriptionList({ patientId, patientLabel = "", consultationId,
         <Button variant="outline" onClick={() => void pdf(selected, "download")}><Download />Télécharger PDF</Button><Button onClick={() => void pdf(selected, "print")}><Printer />Imprimer</Button>
       </>}</DialogFooter></DialogContent></Dialog>}
     {selected?.specialty && editing && <SpecialtyPrescriptionDialog open patientId={patientId} patientLabel={patientLabel} prescriptionId={selected.id} kind={selected.specialty.kind} onClose={() => setSelected(null)} onSaved={() => { setSelected(null); void load(); }} />}
+    {creating && <PrescriptionDialog open patientId={patientId} patientLabel={patientLabel} diagnosticPrincipal={null} consultationId={consultationId} hospitalisationId={hospitalisationId} vpaId={vpaId} defaultTab="ordonnance" onClose={() => { setCreating(false); void load(); }} />}
   </section>;
 }
