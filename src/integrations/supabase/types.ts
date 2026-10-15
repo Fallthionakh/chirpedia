@@ -984,9 +984,12 @@ export type Database = {
           created_by: string | null
           dose_max: number | null
           dose_min: number | null
+          dose_norme: number | null
           id: string
           nom: string
+          prestation: string | null
           prises_par_jour: number
+          unite: string | null
           updated_at: string
         }
         Insert: {
@@ -994,9 +997,12 @@ export type Database = {
           created_by?: string | null
           dose_max?: number | null
           dose_min?: number | null
+          dose_norme?: number | null
           id?: string
           nom: string
+          prestation?: string | null
           prises_par_jour?: number
+          unite?: string | null
           updated_at?: string
         }
         Update: {
@@ -1004,9 +1010,12 @@ export type Database = {
           created_by?: string | null
           dose_max?: number | null
           dose_min?: number | null
+          dose_norme?: number | null
           id?: string
           nom?: string
+          prestation?: string | null
           prises_par_jour?: number
+          unite?: string | null
           updated_at?: string
         }
         Relationships: []
