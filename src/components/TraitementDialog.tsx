@@ -22,7 +22,10 @@ import {
 } from "@/lib/treatment-schedule";
 
 type Option = { id: string; libelle: string };
-type Medicine = { id: string; nom: string; dose_min: number | null; dose_max: number | null; prises_par_jour: number };
+type Medicine = { id: string; nom: string; dose_min: number | null; dose_max: number | null; dose_norme: number | null; unite: string | null; prestation: string | null; prises_par_jour: number };
+const MED_COLS = "id,nom,dose_min,dose_max,dose_norme,unite,prestation,prises_par_jour";
+const PRESTATIONS = ["Injectable", "Per os", "Perfusion", "Topique", "Inhalation", "Rectale", "Acte infirmier"];
+const DOSE_UNITS = ["mg/kg", "µg/kg", "g/kg", "ml/kg", "UI/kg", "mg", "g", "ml", "UI", "comprimé"];
 type Props = {
   open: boolean;
   onClose: () => void;
@@ -34,7 +37,7 @@ type Props = {
 };
 type Unite = "minute" | "heure" | "jour";
 type PrescriptionType = "medicament" | "perfusion" | "acte";
-type QueuedPrescription = { payload: Record<string, unknown>; schedule: string[]; summary: string };
+type QueuedPrescription = { payload: Record<string, unknown>; schedule: string[]; summary: string; lines: string[] };
 type EntryMode = "texte" | "guide";
 
 function nowLocal() {
@@ -57,7 +60,7 @@ export function TraitementDialog({ open, onClose, patientId, patientLabel, consu
   );
 }
 
-export function TraitementPrescriptionForm({ patientId, consultationId, hospitalisationId, onSaved, onCancel, submitLabel = "Prescrire", instructionsTag }: {
+export function TraitementPrescriptionForm({ patientId, consultationId, hospitalisationId, onSaved, onCancel, submitLabel = "Prescrire", instructionsTag, ordonnance = false }: {
   patientId: string;
   consultationId?: string | null;
   hospitalisationId?: string | null;
@@ -65,6 +68,7 @@ export function TraitementPrescriptionForm({ patientId, consultationId, hospital
   onCancel?: () => void;
   submitLabel?: string;
   instructionsTag?: string;
+  ordonnance?: boolean;
 }) {
   const [tab, setTab] = useState<PrescriptionType>("medicament");
   const [entryMode, setEntryMode] = useState<EntryMode>("texte");
@@ -108,13 +112,16 @@ export function TraitementPrescriptionForm({ patientId, consultationId, hospital
   const [textDurationDays, setTextDurationDays] = useState("1");
   const [textTimes, setTextTimes] = useState<string[]>(["08:00"]);
   const [customTime, setCustomTime] = useState("");
+  const [savedLines, setSavedLines] = useState<string[][]>([]);
+  const [paramOpen, setParamOpen] = useState(false);
+  const [param, setParam] = useState({ prestation: "", unite: "mg/kg", dose_min: "", dose_max: "", dose_norme: "", prises_par_jour: "1" });
 
   const loadReferences = useCallback(async () => {
     const [{ data: f }, { data: v }, { data: a }, { data: m }] = await Promise.all([
       supabase.from("formes_pharmaceutiques").select("id,libelle").order("libelle"),
       supabase.from("voies_administration").select("id,libelle").order("libelle"),
       supabase.from("actes_infirmiers").select("id,libelle").order("libelle"),
-      supabase.from("medicaments_catalogue").select("id,nom,dose_min,dose_max,prises_par_jour").order("nom"),
+      supabase.from("medicaments_catalogue").select(MED_COLS).order("nom"),
     ]);
     setFormes((f ?? []) as Option[]); setVoies((v ?? []) as Option[]); setActes((a ?? []) as Option[]);
     setMedicines((m ?? []) as Medicine[]);
@@ -158,7 +165,7 @@ export function TraitementPrescriptionForm({ patientId, consultationId, hospital
   };
 
   const createMedicine = async (nom: string): Promise<string | null> => {
-    const { data, error } = await supabase.from("medicaments_catalogue").insert({ nom } as never).select("id,nom,dose_min,dose_max,prises_par_jour").single();
+    const { data, error } = await supabase.from("medicaments_catalogue").insert({ nom } as never).select(MED_COLS).single();
     if (error) { toast.error(error.message); return null; }
     const created = data as unknown as Medicine;
     setMedicines((current) => [...current, created].sort((x, y) => x.nom.localeCompare(y.nom)));
@@ -185,8 +192,27 @@ export function TraitementPrescriptionForm({ patientId, consultationId, hospital
     setMedicinePreset(value);
     const preset = medicines.find((item) => item.id === value);
     if (!preset) return;
-    setMedicine(preset.nom); setDosePerKg(preset.dose_min ? String(preset.dose_min) : ""); setDoseValue(""); setDailyDoses(String(preset.prises_par_jour || 1));
+    setParam({ prestation: preset.prestation ?? "", unite: preset.unite ?? "mg/kg", dose_min: preset.dose_min != null ? String(preset.dose_min) : "", dose_max: preset.dose_max != null ? String(preset.dose_max) : "", dose_norme: preset.dose_norme != null ? String(preset.dose_norme) : "", prises_par_jour: String(preset.prises_par_jour || 1) });
+    const def = preset.dose_norme ?? preset.dose_min;
+    setMedicine(preset.nom); setDosePerKg(def != null ? String(def) : ""); setDoseValue(""); setDailyDoses(String(preset.prises_par_jour || 1));
     setFrequencyUnit("jour"); setFrequencyValue("1");
+  };
+
+  const saveParam = async () => {
+    if (!medicinePreset) return;
+    const num = (v: string) => (v.trim() === "" ? null : Number(v));
+    const lo = num(param.dose_min), hi = num(param.dose_max), no = num(param.dose_norme);
+    if (lo != null && hi != null && lo > hi) return toast.error("La valeur minimale dépasse la valeur maximale");
+    if (no != null && ((lo != null && no < lo) || (hi != null && no > hi))) return toast.error("La norme doit être comprise entre le minimum et le maximum");
+    const patch = { prestation: param.prestation.trim() || null, unite: param.unite || null, dose_min: lo, dose_max: hi, dose_norme: no, prises_par_jour: Math.max(1, Number(param.prises_par_jour) || 1) };
+    const { data, error } = await supabase.from("medicaments_catalogue").update(patch as never).eq("id", medicinePreset).select(MED_COLS).single();
+    if (error) return toast.error(error.message);
+    const updated = data as unknown as Medicine;
+    setMedicines((current) => current.map((m) => (m.id === updated.id ? updated : m)));
+    if (no != null) setDosePerKg(String(no));
+    setDailyDoses(String(updated.prises_par_jour));
+    toast.success("Paramétrage de la spécialité enregistré");
+    setParamOpen(false);
   };
 
   const addAdditive = () => {
@@ -208,7 +234,7 @@ export function TraitementPrescriptionForm({ patientId, consultationId, hospital
       if (!medicine.trim()) throw new Error("Renseignez le nom du médicament");
       if (!effectiveDose || effectiveDose <= 0) throw new Error("Renseignez un dosage valide");
       if (dosePerKg && Number(weight) <= 0) throw new Error("Renseignez le poids actuel du patient");
-      if (selectedPreset && selectedPreset.dose_min !== null && selectedPreset.dose_max !== null && dosePerKg && (Number(dosePerKg) < selectedPreset.dose_min || Number(dosePerKg) > selectedPreset.dose_max)) throw new Error(`La dose doit être comprise entre ${selectedPreset.dose_min} et ${selectedPreset.dose_max} mg/kg`);
+      if (selectedPreset && selectedPreset.dose_min !== null && selectedPreset.dose_max !== null && dosePerKg && (Number(dosePerKg) < selectedPreset.dose_min || Number(dosePerKg) > selectedPreset.dose_max)) throw new Error(`La dose doit être comprise entre ${selectedPreset.dose_min} et ${selectedPreset.dose_max} ${selectedPreset.unite || "mg/kg"}`);
     }
     if (tab === "perfusion" && (!infusionType.trim() || Number(infusionVolume) <= 0 || Number(infusionDuration) <= 0 || Number(infusionFlow) <= 0)) throw new Error("Complétez le sérum, son volume, sa durée et son débit");
     if (relayEnabled && (!relay.medicine.trim() || !relay.dosage.trim() || relay.frequencyValue <= 0 || relay.durationDays <= 0)) throw new Error("Complétez toutes les informations du relais oral");
@@ -219,10 +245,11 @@ export function TraitementPrescriptionForm({ patientId, consultationId, hospital
       const text = textPrescription.trim();
       if (!text) throw new Error("Écrivez le traitement à administrer");
       if (!prescriber.trim()) throw new Error("Renseignez le nom du prescripteur");
-      if (!textStartDate || Number(textDurationDays) <= 0 || textSchedule.length === 0) throw new Error("Choisissez une date, une durée et au moins une heure");
+      if (!textStartDate || Number(textDurationDays) <= 0 || (!ordonnance && textSchedule.length === 0)) throw new Error(ordonnance ? "Choisissez une date et une durée" : "Choisissez une date, une durée et au moins une heure");
+      const textLines = [text, `Durée : ${textDurationDays} jour${Number(textDurationDays) > 1 ? "s" : ""} — à partir du ${new Date(`${textStartDate}T12:00`).toLocaleDateString("fr-FR")}`];
       const { data: userData } = await supabase.auth.getUser();
       const firstLine = text.split("\n").find(Boolean)?.slice(0, 180) || "Prescription texte";
-      return { payload: { patient_id: patientId, consultation_id: consultationId ?? null, hospitalisation_id: hospitalisationId ?? null, type: "medicament", medicament: firstLine, posologie: text, instructions: [instructionsTag, text].filter(Boolean).join(" — "), debut_at: textSchedule[0], duree_jours: Number(textDurationDays), retard_valeur: 30, retard_unite: "minute", frequence_valeur: textTimes.length, frequence_unite: "jour", frequence_heures: 24 / textTimes.length, nombre_prises: textTimes.length, cree_par: userData.user?.id, prescripteur_nom: prescriber.trim() }, schedule: textSchedule, summary: `${firstLine} · ${textTimes.join(", ")} · ${textDurationDays} j` };
+      return { payload: { patient_id: patientId, consultation_id: consultationId ?? null, hospitalisation_id: hospitalisationId ?? null, type: "medicament", medicament: firstLine, posologie: text, instructions: [instructionsTag, text].filter(Boolean).join(" — "), debut_at: ordonnance ? new Date(`${textStartDate}T08:00`).toISOString() : textSchedule[0], duree_jours: Number(textDurationDays), retard_valeur: 30, retard_unite: "minute", frequence_valeur: ordonnance ? null : textTimes.length, frequence_unite: "jour", frequence_heures: ordonnance ? null : 24 / textTimes.length, nombre_prises: ordonnance ? null : textTimes.length, cree_par: userData.user?.id, prescripteur_nom: prescriber.trim() }, schedule: ordonnance ? [] : textSchedule, summary: ordonnance ? `${firstLine} · ${textDurationDays} j` : `${firstLine} · ${textTimes.join(", ")} · ${textDurationDays} j`, lines: textLines };
     }
     validate();
     const { data: userData } = await supabase.auth.getUser();
@@ -240,7 +267,14 @@ export function TraitementPrescriptionForm({ patientId, consultationId, hospital
     const summary = tab === "acte" ? `Acte : ${actes.find((item) => item.id === actId)?.libelle ?? "—"} · ${schedule.length} passage(s)`
       : tab === "perfusion" ? `${infusionType.trim()} · ${infusionVolume} ml / ${infusionDuration} min · ${infusionFlow} gttes/min`
       : `${medicine.trim()} · ${effectiveDose} ${doseUnit} × ${dailyDoses}/jour · ${durationDays} j`;
-    return { payload: payload as Record<string, unknown>, schedule, summary };
+    const forme = formes.find((f) => f.id === formId)?.libelle; const voie = voies.find((v) => v.id === routeId)?.libelle;
+    const startLabel = new Date(startAt).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" });
+    const rhythm = `${dailyDoses} prise(s) — fréquence ${frequencyValue} ${frequencyUnit === "jour" ? "par jour" : frequencyUnit === "heure" ? "h" : "min"} — pendant ${durationDays} jour(s), début le ${startLabel}`;
+    const lines = tab === "acte" ? [`Acte : ${actes.find((item) => item.id === actId)?.libelle ?? "—"}`, rhythm]
+      : tab === "perfusion" ? [`${infusionType.trim()} — ${infusionVolume} ml sur ${infusionDuration} min — ${infusionFlow} gouttes/min`, ...(additives.length ? [`Ajouts : ${additives.map((a) => `${a.product} ${a.amount} ${a.unit}`).join(", ")}`] : []), rhythm]
+      : [[medicine.trim(), forme, voie].filter(Boolean).join(" — "), `${effectiveDose} ${doseUnit} par prise${dosePerKg ? ` (${dosePerKg} ${selectedPreset?.unite || "mg/kg"}${weight ? ` × ${weight} kg` : ""})` : ""}`, rhythm, ...(relayEnabled ? [`Relais per os : ${relay.medicine} ${relay.dosage}, ${relay.frequencyValue} ${relay.frequencyUnit === "jour" ? "fois/jour" : relay.frequencyUnit}, ${relay.durationDays} j`] : [])];
+    if (notes.trim()) lines.push(`Instructions : ${notes.trim()}`);
+    return { payload: payload as Record<string, unknown>, schedule, summary, lines };
   };
 
   const resetForm = () => {
@@ -258,6 +292,7 @@ export function TraitementPrescriptionForm({ patientId, consultationId, hospital
       const { data: treatment, error } = await supabase.from("traitements").insert(item.payload as never).select("id").single();
       if (error) throw error;
       ids.push(treatment.id);
+      if (item.schedule.length === 0) continue;
       const { error: scheduleError } = await supabase.from("traitement_executions").insert(item.schedule.map((scheduledAt) => ({ traitement_id: treatment.id, scheduled_at: scheduledAt })));
       if (scheduleError) throw scheduleError;
       total += item.schedule.length;
@@ -280,9 +315,10 @@ export function TraitementPrescriptionForm({ patientId, consultationId, hospital
       const items = [...queue];
       if (items.length === 0) items.push(await buildPrescription());
       const { total, ids } = await persist(items);
-      toast.success(`${items.length} traitement${items.length > 1 ? "s" : ""} · ${total} administration${total > 1 ? "s" : ""} planifiée${total > 1 ? "s" : ""}`);
+      toast.success(ordonnance && total === 0 ? `${items.length} prescription${items.length > 1 ? "s" : ""} enregistrée${items.length > 1 ? "s" : ""}` : `${items.length} traitement${items.length > 1 ? "s" : ""} · ${total} administration${total > 1 ? "s" : ""} planifiée${total > 1 ? "s" : ""}`);
       setQueue([]);
       resetForm();
+      setSavedLines(items.map((i) => i.lines));
       setSavedIds(ids);
     } catch (error) { toast.error(error instanceof Error ? error.message : "Erreur lors de la prescription"); }
     finally { setSaving(false); }
@@ -307,8 +343,8 @@ export function TraitementPrescriptionForm({ patientId, consultationId, hospital
           <SectionTitle icon={<FileText />} title="Traitement à administrer" />
           <label className="block"><span className="mb-1.5 block text-sm font-medium">Prescription en texte</span><textarea value={textPrescription} onChange={(event) => setTextPrescription(event.target.value)} rows={5} maxLength={2000} placeholder="Ex. Ceftriaxone 1 g IVD lente. Diluer selon protocole du service." className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
           <div className="grid gap-3 sm:grid-cols-2"><TextField label="Date de début" value={textStartDate} onChange={setTextStartDate} type="date" /><div><TextField label="Durée (jours)" value={textDurationDays} onChange={setTextDurationDays} type="number" /><div className="mt-2 flex flex-wrap gap-1.5">{[1, 3, 5, 7].map((days) => <Button key={days} type="button" size="sm" variant={Number(textDurationDays) === days ? "secondary" : "outline"} onClick={() => setTextDurationDays(String(days))}>{days} j</Button>)}</div></div></div>
-          <div><div className="mb-2 text-sm font-medium">Heures d'administration</div><div className="flex flex-wrap gap-2">{["06:00", "08:00", "12:00", "14:00", "18:00", "20:00", "22:00"].map((time) => <Button key={time} type="button" size="sm" variant={textTimes.includes(time) ? "default" : "outline"} onClick={() => toggleQuickTime(time)}>{time.replace(":00", "h")}</Button>)}</div><div className="mt-2 flex max-w-xs gap-2"><input aria-label="Heure personnalisée" type="time" value={customTime} onChange={(event) => setCustomTime(event.target.value)} className="min-w-0 flex-1 rounded-md border bg-background px-3 py-2 text-sm" /><Button type="button" variant="outline" onClick={addCustomTime}><Plus />Ajouter</Button></div></div>
-          <div className="rounded-md border bg-background p-3 text-sm"><b>{textSchedule.length} administration{textSchedule.length > 1 ? "s" : ""} prévue{textSchedule.length > 1 ? "s" : ""}</b>{textSchedule.length > 0 && <p className="mt-1 text-muted-foreground">Du {formatTreatmentDate(textSchedule[0])} au {formatTreatmentDate(textSchedule[textSchedule.length - 1])}</p>}</div>
+          {!ordonnance && <><div><div className="mb-2 text-sm font-medium">Heures d'administration</div><div className="flex flex-wrap gap-2">{["06:00", "08:00", "12:00", "14:00", "18:00", "20:00", "22:00"].map((time) => <Button key={time} type="button" size="sm" variant={textTimes.includes(time) ? "default" : "outline"} onClick={() => toggleQuickTime(time)}>{time.replace(":00", "h")}</Button>)}</div><div className="mt-2 flex max-w-xs gap-2"><input aria-label="Heure personnalisée" type="time" value={customTime} onChange={(event) => setCustomTime(event.target.value)} className="min-w-0 flex-1 rounded-md border bg-background px-3 py-2 text-sm" /><Button type="button" variant="outline" onClick={addCustomTime}><Plus />Ajouter</Button></div></div>
+          <div className="rounded-md border bg-background p-3 text-sm"><b>{textSchedule.length} administration{textSchedule.length > 1 ? "s" : ""} prévue{textSchedule.length > 1 ? "s" : ""}</b>{textSchedule.length > 0 && <p className="mt-1 text-muted-foreground">Du {formatTreatmentDate(textSchedule[0])} au {formatTreatmentDate(textSchedule[textSchedule.length - 1])}</p>}</div></>}
         </section>
       )}
 
@@ -325,11 +361,30 @@ export function TraitementPrescriptionForm({ patientId, consultationId, hospital
             <CreatableSelect label="Molécule proposée" value={medicinePreset} onChange={choosePreset} options={medicines.map((item) => ({ id: item.id, libelle: item.nom }))} empty="Autre médicament" onCreate={createMedicine} placeholder="Rechercher ou ajouter une molécule…" />
             <TextField label="Nom du médicament *" value={medicine} onChange={setMedicine} placeholder="Nom et présentation" />
             <div><TextField label="Poids actuel (kg)" value={weight} onChange={setWeight} type="number" step="0.1" placeholder="Obligatoire pour mg/kg" />{weightHint && <p className="mt-1 text-xs text-muted-foreground">{weightHint}</p>}</div>
-            <div className="grid grid-cols-2 gap-2"><TextField label="Dose (mg/kg)" value={dosePerKg} onChange={setDosePerKg} type="number" step="0.1" /><TextField label="Dose par prise" value={doseValue || (calculatedDose ? String(Math.round(calculatedDose * 100) / 100) : "")} onChange={setDoseValue} type="number" step="0.01" /></div>
+            <div className="grid grid-cols-2 gap-2"><TextField label={`Dose (${selectedPreset?.unite || "mg/kg"})`} value={dosePerKg} onChange={setDosePerKg} type="number" step="0.1" /><TextField label="Dose par prise" value={doseValue || (calculatedDose ? String(Math.round(calculatedDose * 100) / 100) : "")} onChange={setDoseValue} type="number" step="0.01" /></div>
             <SelectField label="Unité" value={doseUnit} onChange={setDoseUnit} options={["mg", "g", "ml", "UI", "comprimé"].map((v) => ({ id: v, libelle: v }))} />
             <div className="grid grid-cols-2 gap-2"><CreatableSelect label="Forme" value={formId} onChange={setFormId} options={formes} onCreate={(libelle) => createReference("formes_pharmaceutiques", libelle)} /><CreatableSelect label="Voie" value={routeId} onChange={setRouteId} options={voies} onCreate={(libelle) => createReference("voies_administration", libelle)} /></div>
 
           </div>
+          {selectedPreset && (
+            <div className="rounded-md border bg-secondary/30 p-3 text-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span><b>Spécialité :</b> {selectedPreset.prestation || "prestation non définie"} · valeurs usuelles {selectedPreset.dose_min ?? "?"} – {selectedPreset.dose_max ?? "?"} {selectedPreset.unite || "mg/kg"}{selectedPreset.dose_norme != null && <> · norme <b>{selectedPreset.dose_norme} {selectedPreset.unite || "mg/kg"}</b></>} · {selectedPreset.prises_par_jour} prise(s)/j</span>
+                <Button type="button" size="sm" variant="outline" onClick={() => setParamOpen((o) => !o)}>{paramOpen ? "Fermer" : "Paramétrer"}</Button>
+              </div>
+              {paramOpen && (
+                <div className="mt-3 grid gap-2 sm:grid-cols-3">
+                  <label className="block"><span className="mb-1.5 block text-sm font-medium">Prestation</span><input list="prestations-list" value={param.prestation} onChange={(e) => setParam({ ...param, prestation: e.target.value })} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /><datalist id="prestations-list">{PRESTATIONS.map((p) => <option key={p} value={p} />)}</datalist></label>
+                  <SelectField label="Unité" value={param.unite} onChange={(v) => setParam({ ...param, unite: v })} options={DOSE_UNITS.map((v) => ({ id: v, libelle: v }))} />
+                  <TextField label="Prises par jour" value={param.prises_par_jour} onChange={(v) => setParam({ ...param, prises_par_jour: v })} type="number" />
+                  <TextField label={`Valeur minimale (${param.unite})`} value={param.dose_min} onChange={(v) => setParam({ ...param, dose_min: v })} type="number" step="0.01" />
+                  <TextField label={`Valeur maximale (${param.unite})`} value={param.dose_max} onChange={(v) => setParam({ ...param, dose_max: v })} type="number" step="0.01" />
+                  <TextField label={`Norme (${param.unite})`} value={param.dose_norme} onChange={(v) => setParam({ ...param, dose_norme: v })} type="number" step="0.01" />
+                  <div className="sm:col-span-3 flex justify-end"><Button type="button" size="sm" onClick={() => void saveParam()}>Enregistrer le paramétrage</Button></div>
+                </div>
+              )}
+            </div>
+          )}
           {calculatedDose && <div className="flex items-center gap-3 rounded-md border border-primary/30 bg-primary/5 p-3 text-sm"><Calculator className="h-5 w-5 text-primary" /><div><b>Dose calculée : {Math.round(calculatedDose * 100) / 100} {doseUnit} par prise</b><div className="text-muted-foreground">À confirmer ou ajuster avant prescription.</div></div></div>}
         </section>
         <label className="flex items-center gap-2 rounded-md border p-3 text-sm"><input type="checkbox" checked={relayEnabled} onChange={(e) => setRelayEnabled(e.target.checked)} />Préparer un relais oral (per-os) en fin de traitement</label>
@@ -358,7 +413,7 @@ export function TraitementPrescriptionForm({ patientId, consultationId, hospital
           <ul className="space-y-2">
             {queue.map((item, index) => (
               <li key={`${item.summary}-${index}`} className="flex items-center justify-between rounded bg-background px-3 py-2 text-sm">
-                <span>{item.summary}</span>
+                <span className="whitespace-pre-line">{item.lines.join("\n")}</span>
                 <Button type="button" variant="ghost" size="icon" aria-label="Retirer" onClick={() => setQueue((current) => current.filter((_, i) => i !== index))}><Trash2 /></Button>
               </li>
             ))}
@@ -373,7 +428,7 @@ export function TraitementPrescriptionForm({ patientId, consultationId, hospital
       </DialogFooter>
 
       {savedIds.length > 0 && (
-        <OrdonnanceDialog patientId={patientId} treatmentIds={savedIds} prescripteur={prescriber} onClose={() => { setSavedIds([]); onSaved?.(); }} />
+        <OrdonnanceDialog patientId={patientId} treatmentIds={savedIds} entries={savedLines} prescripteur={prescriber} onClose={() => { setSavedIds([]); setSavedLines([]); onSaved?.(); }} />
       )}
 
     </div>
@@ -387,12 +442,12 @@ function TypeButton({ active, onClick, icon, label }: { active: boolean; onClick
 function SectionTitle({ icon, title }: { icon: React.ReactNode; title: string }) { return <h3 className="flex items-center gap-2 text-sm font-semibold text-primary">{icon}{title}</h3>; }
 function TextField({ label, value, onChange, type = "text", step, placeholder }: { label: string; value: string; onChange: (value: string) => void; type?: string; step?: string; placeholder?: string }) { return <label className="block"><span className="mb-1.5 block text-sm font-medium">{label}</span><input type={type} min={type === "number" ? 0 : undefined} step={step} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>; }
 function SelectField({ label, value, onChange, options, empty }: { label: string; value: string; onChange: (value: string) => void; options: Option[]; empty?: string }) { return <label className="block"><span className="mb-1.5 block text-sm font-medium">{label}</span><select value={value} onChange={(e) => onChange(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm"><option value="">{empty ?? "—"}</option>{options.map((option) => <option key={option.id} value={option.id}>{option.libelle}</option>)}</select></label>; }
-function OrdonnanceDialog({ patientId, treatmentIds, prescripteur, onClose }: { patientId: string; treatmentIds: string[]; prescripteur: string; onClose: () => void }) {
+function OrdonnanceDialog({ patientId, treatmentIds, entries, prescripteur, onClose }: { patientId: string; treatmentIds: string[]; entries?: string[][]; prescripteur: string; onClose: () => void }) {
   const [busy, setBusy] = useState(false);
 
   const build = async () => {
     const treatments = await fetchTreatmentsByIds(treatmentIds);
-    return generateOrdonnancePdf({ patientId, treatments, prescripteur });
+    return generateOrdonnancePdf({ patientId, treatments, prescripteur, entries });
   };
 
   const run = async (mode: "open" | "print" | "share") => {

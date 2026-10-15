@@ -297,7 +297,7 @@ export function PrescriptionDialog({
           )}
 
           {type === "ordonnance" ? (
-            <TraitementPrescriptionForm patientId={patientId} consultationId={consultationId ?? null} hospitalisationId={hospitalisationId ?? null} submitLabel="Enregistrer l'ordonnance" onCancel={onClose} />
+            <TraitementPrescriptionForm patientId={patientId} consultationId={consultationId ?? null} hospitalisationId={hospitalisationId ?? null} submitLabel="Enregistrer" ordonnance onCancel={onClose} />
           ) : type === "vpa" ? (
             <div className="space-y-3">
               <div className="rounded-md bg-secondary/40 px-3 py-2 text-xs text-muted-foreground">
