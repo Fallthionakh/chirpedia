@@ -29,9 +29,29 @@ export function ageJours(ddn: string | null | undefined, tranche?: string | null
   return tranche ? TRANCHE_JOURS[tranche] ?? null : null;
 }
 
-export function findReference(refs: LabReference[], examen: string, ctx: { sexe?: string | null; ageJours?: number | null }) {
+const matchesExam = (r: LabReference, k: string) => norm(r.examen) === k || r.synonymes.some((s) => norm(s) === k);
+
+/** Unités configurées pour un examen (référentiel). */
+export function unitsFor(refs: LabReference[], examen: string): string[] {
   const k = norm(examen);
-  const cands = refs.filter((r) => (norm(r.examen) === k || r.synonymes.some((s) => norm(s) === k)) && (r.sexe === "tous" || r.sexe === ctx.sexe));
+  return [...new Set(refs.filter((r) => matchesExam(r, k) && r.unite).map((r) => r.unite!.trim()))];
+}
+
+/** Prestations (examens) disponibles dans le référentiel. */
+export function referenceExams(refs: LabReference[]): string[] {
+  return [...new Set(refs.map((r) => r.examen))].sort((a, b) => a.localeCompare(b, "fr"));
+}
+
+type Ctx = { sexe?: string | null; ageJours?: number | null; unite?: string | null };
+
+export function findReference(refs: LabReference[], examen: string, ctx: Ctx) {
+  const k = norm(examen);
+  let cands = refs.filter((r) => matchesExam(r, k) && (r.sexe === "tous" || r.sexe === ctx.sexe));
+  if (ctx.unite) {
+    const u = ctx.unite.trim().toLowerCase();
+    const byUnit = cands.filter((r) => (r.unite ?? "").trim().toLowerCase() === u);
+    if (byUnit.length) cands = byUnit;
+  }
   if (!cands.length) return null;
   // Âge inconnu : n'utiliser qu'une référence valable pour tous les âges pédiatriques.
   const ok = ctx.ageJours == null
@@ -42,7 +62,7 @@ export function findReference(refs: LabReference[], examen: string, ctx: { sexe?
 
 export type LabInterpretation = { level: "normal" | "bas" | "haut" | "critique" | "inconnu"; message: string };
 
-export function interpretLab(refs: LabReference[], examen: string, raw: string | null | undefined, ctx: { sexe?: string | null; ageJours?: number | null }): LabInterpretation | null {
+export function interpretLab(refs: LabReference[], examen: string, raw: string | null | undefined, ctx: Ctx): LabInterpretation | null {
   if (raw == null || String(raw).trim() === "") return null;
   const v = Number(String(raw).replace(",", ".").match(/-?\d+(\.\d+)?/)?.[0]);
   if (!Number.isFinite(v)) return null;
