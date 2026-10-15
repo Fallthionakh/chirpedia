@@ -1,5 +1,7 @@
 ## Refonte des prescriptions
-- [ ] Recenser tous les points de prescription
+- [x] Recenser tous les points de prescription
+- [ ] Numéroter les prescriptions et conserver leur présentation à la réouverture
+- [ ] Retrouver et modifier/supprimer les prescriptions dans VPA, consultation et hospitalisation
 - [ ] Généraliser le mode texte rapide et les horaires
 - [ ] Généraliser les alertes et la validation des administrations
 - [ ] Généraliser impression, téléchargement et partage des ordonnances
