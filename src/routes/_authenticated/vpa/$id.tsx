@@ -1,4 +1,6 @@
 import { ExamensAutresFields, type ExamenAutre } from "@/components/ExamensAutresFields";
+import { LabValueInput, useLabReferences } from "@/components/LabValueInput";
+import { ageJours } from "@/lib/lab-references";
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -1015,6 +1017,7 @@ function FicheTab({ vpa, patient, canManage, saving, save }: { vpa: Vpa; patient
     return () => URL.revokeObjectURL(u);
   }, [mode, vpa, patient]);
   const upd = (k: string, v: unknown) => setF((s: Vpa) => ({ ...s, [k]: v }));
+  const labRefs = useLabReferences();
   const cls = "w-full rounded-md border bg-background px-3 py-2 text-sm";
   const dis = !canManage;
 
@@ -1268,7 +1271,7 @@ function FicheTab({ vpa, patient, canManage, saving, save }: { vpa: Vpa; patient
         <div className="grid gap-3 sm:grid-cols-4">
           {LAB_FIELDS.map((L) => (
             <Field key={L.key} label={L.label}>
-              <input disabled={dis} value={(f[L.key] as string | null) ?? ""} onChange={(e) => upd(L.key, e.target.value)} className={cls} />
+              <LabValueInput examen={L.label} refs={labRefs} sexe={patient?.sexe} ageJours={ageJours(patient?.date_naissance)} disabled={dis} value={(f[L.key] as string | null) ?? ""} onChange={(v) => upd(L.key, v)} className={cls} />
             </Field>
           ))}
         </div>

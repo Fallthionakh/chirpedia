@@ -64,7 +64,7 @@ function Page() {
         </div>
         <button onClick={add} className="inline-flex items-center gap-1 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground"><Plus className="h-4 w-4" />Ajouter</button>
       </div>
-      <SmartSearch value={q} onChange={setQ} placeholder="Rechercher un examen…" />
+      <SmartSearch value={q} onSubmit={setQ} placeholder="Rechercher un examen…" />
       <div className="overflow-x-auto rounded-lg border">
         <table className="w-full text-xs">
           <thead className="bg-muted/50"><tr>{["Examen","Synonymes","Unité","Sexe","Âge min (j)","Âge max (j)","Normale basse","Normale haute","Critique basse","Critique haute","Explication si bas","Explication si haut","Actif",""].map((h) => <th key={h} className="px-2 py-2 text-left font-semibold">{h}</th>)}</tr></thead>
