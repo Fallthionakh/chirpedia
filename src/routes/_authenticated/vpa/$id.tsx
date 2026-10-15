@@ -61,7 +61,7 @@ function RdvEditDialog({ vpa, onClose, onSaved }: { vpa: { id: string; patient_i
   );
 }
 
-const TABS = ["demande", "exams", "vpa", "fiche", "prescriptions", "decision", "resume"] as const;
+const TABS = ["demande", "exams", "vpa", "resume", "prescriptions", "decision", "fiche"] as const;
 type TabKey = typeof TABS[number];
 
 export const Route = createFileRoute("/_authenticated/vpa/$id")({
@@ -400,7 +400,7 @@ function ResumeTab({ vpa, patient, items, canManage, saving, save }: { vpa: Vpa;
   if (!vpa.decision) {
     return (
       <div className="rounded-md border bg-card p-6 text-sm text-muted-foreground">
-        Le résumé sera généré une fois la décision enregistrée dans l'onglet « Décision ».
+        La fiche sera disponible une fois la décision enregistrée dans l'onglet « Décision ».
       </div>
     );
   }
