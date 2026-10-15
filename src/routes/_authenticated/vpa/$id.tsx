@@ -1271,7 +1271,7 @@ function FicheTab({ vpa, patient, canManage, saving, save }: { vpa: Vpa; patient
         <div className="grid gap-3 sm:grid-cols-4">
           {LAB_FIELDS.map((L) => (
             <Field key={L.key} label={L.label}>
-              <LabValueInput examen={L.label} refs={labRefs} sexe={patient?.sexe} ageJours={ageJours(patient?.date_naissance)} disabled={dis} value={(f[L.key] as string | null) ?? ""} onChange={(v) => upd(L.key, v)} className={cls} />
+              <LabValueInput examen={L.label} refs={labRefs} sexe={patient?.sexe} ageJours={ageJours(patient?.date_naissance, patient?.tranche_age)} disabled={dis} value={(f[L.key] as string | null) ?? ""} onChange={(v) => upd(L.key, v)} className={cls} />
             </Field>
           ))}
         </div>

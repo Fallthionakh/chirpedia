@@ -18,17 +18,25 @@ export function loadLabReferences(force = false): Promise<LabReference[]> {
 }
 export function invalidateLabReferences() { cache = null; }
 
-export function ageJours(ddn: string | null | undefined): number | null {
-  if (!ddn) return null;
-  const d = new Date(ddn); if (isNaN(d.getTime())) return null;
-  return Math.floor((Date.now() - d.getTime()) / 86_400_000);
+const TRANCHE_JOURS: Record<string, number> = { "0_28j": 14, "29j_35m": 540, "3_6a": 1825, "7_11a": 3285, "12_15a": 5110 };
+
+/** Âge en jours : date de naissance, sinon estimation à partir de la tranche d'âge. */
+export function ageJours(ddn: string | null | undefined, tranche?: string | null): number | null {
+  if (ddn) {
+    const d = new Date(ddn);
+    if (!isNaN(d.getTime())) return Math.floor((Date.now() - d.getTime()) / 86_400_000);
+  }
+  return tranche ? TRANCHE_JOURS[tranche] ?? null : null;
 }
 
 export function findReference(refs: LabReference[], examen: string, ctx: { sexe?: string | null; ageJours?: number | null }) {
   const k = norm(examen);
-  const cands = refs.filter((r) => norm(r.examen) === k || r.synonymes.some((s) => norm(s) === k));
-  if (!cands.length || ctx.ageJours == null) return null;
-  const ok = cands.filter((r) => ctx.ageJours! >= r.age_min_jours && ctx.ageJours! <= r.age_max_jours && (r.sexe === "tous" || r.sexe === ctx.sexe));
+  const cands = refs.filter((r) => (norm(r.examen) === k || r.synonymes.some((s) => norm(s) === k)) && (r.sexe === "tous" || r.sexe === ctx.sexe));
+  if (!cands.length) return null;
+  // Âge inconnu : n'utiliser qu'une référence valable pour tous les âges pédiatriques.
+  const ok = ctx.ageJours == null
+    ? cands.filter((r) => r.age_min_jours <= 0 && r.age_max_jours >= 5840)
+    : cands.filter((r) => ctx.ageJours! >= r.age_min_jours && ctx.ageJours! <= r.age_max_jours);
   return ok.find((r) => r.sexe !== "tous") ?? ok[0] ?? null;
 }
 

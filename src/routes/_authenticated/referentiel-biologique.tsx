@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { Plus, Save, Trash2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth, useRoles } from "@/hooks/use-auth";
-import { invalidateLabReferences, type LabReference } from "@/lib/lab-references";
+import { invalidateLabReferences, loadLabReferences, type LabReference } from "@/lib/lab-references";
 import { SmartSearch, matchesQuery } from "@/components/SmartSearch";
 
 export const Route = createFileRoute("/_authenticated/referentiel-biologique")({
@@ -42,7 +42,7 @@ function Page() {
     const payload = { ...rest, synonymes: r.synonymes.split(/[,;]/).map((s) => s.trim()).filter(Boolean), updated_by: user?.id, updated_at: new Date().toISOString() };
     const { error } = id ? await supabase.from("lab_references").update(payload).eq("id", id) : await supabase.from("lab_references").insert(payload);
     if (error) return toast.error(error.message);
-    invalidateLabReferences(); toast.success("Référence enregistrée"); void load();
+    invalidateLabReferences(); void loadLabReferences(true); toast.success("Référence enregistrée"); void load();
   };
   const del = async (r: Row) => {
     if (!r.id) return setRows((s) => s.filter((x) => x !== r));
