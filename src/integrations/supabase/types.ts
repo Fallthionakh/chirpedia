@@ -918,6 +918,66 @@ export type Database = {
           },
         ]
       }
+      lab_references: {
+        Row: {
+          actif: boolean
+          age_max_jours: number
+          age_min_jours: number
+          borne_basse: number | null
+          borne_haute: number | null
+          created_at: string
+          critique_basse: number | null
+          critique_haute: number | null
+          examen: string
+          explication_basse: string | null
+          explication_haute: string | null
+          id: string
+          sexe: string
+          synonymes: string[]
+          unite: string | null
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          actif?: boolean
+          age_max_jours?: number
+          age_min_jours?: number
+          borne_basse?: number | null
+          borne_haute?: number | null
+          created_at?: string
+          critique_basse?: number | null
+          critique_haute?: number | null
+          examen: string
+          explication_basse?: string | null
+          explication_haute?: string | null
+          id?: string
+          sexe?: string
+          synonymes?: string[]
+          unite?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          actif?: boolean
+          age_max_jours?: number
+          age_min_jours?: number
+          borne_basse?: number | null
+          borne_haute?: number | null
+          created_at?: string
+          critique_basse?: number | null
+          critique_haute?: number | null
+          examen?: string
+          explication_basse?: string | null
+          explication_haute?: string | null
+          id?: string
+          sexe?: string
+          synonymes?: string[]
+          unite?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       medicaments_catalogue: {
         Row: {
           created_at: string

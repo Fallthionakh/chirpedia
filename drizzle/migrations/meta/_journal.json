@@ -15,6 +15,13 @@
       "when": 1791987003955,
       "tag": "0001_vpa_lab_autres",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1792069322855,
+      "tag": "0002_migration",
+      "breakpoints": true
     }
   ]
 }
