@@ -1013,9 +1013,14 @@ function FicheTab({ vpa, patient, canManage, saving, save, onPatientChange }: { 
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   useEffect(() => {
     if (mode !== "view") return;
-    const u = URL.createObjectURL(generateFicheAnesthesiePdf(vpa, patient).output("blob"));
-    setPreviewUrl(u);
-    return () => URL.revokeObjectURL(u);
+    let cancelled = false;
+    let u: string | null = null;
+    generateFicheAnesthesiePdf(vpa, patient).then((doc) => {
+      if (cancelled) return;
+      u = URL.createObjectURL(doc.output("blob"));
+      setPreviewUrl(u);
+    });
+    return () => { cancelled = true; if (u) URL.revokeObjectURL(u); };
   }, [mode, vpa, patient]);
   const upd = (k: string, v: unknown) => setF((s: Vpa) => ({ ...s, [k]: v }));
   const labRefs = useLabReferences();
@@ -1138,13 +1143,13 @@ function FicheTab({ vpa, patient, canManage, saving, save, onPatientChange }: { 
     lab_autres: (Array.isArray(f.lab_autres) ? f.lab_autres : []).filter((x: ExamenAutre) => x?.libelle),
   }, "Fiche d'anesthésie enregistrée — VPA réalisée"); setMode("view"); window.scrollTo({ top: 0, behavior: "smooth" }); };
 
-  const telecharger = () => {
-    const doc = generateFicheAnesthesiePdf(f, patient);
+  const telecharger = async () => {
+    const doc = await generateFicheAnesthesiePdf(f, patient);
     const nom = patient ? `${patient.nom}_${patient.prenom}` : "vpa";
     doc.save(`Fiche_anesthesie_${nom}_${new Date().toISOString().slice(0, 10)}.pdf`);
   };
-  const imprimer = () => {
-    const doc = generateFicheAnesthesiePdf(f, patient);
+  const imprimer = async () => {
+    const doc = await generateFicheAnesthesiePdf(f, patient);
     doc.autoPrint();
     window.open(doc.output("bloburl"), "_blank");
   };
