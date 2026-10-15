@@ -891,6 +891,7 @@ function DecisionTab({ vpa, canManage, saving, save, navigate, activeHospi }: { 
 
       <TraitementVpaDialog
         open={traitOpen}
+        vpaId={vpa.id}
         onClose={() => setTraitOpen(false)}
         patientId={vpa.patient_id}
         patientLabel={vpa.patient ? `${vpa.patient.prenom} ${vpa.patient.nom}` : undefined}

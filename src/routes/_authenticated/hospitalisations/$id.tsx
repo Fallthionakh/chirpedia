@@ -392,8 +392,8 @@ function HospiDetail() {
       </div>
 
 
+      <PrescriptionList patientId={h.patient_id} hospitalisationId={h.id} refreshKey={Number(trtOpen) + Number(exeatOpen) + Number(exeatEditOpen)} />
       <Card title={`Surveillances (${items.length})`}>
-        <PrescriptionList patientId={h.patient_id} hospitalisationId={h.id} />
         {items.length === 0 ? (
           <p className="text-sm italic text-muted-foreground">Aucun enregistrement. Cliquez sur « Surveillance » pour ajouter.</p>
         ) : (
