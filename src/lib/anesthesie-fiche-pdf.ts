@@ -1,9 +1,11 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { LAB_FIELDS } from "@/lib/medical";
+import { loadLabReferences, interpretLab, ageJours, type LabReference } from "@/lib/lab-references";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = any;
+type CellFlag = null | "bas" | "haut" | "critique";
 
 function fmt(d?: string | null) {
   if (!d) return "—";
@@ -24,7 +26,7 @@ function calcAge(dn?: string | null) {
 const v = (x: unknown) => (x === null || x === undefined || x === "" ? "—" : String(x));
 const yn = (x: unknown) => (x === true ? "Oui" : x === false ? "Non" : "—");
 
-export function generateFicheAnesthesiePdf(vpa: Any, patient: Any): jsPDF {
+export async function generateFicheAnesthesiePdf(vpa: Any, patient: Any): Promise<jsPDF> {
   const doc = new jsPDF();
   const W = doc.internal.pageSize.getWidth();
 
@@ -106,19 +108,36 @@ export function generateFicheAnesthesiePdf(vpa: Any, patient: Any): jsPDF {
     ],
   });
 
-  // Biologie / imagerie (2 colonnes de paires)
+  // Biologie / imagerie (2 colonnes de paires) — valeurs hors normes surlignées
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const y3 = (doc as any).lastAutoTable.finalY + 4;
+  let refs: LabReference[] = [];
+  try { refs = await loadLabReferences(); } catch { refs = []; }
+  const ctx = { sexe: patient?.sexe as string | null | undefined, ageJours: ageJours(patient?.date_naissance, patient?.tranche_age) };
+  const interpFlag = (examen: string, val: unknown): CellFlag => {
+    if (val == null || String(val).trim() === "") return null;
+    const it = interpretLab(refs, examen, String(val), ctx);
+    if (!it) return null;
+    return it.level === "bas" || it.level === "haut" || it.level === "critique" ? it.level : null;
+  };
+  const suffix = (f: CellFlag) => (f === "bas" ? " (Bas)" : f === "haut" ? " (Élevé)" : f === "critique" ? " (CRITIQUE)" : "");
   const rows: Array<[string, string, string, string]> = [];
+  const rowFlags: Array<[CellFlag, CellFlag]> = [];
   for (let i = 0; i < LAB_FIELDS.length; i += 2) {
     const a = LAB_FIELDS[i];
     const b = LAB_FIELDS[i + 1];
-    rows.push([a.label, v(vpa[a.key]), b ? b.label : "", b ? v(vpa[b.key]) : ""]);
+    const fa = interpFlag(a.label, vpa[a.key]);
+    const fb = b ? interpFlag(b.label, vpa[b.key]) : null;
+    rows.push([a.label, `${v(vpa[a.key])}${suffix(fa)}`, b ? b.label : "", b ? `${v(vpa[b.key])}${suffix(fb)}` : ""]);
+    rowFlags.push([fa, fb]);
   }
   const autres: { libelle: string; valeur: string }[] = Array.isArray(vpa.lab_autres) ? vpa.lab_autres : [];
   for (let i = 0; i < autres.length; i += 2) {
     const a = autres[i]; const b = autres[i + 1];
-    rows.push([a.libelle, v(a.valeur), b ? b.libelle : "", b ? v(b.valeur) : ""]);
+    const fa = a ? interpFlag(a.libelle, a.valeur) : null;
+    const fb = b ? interpFlag(b.libelle, b.valeur) : null;
+    rows.push([a.libelle, `${v(a.valeur)}${suffix(fa)}`, b ? b.libelle : "", b ? `${v(b.valeur)}${suffix(fb)}` : ""]);
+    rowFlags.push([fa, fb]);
   }
   autoTable(doc, {
     startY: y3,
@@ -127,7 +146,27 @@ export function generateFicheAnesthesiePdf(vpa: Any, patient: Any): jsPDF {
     headStyles: { fillColor: [30, 64, 175], textColor: 255 },
     head: [["Examens de laboratoire & imagerie", "", "", ""]],
     body: rows,
+    didParseCell: (data) => {
+      if (data.section !== "body" || data.row.index >= rowFlags.length) return;
+      const ci = data.column.index;
+      if (ci !== 1 && ci !== 3) return;
+      const flag = rowFlags[data.row.index][ci === 1 ? 0 : 1];
+      if (!flag) return;
+      data.cell.styles.textColor = flag === "critique" ? [153, 27, 27] : [185, 28, 28];
+      data.cell.styles.fillColor = [254, 226, 226];
+      if (flag === "critique") data.cell.styles.fontStyle = "bold";
+    },
   });
+  if (rowFlags.some((p) => p[0] || p[1])) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const yNote = (doc as any).lastAutoTable.finalY + 3;
+    doc.setFontSize(7);
+    doc.setTextColor(185, 28, 28);
+    doc.text("Valeurs surlignées : hors normes selon le référentiel biologique (âge/sexe) — aide à la décision, à confronter au contexte clinique.", 14, yNote);
+    doc.setTextColor(0, 0, 0);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (doc as any).lastAutoTable.finalY = yNote;
+  }
 
   // Plan anesthésique
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
