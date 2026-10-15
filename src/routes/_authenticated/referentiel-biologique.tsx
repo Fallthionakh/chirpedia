@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Plus, Save, Trash2 } from "lucide-react";
+import { Info, Plus, Save, Trash2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth, useRoles } from "@/hooks/use-auth";
 import { invalidateLabReferences, loadLabReferences, type LabReference } from "@/lib/lab-references";
@@ -67,7 +67,22 @@ function Page() {
       <SmartSearch value={q} onSubmit={setQ} placeholder="Rechercher un examen…" />
       <div className="overflow-x-auto rounded-lg border">
         <table className="w-full text-xs">
-          <thead className="bg-muted/50"><tr>{["Examen","Synonymes","Unité","Sexe","Âge min (j)","Âge max (j)","Valeur min","Valeur max","Critique basse","Critique haute","Explication si bas","Explication si haut","Actif",""].map((h) => <th key={h} className="px-2 py-2 text-left font-semibold">{h}</th>)}</tr></thead>
+          <thead className="bg-muted/50"><tr>{[
+            <span key="examen">Examen</span>,
+            <span key="syn">Synonymes</span>,
+            <span key="unite">Unité</span>,
+            <span key="sexe">Sexe</span>,
+            <span key="agemin">Âge min (j)</span>,
+            <span key="agemax">Âge max (j)</span>,
+            <span key="min">Valeur min</span>,
+            <span key="max">Valeur max</span>,
+            <span key="cb" className="inline-flex items-center gap-1" title="Seuil en deçà duquel le résultat représente une urgence médicale nécessitant une prise en charge immédiate (facultatif). Laisser vide si non applicable.">Seuil d'urgence bas <Info className="h-3 w-3 text-muted-foreground" /></span>,
+            <span key="ch" className="inline-flex items-center gap-1" title="Seuil au-delà duquel le résultat représente une urgence médicale nécessitant une prise en charge immédiate (facultatif). Laisser vide si non applicable.">Seuil d'urgence haut <Info className="h-3 w-3 text-muted-foreground" /></span>,
+            <span key="eb">Explication si bas</span>,
+            <span key="eh">Explication si haut</span>,
+            <span key="actif">Actif</span>,
+            <span key="actions"></span>,
+          ].map((h, i) => <th key={i} className="px-2 py-2 text-left font-semibold">{h}</th>)}</tr></thead>
           <tbody>
             {shown.map(({ r, i }) => (
               <tr key={r.id ?? `new-${i}`} className="border-t align-top">
