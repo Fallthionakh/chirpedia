@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { formatDate, ageDisplay } from "@/lib/medical";
 import { PatientAgeFix } from "@/components/PatientAgeFix";
 import { Pencil, Save, FlaskConical, Stethoscope, ClipboardCheck, ListChecks, History as HistoryIcon, AlertTriangle, CheckCircle2, XCircle, FileText, Download, Printer, Plus, ClipboardList, BedDouble, Pill, CalendarClock } from "lucide-react";
+import { PrescriptionDialog } from "@/components/PrescriptionDialog";
 import { TraitementVpaDialog } from "@/components/TraitementVpaDialog";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -1024,6 +1025,7 @@ function FicheTab({ vpa, patient, canManage, saving, save, onPatientChange }: { 
   }, [mode, vpa, patient]);
   const upd = (k: string, v: unknown) => setF((s: Vpa) => ({ ...s, [k]: v }));
   const labRefs = useLabReferences();
+  const [prescOpen, setPrescOpen] = useState(false);
   const cls = "w-full rounded-md border bg-background px-3 py-2 text-sm";
   const dis = !canManage;
 
@@ -1342,8 +1344,12 @@ function FicheTab({ vpa, patient, canManage, saving, save, onPatientChange }: { 
       </Section>
 
 
+      {prescOpen && patient && (
+        <PrescriptionDialog open onClose={() => setPrescOpen(false)} patientId={patient.id} patientLabel={`${patient.prenom ?? ""} ${patient.nom ?? ""}`.trim()} diagnosticPrincipal={f.diagnostic ?? null} consultationId={f.consultation_id ?? undefined} defaultTab="laboratoire" />
+      )}
       {canManage && (
-        <div className="flex justify-end">
+        <div className="flex justify-end gap-2">
+          <button type="button" onClick={() => setPrescOpen(true)} disabled={!patient} className="inline-flex items-center gap-2 rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent disabled:opacity-60"><Pill className="h-4 w-4" />Prescrire</button>
           <button onClick={submit} disabled={saving} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground hover:bg-primary/90 disabled:opacity-60"><Save className="h-4 w-4" />Enregistrer la fiche</button>
         </div>
       )}

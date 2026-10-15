@@ -7,12 +7,13 @@ import { generatePrescriptionPdf } from "@/lib/prescriptions-pdf";
 import { SpecialtyPrescriptionDialog } from "@/components/SpecialtyPrescriptionDialog";
 import { PathologieCombobox } from "@/components/PathologieCombobox";
 import { InterventionsMultiSelect, serializeInterventions } from "@/components/InterventionsMultiSelect";
+import { TraitementPrescriptionForm } from "@/components/TraitementDialog";
 import type { SpecialtyKind } from "@/lib/specialty-prescription-pdf";
 
 
 
 type Examen = { id: string; nom: string; categorie: "laboratoire" | "imagerie" };
-type Tab = "laboratoire" | "imagerie" | "vpa";
+type Tab = "laboratoire" | "imagerie" | "vpa" | "ordonnance";
 
 export function PrescriptionDialog({
   open,
@@ -171,7 +172,7 @@ export function PrescriptionDialog({
 
   const buildPdf = () => generatePrescriptionPdf({
     patientId,
-    type,
+    type: type as "laboratoire" | "imagerie" | "vpa",
     examens: examensFinals,
     diagnosticPrincipal,
     notes: notes || null,
@@ -265,6 +266,7 @@ export function PrescriptionDialog({
     { v: "laboratoire", label: "Laboratoire" },
     { v: "imagerie", label: "Imagerie" },
     { v: "vpa", label: "VPA" },
+    { v: "ordonnance", label: "Ordonnance" },
   ];
 
   return (
@@ -281,7 +283,7 @@ export function PrescriptionDialog({
             {tabs.map((t) => (
               <button key={t.v} onClick={() => { setType(t.v); reset(); }} className={`border-b-2 px-3 py-2 text-sm font-medium ${type === t.v ? "border-primary text-primary" : "border-transparent text-muted-foreground"}`}>{t.label}</button>
             ))}
-            {type !== "vpa" && (
+            {type !== "vpa" && type !== "ordonnance" && (
               <div className="ml-auto">
                 <label className="flex items-center gap-2 text-xs">
                   Date : <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="rounded-md border bg-background px-2 py-1 text-sm" />
@@ -290,11 +292,13 @@ export function PrescriptionDialog({
             )}
           </div>
 
-          {diagnosticPrincipal && type !== "vpa" && (
+          {diagnosticPrincipal && type !== "vpa" && type !== "ordonnance" && (
             <div className="rounded-md bg-secondary/40 px-3 py-2 text-sm"><b>Diagnostic principal :</b> {diagnosticPrincipal}</div>
           )}
 
-          {type === "vpa" ? (
+          {type === "ordonnance" ? (
+            <TraitementPrescriptionForm patientId={patientId} consultationId={consultationId ?? null} hospitalisationId={hospitalisationId ?? null} submitLabel="Enregistrer l'ordonnance" onCancel={onClose} />
+          ) : type === "vpa" ? (
             <div className="space-y-3">
               <div className="rounded-md bg-secondary/40 px-3 py-2 text-xs text-muted-foreground">
                 La VPA sera créée et transmise au médecin anesthésiste-réanimateur. Vous suivrez son statut dans le module <b>VPA</b>.
@@ -379,7 +383,7 @@ export function PrescriptionDialog({
             </>
           )}
 
-          {type !== "vpa" && (
+          {type !== "vpa" && type !== "ordonnance" && (
             <label className="block">
               <span className="mb-1 block text-xs font-medium">Renseignements cliniques / Notes</span>
               <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
@@ -387,20 +391,20 @@ export function PrescriptionDialog({
           )}
 
 
-          <div className="flex flex-wrap items-center gap-2 rounded-md border bg-secondary/30 px-3 py-2 text-xs">
+          {type !== "ordonnance" && <div className="flex flex-wrap items-center gap-2 rounded-md border bg-secondary/30 px-3 py-2 text-xs">
             <span className="font-medium">Autres prescriptions :</span>
             <button onClick={() => setSpecialty("platre")} className="rounded border bg-card px-2 py-1 hover:bg-accent">+ Plâtre</button>
             <button onClick={() => setSpecialty("kine")} className="rounded border bg-card px-2 py-1 hover:bg-accent">+ Kinésithérapie</button>
             <button onClick={() => setSpecialty("dilatation")} className="rounded border bg-card px-2 py-1 hover:bg-accent">+ Dilatations</button>
-          </div>
+          </div>}
         </div>
 
-        <DialogFooter className="flex-wrap gap-2">
+        {type !== "ordonnance" && <DialogFooter className="flex-wrap gap-2">
           <button onClick={onClose} className="rounded-md border px-4 py-2 text-sm">Fermer</button>
           <button onClick={enregistrer} disabled={saving || (type === "vpa" && !!vpaActive)} className="inline-flex items-center gap-2 rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent disabled:opacity-60"><Save className="h-4 w-4" />Enregistrer</button>
           <button onClick={imprimer} className="inline-flex items-center gap-2 rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent"><Printer className="h-4 w-4" />Imprimer</button>
           <button onClick={telecharger} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground hover:bg-primary/90"><Download className="h-4 w-4" />Télécharger PDF</button>
-        </DialogFooter>
+        </DialogFooter>}
       </DialogContent>
       {specialty && (
         <SpecialtyPrescriptionDialog
