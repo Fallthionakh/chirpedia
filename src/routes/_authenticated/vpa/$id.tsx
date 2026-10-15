@@ -148,7 +148,7 @@ function VpaDetail() {
   const canExams = can("vpa.exams") || canManage;
 
   const [vpa, setVpa] = useState<Vpa | null>(null);
-  const [patient, setPatient] = useState<{ id: string; prenom: string; nom: string; numero_dossier: string; sexe: string | null; date_naissance: string | null } | null>(null);
+  const [patient, setPatient] = useState<{ id: string; prenom: string; nom: string; numero_dossier: string; sexe: string | null; date_naissance: string | null; tranche_age?: string | null } | null>(null);
   const [items, setItems] = useState<ExamItem[]>([]);
   const [history, setHistory] = useState<Hist[]>([]);
   const [activeHospi, setActiveHospi] = useState<{ id: string; date_entree: string; service: string | null; lit: string | null } | null>(null);
@@ -162,7 +162,7 @@ function VpaDetail() {
     if (!v) { toast.error("Demande VPA introuvable"); return; }
 
     // Backfill silencieux des champs manquants depuis consultation / prescription
-    const { data: p } = await supabase.from("patients").select("id,prenom,nom,numero_dossier,sexe,date_naissance").eq("id", v.patient_id).maybeSingle();
+    const { data: p } = await supabase.from("patients").select("id,prenom,nom,numero_dossier,sexe,date_naissance,tranche_age").eq("id", v.patient_id).maybeSingle();
     setPatient(p as never);
 
     const patch: Record<string, unknown> = {};
@@ -1005,7 +1005,7 @@ function ExtensibleChipsMulti({ table, disabled, values, onChange, seed }: {
   );
 }
 
-function FicheTab({ vpa, patient, canManage, saving, save }: { vpa: Vpa; patient: { id: string; prenom: string; nom: string; numero_dossier: string; sexe: string | null; date_naissance: string | null } | null; canManage: boolean; saving: boolean; save: (p: Partial<Vpa>, m?: string) => Promise<void> }) {
+function FicheTab({ vpa, patient, canManage, saving, save }: { vpa: Vpa; patient: { id: string; prenom: string; nom: string; numero_dossier: string; sexe: string | null; date_naissance: string | null; tranche_age?: string | null } | null; canManage: boolean; saving: boolean; save: (p: Partial<Vpa>, m?: string) => Promise<void> }) {
   const [f, setF] = useState<Vpa>(vpa);
   useEffect(() => { setF(vpa); }, [vpa]);
   const [mode, setMode] = useState<"edit" | "view">(vpa.date_realisation_vpa ? "view" : "edit");
