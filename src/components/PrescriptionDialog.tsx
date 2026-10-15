@@ -172,7 +172,7 @@ export function PrescriptionDialog({
 
   const buildPdf = () => generatePrescriptionPdf({
     patientId,
-    type,
+    type: type as "laboratoire" | "imagerie" | "vpa",
     examens: examensFinals,
     diagnosticPrincipal,
     notes: notes || null,
