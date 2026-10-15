@@ -26,6 +26,24 @@ const fixerRdvVpaSchema = z.object({
   intervention_prevue: z.string().nullable().optional(),
 });
 
+const ROLES_VPA = ["administrateur", "chirurgien", "medecin_anesthesiste"];
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function assertVpaRole(supabase: any, userId: string) {
+  const { data, error } = await supabase.from("user_roles").select("role").eq("user_id", userId);
+  if (error) throw new Error("Impossible de vérifier vos droits : " + error.message);
+  const ok = (data ?? []).some((r: { role: string }) => ROLES_VPA.includes(r.role));
+  if (!ok) throw new Error("Votre profil ne permet pas de créer ou fixer un rendez-vous VPA (réservé aux chirurgiens, anesthésistes et administrateurs).");
+}
+
+function frErr(msg: string) {
+  if (/row-level security|permission denied/i.test(msg)) return "Accès refusé par les règles de sécurité pour votre profil.";
+  if (/violates not-null/i.test(msg)) return "Une information obligatoire est manquante.";
+  if (/violates check constraint/i.test(msg)) return "Une valeur saisie n'est pas acceptée.";
+  if (/foreign key/i.test(msg)) return "Le patient ou l'utilisateur référencé est introuvable.";
+  return msg;
+}
+
 function buildMotif(intervention: string | null | undefined, lieu: string | null | undefined) {
   return `VPA${intervention ? " — " + intervention : ""}${lieu?.trim() ? " (" + lieu.trim() + ")" : ""}`;
 }
@@ -35,6 +53,7 @@ export const creerDemandeVpa = createServerFn({ method: "POST" })
   .inputValidator((input) => creerDemandeVpaSchema.parse(input))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
+    await assertVpaRole(supabase, userId);
     const hasRdv = !!data.rdv_date;
     const interventionStr = data.intervention_prevue ?? null;
 
@@ -47,7 +66,7 @@ export const creerDemandeVpa = createServerFn({ method: "POST" })
       rdv_date: data.rdv_date || null,
       rdv_heure: data.rdv_heure || null,
       rdv_lieu: data.rdv_lieu?.trim() || null,
-      rdv_statut: hasRdv ? "fixe" : null,
+      rdv_statut: hasRdv ? "fixe" : "non_fixe",
       anesthesiste_nom: data.anesthesiste_nom?.trim() || null,
     };
 
@@ -60,7 +79,7 @@ export const creerDemandeVpa = createServerFn({ method: "POST" })
       )
       .single();
 
-    if (vpaErr) throw new Error(vpaErr.message);
+    if (vpaErr) throw new Error("La demande VPA n'a pas pu être créée : " + frErr(vpaErr.message));
 
     if (hasRdv) {
       const { error: rdvErr } = await supabase.from("rendez_vous").insert({
@@ -75,7 +94,7 @@ export const creerDemandeVpa = createServerFn({ method: "POST" })
       });
       if (rdvErr) {
         await supabase.from("vpa_requests").delete().eq("id", vpa.id);
-        throw new Error("Le rendez-vous n'a pas pu être ajouté au calendrier : " + rdvErr.message);
+        throw new Error("Le rendez-vous n'a pas pu être ajouté au calendrier : " + frErr(rdvErr.message));
       }
     }
 
@@ -87,6 +106,7 @@ export const fixerRdvVpa = createServerFn({ method: "POST" })
   .inputValidator((input) => fixerRdvVpaSchema.parse(input))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
+    await assertVpaRole(supabase, userId);
 
     const updatePayload: Record<string, unknown> = {
       rdv_date: data.rdv_date,
@@ -104,10 +124,11 @@ export const fixerRdvVpa = createServerFn({ method: "POST" })
       updatePayload.statut = "rdv_fixe";
     }
 
-    const { error: vpaErr } = await supabase.from("vpa_requests")
+    const { data: updated, error: vpaErr } = await supabase.from("vpa_requests")
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      .update(updatePayload as any).eq("id", data.vpa_id);
-    if (vpaErr) throw new Error(vpaErr.message);
+      .update(updatePayload as any).eq("id", data.vpa_id).select("id");
+    if (vpaErr) throw new Error("La VPA n'a pas pu être mise à jour : " + frErr(vpaErr.message));
+    if (!updated || updated.length === 0) throw new Error("Demande VPA introuvable ou non modifiable avec votre profil.");
 
     const motif = buildMotif(data.intervention_prevue, data.rdv_lieu);
 
@@ -132,7 +153,7 @@ export const fixerRdvVpa = createServerFn({ method: "POST" })
             commentaire: data.anesthesiste_nom?.trim() ? `Anesthésiste : ${data.anesthesiste_nom.trim()}` : null,
           })
           .eq("id", existing[0].id);
-        if (updErr) throw new Error("Le rendez-vous calendrier n'a pas pu être modifié : " + updErr.message);
+        if (updErr) throw new Error("Le rendez-vous calendrier n'a pas pu être modifié : " + frErr(updErr.message));
         return { ok: true };
       }
     }
@@ -147,7 +168,7 @@ export const fixerRdvVpa = createServerFn({ method: "POST" })
       commentaire: data.anesthesiste_nom?.trim() ? `Anesthésiste : ${data.anesthesiste_nom.trim()}` : null,
       created_by: userId,
     });
-    if (rdvErr) throw new Error("Le rendez-vous n'a pas pu être ajouté au calendrier : " + rdvErr.message);
+    if (rdvErr) throw new Error("Le rendez-vous n'a pas pu être ajouté au calendrier : " + frErr(rdvErr.message));
 
     return { ok: true };
   });
