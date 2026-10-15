@@ -23,7 +23,7 @@ export async function fetchTreatmentsByIds(ids: string[]): Promise<TreatmentRow[
 }
 
 /** Ordonnance imprimable pour une ou plusieurs prescriptions qui viennent d'être enregistrées. */
-export async function generateOrdonnancePdf(input: { patientId: string; treatments: TreatmentRow[]; prescripteur?: string | null; date?: string | null }) {
+export async function generateOrdonnancePdf(input: { patientId: string; treatments: TreatmentRow[]; prescripteur?: string | null; date?: string | null; entries?: string[][] }) {
   const { data: p } = await supabase
     .from("patients")
     .select("prenom,nom,numero_dossier,ancien_numero_dossier,date_naissance,sexe,telephone_parent,adresse")
@@ -52,7 +52,20 @@ export async function generateOrdonnancePdf(input: { patientId: string; treatmen
   doc.text(`Poids : ${weight ? `${weight} kg` : "—"}`, 14, y);
   doc.text(`Date : ${dateLabel}`, 110, y); y += 7;
 
-  autoTable(doc, {
+  if (input.entries && input.entries.length) {
+    y += 2;
+    input.entries.forEach((lines, i) => {
+      if (y > H - 45) { doc.addPage(); y = 20; }
+      doc.setFont("helvetica", "bold"); doc.setFontSize(10);
+      doc.text(`${i + 1}.`, 14, y);
+      lines.forEach((line, j) => {
+        doc.setFont("helvetica", j === 0 ? "bold" : "normal");
+        const wrapped = doc.splitTextToSize(line, W - 34) as string[];
+        wrapped.forEach((w) => { if (y > H - 35) { doc.addPage(); y = 20; } doc.text(w, 22, y); y += 5; });
+      });
+      y += 3;
+    });
+  } else autoTable(doc, {
     startY: y,
     head: [["#", "Traitement", "Dosage", "Voie / Forme", "Rythme et durée", "Instructions"]],
     body: input.treatments.length

@@ -1,0 +1,1 @@
+ALTER TABLE public.medicaments_catalogue ADD COLUMN IF NOT EXISTS prestation text, ADD COLUMN IF NOT EXISTS unite text, ADD COLUMN IF NOT EXISTS dose_norme numeric;
