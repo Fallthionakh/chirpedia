@@ -67,7 +67,7 @@ function Page() {
       <SmartSearch value={q} onSubmit={setQ} placeholder="Rechercher un examen…" />
       <div className="overflow-x-auto rounded-lg border">
         <table className="w-full text-xs">
-          <thead className="bg-muted/50"><tr>{["Examen","Synonymes","Unité","Sexe","Âge min (j)","Âge max (j)","Normale basse","Normale haute","Critique basse","Critique haute","Explication si bas","Explication si haut","Actif",""].map((h) => <th key={h} className="px-2 py-2 text-left font-semibold">{h}</th>)}</tr></thead>
+          <thead className="bg-muted/50"><tr>{["Examen","Synonymes","Unité","Sexe","Âge min (j)","Âge max (j)","Valeur min","Valeur max","Critique basse","Critique haute","Explication si bas","Explication si haut","Actif",""].map((h) => <th key={h} className="px-2 py-2 text-left font-semibold">{h}</th>)}</tr></thead>
           <tbody>
             {shown.map(({ r, i }) => (
               <tr key={r.id ?? `new-${i}`} className="border-t align-top">
