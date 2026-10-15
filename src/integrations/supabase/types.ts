@@ -1463,6 +1463,7 @@ export type Database = {
           prescripteur_nom: string | null
           type: string
           updated_at: string
+          vpa_id: string | null
         }
         Insert: {
           anesthesiste_vpa?: string | null
@@ -1485,6 +1486,7 @@ export type Database = {
           prescripteur_nom?: string | null
           type: string
           updated_at?: string
+          vpa_id?: string | null
         }
         Update: {
           anesthesiste_vpa?: string | null
@@ -1507,6 +1509,7 @@ export type Database = {
           prescripteur_nom?: string | null
           type?: string
           updated_at?: string
+          vpa_id?: string | null
         }
         Relationships: [
           {
@@ -1528,6 +1531,13 @@ export type Database = {
             columns: ["patient_id"]
             isOneToOne: false
             referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prescriptions_vpa_id_fkey"
+            columns: ["vpa_id"]
+            isOneToOne: false
+            referencedRelation: "vpa_requests"
             referencedColumns: ["id"]
           },
         ]
@@ -1774,6 +1784,7 @@ export type Database = {
           site: string | null
           type_prescription: string | null
           updated_at: string
+          vpa_id: string | null
         }
         Insert: {
           consultation_id?: string | null
@@ -1801,6 +1812,7 @@ export type Database = {
           site?: string | null
           type_prescription?: string | null
           updated_at?: string
+          vpa_id?: string | null
         }
         Update: {
           consultation_id?: string | null
@@ -1828,6 +1840,7 @@ export type Database = {
           site?: string | null
           type_prescription?: string | null
           updated_at?: string
+          vpa_id?: string | null
         }
         Relationships: [
           {
@@ -1849,6 +1862,13 @@ export type Database = {
             columns: ["patient_id"]
             isOneToOne: false
             referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "specialty_prescriptions_vpa_id_fkey"
+            columns: ["vpa_id"]
+            isOneToOne: false
+            referencedRelation: "vpa_requests"
             referencedColumns: ["id"]
           },
         ]
@@ -1936,6 +1956,7 @@ export type Database = {
           instructions: string | null
           medicament: string | null
           nombre_prises: number | null
+          ordonnance_id: string | null
           patient_id: string
           perfusion_ajouts: Json
           perfusion_debit_gouttes_min: number | null
@@ -1944,6 +1965,7 @@ export type Database = {
           poids_prescription: number | null
           posologie: string | null
           prescripteur_nom: string | null
+          prescription_lines: Json | null
           relais_oral: Json | null
           relais_statut: string
           retard_unite: string
@@ -1955,6 +1977,7 @@ export type Database = {
           type: string
           updated_at: string
           voie_id: string | null
+          vpa_id: string | null
         }
         Insert: {
           acte_id?: string | null
@@ -1979,6 +2002,7 @@ export type Database = {
           instructions?: string | null
           medicament?: string | null
           nombre_prises?: number | null
+          ordonnance_id?: string | null
           patient_id: string
           perfusion_ajouts?: Json
           perfusion_debit_gouttes_min?: number | null
@@ -1987,6 +2011,7 @@ export type Database = {
           poids_prescription?: number | null
           posologie?: string | null
           prescripteur_nom?: string | null
+          prescription_lines?: Json | null
           relais_oral?: Json | null
           relais_statut?: string
           retard_unite?: string
@@ -1998,6 +2023,7 @@ export type Database = {
           type: string
           updated_at?: string
           voie_id?: string | null
+          vpa_id?: string | null
         }
         Update: {
           acte_id?: string | null
@@ -2022,6 +2048,7 @@ export type Database = {
           instructions?: string | null
           medicament?: string | null
           nombre_prises?: number | null
+          ordonnance_id?: string | null
           patient_id?: string
           perfusion_ajouts?: Json
           perfusion_debit_gouttes_min?: number | null
@@ -2030,6 +2057,7 @@ export type Database = {
           poids_prescription?: number | null
           posologie?: string | null
           prescripteur_nom?: string | null
+          prescription_lines?: Json | null
           relais_oral?: Json | null
           relais_statut?: string
           retard_unite?: string
@@ -2041,6 +2069,7 @@ export type Database = {
           type?: string
           updated_at?: string
           voie_id?: string | null
+          vpa_id?: string | null
         }
         Relationships: [
           {
@@ -2090,6 +2119,13 @@ export type Database = {
             columns: ["voie_id"]
             isOneToOne: false
             referencedRelation: "voies_administration"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "traitements_vpa_id_fkey"
+            columns: ["vpa_id"]
+            isOneToOne: false
+            referencedRelation: "vpa_requests"
             referencedColumns: ["id"]
           },
         ]
