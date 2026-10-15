@@ -299,9 +299,9 @@ function VpaDetail() {
         <TabsContent value="exams"><ExamsTab items={items} canExams={canExams} saveItem={saveItem} reload={load} /></TabsContent>
         <TabsContent value="vpa"><RealisationTab vpa={vpa} canManage={canManage} saving={saving} save={save} onPatientChange={(x) => setPatient((p) => (p ? { ...p, ...x } : p))} /></TabsContent>
         <TabsContent value="fiche"><FicheTab vpa={vpa} patient={patient} canManage={canManage} saving={saving} save={save} /></TabsContent>
-        <TabsContent value="resume"><ResumeTab vpa={vpa} patient={patient} items={items} canManage={canManage} saving={saving} save={save} /></TabsContent>
         <TabsContent value="prescriptions"><PrescriptionList patientId={vpa.patient_id} vpaId={vpa.id} patientLabel={`${patient?.prenom ?? ""} ${patient?.nom ?? ""}`} /></TabsContent>
         <TabsContent value="decision"><DecisionTab vpa={vpa} canManage={canManage} saving={saving} save={save} navigate={navigate} activeHospi={activeHospi} /></TabsContent>
+        <TabsContent value="resume"><ResumeTab vpa={vpa} patient={patient} items={items} canManage={canManage} saving={saving} save={save} /></TabsContent>
       </Tabs>
 
       <section className="rounded-md border bg-card">
@@ -396,6 +396,14 @@ function ResumeTab({ vpa, patient, items, canManage, saving, save }: { vpa: Vpa;
       <div className="col-span-2 text-sm">{value || <span className="text-muted-foreground">—</span>}</div>
     </div>
   );
+
+  if (!vpa.decision) {
+    return (
+      <div className="rounded-md border bg-card p-6 text-sm text-muted-foreground">
+        Le résumé sera généré une fois la décision enregistrée dans l'onglet « Décision ».
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4 rounded-md border bg-card p-4">
