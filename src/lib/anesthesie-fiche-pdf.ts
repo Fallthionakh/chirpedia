@@ -114,9 +114,10 @@ export async function generateFicheAnesthesiePdf(vpa: Any, patient: Any): Promis
   let refs: LabReference[] = [];
   try { refs = await loadLabReferences(); } catch { refs = []; }
   const ctx = { sexe: patient?.sexe as string | null | undefined, ageJours: ageJours(patient?.date_naissance, patient?.tranche_age) };
-  const interpFlag = (examen: string, val: unknown): CellFlag => {
+  const unites: Record<string, string> = (vpa.lab_unites && typeof vpa.lab_unites === "object") ? vpa.lab_unites : {};
+  const interpFlag = (examen: string, val: unknown, unite?: string | null): CellFlag => {
     if (val == null || String(val).trim() === "") return null;
-    const it = interpretLab(refs, examen, String(val), ctx);
+    const it = interpretLab(refs, examen, String(val), { ...ctx, unite: unite || null });
     if (!it) return null;
     return it.level === "bas" || it.level === "haut" || it.level === "critique" ? it.level : null;
   };
@@ -126,17 +127,18 @@ export async function generateFicheAnesthesiePdf(vpa: Any, patient: Any): Promis
   for (let i = 0; i < LAB_FIELDS.length; i += 2) {
     const a = LAB_FIELDS[i];
     const b = LAB_FIELDS[i + 1];
-    const fa = interpFlag(a.label, vpa[a.key]);
-    const fb = b ? interpFlag(b.label, vpa[b.key]) : null;
-    rows.push([a.label, `${v(vpa[a.key])}${suffix(fa)}`, b ? b.label : "", b ? `${v(vpa[b.key])}${suffix(fb)}` : ""]);
+    const fa = interpFlag(a.label, vpa[a.key], unites[a.key]);
+    const fb = b ? interpFlag(b.label, vpa[b.key], unites[b.key]) : null;
+    const ua = vpa[a.key] && unites[a.key] ? ` ${unites[a.key]}` : ""; const ub = b && vpa[b.key] && unites[b.key] ? ` ${unites[b.key]}` : "";
+    rows.push([a.label, `${v(vpa[a.key])}${ua}${suffix(fa)}`, b ? b.label : "", b ? `${v(vpa[b.key])}${ub}${suffix(fb)}` : ""]);
     rowFlags.push([fa, fb]);
   }
-  const autres: { libelle: string; valeur: string }[] = Array.isArray(vpa.lab_autres) ? vpa.lab_autres : [];
+  const autres: { libelle: string; valeur: string; unite?: string }[] = Array.isArray(vpa.lab_autres) ? vpa.lab_autres : [];
   for (let i = 0; i < autres.length; i += 2) {
     const a = autres[i]; const b = autres[i + 1];
-    const fa = a ? interpFlag(a.libelle, a.valeur) : null;
-    const fb = b ? interpFlag(b.libelle, b.valeur) : null;
-    rows.push([a.libelle, `${v(a.valeur)}${suffix(fa)}`, b ? b.libelle : "", b ? `${v(b.valeur)}${suffix(fb)}` : ""]);
+    const fa = a ? interpFlag(a.libelle, a.valeur, a.unite) : null;
+    const fb = b ? interpFlag(b.libelle, b.valeur, b.unite) : null;
+    rows.push([a.libelle, `${v(a.valeur)}${a.valeur && a.unite ? ` ${a.unite}` : ""}${suffix(fa)}`, b ? b.libelle : "", b ? `${v(b.valeur)}${b.valeur && b.unite ? ` ${b.unite}` : ""}${suffix(fb)}` : ""]);
     rowFlags.push([fa, fb]);
   }
   autoTable(doc, {

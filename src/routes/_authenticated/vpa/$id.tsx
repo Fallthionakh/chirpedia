@@ -1147,6 +1147,7 @@ function FicheTab({ vpa, patient, canManage, saving, save, onPatientChange }: { 
     // Laboratoire
     ...Object.fromEntries(LAB_FIELDS.map((L) => [L.key, (f[L.key] as string | null) || null])),
     lab_autres: (Array.isArray(f.lab_autres) ? f.lab_autres : []).filter((x: ExamenAutre) => x?.libelle),
+    lab_unites: f.lab_unites && typeof f.lab_unites === "object" ? f.lab_unites : {},
   }, "Fiche d'anesthésie enregistrée — VPA réalisée"); setMode("view"); window.scrollTo({ top: 0, behavior: "smooth" }); };
 
   const telecharger = async () => {
@@ -1284,11 +1285,13 @@ function FicheTab({ vpa, patient, canManage, saving, save, onPatientChange }: { 
         <div className="grid gap-3 sm:grid-cols-4">
           {LAB_FIELDS.map((L) => (
             <Field key={L.key} label={L.label}>
-              <LabValueInput examen={L.label} refs={labRefs} sexe={patient?.sexe} ageJours={ageJours(patient?.date_naissance, patient?.tranche_age)} disabled={dis} value={(f[L.key] as string | null) ?? ""} onChange={(v) => upd(L.key, v)} className={cls} />
+              <LabValueInput examen={L.label} refs={labRefs} sexe={patient?.sexe} ageJours={ageJours(patient?.date_naissance, patient?.tranche_age)} disabled={dis} value={(f[L.key] as string | null) ?? ""} onChange={(v) => upd(L.key, v)} className={cls}
+                unite={(f.lab_unites ?? {})[L.key] ?? null} onUniteChange={(u) => upd("lab_unites", { ...(f.lab_unites ?? {}), [L.key]: u })} />
             </Field>
           ))}
         </div>
-        <ExamensAutresFields value={Array.isArray(f.lab_autres) ? f.lab_autres : []} onChange={(v: ExamenAutre[]) => upd("lab_autres", v)} disabled={dis} exclude={LAB_FIELDS.map((L) => L.label)} inputClass={cls} />
+        <ExamensAutresFields value={Array.isArray(f.lab_autres) ? f.lab_autres : []} onChange={(v: ExamenAutre[]) => upd("lab_autres", v)} disabled={dis} exclude={LAB_FIELDS.map((L) => L.label)} inputClass={cls}
+          refs={labRefs} sexe={patient?.sexe} ageJours={ageJours(patient?.date_naissance, patient?.tranche_age)} />
       </Section>
 
       <Section title="Plan anesthésique">
