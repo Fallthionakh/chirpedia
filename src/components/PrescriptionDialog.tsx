@@ -24,6 +24,7 @@ export function PrescriptionDialog({
   motif,
   consultationId,
   hospitalisationId,
+  vpaId,
   defaultTab,
 }: {
   open: boolean;
@@ -34,6 +35,7 @@ export function PrescriptionDialog({
   motif?: string | null;
   consultationId?: string;
   hospitalisationId?: string;
+  vpaId?: string;
   defaultTab?: Tab;
 }) {
   const [type, setType] = useState<Tab>(defaultTab ?? "laboratoire");
@@ -205,6 +207,7 @@ export function PrescriptionDialog({
         patient_id: patientId,
         consultation_id: consultationId ?? null,
         hospitalisation_id: hospitalisationId ?? null,
+        vpa_id: vpaId ?? null,
         type,
         date_prescription: type === "vpa" ? dateVpa : date,
         diagnostic_principal: diagnosticPrincipal,
@@ -297,7 +300,7 @@ export function PrescriptionDialog({
           )}
 
           {type === "ordonnance" ? (
-            <TraitementPrescriptionForm patientId={patientId} consultationId={consultationId ?? null} hospitalisationId={hospitalisationId ?? null} submitLabel="Enregistrer" ordonnance onCancel={onClose} />
+            <TraitementPrescriptionForm patientId={patientId} consultationId={consultationId ?? null} hospitalisationId={hospitalisationId ?? null} vpaId={vpaId} submitLabel="Enregistrer" ordonnance onCancel={onClose} />
           ) : type === "vpa" ? (
             <div className="space-y-3">
               <div className="rounded-md bg-secondary/40 px-3 py-2 text-xs text-muted-foreground">
@@ -417,6 +420,7 @@ export function PrescriptionDialog({
           kind={specialty}
           consultationId={consultationId}
           hospitalisationId={hospitalisationId}
+          vpaId={vpaId}
         />
       )}
     </Dialog>

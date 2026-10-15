@@ -6,6 +6,7 @@ import { TraitementPrescriptionForm } from "@/components/TraitementDialog";
 import { SurveillanceTraitements } from "@/components/SurveillanceTraitements";
 import { TimelineTraitements } from "@/components/TimelineTraitements";
 import { FicheTraitement } from "@/components/FicheTraitement";
+import { PrescriptionList } from "@/components/PrescriptionList";
 
 type Props = {
   open: boolean;
@@ -52,6 +53,7 @@ export function TraitementHospitalisationDialog({ open, onClose, patientId, pati
           </TabsContent>
 
           <TabsContent value="fiche" className="mt-4">
+            <PrescriptionList patientId={patientId} hospitalisationId={hospitalisationId} refreshKey={reloadKey} />
             <FicheTraitement key={`fiche-${reloadKey}`} patientId={patientId} hospitalisationId={hospitalisationId} />
           </TabsContent>
 

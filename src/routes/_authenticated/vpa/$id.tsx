@@ -8,6 +8,7 @@ import { formatDate, ageDisplay } from "@/lib/medical";
 import { PatientAgeFix } from "@/components/PatientAgeFix";
 import { Pencil, Save, FlaskConical, Stethoscope, ClipboardCheck, ListChecks, History as HistoryIcon, AlertTriangle, CheckCircle2, XCircle, FileText, Download, Printer, Plus, ClipboardList, BedDouble, Pill, CalendarClock } from "lucide-react";
 import { PrescriptionDialog } from "@/components/PrescriptionDialog";
+import { PrescriptionList } from "@/components/PrescriptionList";
 import { TraitementVpaDialog } from "@/components/TraitementVpaDialog";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -60,11 +61,11 @@ function RdvEditDialog({ vpa, onClose, onSaved }: { vpa: { id: string; patient_i
   );
 }
 
-const TABS = ["demande", "exams", "vpa", "fiche", "resume", "decision"] as const;
+const TABS = ["demande", "exams", "vpa", "fiche", "resume", "prescriptions", "decision"] as const;
 type TabKey = typeof TABS[number];
 
 export const Route = createFileRoute("/_authenticated/vpa/$id")({
-  head: () => ({ meta: [{ title: "Détail VPA — CHIRPED" }] }),
+  head: () => ({ meta: [{ title: "Visite pré-anesthésique et prescriptions — CHIRPEDIA" }, { name: "description", content: "Fiche de visite pré-anesthésique, examens et prescriptions du patient." }, { property: "og:title", content: "Visite pré-anesthésique — CHIRPEDIA" }, { property: "og:description", content: "Suivi de la visite pré-anesthésique et des prescriptions." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   validateSearch: (s: Record<string, unknown>): { tab?: TabKey; from?: string; patientId?: string } => ({
     tab: (TABS as readonly string[]).includes(s.tab as string) ? (s.tab as TabKey) : undefined,
     from: typeof s.from === "string" ? (s.from as string) : undefined,
@@ -284,12 +285,13 @@ function VpaDetail() {
       </div>
 
       <Tabs defaultValue={tab ?? "demande"} className="w-full">
-        <TabsList className="grid w-full grid-cols-6">
+        <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1">
           <TabsTrigger value="demande"><ClipboardCheck className="mr-1 h-3.5 w-3.5" />Demande</TabsTrigger>
           <TabsTrigger value="exams"><FlaskConical className="mr-1 h-3.5 w-3.5" />Examens</TabsTrigger>
           <TabsTrigger value="vpa"><Stethoscope className="mr-1 h-3.5 w-3.5" />Réalisation</TabsTrigger>
           <TabsTrigger value="fiche"><ClipboardList className="mr-1 h-3.5 w-3.5" />Fiche</TabsTrigger>
           <TabsTrigger value="resume"><FileText className="mr-1 h-3.5 w-3.5" />Résumé</TabsTrigger>
+          <TabsTrigger value="prescriptions"><Pill className="mr-1 h-3.5 w-3.5" />Prescriptions</TabsTrigger>
           <TabsTrigger value="decision"><CheckCircle2 className="mr-1 h-3.5 w-3.5" />Décision</TabsTrigger>
         </TabsList>
 
@@ -298,6 +300,7 @@ function VpaDetail() {
         <TabsContent value="vpa"><RealisationTab vpa={vpa} canManage={canManage} saving={saving} save={save} onPatientChange={(x) => setPatient((p) => (p ? { ...p, ...x } : p))} /></TabsContent>
         <TabsContent value="fiche"><FicheTab vpa={vpa} patient={patient} canManage={canManage} saving={saving} save={save} /></TabsContent>
         <TabsContent value="resume"><ResumeTab vpa={vpa} patient={patient} items={items} canManage={canManage} saving={saving} save={save} /></TabsContent>
+        <TabsContent value="prescriptions"><PrescriptionList patientId={vpa.patient_id} vpaId={vpa.id} patientLabel={`${patient?.prenom ?? ""} ${patient?.nom ?? ""}`} /></TabsContent>
         <TabsContent value="decision"><DecisionTab vpa={vpa} canManage={canManage} saving={saving} save={save} navigate={navigate} activeHospi={activeHospi} /></TabsContent>
       </Tabs>
 
@@ -888,6 +891,7 @@ function DecisionTab({ vpa, canManage, saving, save, navigate, activeHospi }: { 
 
       <TraitementVpaDialog
         open={traitOpen}
+        vpaId={vpa.id}
         onClose={() => setTraitOpen(false)}
         patientId={vpa.patient_id}
         patientLabel={vpa.patient ? `${vpa.patient.prenom} ${vpa.patient.nom}` : undefined}
@@ -1345,7 +1349,7 @@ function FicheTab({ vpa, patient, canManage, saving, save, onPatientChange }: { 
 
 
       {prescOpen && patient && (
-        <PrescriptionDialog open onClose={() => setPrescOpen(false)} patientId={patient.id} patientLabel={`${patient.prenom ?? ""} ${patient.nom ?? ""}`.trim()} diagnosticPrincipal={f.diagnostic ?? null} consultationId={f.consultation_id ?? undefined} defaultTab="laboratoire" />
+        <PrescriptionDialog open onClose={() => setPrescOpen(false)} patientId={patient.id} patientLabel={`${patient.prenom ?? ""} ${patient.nom ?? ""}`.trim()} diagnosticPrincipal={f.diagnostic ?? null} consultationId={f.consultation_id ?? undefined} vpaId={vpa.id} defaultTab="laboratoire" />
       )}
       {canManage && (
         <div className="flex justify-end gap-2">

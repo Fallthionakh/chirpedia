@@ -56,6 +56,7 @@ type Props = {
   prescriptionId?: string;
   consultationId?: string;
   hospitalisationId?: string;
+  vpaId?: string;
 };
 
 const blank = (kind: SpecialtyKind, patientId: string, diagnostic?: string | null, indication?: string | null): SpecialtyPrescription => ({
@@ -78,7 +79,7 @@ const blank = (kind: SpecialtyKind, patientId: string, diagnostic?: string | nul
 
 export function SpecialtyPrescriptionDialog({
   open, onClose, onSaved, patientId, patientLabel, diagnostic, indication,
-  kind, prescriptionId, consultationId, hospitalisationId,
+  kind, prescriptionId, consultationId, hospitalisationId, vpaId,
 }: Props) {
   const [p, setP] = useState<SpecialtyPrescription>(() => blank(kind, patientId, diagnostic, indication));
   const [saving, setSaving] = useState(false);
@@ -183,6 +184,7 @@ export function SpecialtyPrescriptionDialog({
         ...p,
         consultation_id: consultationId ?? p.consultation_id ?? null,
         hospitalisation_id: hospitalisationId ?? p.hospitalisation_id ?? null,
+        ...(vpaId ? { vpa_id: vpaId } : {}),
         created_by: u.user?.id,
       };
       // eslint-disable-next-line @typescript-eslint/no-explicit-any

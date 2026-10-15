@@ -14,6 +14,7 @@ import { SurveillanceTraitements } from "@/components/SurveillanceTraitements";
 import { BackButton } from "@/components/BackButton";
 import { RendezVousDialog } from "@/components/RendezVousDialog";
 import { TraitementPrescriptionForm } from "@/components/TraitementDialog";
+import { PrescriptionList } from "@/components/PrescriptionList";
 import { Button } from "@/components/ui/button";
 import { DISCHARGE_TAG, fetchTreatments, generateOrdonnanceSortiePdf, openPdf, printPdf, sharePdf, treatmentDosage, treatmentName, treatmentRhythm, treatmentRoute, type TreatmentRow } from "@/lib/ordonnance-sortie-pdf";
 import { buildHospitalisationSummary, downloadHospitalisationSummary, fetchHospitalisationSummary, printHospitalisationSummary, viewHospitalisationSummary } from "@/lib/encounter-summary";
@@ -22,7 +23,7 @@ import { RdvActionsDialog, type RdvActionRow } from "@/components/RdvActionsDial
 
 
 export const Route = createFileRoute("/_authenticated/hospitalisations/$id")({
-  head: () => ({ meta: [{ title: "Détail hospitalisation — CHIRPED" }] }),
+  head: () => ({ meta: [{ title: "Hospitalisation et prescriptions — CHIRPEDIA" }, { name: "description", content: "Séjour hospitalier, surveillance et prescriptions du patient." }, { property: "og:title", content: "Hospitalisation — CHIRPEDIA" }, { property: "og:description", content: "Dossier d’hospitalisation et prescriptions du séjour." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: HospiDetail,
 });
 
@@ -391,6 +392,7 @@ function HospiDetail() {
       </div>
 
 
+      <PrescriptionList patientId={h.patient_id} hospitalisationId={h.id} refreshKey={Number(trtOpen) + Number(exeatOpen) + Number(exeatEditOpen)} />
       <Card title={`Surveillances (${items.length})`}>
         {items.length === 0 ? (
           <p className="text-sm italic text-muted-foreground">Aucun enregistrement. Cliquez sur « Surveillance » pour ajouter.</p>
@@ -754,7 +756,7 @@ function ExeatDialog({ open, onClose, hospitalisation, onSaved, editMode }: { op
             patientId={hospitalisation.patient_id}
             hospitalisationId={hospitalisation.id}
             instructionsTag={DISCHARGE_TAG}
-            submitLabel="Ajouter à l'ordonnance"
+            submitLabel="Enregistrer"
             onCancel={() => setPrescrireOpen(false)}
             onSaved={() => { setPrescrireOpen(false); void loadLignes(); }}
           />

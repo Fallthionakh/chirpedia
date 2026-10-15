@@ -5,6 +5,7 @@ import { formatDate, sexeLabel, ageDisplay } from "@/lib/medical";
 import { ArrowLeft, FileText, Printer, Download, Trash2, Pencil, CheckCircle2, Clock, Calendar, User, Stethoscope, ClipboardList, Activity, Lock, Eye, Phone, Cake, CalendarPlus, BedDouble, Pill } from "lucide-react";
 import { toast } from "sonner";
 import { PrescriptionDialog } from "@/components/PrescriptionDialog";
+import { PrescriptionList } from "@/components/PrescriptionList";
 import { SpecialtyPrescriptionDialog } from "@/components/SpecialtyPrescriptionDialog";
 import { RendezVousDialog } from "@/components/RendezVousDialog";
 import { TraitementDialog } from "@/components/TraitementDialog";
@@ -15,7 +16,7 @@ import { BackButton } from "@/components/BackButton";
 import { buildConsultationSummary, downloadConsultationSummary, fetchConsultationSummary, printConsultationSummary, viewConsultationSummary } from "@/lib/encounter-summary";
 
 export const Route = createFileRoute("/_authenticated/consultations/$id")({
-  head: () => ({ meta: [{ title: "Consultation — CHIRPED" }] }),
+  head: () => ({ meta: [{ title: "Consultation et prescriptions — CHIRPEDIA" }, { name: "description", content: "Dossier de consultation, diagnostics et prescriptions du patient." }, { property: "og:title", content: "Consultation — CHIRPEDIA" }, { property: "og:description", content: "Consultation médicale et prescriptions associées." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: Page,
   errorComponent: ({ error }) => <div className="p-6 text-sm text-destructive">Erreur : {(error as Error).message}</div>,
   notFoundComponent: () => <div className="p-6 text-sm">Consultation introuvable.</div>,
@@ -264,6 +265,7 @@ function Page() {
       </section>
 
       {/* Prescriptions */}
+      <PrescriptionList patientId={c.patient_id} consultationId={c.id} refreshKey={Number(open) + Number(trtOpen)} readOnly={isTermine} />
       <section className="rounded-xl border bg-card p-6 shadow-sm">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
