@@ -61,7 +61,7 @@ function RdvEditDialog({ vpa, onClose, onSaved }: { vpa: { id: string; patient_i
   );
 }
 
-const TABS = ["demande", "exams", "vpa", "fiche", "resume", "prescriptions", "decision"] as const;
+const TABS = ["demande", "exams", "vpa", "fiche", "prescriptions", "decision", "resume"] as const;
 type TabKey = typeof TABS[number];
 
 export const Route = createFileRoute("/_authenticated/vpa/$id")({
@@ -290,9 +290,9 @@ function VpaDetail() {
           <TabsTrigger value="exams"><FlaskConical className="mr-1 h-3.5 w-3.5" />Examens</TabsTrigger>
           <TabsTrigger value="vpa"><Stethoscope className="mr-1 h-3.5 w-3.5" />Réalisation</TabsTrigger>
           <TabsTrigger value="fiche"><ClipboardList className="mr-1 h-3.5 w-3.5" />Fiche</TabsTrigger>
-          <TabsTrigger value="resume"><FileText className="mr-1 h-3.5 w-3.5" />Résumé</TabsTrigger>
           <TabsTrigger value="prescriptions"><Pill className="mr-1 h-3.5 w-3.5" />Prescriptions</TabsTrigger>
           <TabsTrigger value="decision"><CheckCircle2 className="mr-1 h-3.5 w-3.5" />Décision</TabsTrigger>
+          <TabsTrigger value="resume"><FileText className="mr-1 h-3.5 w-3.5" />Résumé</TabsTrigger>
         </TabsList>
 
         <TabsContent value="demande"><DemandeTab vpa={vpa} patient={patient} /></TabsContent>
