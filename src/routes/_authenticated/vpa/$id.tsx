@@ -289,19 +289,19 @@ function VpaDetail() {
           <TabsTrigger value="demande"><ClipboardCheck className="mr-1 h-3.5 w-3.5" />Demande</TabsTrigger>
           <TabsTrigger value="exams"><FlaskConical className="mr-1 h-3.5 w-3.5" />Examens</TabsTrigger>
           <TabsTrigger value="vpa"><Stethoscope className="mr-1 h-3.5 w-3.5" />Réalisation</TabsTrigger>
-          <TabsTrigger value="fiche"><ClipboardList className="mr-1 h-3.5 w-3.5" />Fiche</TabsTrigger>
+          <TabsTrigger value="resume"><ClipboardList className="mr-1 h-3.5 w-3.5" />Fiche</TabsTrigger>
           <TabsTrigger value="prescriptions"><Pill className="mr-1 h-3.5 w-3.5" />Prescriptions</TabsTrigger>
           <TabsTrigger value="decision"><CheckCircle2 className="mr-1 h-3.5 w-3.5" />Décision</TabsTrigger>
-          <TabsTrigger value="resume"><FileText className="mr-1 h-3.5 w-3.5" />Résumé</TabsTrigger>
+          <TabsTrigger value="fiche"><FileText className="mr-1 h-3.5 w-3.5" />Résumé</TabsTrigger>
         </TabsList>
 
         <TabsContent value="demande"><DemandeTab vpa={vpa} patient={patient} /></TabsContent>
         <TabsContent value="exams"><ExamsTab items={items} canExams={canExams} saveItem={saveItem} reload={load} /></TabsContent>
         <TabsContent value="vpa"><RealisationTab vpa={vpa} canManage={canManage} saving={saving} save={save} onPatientChange={(x) => setPatient((p) => (p ? { ...p, ...x } : p))} /></TabsContent>
-        <TabsContent value="fiche"><FicheTab vpa={vpa} patient={patient} canManage={canManage} saving={saving} save={save} /></TabsContent>
+        <TabsContent value="resume"><ResumeTab vpa={vpa} patient={patient} items={items} canManage={canManage} saving={saving} save={save} /></TabsContent>
         <TabsContent value="prescriptions"><PrescriptionList patientId={vpa.patient_id} vpaId={vpa.id} patientLabel={`${patient?.prenom ?? ""} ${patient?.nom ?? ""}`} /></TabsContent>
         <TabsContent value="decision"><DecisionTab vpa={vpa} canManage={canManage} saving={saving} save={save} navigate={navigate} activeHospi={activeHospi} /></TabsContent>
-        <TabsContent value="resume"><ResumeTab vpa={vpa} patient={patient} items={items} canManage={canManage} saving={saving} save={save} /></TabsContent>
+        <TabsContent value="fiche"><FicheTab vpa={vpa} patient={patient} canManage={canManage} saving={saving} save={save} /></TabsContent>
       </Tabs>
 
       <section className="rounded-md border bg-card">
