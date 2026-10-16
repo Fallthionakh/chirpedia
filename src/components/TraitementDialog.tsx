@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { TherapeuticGuardPanel } from "@/components/TherapeuticGuardPanel";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
@@ -329,6 +330,7 @@ export function TraitementPrescriptionForm({ patientId, consultationId, hospital
 
   return (
     <div className="space-y-5">
+      <TherapeuticGuardPanel patientId={patientId} weight={weight} pending={[...queue.map((q) => String(q.payload.medicament ?? "")), entryMode === "texte" ? textPrescription.split("\n")[0] ?? "" : medicine]} />
       <section className="rounded-md border bg-card p-3">
         <SectionTitle icon={<UserRound />} title="Prescripteur" />
         <div className="mt-2 grid gap-3 md:grid-cols-2">
