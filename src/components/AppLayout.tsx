@@ -3,7 +3,7 @@ import {
   LayoutDashboard, Users, Stethoscope, BedDouble, Scissors, ListTree, FlaskConical, LogOut,
   Menu, X, FileBarChart2, ClipboardList, ShieldCheck, CalendarClock, History,
   HeartPulse, ChevronRight, ChevronLeft, ChevronDown, Trash2, Eye, Archive, BarChart3,
-  Activity, BookOpenCheck, BriefcaseMedical, Settings2,
+  Activity, BookOpenCheck, BriefcaseMedical, Settings2, HelpCircle,
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -13,7 +13,6 @@ import { useAuth, useRoles } from "@/hooks/use-auth";
 import { useSessionHeartbeat } from "@/hooks/use-session-heartbeat";
 import { ROLE_LABELS, type AppRole, type Permission } from "@/lib/permissions";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { PageGuide } from "@/components/PageGuide";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -37,6 +36,7 @@ const groupStyles: Record<GroupName, { icon: typeof Users; color: string; soft: 
 const navItems: NavItem[] = [
   { to: "/dashboard", label: "Tableau de bord", icon: LayoutDashboard, perm: "dashboard.view", group: "Pilotage" },
   { to: "/recherche", label: "Recherche et statistiques", icon: BarChart3, perm: "recherche.view", group: "Pilotage" },
+  { to: "/aide", label: "Aide", icon: HelpCircle, perm: "dashboard.view", group: "Pilotage" },
   { to: "/patients", label: "Patients", icon: Users, perm: "patients.read", group: "Soins" },
   { to: "/consultations", label: "Consultations", icon: Stethoscope, perm: "consultations.read", group: "Soins" },
   { to: "/hospitalisations", label: "Hospitalisations", icon: BedDouble, perm: "hospitalisations.read", group: "Soins" },
@@ -306,7 +306,6 @@ export function AppLayout({ children }: { children: ReactNode }) {
           </nav>
 
           <div className="ml-auto flex items-center gap-2">
-            <PageGuide pathname={pathname} />
             <ThemeToggle />
             <div className="flex items-center gap-2.5 rounded-xl bg-accent/40 px-2 py-1.5">
               <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-brand text-[11px] font-bold text-primary-foreground shadow-soft">
