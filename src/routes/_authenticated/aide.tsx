@@ -1,0 +1,112 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useMemo, useState } from "react";
+import { ChevronDown, Lightbulb, Star } from "lucide-react";
+import { SmartSearch, matchesQuery } from "@/components/SmartSearch";
+import { HELP_GUIDES, HELP_TOP10, type HelpGuide } from "@/lib/help-guides";
+
+export const Route = createFileRoute("/_authenticated/aide")({
+  head: () => ({
+    meta: [
+      { title: "Aide — CHIRPEDIA" },
+      { name: "description", content: "Centre d'aide CHIRPEDIA : recherchez une fonctionnalité et suivez les étapes." },
+      { property: "og:title", content: "Aide — CHIRPEDIA" },
+      { property: "og:description", content: "Guides d'utilisation des fonctionnalités de CHIRPEDIA." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: AidePage,
+});
+
+function GuideCard({ guide, open, onToggle }: { guide: HelpGuide; open: boolean; onToggle: () => void }) {
+  return (
+    <div className="overflow-hidden rounded-xl border bg-card shadow-soft">
+      <button
+        type="button"
+        onClick={onToggle}
+        className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-accent/40"
+        aria-expanded={open}
+      >
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+          <Lightbulb className="h-4 w-4" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-semibold">{guide.title}</span>
+          <span className="block truncate text-xs text-muted-foreground">{guide.intro}</span>
+        </span>
+        <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open && (
+        <div className="border-t px-4 py-3">
+          <ol className="space-y-2">
+            {guide.steps.map((s, i) => (
+              <li key={i} className="flex gap-3 text-sm">
+                <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-primary text-xs font-bold text-primary-foreground">{i + 1}</span>
+                <span className="pt-0.5">{s}</span>
+              </li>
+            ))}
+          </ol>
+          <Link to={guide.path} className="mt-3 inline-block text-xs font-medium text-primary hover:underline">
+            Ouvrir « {guide.title} » →
+          </Link>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function AidePage() {
+  const [q, setQ] = useState("");
+  const [openPath, setOpenPath] = useState<string | null>(null);
+
+  const top = useMemo(
+    () => HELP_TOP10.map((p) => HELP_GUIDES.find((g) => g.path === p)).filter((g): g is HelpGuide => !!g),
+    [],
+  );
+  const results = useMemo(
+    () => (q ? HELP_GUIDES.filter((g) => matchesQuery([g.title, g.intro, g.steps.join(" ")], q)) : []),
+    [q],
+  );
+  const searching = q.trim().length > 0;
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight">Aide</h1>
+        <p className="text-sm text-muted-foreground">
+          Posez votre question ou recherchez une fonctionnalité : la réponse s'affiche avec les étapes à suivre.
+        </p>
+      </div>
+
+      <SmartSearch
+        value={q}
+        onSubmit={setQ}
+        placeholder="Ex. : comment programmer une intervention ? ordonnance de sortie…"
+        resultsCount={searching ? results.length : undefined}
+        autoFocus
+      />
+
+      {searching ? (
+        <div className="space-y-3">
+          {results.length === 0 && (
+            <p className="rounded-xl border bg-card px-4 py-6 text-center text-sm text-muted-foreground">
+              Aucune réponse trouvée. Essayez d'autres mots (ex. « rendez-vous », « prescription », « lit »).
+            </p>
+          )}
+          {results.map((g) => (
+            <GuideCard key={g.path} guide={g} open={openPath === g.path} onToggle={() => setOpenPath(openPath === g.path ? null : g.path)} />
+          ))}
+        </div>
+      ) : (
+        <div className="space-y-3">
+          <h2 className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
+            <Star className="h-4 w-4 text-primary" /> Les 10 fonctionnalités les plus utilisées
+          </h2>
+          {top.map((g) => (
+            <GuideCard key={g.path} guide={g} open={openPath === g.path} onToggle={() => setOpenPath(openPath === g.path ? null : g.path)} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
