@@ -301,7 +301,7 @@ function VpaDetail() {
         <TabsContent value="resume"><ResumeTab vpa={vpa} patient={patient} items={items} canManage={canManage} saving={saving} save={save} /></TabsContent>
         <TabsContent value="prescriptions"><PrescriptionList patientId={vpa.patient_id} vpaId={vpa.id} patientLabel={`${patient?.prenom ?? ""} ${patient?.nom ?? ""}`} /></TabsContent>
         <TabsContent value="decision"><DecisionTab vpa={vpa} canManage={canManage} saving={saving} save={save} navigate={navigate} activeHospi={activeHospi} /></TabsContent>
-        <TabsContent value="fiche"><FicheTab vpa={vpa} patient={patient} canManage={canManage} saving={saving} save={save} /></TabsContent>
+        <TabsContent value="fiche"><FicheTab vpa={vpa} patient={patient} canManage={canManage} saving={saving} save={save} onPatientChange={(x) => setPatient((p) => (p ? { ...p, ...x } : p))} /></TabsContent>
       </Tabs>
 
       <section className="rounded-md border bg-card">

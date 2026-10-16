@@ -300,7 +300,7 @@ function List() {
 
       {deleteDialog}
 
-      {progDialog && <ProgrammerDialog initial={progEdit} prefill={progPrefill} onClose={() => { setProgDialog(false); setProgPrefill(null); }} onSaved={(d) => { setProgDialog(false); setProgPrefill(null); if (d) setFocusDate(d); setReload((x) => x + 1); }} />}
+      {progDialog && <ProgrammerDialog initial={progEdit} prefill={progPrefill} onClose={() => { setProgDialog(false); setProgPrefill(null); }} onSaved={(d) => { setProgDialog(false); setProgPrefill(null); if (d) setFocusDate(`${d}|${Date.now()}`); setReload((x) => x + 1); }} />}
       {expressDialog && <ProgrammerExpressDialog initial={expressEdit} onClose={() => setExpressDialog(false)} onSaved={() => { setExpressDialog(false); setReload((x) => x + 1); }} />}
     </div>
   );
@@ -347,8 +347,8 @@ function ProgrammeSection({ reload, focusDate, onReload, onEdit }: { reload: num
     if (!focusDate) return;
     setStatutF("tous"); setFiltreSup("actifs");
     setMode((m) => (m === "custom" ? "semaine" : m));
-    setAnchor(focusDate);
-  }, [focusDate, reload]);
+    setAnchor(focusDate.split("|")[0]);
+  }, [focusDate]);
 
   useEffect(() => {
     if (mode === "custom") return;
