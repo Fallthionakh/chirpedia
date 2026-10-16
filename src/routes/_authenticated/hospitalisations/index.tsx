@@ -319,6 +319,15 @@ function List() {
                         <BedDouble className="h-3.5 w-3.5" />Admettre
                       </Link>
                     )}
+                    {!isSecretaire && (
+                      <button
+                        type="button"
+                        onClick={() => askDelete("hospitalisations", p.id, { label: `Annulation de l'admission — ${p.patient ? `${p.patient.prenom} ${p.patient.nom}` : ""} (la consultation reste comptabilisée)`, onDone: () => setReloadKey((k) => k + 1) })}
+                        className="ml-2 inline-flex items-center gap-1 rounded-md border border-destructive/40 px-2.5 py-1.5 text-xs font-medium text-destructive hover:bg-destructive/10"
+                      >
+                        Annuler
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}
