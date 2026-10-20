@@ -851,6 +851,8 @@ export type Database = {
           id: string
           observation_postop: string | null
           patient_id: string
+          temps_groupe_id: string | null
+          temps_numero: number
           type_anesthesie: string | null
           type_intervention: string | null
           updated_at: string
@@ -874,6 +876,8 @@ export type Database = {
           id?: string
           observation_postop?: string | null
           patient_id: string
+          temps_groupe_id?: string | null
+          temps_numero?: number
           type_anesthesie?: string | null
           type_intervention?: string | null
           updated_at?: string
@@ -897,6 +901,8 @@ export type Database = {
           id?: string
           observation_postop?: string | null
           patient_id?: string
+          temps_groupe_id?: string | null
+          temps_numero?: number
           type_anesthesie?: string | null
           type_intervention?: string | null
           updated_at?: string
