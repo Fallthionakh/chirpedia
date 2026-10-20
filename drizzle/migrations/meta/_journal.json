@@ -50,6 +50,13 @@
       "when": 1792507787927,
       "tag": "0006_cro_sections",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1792509835726,
+      "tag": "0007_intervention_temps",
+      "breakpoints": true
     }
   ]
 }
