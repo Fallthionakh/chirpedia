@@ -57,99 +57,116 @@ export async function generateOperativeReportPdf(report: OperativeReport) {
   const doc = new jsPDF();
   const W = doc.internal.pageSize.getWidth();
   const ph = doc.internal.pageSize.getHeight();
+  const M = 12;
+  const C = { pri: [21, 94, 140] as const, soft: [232, 242, 249] as const, line: [196, 214, 228] as const, txt: [33, 37, 41] as const, mute: [108, 117, 125] as const };
+  const fill = (c: readonly number[]) => doc.setFillColor(c[0], c[1], c[2]);
+  const ink = (c: readonly number[]) => doc.setTextColor(c[0], c[1], c[2]);
+  const stroke = (c: readonly number[]) => doc.setDrawColor(c[0], c[1], c[2]);
 
-  doc.setFont("helvetica", "bold"); doc.setFontSize(12);
-  doc.text("CENTRE HOSPITALIER RÉGIONAL DE THIÈS", W / 2, 14, { align: "center" });
-  doc.setFontSize(11);
-  doc.text("SERVICE DE CHIRURGIE PÉDIATRIQUE", W / 2, 20, { align: "center" });
-  doc.setFontSize(14);
-  doc.text(`COMPTE RENDU OPÉRATOIRE DU ${fmt(report.report_date)}${tempsLabel}`, W / 2, 30, { align: "center" });
-  doc.setLineWidth(0.3); doc.line(14, 34, W - 14, 34);
+  // Bandeau d'en-tête
+  fill(C.pri); doc.rect(0, 0, W, 26, "F");
+  ink([255, 255, 255]);
+  doc.setFont("helvetica", "bold"); doc.setFontSize(11);
+  doc.text("CENTRE HOSPITALIER RÉGIONAL DE THIÈS", M, 9);
+  doc.setFont("helvetica", "normal"); doc.setFontSize(9);
+  doc.text("Service de Chirurgie Pédiatrique", M, 14.5);
+  doc.setFont("helvetica", "bold"); doc.setFontSize(14);
+  doc.text("COMPTE RENDU OPÉRATOIRE", W - M, 11, { align: "right" });
+  doc.setFont("helvetica", "normal"); doc.setFontSize(9.5);
+  doc.text(`Date : ${fmt(report.report_date)}${tempsLabel}`, W - M, 18, { align: "right" });
 
-  // Cadres identification / équipe
-  const boxW = (W - 32) / 2;
-  const y0 = 38; const boxH = 28;
-  doc.rect(14, y0, boxW, boxH); doc.rect(18 + boxW, y0, boxW, boxH);
-  doc.setFontSize(9.5);
-  const kv = (x: number, y: number, k: string, v: string, maxW: number) => {
-    doc.setFont("helvetica", "bold"); doc.text(k, x, y);
-    const kw = doc.getTextWidth(k) + 1.5;
-    doc.setFont("helvetica", "normal");
-    doc.text(doc.splitTextToSize(v || "—", maxW - kw)[0] ?? "—", x + kw, y);
+  // Cartes identité / équipe
+  const y0 = 31; const boxH = 30; const gap = 4; const boxW = (W - 2 * M - gap) / 2;
+  const card = (x: number, title: string, rows: [string, string][]) => {
+    fill(C.soft); stroke(C.line); doc.setLineWidth(0.2);
+    doc.roundedRect(x, y0, boxW, boxH, 2, 2, "FD");
+    ink(C.pri); doc.setFont("helvetica", "bold"); doc.setFontSize(8.5);
+    doc.text(title.toUpperCase(), x + 3, y0 + 5);
+    doc.setFontSize(9);
+    rows.forEach(([k, v], i) => {
+      const yy = y0 + 11 + i * 5;
+      ink(C.mute); doc.setFont("helvetica", "normal"); doc.text(k, x + 3, yy);
+      ink(C.txt); doc.setFont("helvetica", "bold");
+      doc.text((doc.splitTextToSize(v || "—", boxW - 32) as string[])[0] ?? "—", x + 29, yy);
+    });
   };
-  kv(17, y0 + 6, "Nom :", p?.nom ?? "—", boxW - 6);
-  kv(17, y0 + 12, "Prénoms :", p?.prenom ?? "—", boxW - 6);
-  kv(17, y0 + 18, "Âge :", calcAge(p?.date_naissance, p?.tranche_age), boxW - 6);
-  kv(17, y0 + 24, "N° dossier :", p?.numero_dossier ?? "—", boxW - 6);
-  const x2 = 21 + boxW;
-  kv(x2, y0 + 6, "Opérateur(s) :", report.surgeon ?? "", boxW - 6);
-  kv(x2, y0 + 12, "Aides :", report.assistants ?? "", boxW - 6);
-  kv(x2, y0 + 18, "Anesthésiste :", report.anesthetist ?? "", boxW - 6);
-  kv(x2, y0 + 24, "Intervention :", report.procedure_type ?? "", boxW - 6);
+  card(M, "Patient", [["Nom", p?.nom ?? "—"], ["Prénoms", p?.prenom ?? "—"], ["Âge", calcAge(p?.date_naissance, p?.tranche_age)], ["N° dossier", p?.numero_dossier ?? "—"]]);
+  card(M + boxW + gap, "Équipe opératoire", [["Opérateur(s)", report.surgeon ?? ""], ["Aides", report.assistants ?? ""], ["Anesthésiste", report.anesthetist ?? ""], ["Intervention", report.procedure_type ?? ""]]);
 
-  const start = y0 + boxH + 7;
-  const limit = ph - 24; // place réservée à la signature
+  const start = y0 + boxH + 6;
+  const limit = ph - 26;
   let after = start;
   let draw = false;
   let fs = 10;
   const lh = () => fs * 0.45;
-  const section = (title: string, body?: string | null, always = false) => {
+  const title = (t: string) => {
+    if (draw) {
+      fill(C.pri); doc.rect(M, after - fs * 0.3, 1.2, fs * 0.42, "F");
+      ink(C.pri); doc.setFont("helvetica", "bold"); doc.setFontSize(fs);
+      doc.text(t, M + 3, after);
+    }
+    after += lh() + 0.8;
+  };
+  const section = (t: string, body?: string | null, always = false) => {
     if (!body && !always) return;
-    doc.setFont("helvetica", "bold"); doc.setFontSize(fs + 0.5);
-    if (draw) doc.text(title, 14, after);
-    after += lh() + 0.6;
+    title(t);
     doc.setFont("helvetica", "normal"); doc.setFontSize(fs);
-    const lines = doc.splitTextToSize(body || "—", W - 28) as string[];
-    if (draw) doc.text(lines, 14, after, { lineHeightFactor: 1.15 });
-    after += lines.length * lh() + fs * 0.22;
+    const lines = doc.splitTextToSize(body || "—", W - 2 * M - 3) as string[];
+    if (draw) { ink(body ? C.txt : C.mute); doc.text(lines, M + 3, after, { lineHeightFactor: 1.15 }); }
+    after += lines.length * lh() + fs * 0.35;
   };
   const body = () => {
     after = start;
     section("DIAGNOSTIC", report.preoperative_diagnosis);
     section("DIAGNOSTIC POSTOPÉRATOIRE", report.postoperative_diagnosis);
     section("INDICATION", report.indication);
-    section("INSTALLATION", report.installation, true);
-    section("ABORD", report.abord, true);
-    section("EXPLORATION", report.exploration, true);
-    section("GESTES", report.gestes, true);
+    section("1. INSTALLATION", report.installation, true);
+    section("2. VOIE D'ABORD", report.abord, true);
+    section("3. EXPLORATION", report.exploration, true);
+    section("4. GESTES OPÉRATOIRES", report.gestes, true);
     section("DESCRIPTION OPÉRATOIRE", report.operative_description);
     section("INCIDENTS PEROPÉRATOIRES", report.incidents);
     section("COMPLICATIONS", report.complications);
-    section("SUITES POST-OPÉRATOIRES (SPO)", report.spo || report.postoperative_instructions, true);
+    section("5. SUITES POST-OPÉRATOIRES (SPO)", report.spo || report.postoperative_instructions, true);
     section("DRAINAGES", report.drains);
-    doc.setFont("helvetica", "bold"); doc.setFontSize(fs + 0.5);
-    if (draw) doc.text("PRÉLÈVEMENTS", 14, after);
-    after += lh() + 0.6;
+    title("PRÉLÈVEMENTS");
     doc.setFont("helvetica", "normal"); doc.setFontSize(fs);
     const chk = (on: boolean | null | undefined, label: string, det?: string | null) => {
       if (draw) {
-        const s = fs * 0.33;
-        doc.rect(14, after - s, s, s);
-        if (on) doc.text("X", 14.4, after - 0.3);
-        doc.text(`${label}${on && det ? " : " + det : ""}`, 14 + s + 2, after);
+        const sz = fs * 0.33;
+        stroke(C.pri); doc.setLineWidth(0.3);
+        if (on) { fill(C.pri); doc.rect(M + 3, after - sz, sz, sz, "FD"); } else doc.rect(M + 3, after - sz, sz, sz);
+        ink(C.txt); doc.text(`${label}${on && det ? " : " + det : ""}`, M + 3 + sz + 2, after);
       }
       after += lh() + 0.8;
     };
     chk(report.prelevement_bacterio, "Pus / liquide en bactériologie", report.prelevement_bacterio_details);
     chk(report.prelevement_anapath, "Pièce opératoire en anatomopathologie", report.prelevement_anapath_details);
     if (report.specimens) {
-      const l = doc.splitTextToSize(`Autres : ${report.specimens}`, W - 28) as string[];
-      if (draw) doc.text(l, 14, after, { lineHeightFactor: 1.15 });
+      const l = doc.splitTextToSize(`Autres : ${report.specimens}`, W - 2 * M - 3) as string[];
+      if (draw) { ink(C.txt); doc.text(l, M + 3, after, { lineHeightFactor: 1.15 }); }
       after += l.length * lh();
     }
     after += 1;
     section("CONCLUSION", report.conclusion);
   };
-  // Réduction automatique de la police pour tout faire tenir sur une seule page
   while (fs > 5) { body(); if (after <= limit) break; fs -= 0.25; }
   draw = true; body();
 
-  const sy = Math.min(after, limit);
-  doc.setFontSize(10); doc.setFont("helvetica", "bold");
-  doc.text("L'opérateur", W - 70, sy + 4);
-  doc.setFont("helvetica", "normal");
-  doc.text(report.signature || report.surgeon || "", W - 70, sy + 9);
-  doc.line(W - 70, sy + 18, W - 14, sy + 18);
+  // Signature
+  const sy = Math.min(after + 2, limit);
+  fill(C.soft); stroke(C.line); doc.roundedRect(W - M - 62, sy, 62, 20, 2, 2, "FD");
+  ink(C.pri); doc.setFont("helvetica", "bold"); doc.setFontSize(9);
+  doc.text("L'opérateur", W - M - 59, sy + 5);
+  ink(C.txt); doc.setFont("helvetica", "normal"); doc.setFontSize(9.5);
+  doc.text(report.signature || report.surgeon || "", W - M - 59, sy + 11);
+
+  // Pied de page
+  stroke(C.line); doc.setLineWidth(0.2); doc.line(M, ph - 8, W - M, ph - 8);
+  ink(C.mute); doc.setFontSize(7.5);
+  doc.text(`CHR Thiès · Chirurgie pédiatrique · ${p?.prenom ?? ""} ${p?.nom ?? ""} · ${p?.numero_dossier ?? ""}`, M, ph - 4);
+  doc.text(`Édité le ${new Date().toLocaleDateString("fr-FR")}`, W - M, ph - 4, { align: "right" });
+  ink(C.txt);
 
   return doc;
 }
