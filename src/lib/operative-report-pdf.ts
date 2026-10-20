@@ -85,53 +85,69 @@ export async function generateOperativeReportPdf(report: OperativeReport) {
   kv(x2, y0 + 18, "Anesthésiste :", report.anesthetist ?? "", boxW - 6);
   kv(x2, y0 + 24, "Intervention :", report.procedure_type ?? "", boxW - 6);
 
-  let after = y0 + boxH + 8;
-  const ensure = (h: number) => { if (after + h > ph - 30) { doc.addPage(); after = 20; } };
+  const start = y0 + boxH + 7;
+  const limit = ph - 24; // place réservée à la signature
+  let after = start;
+  let draw = false;
+  let fs = 10;
+  const lh = () => fs * 0.45;
   const section = (title: string, body?: string | null, always = false) => {
     if (!body && !always) return;
-    ensure(12);
-    doc.setFont("helvetica", "bold"); doc.setFontSize(10.5);
-    doc.text(title, 14, after); after += 5;
-    doc.setFont("helvetica", "normal"); doc.setFontSize(10);
+    doc.setFont("helvetica", "bold"); doc.setFontSize(fs + 0.5);
+    if (draw) doc.text(title, 14, after);
+    after += lh() + 0.6;
+    doc.setFont("helvetica", "normal"); doc.setFontSize(fs);
     const lines = doc.splitTextToSize(body || "—", W - 28) as string[];
-    for (const l of lines) { ensure(5); doc.text(l, 14, after); after += 4.8; }
-    after += 3;
+    if (draw) doc.text(lines, 14, after, { lineHeightFactor: 1.15 });
+    after += lines.length * lh() + fs * 0.22;
   };
-
-  section("DIAGNOSTIC", report.preoperative_diagnosis);
-  section("DIAGNOSTIC POSTOPÉRATOIRE", report.postoperative_diagnosis);
-  section("INDICATION", report.indication);
-  section("INSTALLATION", report.installation, true);
-  section("ABORD", report.abord, true);
-  section("EXPLORATION", report.exploration, true);
-  section("GESTES", report.gestes, true);
-  section("DESCRIPTION OPÉRATOIRE", report.operative_description);
-  section("INCIDENTS PEROPÉRATOIRES", report.incidents);
-  section("COMPLICATIONS", report.complications);
-  section("SUITES POST-OPÉRATOIRES (SPO)", report.spo || report.postoperative_instructions, true);
-  section("DRAINAGES", report.drains);
-
-  ensure(18);
-  doc.setFont("helvetica", "bold"); doc.setFontSize(10.5);
-  doc.text("PRÉLÈVEMENTS", 14, after); after += 5;
-  doc.setFont("helvetica", "normal"); doc.setFontSize(10);
-  const chk = (on: boolean | null | undefined, label: string, det?: string | null) => {
-    doc.rect(14, after - 3, 3.5, 3.5);
-    if (on) doc.text("X", 14.6, after);
-    doc.text(`${label}${on && det ? " : " + det : ""}`, 20, after); after += 5.5;
+  const body = () => {
+    after = start;
+    section("DIAGNOSTIC", report.preoperative_diagnosis);
+    section("DIAGNOSTIC POSTOPÉRATOIRE", report.postoperative_diagnosis);
+    section("INDICATION", report.indication);
+    section("INSTALLATION", report.installation, true);
+    section("ABORD", report.abord, true);
+    section("EXPLORATION", report.exploration, true);
+    section("GESTES", report.gestes, true);
+    section("DESCRIPTION OPÉRATOIRE", report.operative_description);
+    section("INCIDENTS PEROPÉRATOIRES", report.incidents);
+    section("COMPLICATIONS", report.complications);
+    section("SUITES POST-OPÉRATOIRES (SPO)", report.spo || report.postoperative_instructions, true);
+    section("DRAINAGES", report.drains);
+    doc.setFont("helvetica", "bold"); doc.setFontSize(fs + 0.5);
+    if (draw) doc.text("PRÉLÈVEMENTS", 14, after);
+    after += lh() + 0.6;
+    doc.setFont("helvetica", "normal"); doc.setFontSize(fs);
+    const chk = (on: boolean | null | undefined, label: string, det?: string | null) => {
+      if (draw) {
+        const s = fs * 0.33;
+        doc.rect(14, after - s, s, s);
+        if (on) doc.text("X", 14.4, after - 0.3);
+        doc.text(`${label}${on && det ? " : " + det : ""}`, 14 + s + 2, after);
+      }
+      after += lh() + 0.8;
+    };
+    chk(report.prelevement_bacterio, "Pus / liquide en bactériologie", report.prelevement_bacterio_details);
+    chk(report.prelevement_anapath, "Pièce opératoire en anatomopathologie", report.prelevement_anapath_details);
+    if (report.specimens) {
+      const l = doc.splitTextToSize(`Autres : ${report.specimens}`, W - 28) as string[];
+      if (draw) doc.text(l, 14, after, { lineHeightFactor: 1.15 });
+      after += l.length * lh();
+    }
+    after += 1;
+    section("CONCLUSION", report.conclusion);
   };
-  chk(report.prelevement_bacterio, "Pus / liquide en bactériologie", report.prelevement_bacterio_details);
-  chk(report.prelevement_anapath, "Pièce opératoire en anatomopathologie", report.prelevement_anapath_details);
-  if (report.specimens) { doc.text(doc.splitTextToSize(`Autres : ${report.specimens}`, W - 28), 14, after); after += 6; }
-  after += 2;
-  section("CONCLUSION", report.conclusion);
+  // Réduction automatique de la police pour tout faire tenir sur une seule page
+  while (fs > 5) { body(); if (after <= limit) break; fs -= 0.25; }
+  draw = true; body();
 
-  ensure(25);
+  const sy = Math.min(after, limit);
   doc.setFontSize(10); doc.setFont("helvetica", "bold");
-  doc.text("L'opérateur", W - 70, after + 4);
+  doc.text("L'opérateur", W - 70, sy + 4);
   doc.setFont("helvetica", "normal");
-  doc.text(report.signature || report.surgeon || "", W - 70, after + 10);
-  doc.line(W - 70, after + 20, W - 14, after + 20);
+  doc.text(report.signature || report.surgeon || "", W - 70, sy + 9);
+  doc.line(W - 70, sy + 18, W - 14, sy + 18);
 
   return doc;
 }
