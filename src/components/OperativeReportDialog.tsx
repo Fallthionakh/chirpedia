@@ -3,7 +3,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { Save, Download, Printer, Trash2 } from "lucide-react";
-import { downloadOperativeReport, printOperativeReport, type OperativeReport } from "@/lib/operative-report-pdf";
+import { downloadOperativeReport, printOperativeReport, generateOperativeReportPdf, type OperativeReport } from "@/lib/operative-report-pdf";
+import { useNavigate } from "@tanstack/react-router";
+import { Pencil } from "lucide-react";
 import { useSoftDeleteCtx } from "@/components/DeleteReasonDialog";
 
 type Props = {
@@ -56,6 +58,8 @@ export function OperativeReportDialog({ open, onClose, interventionId, patientId
   const [patient, setPatient] = useState<{ prenom: string; nom: string; numero_dossier: string; date_naissance: string | null; tranche_age: string | null } | null>(null);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const navigate = useNavigate();
 
   useEffect(() => {
     if (!open) return;
@@ -104,6 +108,20 @@ export function OperativeReportDialog({ open, onClose, interventionId, patientId
       setLoading(false);
     })();
   }, [open, interventionId, patientId, defaults]);
+
+  // Prévisualisation PDF dès le chargement
+  useEffect(() => {
+    if (!open || loading) return;
+    let url: string | null = null; let cancelled = false;
+    (async () => {
+      const doc = await generateOperativeReportPdf(buildReport());
+      if (cancelled) return;
+      url = URL.createObjectURL(doc.output("blob"));
+      setPreviewUrl(url);
+    })();
+    return () => { cancelled = true; if (url) URL.revokeObjectURL(url); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, loading]);
 
   const buildReport = (id?: string | null): OperativeReport => ({ id: id ?? existingId ?? "draft", intervention_id: interventionId, patient_id: patientId, ...f });
 
@@ -193,53 +211,10 @@ export function OperativeReportDialog({ open, onClose, interventionId, patientId
     <Dialog open={open} onOpenChange={(o) => !o && onClose(false)}>
       <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{existingId ? "Modifier le compte rendu opératoire" : "Nouveau compte rendu opératoire"}</DialogTitle>
+          <DialogTitle>Compte rendu opératoire — aperçu</DialogTitle>
         </DialogHeader>
-        {loading ? <div className="py-10 text-center text-sm text-muted-foreground">Chargement…</div> : (
-          <div className="grid gap-3 md:grid-cols-2">
-            {patient && (
-              <div className="md:col-span-2 grid grid-cols-2 gap-2 rounded-lg border bg-card p-3 text-sm sm:grid-cols-4">
-                <div><div className="text-xs text-muted-foreground">Nom</div><div className="font-medium">{patient.nom}</div></div>
-                <div><div className="text-xs text-muted-foreground">Prénoms</div><div className="font-medium">{patient.prenom}</div></div>
-                <div><div className="text-xs text-muted-foreground">Âge</div><div className="font-medium">{age}</div></div>
-                <div><div className="text-xs text-muted-foreground">N° dossier</div><div className="font-medium">{patient.numero_dossier}</div></div>
-              </div>
-            )}
-            {field("Date opératoire", "report_date", "date")}
-            {field("Type d'intervention", "procedure_type")}
-            {field("Opérateur(s)", "surgeon")}
-            {field("Aides opératoires", "assistants")}
-            {field("Anesthésiste", "anesthetist")}
-            {field("Signature de l'opérateur", "signature")}
-            {area("Diagnostic", "preoperative_diagnosis")}
-            {area("Diagnostic postopératoire", "postoperative_diagnosis")}
-            {area("Indication opératoire", "indication", 2, true)}
-            {section(1, "Installation", "installation")}
-            {section(2, "Voie d'abord", "abord")}
-            {section(3, "Exploration peropératoire", "exploration")}
-            {section(4, "Gestes opératoires", "gestes")}
-            {section(5, "Suites post-opératoires (SPO)", "spo")}
-            <div className="md:col-span-2 grid gap-3 rounded-lg border-2 border-primary/30 p-3 sm:grid-cols-2">
-              <div>
-                <label className="flex items-center gap-2 text-sm font-semibold">
-                  <input type="checkbox" className="h-4 w-4" checked={f.prelevement_bacterio} onChange={(e) => set("prelevement_bacterio", e.target.checked)} />
-                  Pus / liquide en bactériologie
-                </label>
-                {f.prelevement_bacterio && <input placeholder="Précisions" value={f.prelevement_bacterio_details} onChange={(e) => set("prelevement_bacterio_details", e.target.value)} className={`${inputCls} mt-2`} />}
-              </div>
-              <div>
-                <label className="flex items-center gap-2 text-sm font-semibold">
-                  <input type="checkbox" className="h-4 w-4" checked={f.prelevement_anapath} onChange={(e) => set("prelevement_anapath", e.target.checked)} />
-                  Pièce en anatomopathologie
-                </label>
-                {f.prelevement_anapath && <input placeholder="Précisions" value={f.prelevement_anapath_details} onChange={(e) => set("prelevement_anapath_details", e.target.value)} className={`${inputCls} mt-2`} />}
-              </div>
-            </div>
-            {area("Incidents peropératoires", "incidents")}
-            {area("Complications", "complications")}
-            {f.operative_description && area("Description opératoire (ancien format)", "operative_description", 4, true)}
-            {area("Conclusion", "conclusion", 2, true)}
-          </div>
+        {loading || !previewUrl ? <div className="py-10 text-center text-sm text-muted-foreground">Préparation de l'aperçu…</div> : (
+          <iframe src={previewUrl} title="Aperçu du compte rendu opératoire" className="h-[70vh] w-full rounded-md border bg-muted" />
         )}
         <DialogFooter className="flex-wrap gap-2 sm:justify-between">
           <div>
@@ -249,11 +224,12 @@ export function OperativeReportDialog({ open, onClose, interventionId, patientId
           </div>
           <div className="flex flex-wrap gap-2">
             <button onClick={() => onClose(false)} className="rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent">Fermer</button>
-            <button onClick={onSave} disabled={saving} className="inline-flex items-center gap-2 rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent disabled:opacity-60"><Save className="h-4 w-4" />Enregistrer</button>
-            <button onClick={onPrint} disabled={saving} className="inline-flex items-center gap-2 rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent"><Printer className="h-4 w-4" />Imprimer</button>
-            <button onClick={onDownload} disabled={saving} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Download className="h-4 w-4" />Télécharger PDF</button>
+            <button onClick={() => { onClose(false); navigate({ to: "/interventions/nouveau", search: { id: interventionId } }); }} className="inline-flex items-center gap-2 rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent"><Pencil className="h-4 w-4" />Modifier</button>
+            <button onClick={onPrint} disabled={saving || loading} className="inline-flex items-center gap-2 rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent"><Printer className="h-4 w-4" />Imprimer</button>
+            <button onClick={onSave} disabled={saving || loading} className="inline-flex items-center gap-2 rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent disabled:opacity-60"><Save className="h-4 w-4" />Enregistrer</button>
+            <button onClick={onDownload} disabled={saving || loading} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Download className="h-4 w-4" />Télécharger</button>
           </div>
-        </DialogFooter>
+      </DialogFooter>
       </DialogContent>
     </Dialog>
   );
