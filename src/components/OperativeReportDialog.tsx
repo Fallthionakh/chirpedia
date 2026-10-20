@@ -41,7 +41,7 @@ const empty = {
 type Form = typeof empty;
 
 type SectionKey = "installation" | "abord" | "exploration" | "gestes" | "spo";
-const SHORTCUTS: Record<SectionKey, string[]> = {
+export const SHORTCUTS: Record<SectionKey, string[]> = {
   installation: ["Décubitus dorsal (DD)", "Table ordinaire (TO)", "AG + IOT", "Sonde urinaire (SU)", "Asepsie et mise en place des champs stériles"],
   abord: ["Incision de Mac Burney", "Incision transversale PAM", "Laparotomie médiane", "Open-cœlioscopie"],
   exploration: ["Épanchement péritonéal", "Pas de diverticule de Meckel"],
