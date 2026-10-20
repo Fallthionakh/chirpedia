@@ -14,7 +14,7 @@ import { BackButton } from "@/components/BackButton";
 import { SHORTCUTS } from "@/components/OperativeReportDialog";
 import { Plus, Trash2 } from "lucide-react";
 
-const schema = z.object({ patient_id: z.string().optional(), id: z.string().optional() });
+const schema = z.object({ patient_id: z.string().optional(), id: z.string().optional(), prog_id: z.string().optional() });
 
 export const Route = createFileRoute("/_authenticated/interventions/nouveau")({
   head: () => ({ meta: [{ title: "Intervention — CHIRPED" }] }),
@@ -144,7 +144,9 @@ function Page() {
           .select("id,numero_vpa,diagnostic,diagnostic_intervention,intervention_prevue,anesthesiste_nom,type_anesthesie,plan_types,plan_generale_details,plan_locoregionale_details,date_realisation_vpa,date_validation_vpa,observations_chirurgien")
           .eq("patient_id", patient.id).eq("decision", "validee").is("deleted_at", null)
           .order("date_realisation_vpa", { ascending: false, nullsFirst: false }).limit(1).maybeSingle(),
-        supabase.from("programmation_interventions").select("type_intervention,chirurgien,date_prevue,diagnostic,indication")
+        search.prog_id
+          ? supabase.from("programmation_interventions").select("type_intervention,chirurgien,date_prevue,diagnostic,indication").eq("id", search.prog_id).maybeSingle()
+          : supabase.from("programmation_interventions").select("type_intervention,chirurgien,date_prevue,diagnostic,indication")
           .eq("patient_id", patient.id).in("statut", ["programme", "reporte"]).is("deleted_at", null)
           .order("date_prevue", { ascending: false }).limit(1).maybeSingle(),
         supabase.from("consultations").select("diagnostic_principal,examen_clinique,conduite_a_tenir").eq("patient_id", patient.id).is("deleted_at", null)
@@ -169,7 +171,7 @@ function Page() {
         exploration: prev.exploration || (cs?.examen_clinique ? `Examen clinique préopératoire : ${cs.examen_clinique}` : ""),
       })));
     })();
-  }, [patient, editId]);
+  }, [patient, editId, search.prog_id]);
 
   const addTemps = () => {
     const prev = temps[temps.length - 1];
