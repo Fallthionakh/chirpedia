@@ -11,6 +11,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogD
 import { PatientPicker, type PickedPatient } from "@/components/PatientPicker";
 import { PathologieCombobox } from "@/components/PathologieCombobox";
 import { BackButton } from "@/components/BackButton";
+import { SHORTCUTS } from "@/components/OperativeReportDialog";
+import { Plus, Trash2 } from "lucide-react";
 
 const schema = z.object({ patient_id: z.string().optional(), id: z.string().optional() });
 
@@ -22,46 +24,76 @@ export const Route = createFileRoute("/_authenticated/interventions/nouveau")({
 
 type VpaInfo = { id: string; numero_vpa: number | null; date_realisation_vpa: string | null; date_validation_vpa: string | null; anesthesiste_nom: string | null };
 
+type Evo = "" | "favorable" | "defavorable";
+type Temps = {
+  date_operatoire: string; type_intervention: string; diagnostic_preop: string; diagnostic_postop: string;
+  chirurgien: string; aide_operatoire: string; anesthesiste: string; type_anesthesie: string; indication: string;
+  installation: string; abord: string; exploration: string; gestes: string; spo: string;
+  incidents: string; complications: string; conclusion: string; compte_rendu: string;
+  prelevement_bacterio: boolean; prelevement_bacterio_details: string;
+  prelevement_anapath: boolean; prelevement_anapath_details: string;
+  evolution: Evo; observation_postop: string;
+};
+const emptyTemps = (): Temps => ({
+  date_operatoire: new Date().toISOString().slice(0, 10), type_intervention: "", diagnostic_preop: "", diagnostic_postop: "",
+  chirurgien: "", aide_operatoire: "", anesthesiste: "", type_anesthesie: "", indication: "",
+  installation: "", abord: "", exploration: "", gestes: "", spo: "", incidents: "", complications: "", conclusion: "", compte_rendu: "",
+  prelevement_bacterio: false, prelevement_bacterio_details: "", prelevement_anapath: false, prelevement_anapath_details: "",
+  evolution: "", observation_postop: "",
+});
+const ordinal = (n: number) => (n === 1 ? "1er temps" : `${n}ème temps`);
+
 function Page() {
   const search = Route.useSearch();
   const navigate = useNavigate();
   const editId = search.id ?? null;
   const [patient, setPatient] = useState<PickedPatient | null>(null);
+  const [patientInfo, setPatientInfo] = useState<{ date_naissance: string | null; tranche_age: string | null; sexe: string | null; atcd: string } | null>(null);
   const [programmeIds, setProgrammeIds] = useState<string[] | null>(null);
   const [vpaInfo, setVpaInfo] = useState<VpaInfo | null>(null);
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
   const [askExtract, setAskExtract] = useState<File[] | null>(null);
   const [extracting, setExtracting] = useState<string[]>([]);
   const extraire = useServerFn(extraireContenuDocument);
-  const [f, setF] = useState({ date_operatoire: new Date().toISOString().slice(0, 10), diagnostic_preop: "", diagnostic_postop: "", type_intervention: "", chirurgien: "", aide_operatoire: "", anesthesiste: "", type_anesthesie: "", compte_rendu: "", evolution: "" as "" | "favorable" | "defavorable", complications: "", observation_postop: "" });
+  const [temps, setTemps] = useState<Temps[]>([emptyTemps()]);
+  const [active, setActive] = useState(0);
+  const [editTempsNo, setEditTempsNo] = useState(1);
+  const [reportId, setReportId] = useState<string | null>(null);
+  const [prefillSrc, setPrefillSrc] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [loadingEdit, setLoadingEdit] = useState(!!editId);
+
+  const t = temps[Math.min(active, temps.length - 1)];
+  const setT = (patch: Partial<Temps>) => setTemps((all) => all.map((x, i) => (i === active ? { ...x, ...patch } : x)));
 
   // Chargement de l'intervention existante (mode modification)
   useEffect(() => {
     if (!editId) return;
     setLoadingEdit(true);
     (async () => {
-      const { data, error } = await supabase
-        .from("interventions")
-        .select("*, patient:patients(id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent)")
-        .eq("id", editId)
-        .maybeSingle();
+      const [{ data, error }, { data: rep }] = await Promise.all([
+        supabase.from("interventions").select("*, patient:patients(id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent)").eq("id", editId).maybeSingle(),
+        supabase.from("operative_reports").select("*").eq("intervention_id", editId).is("deleted_at", null).maybeSingle(),
+      ]);
       if (error || !data) { toast.error(error?.message ?? "Intervention introuvable"); setLoadingEdit(false); return; }
-      setF({
+      const s = (v: string | null | undefined) => v ?? "";
+      setReportId(rep?.id ?? null);
+      setEditTempsNo(data.temps_numero ?? 1);
+      setTemps([{
+        ...emptyTemps(),
         date_operatoire: data.date_operatoire,
-        diagnostic_preop: data.diagnostic_preop ?? "",
-        diagnostic_postop: data.diagnostic_postop ?? "",
-        type_intervention: data.type_intervention ?? "",
-        chirurgien: data.chirurgien ?? "",
-        aide_operatoire: data.aide_operatoire ?? "",
-        anesthesiste: data.anesthesiste ?? "",
-        type_anesthesie: data.type_anesthesie ?? "",
-        compte_rendu: data.compte_rendu ?? "",
-        evolution: (data.evolution ?? "") as "" | "favorable" | "defavorable",
-        complications: data.complications ?? "",
-        observation_postop: data.observation_postop ?? "",
-      });
+        diagnostic_preop: s(data.diagnostic_preop), diagnostic_postop: s(data.diagnostic_postop),
+        type_intervention: s(data.type_intervention), chirurgien: s(data.chirurgien), aide_operatoire: s(data.aide_operatoire),
+        anesthesiste: s(data.anesthesiste), type_anesthesie: s(data.type_anesthesie),
+        compte_rendu: rep ? s(rep.operative_description) : s(data.compte_rendu),
+        evolution: (data.evolution ?? "") as Evo, complications: s(data.complications), observation_postop: s(data.observation_postop),
+        ...(rep ? {
+          indication: s(rep.indication), installation: s(rep.installation), abord: s(rep.abord), exploration: s(rep.exploration),
+          gestes: s(rep.gestes), spo: s(rep.spo), incidents: s(rep.incidents), conclusion: s(rep.conclusion),
+          prelevement_bacterio: !!rep.prelevement_bacterio, prelevement_bacterio_details: s(rep.prelevement_bacterio_details),
+          prelevement_anapath: !!rep.prelevement_anapath, prelevement_anapath_details: s(rep.prelevement_anapath_details),
+        } : {}),
+      }]);
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const p = (data as any).patient;
       if (p) setPatient(p as PickedPatient);
@@ -86,50 +118,60 @@ function Page() {
     })();
   }, [search.patient_id, editId]);
 
+  // Informations patient (communes à tous les temps)
+  useEffect(() => {
+    if (!patient) { setPatientInfo(null); return; }
+    (async () => {
+      const { data } = await supabase.from("patients").select("date_naissance,tranche_age,sexe,atcd_medicaux,atcd_chirurgicaux,atcd_allergiques").eq("id", patient.id).maybeSingle();
+      if (!data) return;
+      const atcd = [data.atcd_medicaux && `Médicaux : ${data.atcd_medicaux}`, data.atcd_chirurgicaux && `Chirurgicaux : ${data.atcd_chirurgicaux}`, data.atcd_allergiques && `Allergies : ${data.atcd_allergiques}`].filter(Boolean).join(" · ");
+      setPatientInfo({ date_naissance: data.date_naissance, tranche_age: data.tranche_age, sexe: data.sexe, atcd });
+    })();
+  }, [patient]);
+
+  // Pré-remplissage depuis consultation, VPA, programmation et rendez-vous
   useEffect(() => {
     if (editId || !patient) return;
     (async () => {
-      // Pré-remplissage depuis la VPA validée la plus récente
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { data: vpa } = await (supabase.from("vpa_requests") as any)
-        .select("id,numero_vpa,diagnostic,intervention_prevue,anesthesiste_nom,type_anesthesie,plan_types,plan_generale_details,plan_locoregionale_details,date_realisation_vpa,date_validation_vpa,rdv_date")
-        .eq("patient_id", patient.id)
-        .eq("decision", "validee")
-        .order("date_realisation_vpa", { ascending: false, nullsFirst: false })
-        .limit(1)
-        .maybeSingle();
-      const { data: prog } = await supabase
-        .from("programmation_interventions")
-        .select("type_intervention,chirurgien,date_prevue")
-        .eq("patient_id", patient.id)
-        .in("statut", ["programme", "reporte"])
-        .order("date_prevue", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      const { data } = await supabase.from("consultations").select("diagnostic_principal,examen_clinique").eq("patient_id", patient.id).order("date_consultation", { ascending: false }).limit(1).maybeSingle();
-      if (vpa?.id) {
-        setVpaInfo({
-          id: vpa.id,
-          numero_vpa: vpa.numero_vpa ?? null,
-          date_realisation_vpa: vpa.date_realisation_vpa ?? null,
-          date_validation_vpa: vpa.date_validation_vpa ?? null,
-          anesthesiste_nom: vpa.anesthesiste_nom ?? null,
-        });
-      } else {
-        setVpaInfo(null);
-      }
-      setF((prev) => ({
+      const [{ data: vpa }, { data: prog }, { data: cs }, { data: rdv }] = await Promise.all([
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        (supabase.from("vpa_requests") as any)
+          .select("id,numero_vpa,diagnostic,diagnostic_intervention,intervention_prevue,anesthesiste_nom,type_anesthesie,plan_types,plan_generale_details,plan_locoregionale_details,date_realisation_vpa,date_validation_vpa,observations_chirurgien")
+          .eq("patient_id", patient.id).eq("decision", "validee").is("deleted_at", null)
+          .order("date_realisation_vpa", { ascending: false, nullsFirst: false }).limit(1).maybeSingle(),
+        supabase.from("programmation_interventions").select("type_intervention,chirurgien,date_prevue,diagnostic,indication")
+          .eq("patient_id", patient.id).in("statut", ["programme", "reporte"]).is("deleted_at", null)
+          .order("date_prevue", { ascending: false }).limit(1).maybeSingle(),
+        supabase.from("consultations").select("diagnostic_principal,examen_clinique,conduite_a_tenir").eq("patient_id", patient.id).is("deleted_at", null)
+          .order("date_consultation", { ascending: false }).limit(1).maybeSingle(),
+        supabase.from("rendez_vous").select("motif,sous_motif,date_rdv").eq("patient_id", patient.id).eq("type", "intervention").is("deleted_at", null)
+          .order("date_rdv", { ascending: false }).limit(1).maybeSingle(),
+      ]);
+      setVpaInfo(vpa?.id ? { id: vpa.id, numero_vpa: vpa.numero_vpa ?? null, date_realisation_vpa: vpa.date_realisation_vpa ?? null, date_validation_vpa: vpa.date_validation_vpa ?? null, anesthesiste_nom: vpa.anesthesiste_nom ?? null } : null);
+      const src: string[] = [];
+      if (cs) src.push("consultation"); if (vpa) src.push("VPA"); if (prog) src.push("programme opératoire"); if (rdv) src.push("rendez-vous");
+      setPrefillSrc(src);
+      const typeAnest = vpa?.type_anesthesie || composeTypeAnesthesie(vpa?.plan_types, vpa?.plan_generale_details, vpa?.plan_locoregionale_details);
+      setTemps((all) => all.map((prev, i) => i !== 0 ? prev : ({
         ...prev,
-        type_intervention: prev.type_intervention || prog?.type_intervention || (vpa?.intervention_prevue ?? "").split(/\s*;\s*/)[0] || "",
+        type_intervention: prev.type_intervention || prog?.type_intervention || (vpa?.intervention_prevue ?? "").split(/\s*;\s*/)[0] || rdv?.motif || "",
         chirurgien: prev.chirurgien || prog?.chirurgien || "",
-        date_operatoire: prog?.date_prevue || prev.date_operatoire,
-        diagnostic_preop: prev.diagnostic_preop || vpa?.diagnostic || data?.diagnostic_principal || "",
+        date_operatoire: prog?.date_prevue || rdv?.date_rdv || prev.date_operatoire,
+        diagnostic_preop: prev.diagnostic_preop || prog?.diagnostic || vpa?.diagnostic_intervention || vpa?.diagnostic || cs?.diagnostic_principal || "",
         anesthesiste: prev.anesthesiste || vpa?.anesthesiste_nom || "",
-        type_anesthesie: prev.type_anesthesie || vpa?.type_anesthesie || composeTypeAnesthesie(vpa?.plan_types, vpa?.plan_generale_details, vpa?.plan_locoregionale_details),
-        compte_rendu: prev.compte_rendu || (data?.examen_clinique ? `Examen clinique préopératoire :\n${data.examen_clinique}` : ""),
-      }));
+        type_anesthesie: prev.type_anesthesie || typeAnest || "",
+        indication: prev.indication || prog?.indication || vpa?.observations_chirurgien || cs?.conduite_a_tenir || "",
+        exploration: prev.exploration || (cs?.examen_clinique ? `Examen clinique préopératoire : ${cs.examen_clinique}` : ""),
+      })));
     })();
   }, [patient, editId]);
+
+  const addTemps = () => {
+    const prev = temps[temps.length - 1];
+    setTemps((all) => [...all, { ...emptyTemps(), date_operatoire: prev.date_operatoire, chirurgien: prev.chirurgien, aide_operatoire: prev.aide_operatoire, anesthesiste: prev.anesthesiste, type_anesthesie: prev.type_anesthesie, diagnostic_preop: prev.diagnostic_postop || prev.diagnostic_preop }]);
+    setActive(temps.length);
+  };
+  const removeTemps = (i: number) => { setTemps((all) => all.filter((_, k) => k !== i)); setActive(0); };
 
   const uploadFiles = async (interventionId: string, patientId: string, userId?: string) => {
     for (const file of pendingFiles) {
@@ -137,53 +179,75 @@ function Page() {
       const { error: upErr } = await supabase.storage.from("examens").upload(path, file);
       if (upErr) { toast.error(`Fichier ${file.name} : ${upErr.message}`); continue; }
       await supabase.from("intervention_files").insert({
-        intervention_id: interventionId,
-        patient_id: patientId,
-        file_name: file.name,
-        file_type: file.type || null,
-        file_path: path,
-        uploaded_by: userId,
+        intervention_id: interventionId, patient_id: patientId, file_name: file.name,
+        file_type: file.type || null, file_path: path, uploaded_by: userId,
       });
     }
     setPendingFiles([]);
   };
 
+  const n = (v: string) => v.trim() || null;
+  const ivPayload = (x: Temps) => ({
+    date_operatoire: x.date_operatoire, type_intervention: n(x.type_intervention), diagnostic_preop: n(x.diagnostic_preop), diagnostic_postop: n(x.diagnostic_postop),
+    chirurgien: n(x.chirurgien), aide_operatoire: n(x.aide_operatoire), anesthesiste: n(x.anesthesiste), type_anesthesie: n(x.type_anesthesie),
+    compte_rendu: n(x.gestes) ?? n(x.compte_rendu), evolution: (x.evolution || null) as "favorable" | "defavorable" | null,
+    complications: n(x.complications), observation_postop: n(x.observation_postop),
+  });
+  const croPayload = (x: Temps) => ({
+    report_date: x.date_operatoire, surgeon: n(x.chirurgien), assistants: n(x.aide_operatoire), anesthetist: n(x.anesthesiste),
+    preoperative_diagnosis: n(x.diagnostic_preop), postoperative_diagnosis: n(x.diagnostic_postop), indication: n(x.indication),
+    procedure_type: n(x.type_intervention), operative_description: n(x.compte_rendu), installation: n(x.installation), abord: n(x.abord),
+    exploration: n(x.exploration), gestes: n(x.gestes), spo: n(x.spo), incidents: n(x.incidents), complications: n(x.complications),
+    conclusion: n(x.conclusion), signature: n(x.chirurgien),
+    prelevement_bacterio: x.prelevement_bacterio, prelevement_bacterio_details: n(x.prelevement_bacterio_details),
+    prelevement_anapath: x.prelevement_anapath, prelevement_anapath_details: n(x.prelevement_anapath_details),
+  });
+  const hasCro = (x: Temps) => [x.installation, x.abord, x.exploration, x.gestes, x.spo, x.indication, x.conclusion, x.incidents].some((v) => v.trim()) || x.prelevement_bacterio || x.prelevement_anapath;
+
   const save = async () => {
     if (!patient) return toast.error("Sélectionnez un patient");
+    const bad = temps.findIndex((x) => !x.date_operatoire);
+    if (bad >= 0) { setActive(bad); return toast.error(`Date opératoire manquante (${ordinal(bad + 1)})`); }
     setSaving(true);
     try {
       const { data: u } = await supabase.auth.getUser();
-      const payload = {
-        ...f,
-        evolution: (f.evolution || null) as "favorable" | "defavorable" | null,
-        patient_id: patient.id,
-      };
-
       if (editId) {
-        const { error } = await supabase.from("interventions").update(payload).eq("id", editId);
+        const x = temps[0];
+        const { error } = await supabase.from("interventions").update({ ...ivPayload(x), patient_id: patient.id }).eq("id", editId);
         if (error) throw error;
+        if (reportId) {
+          const { error: e2 } = await supabase.from("operative_reports").update(croPayload(x)).eq("id", reportId);
+          if (e2) throw e2;
+        } else if (hasCro(x)) {
+          const { error: e2 } = await supabase.from("operative_reports").insert({ ...croPayload(x), intervention_id: editId, patient_id: patient.id, created_by: u.user?.id });
+          if (e2) throw e2;
+        }
         await uploadFiles(editId, patient.id, u.user?.id);
         toast.success("Intervention mise à jour");
         navigate({ to: "/interventions" });
         return;
       }
-
-      const { data: inserted, error } = await supabase.from("interventions").insert({
-        ...payload,
-        created_by: u.user?.id,
-      }).select("id").maybeSingle();
-      if (error) throw error;
-      // Marquer la programmation correspondante comme réalisée (retirée du programme)
-      if (inserted?.id) {
-        await supabase
-          .from("programmation_interventions")
-          .update({ statut: "realise", intervention_id: inserted.id })
-          .eq("patient_id", patient.id)
-          .in("statut", ["programme", "reporte"]);
-
-        await uploadFiles(inserted.id, patient.id, u.user?.id);
+      const groupe = temps.length > 1 ? crypto.randomUUID() : null;
+      let firstId: string | null = null;
+      for (let i = 0; i < temps.length; i++) {
+        const x = temps[i];
+        const { data: inserted, error } = await supabase.from("interventions").insert({
+          ...ivPayload(x), patient_id: patient.id, created_by: u.user?.id, temps_numero: i + 1, temps_groupe_id: groupe,
+        }).select("id").maybeSingle();
+        if (error) throw new Error(`${ordinal(i + 1)} : ${error.message}`);
+        if (!inserted?.id) continue;
+        firstId ??= inserted.id;
+        if (hasCro(x)) {
+          const { error: e2 } = await supabase.from("operative_reports").insert({ ...croPayload(x), intervention_id: inserted.id, patient_id: patient.id, created_by: u.user?.id });
+          if (e2) toast.error(`CRO ${ordinal(i + 1)} : ${e2.message}`);
+        }
       }
-      toast.success("Intervention ajoutée");
+      if (firstId) {
+        await supabase.from("programmation_interventions").update({ statut: "realise", intervention_id: firstId })
+          .eq("patient_id", patient.id).in("statut", ["programme", "reporte"]);
+        await uploadFiles(firstId, patient.id, u.user?.id);
+      }
+      toast.success(temps.length > 1 ? `${temps.length} temps opératoires enregistrés` : "Intervention ajoutée");
       navigate({ to: "/interventions" });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Erreur");
