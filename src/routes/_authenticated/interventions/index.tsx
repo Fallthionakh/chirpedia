@@ -3,7 +3,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useIsSecretaire } from "@/hooks/use-role";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDate, ageDisplay } from "@/lib/medical";
-import { Plus, Scissors, CalendarPlus, Download, Eye, Pencil, X, Check, Printer, Trash2, Droplet, Zap } from "lucide-react";
+import { Plus, Scissors, CalendarPlus, Download, Eye, Pencil, X, Check, Printer, Trash2, Droplet, Zap, FileText } from "lucide-react";
+import { OperativeReportDialog } from "@/components/OperativeReportDialog";
 import { SmartSearch, matchesQuery } from "@/components/SmartSearch";
 import { searchAndScore, type FieldSpec } from "@/lib/smart-search";
 import { PatientPicker, type PickedPatient } from "@/components/PatientPicker";
@@ -90,6 +91,7 @@ function List() {
   const [progEdit, setProgEdit] = useState<Prog | null>(null);
   const [progPrefill, setProgPrefill] = useState<{ patientId?: string; diagnostic?: string; indication?: string } | null>(null);
   const [expressDialog, setExpressDialog] = useState(false);
+  const [croFor, setCroFor] = useState<{ id: string; patientId: string } | null>(null);
   const [focusDate, setFocusDate] = useState<string | null>(null);
   const [expressEdit, setExpressEdit] = useState<Prog | null>(null);
   const [reload, setReload] = useState(0);
@@ -260,6 +262,9 @@ function List() {
                       <td className="px-4 py-3 text-right">
                         {!isSecretaire && !isDeleted && (
                           <div className="inline-flex items-center gap-1">
+                            {!isExp && i.patient && (
+                              <button onClick={() => setCroFor({ id: i.id, patientId: i.patient!.id })} title="Compte rendu opératoire" className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-xs font-medium text-primary hover:bg-primary/10"><FileText className="h-4 w-4" />CRO</button>
+                            )}
                             <button
                               onClick={async () => {
                                 if (isExp) {
@@ -296,6 +301,9 @@ function List() {
             </table>
           </div>
         </>
+      )}
+      {croFor && (
+        <OperativeReportDialog open interventionId={croFor.id} patientId={croFor.patientId} onClose={() => setCroFor(null)} />
       )}
 
       {deleteDialog}
