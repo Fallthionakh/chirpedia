@@ -334,20 +334,66 @@ function Page() {
           </div>
         </div>
       )}
+      {patient && patientInfo && (
+        <div className="grid grid-cols-2 gap-2 rounded-lg border bg-muted/30 p-3 text-sm sm:grid-cols-4">
+          <div><div className="text-xs text-muted-foreground">Patient</div><div className="font-medium">{patient.prenom} {patient.nom}</div></div>
+          <div><div className="text-xs text-muted-foreground">N° dossier</div><div className="font-mono text-xs">{patient.numero_dossier}</div></div>
+          <div><div className="text-xs text-muted-foreground">Âge / sexe</div><div className="font-medium">{ageOf(patientInfo.date_naissance, patientInfo.tranche_age)} · {patientInfo.sexe ?? "—"}</div></div>
+          <div><div className="text-xs text-muted-foreground">Antécédents</div><div className="text-xs">{patientInfo.atcd || "—"}</div></div>
+        </div>
+      )}
       <div className="rounded-lg border bg-card p-5 shadow-sm">
-        {patient && !editId && <p className="mb-3 text-xs text-muted-foreground">Pré-remplissage depuis la dernière consultation (modifiable).</p>}
+        {patient && !editId && prefillSrc.length > 0 && <p className="mb-3 text-xs text-muted-foreground">Pré-rempli depuis : {prefillSrc.join(", ")} (modifiable).</p>}
+        <div className="mb-4 flex flex-wrap items-center gap-2">
+          {editId ? (
+            <span className="rounded-full bg-primary px-3 py-1 text-xs font-medium text-primary-foreground">{ordinal(editTempsNo)}</span>
+          ) : temps.map((_, i) => (
+            <span key={i} className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-medium ${i === active ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:bg-accent"}`}>
+              <button type="button" onClick={() => setActive(i)}>{ordinal(i + 1)}</button>
+              {temps.length > 1 && <button type="button" onClick={() => removeTemps(i)} title="Retirer ce temps"><Trash2 className="h-3 w-3" /></button>}
+            </span>
+          ))}
+          {!editId && (
+            <button type="button" onClick={addTemps} className="inline-flex items-center gap-1 rounded-full border border-dashed px-3 py-1 text-xs text-primary hover:bg-accent"><Plus className="h-3 w-3" />Ajouter un temps opératoire</button>
+          )}
+        </div>
         <div className="grid gap-4 md:grid-cols-2">
-          <Input label="Date opératoire *" type="date" value={f.date_operatoire} onChange={(v) => setF({ ...f, date_operatoire: v })} />
-          <Input label="Type d'intervention" value={f.type_intervention} onChange={(v) => setF({ ...f, type_intervention: v })} />
-          <PathologieCombobox label="Diagnostic préopératoire" value={f.diagnostic_preop} onChange={(v) => setF({ ...f, diagnostic_preop: v })} />
-          <PathologieCombobox label="Diagnostic postopératoire" value={f.diagnostic_postop} onChange={(v) => setF({ ...f, diagnostic_postop: v })} />
-          <Input label="Chirurgien" value={f.chirurgien} onChange={(v) => setF({ ...f, chirurgien: v })} />
-          <Input label="Aide opératoire" value={f.aide_operatoire} onChange={(v) => setF({ ...f, aide_operatoire: v })} />
-          <Input label="Anesthésiste" value={f.anesthesiste} onChange={(v) => setF({ ...f, anesthesiste: v })} />
-          <Input label="Type d'anesthésie" value={f.type_anesthesie} onChange={(v) => setF({ ...f, type_anesthesie: v })} />
-          <Textarea label="Compte rendu opératoire" value={f.compte_rendu} onChange={(v) => setF({ ...f, compte_rendu: v })} className="md:col-span-2" />
+          <Input label="Date opératoire *" type="date" value={t.date_operatoire} onChange={(v) => setT({ date_operatoire: v })} />
+          <Input label="Type d'intervention" value={t.type_intervention} onChange={(v) => setT({ type_intervention: v })} />
+          <PathologieCombobox label="Diagnostic préopératoire" value={t.diagnostic_preop} onChange={(v) => setT({ diagnostic_preop: v })} />
+          <PathologieCombobox label="Diagnostic postopératoire" value={t.diagnostic_postop} onChange={(v) => setT({ diagnostic_postop: v })} />
+          <Input label="Opérateur(s)" value={t.chirurgien} onChange={(v) => setT({ chirurgien: v })} />
+          <Input label="Aide(s) opératoire(s)" value={t.aide_operatoire} onChange={(v) => setT({ aide_operatoire: v })} />
+          <Input label="Anesthésiste" value={t.anesthesiste} onChange={(v) => setT({ anesthesiste: v })} />
+          <Input label="Type d'anesthésie" value={t.type_anesthesie} onChange={(v) => setT({ type_anesthesie: v })} />
+          <Textarea label="Indication opératoire" value={t.indication} onChange={(v) => setT({ indication: v })} className="md:col-span-2" />
+          {([["installation", "Installation"], ["abord", "Voie d'abord"], ["exploration", "Exploration peropératoire"], ["gestes", "Gestes opératoires"], ["spo", "Suites post-opératoires (SPO)"]] as const).map(([k, label], idx) => (
+            <div key={k} className="md:col-span-2 rounded-lg border bg-muted/30 p-3">
+              <div className="mb-2 text-sm font-semibold uppercase tracking-wide text-primary">{idx + 1}. {label}</div>
+              <div className="mb-2 flex flex-wrap gap-1.5">
+                {SHORTCUTS[k].map((s) => (
+                  <button key={s} type="button" onClick={() => { const cur = t[k].trim(); setT({ [k]: cur ? `${cur}${/[.;,]$/.test(cur) ? "" : ","} ${s}` : s } as Partial<Temps>); }} className="rounded-full border bg-card px-2.5 py-0.5 text-xs hover:bg-accent">+ {s}</button>
+                ))}
+              </div>
+              <textarea value={t[k]} onChange={(e) => setT({ [k]: e.target.value } as Partial<Temps>)} rows={3} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+            </div>
+          ))}
+          <div className="md:col-span-2 grid gap-3 rounded-lg border-2 border-primary/30 p-3 sm:grid-cols-2">
+            <div>
+              <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" className="h-4 w-4" checked={t.prelevement_bacterio} onChange={(e) => setT({ prelevement_bacterio: e.target.checked })} />Pus / liquide en bactériologie</label>
+              {t.prelevement_bacterio && <input placeholder="Précisions" value={t.prelevement_bacterio_details} onChange={(e) => setT({ prelevement_bacterio_details: e.target.value })} className="mt-2 w-full rounded-md border bg-background px-3 py-2 text-sm" />}
+            </div>
+            <div>
+              <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" className="h-4 w-4" checked={t.prelevement_anapath} onChange={(e) => setT({ prelevement_anapath: e.target.checked })} />Pièce en anatomopathologie</label>
+              {t.prelevement_anapath && <input placeholder="Précisions" value={t.prelevement_anapath_details} onChange={(e) => setT({ prelevement_anapath_details: e.target.value })} className="mt-2 w-full rounded-md border bg-background px-3 py-2 text-sm" />}
+            </div>
+          </div>
+          <Input label="Incidents peropératoires" value={t.incidents} onChange={(v) => setT({ incidents: v })} />
+          <Input label="Complications" value={t.complications} onChange={(v) => setT({ complications: v })} />
+          {t.compte_rendu && <Textarea label="Description opératoire (ancien format)" value={t.compte_rendu} onChange={(v) => setT({ compte_rendu: v })} className="md:col-span-2" />}
+          <Textarea label="Conclusion" value={t.conclusion} onChange={(v) => setT({ conclusion: v })} className="md:col-span-2" />
           <div className="md:col-span-2">
-            <span className="mb-1.5 block text-sm font-medium">Documents / photos (joints au CRO)</span>
+            <span className="mb-1.5 block text-sm font-medium">Documents / photos (joints au CRO du 1er temps)</span>
             <label className="flex cursor-pointer items-center gap-2 rounded-md border border-dashed bg-background px-3 py-2 text-sm hover:bg-accent">
               <Upload className="h-4 w-4" />
               <span className="text-muted-foreground">Ajouter des fichiers (images, PDF…)</span>
@@ -388,12 +434,11 @@ function Page() {
           </div>
           <label className="block">
             <span className="mb-1.5 block text-sm font-medium">Évolution post-opératoire</span>
-            <select value={f.evolution} onChange={(e) => setF({ ...f, evolution: e.target.value as "" | "favorable" | "defavorable" })} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
+            <select value={t.evolution} onChange={(e) => setT({ evolution: e.target.value as Evo })} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
               <option value="">—</option><option value="favorable">Favorable</option><option value="defavorable">Défavorable</option>
             </select>
           </label>
-          <Input label="Complications" value={f.complications} onChange={(v) => setF({ ...f, complications: v })} />
-          <Textarea label="Observation post-opératoire" value={f.observation_postop} onChange={(v) => setF({ ...f, observation_postop: v })} className="md:col-span-2" />
+          <Textarea label="Observation post-opératoire" value={t.observation_postop} onChange={(v) => setT({ observation_postop: v })} />
         </div>
         <div className="mt-5 flex justify-end gap-2">
           <Link to="/interventions" className="rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent">Annuler</Link>
@@ -426,4 +471,11 @@ function Input({ label, value, onChange, type = "text", className }: { label: st
 }
 function Textarea({ label, value, onChange, className }: { label: string; value: string; onChange: (v: string) => void; className?: string }) {
   return (<label className={`block ${className ?? ""}`}><span className="mb-1.5 block text-sm font-medium">{label}</span><textarea value={value} onChange={(e) => onChange(e.target.value)} rows={3} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>);
+}
+
+function ageOf(dn: string | null, tranche: string | null) {
+  if (!dn) return tranche || "—";
+  const d = new Date(dn), now = new Date();
+  const mois = (now.getFullYear() - d.getFullYear()) * 12 + now.getMonth() - d.getMonth() - (now.getDate() < d.getDate() ? 1 : 0);
+  return mois < 24 ? `${mois} mois` : `${Math.floor(mois / 12)} ans`;
 }
