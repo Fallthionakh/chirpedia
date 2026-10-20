@@ -64,8 +64,9 @@ export async function generateOperativeReportPdf(report: OperativeReport) {
   const stroke = (c: readonly number[]) => doc.setDrawColor(c[0], c[1], c[2]);
 
   // Bandeau d'en-tête
-  fill(C.pri); doc.rect(0, 0, W, 26, "F");
-  ink([255, 255, 255]);
+  // En-tête sobre (fond blanc, simple filet) pour économiser l'encre
+  stroke(C.pri); doc.setLineWidth(0.6); doc.line(M, 24, W - M, 24);
+  ink(C.pri);
   doc.setFont("helvetica", "bold"); doc.setFontSize(11);
   doc.text("CENTRE HOSPITALIER RÉGIONAL DE THIÈS", M, 9);
   doc.setFont("helvetica", "normal"); doc.setFontSize(9);
@@ -78,8 +79,8 @@ export async function generateOperativeReportPdf(report: OperativeReport) {
   // Cartes identité / équipe
   const y0 = 31; const boxH = 30; const gap = 4; const boxW = (W - 2 * M - gap) / 2;
   const card = (x: number, title: string, rows: [string, string][]) => {
-    fill(C.soft); stroke(C.line); doc.setLineWidth(0.2);
-    doc.roundedRect(x, y0, boxW, boxH, 2, 2, "FD");
+    stroke(C.line); doc.setLineWidth(0.2);
+    doc.roundedRect(x, y0, boxW, boxH, 2, 2, "S");
     ink(C.pri); doc.setFont("helvetica", "bold"); doc.setFontSize(8.5);
     doc.text(title.toUpperCase(), x + 3, y0 + 5);
     doc.setFontSize(9);
