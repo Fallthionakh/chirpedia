@@ -51,6 +51,8 @@ export async function generateOperativeReportPdf(report: OperativeReport) {
     .select("prenom,nom,numero_dossier,date_naissance,tranche_age")
     .eq("id", report.patient_id)
     .maybeSingle();
+  const { data: iv } = await supabase.from("interventions").select("temps_numero,temps_groupe_id").eq("id", report.intervention_id).maybeSingle();
+  const tempsLabel = iv?.temps_groupe_id && iv.temps_numero ? ` — ${iv.temps_numero === 1 ? "1er" : iv.temps_numero + "ème"} temps` : "";
 
   const doc = new jsPDF();
   const W = doc.internal.pageSize.getWidth();
@@ -61,7 +63,7 @@ export async function generateOperativeReportPdf(report: OperativeReport) {
   doc.setFontSize(11);
   doc.text("SERVICE DE CHIRURGIE PÉDIATRIQUE", W / 2, 20, { align: "center" });
   doc.setFontSize(14);
-  doc.text(`COMPTE RENDU OPÉRATOIRE DU ${fmt(report.report_date)}`, W / 2, 30, { align: "center" });
+  doc.text(`COMPTE RENDU OPÉRATOIRE DU ${fmt(report.report_date)}${tempsLabel}`, W / 2, 30, { align: "center" });
   doc.setLineWidth(0.3); doc.line(14, 34, W - 14, 34);
 
   // Cadres identification / équipe
