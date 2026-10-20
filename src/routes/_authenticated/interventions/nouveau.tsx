@@ -231,8 +231,11 @@ function Page() {
       let firstId: string | null = null;
       for (let i = 0; i < temps.length; i++) {
         const x = temps[i];
+        // Éviter le doublon si une intervention existe déjà ce jour-là : numéro de temps suivant
+        const { data: ex } = await supabase.from("interventions").select("temps_numero").eq("patient_id", patient.id).eq("date_operatoire", x.date_operatoire).is("deleted_at", null).order("temps_numero", { ascending: false }).limit(1).maybeSingle();
+        const num = Math.max(i + 1, (ex?.temps_numero ?? 0) + 1);
         const { data: inserted, error } = await supabase.from("interventions").insert({
-          ...ivPayload(x), patient_id: patient.id, created_by: u.user?.id, temps_numero: i + 1, temps_groupe_id: groupe,
+          ...ivPayload(x), patient_id: patient.id, created_by: u.user?.id, temps_numero: num, temps_groupe_id: groupe,
         }).select("id").maybeSingle();
         if (error) throw new Error(`${ordinal(i + 1)} : ${error.message}`);
         if (!inserted?.id) continue;

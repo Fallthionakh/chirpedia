@@ -1,0 +1,2 @@
+DROP INDEX IF EXISTS public.interventions_unique_patient_date;
+CREATE UNIQUE INDEX interventions_unique_patient_date ON public.interventions USING btree (patient_id, date_operatoire, temps_numero) WHERE ((date_operatoire IS NOT NULL) AND (deleted_at IS NULL));
