@@ -4,7 +4,10 @@ import { z } from "zod";
 import { zodValidator } from "@tanstack/zod-adapter";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { FileText, Save, Upload, X } from "lucide-react";
+import { FileText, Save, Upload, X, ScanText, Loader2 } from "lucide-react";
+import { useServerFn } from "@tanstack/react-start";
+import { extraireContenuDocument } from "@/lib/document-extract.functions";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { PatientPicker, type PickedPatient } from "@/components/PatientPicker";
 import { PathologieCombobox } from "@/components/PathologieCombobox";
 import { BackButton } from "@/components/BackButton";
@@ -27,6 +30,9 @@ function Page() {
   const [programmeIds, setProgrammeIds] = useState<string[] | null>(null);
   const [vpaInfo, setVpaInfo] = useState<VpaInfo | null>(null);
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
+  const [askExtract, setAskExtract] = useState<File[] | null>(null);
+  const [extracting, setExtracting] = useState<string[]>([]);
+  const extraire = useServerFn(extraireContenuDocument);
   const [f, setF] = useState({ date_operatoire: new Date().toISOString().slice(0, 10), diagnostic_preop: "", diagnostic_postop: "", type_intervention: "", chirurgien: "", aide_operatoire: "", anesthesiste: "", type_anesthesie: "", compte_rendu: "", evolution: "" as "" | "favorable" | "defavorable", complications: "", observation_postop: "" });
   const [saving, setSaving] = useState(false);
   const [loadingEdit, setLoadingEdit] = useState(!!editId);
@@ -185,12 +191,36 @@ function Page() {
   };
 
 
+  const extractable = (file: File) => file.type === "application/pdf" || file.type.startsWith("image/");
   const addFiles = (list: FileList | null) => {
     if (!list) return;
     const arr = Array.from(list);
     setPendingFiles((prev) => [...prev, ...arr]);
+    const ex = arr.filter(extractable);
+    if (ex.length) setAskExtract(ex);
   };
   const removeFile = (idx: number) => setPendingFiles((prev) => prev.filter((_, i) => i !== idx));
+  const extractFiles = async (files: File[]) => {
+    setAskExtract(null);
+    for (const file of files) {
+      if (file.size > 10 * 1024 * 1024) { toast.error(`${file.name} : trop volumineux pour l'extraction (10 Mo max)`); continue; }
+      setExtracting((s) => [...s, file.name]);
+      try {
+        const buf = new Uint8Array(await file.arrayBuffer());
+        let bin = "";
+        for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+        const { text } = await extraire({ data: { filename: file.name, mime: file.type, base64: btoa(bin) } });
+        const base = file.name.replace(/\.[^.]+$/, "");
+        const out = new File([`Contenu extrait de « ${file.name} »\n\n${text}\n`], `${base} - contenu extrait.txt`, { type: "text/plain" });
+        setPendingFiles((prev) => [...prev, out]);
+        toast.success(`Contenu de ${file.name} extrait et ajouté en pièce jointe`);
+      } catch (e) {
+        toast.error(`${file.name} : ${e instanceof Error ? e.message : "extraction impossible"}`);
+      } finally {
+        setExtracting((s) => s.filter((n) => n !== file.name));
+      }
+    }
+  };
 
   const fmt = (d?: string | null) => d ? new Date(d).toLocaleDateString("fr-FR") : "—";
 
