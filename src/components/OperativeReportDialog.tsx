@@ -79,13 +79,13 @@ export function OperativeReportDialog({ open, onClose, interventionId, patientId
         const s = (v: string | null | undefined) => v ?? "";
         setF({
           report_date: data.report_date,
-          surgeon: s(data.surgeon), assistants: s(data.assistants), anesthetist: s(data.anesthetist),
-          preoperative_diagnosis: s(data.preoperative_diagnosis), postoperative_diagnosis: s(data.postoperative_diagnosis),
-          indication: s(data.indication), procedure_type: s(data.procedure_type),
-          operative_description: s(data.operative_description), incidents: s(data.incidents), complications: s(data.complications),
+          surgeon: s(data.surgeon || d.surgeon), assistants: s(data.assistants || d.assistants), anesthetist: s(data.anesthetist || d.anesthetist),
+          preoperative_diagnosis: s(data.preoperative_diagnosis || d.preoperative_diagnosis), postoperative_diagnosis: s(data.postoperative_diagnosis || d.postoperative_diagnosis),
+          indication: s(data.indication), procedure_type: s(data.procedure_type || d.procedure_type),
+          operative_description: s(data.operative_description), incidents: s(data.incidents), complications: s(data.complications || d.complications),
           specimens: s(data.specimens), drains: s(data.drains),
-          postoperative_instructions: s(data.postoperative_instructions), conclusion: s(data.conclusion), signature: s(data.signature),
-          installation: s(data.installation), abord: s(data.abord), exploration: s(data.exploration), gestes: s(data.gestes), spo: s(data.spo),
+          postoperative_instructions: s(data.postoperative_instructions), conclusion: s(data.conclusion), signature: s(data.signature || data.surgeon || d.surgeon),
+          installation: s(data.installation), abord: s(data.abord), exploration: s(data.exploration), gestes: s(data.gestes), spo: s(data.spo || data.postoperative_instructions),
           prelevement_bacterio: !!data.prelevement_bacterio, prelevement_bacterio_details: s(data.prelevement_bacterio_details),
           prelevement_anapath: !!data.prelevement_anapath, prelevement_anapath_details: s(data.prelevement_anapath_details),
         });
@@ -131,6 +131,14 @@ export function OperativeReportDialog({ open, onClose, interventionId, patientId
       const res = await supabase.from("operative_reports").insert({ ...payload, created_by: u.user?.id }).select("id").single();
       error = res.error;
       if (res.data) { id = res.data.id; setExistingId(id); }
+    }
+    if (!error) {
+      // Garder l'intervention synchronisée avec le CRO (même affichage partout)
+      await supabase.from("interventions").update({
+        date_operatoire: f.report_date, type_intervention: n(f.procedure_type), chirurgien: n(f.surgeon),
+        aide_operatoire: n(f.assistants), anesthesiste: n(f.anesthetist), diagnostic_preop: n(f.preoperative_diagnosis),
+        diagnostic_postop: n(f.postoperative_diagnosis), complications: n(f.complications),
+      }).eq("id", interventionId);
     }
     setSaving(false);
     if (error) { toast.error(error.message); return null; }
