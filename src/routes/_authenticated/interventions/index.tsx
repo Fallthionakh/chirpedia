@@ -155,7 +155,9 @@ function List() {
         express: true,
         express_statut: e.statut,
       }));
-      let list = [...baseList, ...expList].sort((a, b) => (a.date_operatoire < b.date_operatoire ? 1 : a.date_operatoire > b.date_operatoire ? -1 : 0));
+      const ivKeys = new Set(baseList.filter((b) => !b.deleted_at && b.patient).map((b) => `${b.patient!.id}|${b.date_operatoire}`));
+      const expFiltered = expList.filter((e) => !(e.express_statut === "realise" && e.patient && ivKeys.has(`${e.patient.id}|${e.date_operatoire}`)));
+      let list = [...baseList, ...expFiltered].sort((a, b) => (a.date_operatoire < b.date_operatoire ? 1 : a.date_operatoire > b.date_operatoire ? -1 : 0));
       if (evoF !== "tous") list = list.filter((r) => !r.express); // évolution non applicable aux express
       if (chirF.trim()) list = list.filter((r) => !r.express || (r.chirurgien && r.chirurgien.toLowerCase().includes(chirF.trim().toLowerCase())));
       if (q.trim()) {
@@ -269,7 +271,11 @@ function List() {
                             )}
                             <button
                               onClick={async () => {
-                                if (isExp) {
+                                if (isExp && i.express_statut === "realise" && i.patient) {
+                                  const { data: ex } = await supabase.from("interventions").select("id").eq("patient_id", i.patient.id).eq("date_operatoire", i.date_operatoire).is("deleted_at", null).order("created_at", { ascending: true }).limit(1).maybeSingle();
+                                  if (ex?.id) navigate({ to: "/interventions/nouveau", search: { id: ex.id } });
+                                  else navigate({ to: "/interventions/nouveau", search: { patient_id: i.patient.id, prog_id: i.id } });
+                                } else if (isExp) {
                                   const { data } = await supabase
                                     .from("programmation_interventions")
                                     .select("id,patient_id,date_prevue,heure_prevue,type_intervention,chirurgien,salle,statut,commentaire,numero_vpa,numero_vpa_texte,date_vpa,responsable_vpa,note,diagnostic,indication,express,deleted_at,deletion_reason,patient:patients(id,prenom,nom,numero_dossier,ancien_numero_dossier,date_naissance,tranche_age)")
@@ -281,7 +287,7 @@ function List() {
                                   navigate({ to: "/interventions/nouveau", search: { id: i.id } });
                                 }
                               }}
-                              title="Modifier"
+                              title={isExp && i.express_statut === "realise" ? "Remplir l'intervention et le CRO" : "Modifier"}
                               className="inline-flex h-8 w-8 items-center justify-center rounded-md text-primary hover:bg-primary/10"
                             ><Pencil className="h-4 w-4" /></button>
                             <button
