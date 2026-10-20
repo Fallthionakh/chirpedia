@@ -292,13 +292,35 @@ function Page() {
             {pendingFiles.length > 0 && (
               <ul className="mt-2 space-y-1">
                 {pendingFiles.map((file, i) => (
-                  <li key={i} className="flex items-center justify-between rounded-md border bg-background px-3 py-1.5 text-xs">
+                  <li key={i} className="flex items-center justify-between gap-2 rounded-md border bg-background px-3 py-1.5 text-xs">
                     <span className="truncate">{file.name} <span className="text-muted-foreground">({Math.round(file.size / 1024)} Ko)</span></span>
-                    <button type="button" onClick={() => removeFile(i)} className="text-muted-foreground hover:text-destructive"><X className="h-3.5 w-3.5" /></button>
+                    <span className="flex shrink-0 items-center gap-2">
+                      {extracting.includes(file.name) ? (
+                        <span className="inline-flex items-center gap-1 text-muted-foreground"><Loader2 className="h-3.5 w-3.5 animate-spin" />Extraction…</span>
+                      ) : extractable(file) && (
+                        <button type="button" onClick={() => extractFiles([file])} className="inline-flex items-center gap-1 text-primary hover:underline" title="Extraire le contenu en pièce jointe"><ScanText className="h-3.5 w-3.5" />Extraire</button>
+                      )}
+                      <button type="button" onClick={() => removeFile(i)} className="text-muted-foreground hover:text-destructive"><X className="h-3.5 w-3.5" /></button>
+                    </span>
                   </li>
                 ))}
               </ul>
             )}
+            <Dialog open={!!askExtract} onOpenChange={(o) => !o && setAskExtract(null)}>
+              <DialogContent className="max-w-md">
+                <DialogHeader>
+                  <DialogTitle>Extraire le contenu ?</DialogTitle>
+                  <DialogDescription>
+                    Voulez-vous extraire en même temps le texte de {askExtract?.length === 1 ? "ce document" : `ces ${askExtract?.length} documents`} ? Le contenu sera ajouté en fichier joint séparé, sans être inséré dans le compte rendu.
+                  </DialogDescription>
+                </DialogHeader>
+                <ul className="space-y-1 text-xs text-muted-foreground">{askExtract?.map((f) => <li key={f.name} className="truncate">• {f.name}</li>)}</ul>
+                <DialogFooter className="gap-2">
+                  <button type="button" onClick={() => setAskExtract(null)} className="rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent">Non, joindre seulement</button>
+                  <button type="button" onClick={() => askExtract && extractFiles(askExtract)} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><ScanText className="h-4 w-4" />Oui, extraire</button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
           </div>
           <label className="block">
             <span className="mb-1.5 block text-sm font-medium">Évolution post-opératoire</span>
