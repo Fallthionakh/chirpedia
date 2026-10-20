@@ -1,5 +1,4 @@
 import jsPDF from "jspdf";
-import autoTable from "jspdf-autotable";
 import { supabase } from "@/integrations/supabase/client";
 
 export type OperativeReport = {
@@ -22,6 +21,15 @@ export type OperativeReport = {
   postoperative_instructions: string | null;
   conclusion: string | null;
   signature: string | null;
+  installation?: string | null;
+  abord?: string | null;
+  exploration?: string | null;
+  gestes?: string | null;
+  spo?: string | null;
+  prelevement_bacterio?: boolean | null;
+  prelevement_bacterio_details?: string | null;
+  prelevement_anapath?: boolean | null;
+  prelevement_anapath_details?: string | null;
   created_at?: string;
 };
 
@@ -30,23 +38,17 @@ function fmt(d?: string | null) {
   try { return new Date(d).toLocaleDateString("fr-FR"); } catch { return d; }
 }
 
-function calcAge(dn?: string | null) {
-  if (!dn) return "—";
+function calcAge(dn?: string | null, tranche?: string | null) {
+  if (!dn) return tranche || "—";
   const d = new Date(dn); const now = new Date();
-  let a = now.getFullYear() - d.getFullYear();
-  const m = now.getMonth() - d.getMonth();
-  if (m < 0 || (m === 0 && now.getDate() < d.getDate())) a--;
-  if (a < 2) {
-    const mois = (now.getFullYear() - d.getFullYear()) * 12 + (now.getMonth() - d.getMonth());
-    return `${mois} mois`;
-  }
-  return `${a} ans`;
+  const mois = (now.getFullYear() - d.getFullYear()) * 12 + now.getMonth() - d.getMonth() - (now.getDate() < d.getDate() ? 1 : 0);
+  return mois < 24 ? `${mois} mois` : `${Math.floor(mois / 12)} ans`;
 }
 
 export async function generateOperativeReportPdf(report: OperativeReport) {
   const { data: p } = await supabase
     .from("patients")
-    .select("prenom,nom,numero_dossier,ancien_numero_dossier,date_naissance,sexe")
+    .select("prenom,nom,numero_dossier,date_naissance,tranche_age")
     .eq("id", report.patient_id)
     .maybeSingle();
 
@@ -54,68 +56,82 @@ export async function generateOperativeReportPdf(report: OperativeReport) {
   const W = doc.internal.pageSize.getWidth();
   const ph = doc.internal.pageSize.getHeight();
 
-  doc.setFontSize(11); doc.setFont("helvetica", "bold");
-  doc.text("CHIRPED — Service de Chirurgie Pédiatrique", 14, 14);
+  doc.setFont("helvetica", "bold"); doc.setFontSize(12);
+  doc.text("CENTRE HOSPITALIER RÉGIONAL DE THIÈS", W / 2, 14, { align: "center" });
+  doc.setFontSize(11);
+  doc.text("SERVICE DE CHIRURGIE PÉDIATRIQUE", W / 2, 20, { align: "center" });
   doc.setFontSize(14);
-  doc.text("COMPTE RENDU OPÉRATOIRE", W / 2, 24, { align: "center" });
-  doc.setLineWidth(0.3); doc.line(14, 28, W - 14, 28);
+  doc.text(`COMPTE RENDU OPÉRATOIRE DU ${fmt(report.report_date)}`, W / 2, 30, { align: "center" });
+  doc.setLineWidth(0.3); doc.line(14, 34, W - 14, 34);
 
-  doc.setFontSize(10); doc.setFont("helvetica", "normal");
-  const nom = p ? `${p.prenom} ${p.nom}` : "—";
-  const ndos = p ? p.numero_dossier + (p.ancien_numero_dossier ? ` (anc. ${p.ancien_numero_dossier})` : "") : "—";
-
-  let y = 36;
-  doc.setFont("helvetica", "bold"); doc.text("Identification du patient", 14, y); y += 5;
-  doc.setFont("helvetica", "normal");
-  doc.text(`Nom / Prénom : ${nom}`, 14, y); y += 5;
-  doc.text(`N° dossier : ${ndos}`, 14, y);
-  doc.text(`Sexe : ${p?.sexe ?? "—"}`, 110, y); y += 5;
-  doc.text(`Âge : ${calcAge(p?.date_naissance)}`, 14, y);
-  doc.text(`Date du CRO : ${fmt(report.report_date)}`, 110, y); y += 4;
-
-  autoTable(doc, {
-    startY: y + 2,
-    head: [["Intervention", ""]],
-    body: [
-      ["Type d'intervention", report.procedure_type || "—"],
-      ["Indication", report.indication || "—"],
-      ["Diagnostic préopératoire", report.preoperative_diagnosis || "—"],
-      ["Diagnostic postopératoire", report.postoperative_diagnosis || "—"],
-      ["Chirurgien", report.surgeon || "—"],
-      ["Aides opératoires", report.assistants || "—"],
-      ["Anesthésiste", report.anesthetist || "—"],
-    ],
-    styles: { fontSize: 10, cellPadding: 2.5 },
-    headStyles: { fillColor: [30, 64, 175] },
-    columnStyles: { 0: { cellWidth: 55, fontStyle: "bold" } },
-  });
-  // @ts-expect-error jspdf-autotable
-  let after = (doc.lastAutoTable?.finalY ?? y) + 4;
-
-  const section = (title: string, body: string | null) => {
-    if (!body) return;
-    if (after > ph - 30) { doc.addPage(); after = 20; }
-    doc.setFont("helvetica", "bold"); doc.setFontSize(10);
-    doc.text(title, 14, after); after += 4;
+  // Cadres identification / équipe
+  const boxW = (W - 32) / 2;
+  const y0 = 38; const boxH = 28;
+  doc.rect(14, y0, boxW, boxH); doc.rect(18 + boxW, y0, boxW, boxH);
+  doc.setFontSize(9.5);
+  const kv = (x: number, y: number, k: string, v: string, maxW: number) => {
+    doc.setFont("helvetica", "bold"); doc.text(k, x, y);
+    const kw = doc.getTextWidth(k) + 1.5;
     doc.setFont("helvetica", "normal");
-    const lines = doc.splitTextToSize(body, W - 28);
-    doc.text(lines, 14, after);
-    after += lines.length * 4.5 + 3;
+    doc.text(doc.splitTextToSize(v || "—", maxW - kw)[0] ?? "—", x + kw, y);
+  };
+  kv(17, y0 + 6, "Nom :", p?.nom ?? "—", boxW - 6);
+  kv(17, y0 + 12, "Prénoms :", p?.prenom ?? "—", boxW - 6);
+  kv(17, y0 + 18, "Âge :", calcAge(p?.date_naissance, p?.tranche_age), boxW - 6);
+  kv(17, y0 + 24, "N° dossier :", p?.numero_dossier ?? "—", boxW - 6);
+  const x2 = 21 + boxW;
+  kv(x2, y0 + 6, "Opérateur(s) :", report.surgeon ?? "", boxW - 6);
+  kv(x2, y0 + 12, "Aides :", report.assistants ?? "", boxW - 6);
+  kv(x2, y0 + 18, "Anesthésiste :", report.anesthetist ?? "", boxW - 6);
+  kv(x2, y0 + 24, "Intervention :", report.procedure_type ?? "", boxW - 6);
+
+  let after = y0 + boxH + 8;
+  const ensure = (h: number) => { if (after + h > ph - 30) { doc.addPage(); after = 20; } };
+  const section = (title: string, body?: string | null, always = false) => {
+    if (!body && !always) return;
+    ensure(12);
+    doc.setFont("helvetica", "bold"); doc.setFontSize(10.5);
+    doc.text(title, 14, after); after += 5;
+    doc.setFont("helvetica", "normal"); doc.setFontSize(10);
+    const lines = doc.splitTextToSize(body || "—", W - 28) as string[];
+    for (const l of lines) { ensure(5); doc.text(l, 14, after); after += 4.8; }
+    after += 3;
   };
 
-  section("Description opératoire", report.operative_description);
-  section("Incidents peropératoires", report.incidents);
-  section("Complications", report.complications);
-  section("Prélèvements", report.specimens);
-  section("Drainages", report.drains);
-  section("Consignes post-opératoires", report.postoperative_instructions);
-  section("Conclusion", report.conclusion);
+  section("DIAGNOSTIC", report.preoperative_diagnosis);
+  section("DIAGNOSTIC POSTOPÉRATOIRE", report.postoperative_diagnosis);
+  section("INDICATION", report.indication);
+  section("INSTALLATION", report.installation, true);
+  section("ABORD", report.abord, true);
+  section("EXPLORATION", report.exploration, true);
+  section("GESTES", report.gestes, true);
+  section("DESCRIPTION OPÉRATOIRE", report.operative_description);
+  section("INCIDENTS PEROPÉRATOIRES", report.incidents);
+  section("COMPLICATIONS", report.complications);
+  section("SUITES POST-OPÉRATOIRES (SPO)", report.spo || report.postoperative_instructions, true);
+  section("DRAINAGES", report.drains);
 
-  if (after > ph - 30) { doc.addPage(); after = 20; }
-  doc.setFontSize(9);
-  doc.text(`Signature : ${report.signature || ""}`, 14, ph - 18);
-  doc.line(W - 80, ph - 12, W - 14, ph - 12);
-  doc.text("Cachet / Signature", W - 80, ph - 6);
+  ensure(18);
+  doc.setFont("helvetica", "bold"); doc.setFontSize(10.5);
+  doc.text("PRÉLÈVEMENTS", 14, after); after += 5;
+  doc.setFont("helvetica", "normal"); doc.setFontSize(10);
+  const chk = (on: boolean | null | undefined, label: string, det?: string | null) => {
+    doc.rect(14, after - 3, 3.5, 3.5);
+    if (on) doc.text("X", 14.6, after);
+    doc.text(`${label}${on && det ? " : " + det : ""}`, 20, after); after += 5.5;
+  };
+  chk(report.prelevement_bacterio, "Pus / liquide en bactériologie", report.prelevement_bacterio_details);
+  chk(report.prelevement_anapath, "Pièce opératoire en anatomopathologie", report.prelevement_anapath_details);
+  if (report.specimens) { doc.text(doc.splitTextToSize(`Autres : ${report.specimens}`, W - 28), 14, after); after += 6; }
+  after += 2;
+  section("CONCLUSION", report.conclusion);
+
+  ensure(25);
+  doc.setFontSize(10); doc.setFont("helvetica", "bold");
+  doc.text("L'opérateur", W - 70, after + 4);
+  doc.setFont("helvetica", "normal");
+  doc.text(report.signature || report.surgeon || "", W - 70, after + 10);
+  doc.line(W - 70, after + 20, W - 14, after + 20);
 
   return doc;
 }

@@ -1022,6 +1022,7 @@ export type Database = {
       }
       operative_reports: {
         Row: {
+          abord: string | null
           anesthetist: string | null
           assistants: string | null
           complications: string | null
@@ -1032,23 +1033,32 @@ export type Database = {
           deleted_by: string | null
           deletion_reason: string | null
           drains: string | null
+          exploration: string | null
+          gestes: string | null
           id: string
           incidents: string | null
           indication: string | null
+          installation: string | null
           intervention_id: string
           operative_description: string | null
           patient_id: string
           postoperative_diagnosis: string | null
           postoperative_instructions: string | null
+          prelevement_anapath: boolean
+          prelevement_anapath_details: string | null
+          prelevement_bacterio: boolean
+          prelevement_bacterio_details: string | null
           preoperative_diagnosis: string | null
           procedure_type: string | null
           report_date: string
           signature: string | null
           specimens: string | null
+          spo: string | null
           surgeon: string | null
           updated_at: string
         }
         Insert: {
+          abord?: string | null
           anesthetist?: string | null
           assistants?: string | null
           complications?: string | null
@@ -1059,23 +1069,32 @@ export type Database = {
           deleted_by?: string | null
           deletion_reason?: string | null
           drains?: string | null
+          exploration?: string | null
+          gestes?: string | null
           id?: string
           incidents?: string | null
           indication?: string | null
+          installation?: string | null
           intervention_id: string
           operative_description?: string | null
           patient_id: string
           postoperative_diagnosis?: string | null
           postoperative_instructions?: string | null
+          prelevement_anapath?: boolean
+          prelevement_anapath_details?: string | null
+          prelevement_bacterio?: boolean
+          prelevement_bacterio_details?: string | null
           preoperative_diagnosis?: string | null
           procedure_type?: string | null
           report_date?: string
           signature?: string | null
           specimens?: string | null
+          spo?: string | null
           surgeon?: string | null
           updated_at?: string
         }
         Update: {
+          abord?: string | null
           anesthetist?: string | null
           assistants?: string | null
           complications?: string | null
@@ -1086,19 +1105,27 @@ export type Database = {
           deleted_by?: string | null
           deletion_reason?: string | null
           drains?: string | null
+          exploration?: string | null
+          gestes?: string | null
           id?: string
           incidents?: string | null
           indication?: string | null
+          installation?: string | null
           intervention_id?: string
           operative_description?: string | null
           patient_id?: string
           postoperative_diagnosis?: string | null
           postoperative_instructions?: string | null
+          prelevement_anapath?: boolean
+          prelevement_anapath_details?: string | null
+          prelevement_bacterio?: boolean
+          prelevement_bacterio_details?: string | null
           preoperative_diagnosis?: string | null
           procedure_type?: string | null
           report_date?: string
           signature?: string | null
           specimens?: string | null
+          spo?: string | null
           surgeon?: string | null
           updated_at?: string
         }

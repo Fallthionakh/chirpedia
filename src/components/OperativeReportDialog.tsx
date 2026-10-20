@@ -34,12 +34,26 @@ const empty = {
   operative_description: "", incidents: "", complications: "",
   specimens: "", drains: "",
   postoperative_instructions: "", conclusion: "", signature: "",
+  installation: "", abord: "", exploration: "", gestes: "", spo: "",
+  prelevement_bacterio: false, prelevement_bacterio_details: "",
+  prelevement_anapath: false, prelevement_anapath_details: "",
+};
+type Form = typeof empty;
+
+type SectionKey = "installation" | "abord" | "exploration" | "gestes" | "spo";
+const SHORTCUTS: Record<SectionKey, string[]> = {
+  installation: ["Décubitus dorsal (DD)", "Table ordinaire (TO)", "AG + IOT", "Sonde urinaire (SU)", "Asepsie et mise en place des champs stériles"],
+  abord: ["Incision de Mac Burney", "Incision transversale PAM", "Laparotomie médiane", "Open-cœlioscopie"],
+  exploration: ["Épanchement péritonéal", "Pas de diverticule de Meckel"],
+  gestes: ["Hémostase soigneuse", "Toilette péritonéale au SSI", "Drainage", "Fermeture plan par plan"],
+  spo: ["ATG", "ATB", "À jeun", "Besoins de base", "Surveillance des constantes"],
 };
 
 export function OperativeReportDialog({ open, onClose, interventionId, patientId, defaults }: Props) {
   const ask = useSoftDeleteCtx();
   const [existingId, setExistingId] = useState<string | null>(null);
-  const [f, setF] = useState({ ...empty });
+  const [f, setF] = useState<Form>({ ...empty });
+  const [patient, setPatient] = useState<{ prenom: string; nom: string; numero_dossier: string; date_naissance: string | null; tranche_age: string | null } | null>(null);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -47,81 +61,67 @@ export function OperativeReportDialog({ open, onClose, interventionId, patientId
     if (!open) return;
     setLoading(true);
     (async () => {
-      const { data } = await supabase
-        .from("operative_reports")
-        .select("*")
-        .eq("intervention_id", interventionId)
-        .maybeSingle();
+      const [{ data }, { data: p }, { data: iv }] = await Promise.all([
+        supabase.from("operative_reports").select("*").eq("intervention_id", interventionId).is("deleted_at", null).maybeSingle(),
+        supabase.from("patients").select("prenom,nom,numero_dossier,date_naissance,tranche_age").eq("id", patientId).maybeSingle(),
+        supabase.from("interventions").select("date_operatoire,type_intervention,chirurgien,aide_operatoire,anesthesiste,diagnostic_preop,diagnostic_postop,compte_rendu,complications,observation_postop").eq("id", interventionId).maybeSingle(),
+      ]);
+      setPatient(p ?? null);
+      const d = { ...defaults };
+      if (iv) {
+        d.date_operatoire ??= iv.date_operatoire; d.procedure_type ??= iv.type_intervention; d.surgeon ??= iv.chirurgien;
+        d.assistants ??= iv.aide_operatoire; d.anesthetist ??= iv.anesthesiste; d.preoperative_diagnosis ??= iv.diagnostic_preop;
+        d.postoperative_diagnosis ??= iv.diagnostic_postop; d.operative_description ??= iv.compte_rendu;
+        d.complications ??= iv.complications; d.postoperative_instructions ??= iv.observation_postop;
+      }
       if (data) {
         setExistingId(data.id);
+        const s = (v: string | null | undefined) => v ?? "";
         setF({
           report_date: data.report_date,
-          surgeon: data.surgeon ?? "",
-          assistants: data.assistants ?? "",
-          anesthetist: data.anesthetist ?? "",
-          preoperative_diagnosis: data.preoperative_diagnosis ?? "",
-          postoperative_diagnosis: data.postoperative_diagnosis ?? "",
-          indication: data.indication ?? "",
-          procedure_type: data.procedure_type ?? "",
-          operative_description: data.operative_description ?? "",
-          incidents: data.incidents ?? "",
-          complications: data.complications ?? "",
-          specimens: data.specimens ?? "",
-          drains: data.drains ?? "",
-          postoperative_instructions: data.postoperative_instructions ?? "",
-          conclusion: data.conclusion ?? "",
-          signature: data.signature ?? "",
+          surgeon: s(data.surgeon), assistants: s(data.assistants), anesthetist: s(data.anesthetist),
+          preoperative_diagnosis: s(data.preoperative_diagnosis), postoperative_diagnosis: s(data.postoperative_diagnosis),
+          indication: s(data.indication), procedure_type: s(data.procedure_type),
+          operative_description: s(data.operative_description), incidents: s(data.incidents), complications: s(data.complications),
+          specimens: s(data.specimens), drains: s(data.drains),
+          postoperative_instructions: s(data.postoperative_instructions), conclusion: s(data.conclusion), signature: s(data.signature),
+          installation: s(data.installation), abord: s(data.abord), exploration: s(data.exploration), gestes: s(data.gestes), spo: s(data.spo),
+          prelevement_bacterio: !!data.prelevement_bacterio, prelevement_bacterio_details: s(data.prelevement_bacterio_details),
+          prelevement_anapath: !!data.prelevement_anapath, prelevement_anapath_details: s(data.prelevement_anapath_details),
         });
       } else {
         setExistingId(null);
         setF({
           ...empty,
-          report_date: defaults?.date_operatoire || empty.report_date,
-          procedure_type: defaults?.procedure_type ?? "",
-          surgeon: defaults?.surgeon ?? "",
-          assistants: defaults?.assistants ?? "",
-          anesthetist: defaults?.anesthetist ?? "",
-          preoperative_diagnosis: defaults?.preoperative_diagnosis ?? "",
-          postoperative_diagnosis: defaults?.postoperative_diagnosis ?? "",
-          indication: defaults?.indication ?? "",
-          operative_description: defaults?.operative_description ?? "",
-          complications: defaults?.complications ?? "",
-          postoperative_instructions: defaults?.postoperative_instructions ?? "",
+          report_date: d.date_operatoire || empty.report_date,
+          procedure_type: d.procedure_type ?? "", surgeon: d.surgeon ?? "", assistants: d.assistants ?? "",
+          anesthetist: d.anesthetist ?? "", preoperative_diagnosis: d.preoperative_diagnosis ?? "",
+          postoperative_diagnosis: d.postoperative_diagnosis ?? "", indication: d.indication ?? "",
+          gestes: d.operative_description ?? "", complications: d.complications ?? "",
+          spo: d.postoperative_instructions ?? "", signature: d.surgeon ?? "",
         });
       }
       setLoading(false);
     })();
-  }, [open, interventionId, defaults]);
+  }, [open, interventionId, patientId, defaults]);
 
-  const buildReport = (): OperativeReport => ({
-    id: existingId ?? "draft",
-    intervention_id: interventionId,
-    patient_id: patientId,
-    ...f,
-  });
+  const buildReport = (id?: string | null): OperativeReport => ({ id: id ?? existingId ?? "draft", intervention_id: interventionId, patient_id: patientId, ...f });
 
   const save = async (): Promise<string | null> => {
     setSaving(true);
     const { data: u } = await supabase.auth.getUser();
+    const n = (v: string) => v.trim() || null;
     const payload = {
-      intervention_id: interventionId,
-      patient_id: patientId,
-      report_date: f.report_date,
-      surgeon: f.surgeon || null,
-      assistants: f.assistants || null,
-      anesthetist: f.anesthetist || null,
-      preoperative_diagnosis: f.preoperative_diagnosis || null,
-      postoperative_diagnosis: f.postoperative_diagnosis || null,
-      indication: f.indication || null,
-      procedure_type: f.procedure_type || null,
-      operative_description: f.operative_description || null,
-      incidents: f.incidents || null,
-      complications: f.complications || null,
-      specimens: f.specimens || null,
-      drains: f.drains || null,
-      postoperative_instructions: f.postoperative_instructions || null,
-      conclusion: f.conclusion || null,
-      signature: f.signature || null,
+      intervention_id: interventionId, patient_id: patientId, report_date: f.report_date,
+      surgeon: n(f.surgeon), assistants: n(f.assistants), anesthetist: n(f.anesthetist),
+      preoperative_diagnosis: n(f.preoperative_diagnosis), postoperative_diagnosis: n(f.postoperative_diagnosis),
+      indication: n(f.indication), procedure_type: n(f.procedure_type),
+      operative_description: n(f.operative_description), incidents: n(f.incidents), complications: n(f.complications),
+      specimens: n(f.specimens), drains: n(f.drains),
+      postoperative_instructions: n(f.postoperative_instructions), conclusion: n(f.conclusion), signature: n(f.signature),
+      installation: n(f.installation), abord: n(f.abord), exploration: n(f.exploration), gestes: n(f.gestes), spo: n(f.spo),
+      prelevement_bacterio: f.prelevement_bacterio, prelevement_bacterio_details: n(f.prelevement_bacterio_details),
+      prelevement_anapath: f.prelevement_anapath, prelevement_anapath_details: n(f.prelevement_anapath_details),
     };
     let id = existingId;
     let error;
@@ -139,50 +139,98 @@ export function OperativeReportDialog({ open, onClose, interventionId, patientId
   };
 
   const onSave = async () => { const id = await save(); if (id) onClose(true); };
-  const onPrint = async () => { await save(); await printOperativeReport(buildReport()); };
-  const onDownload = async () => { await save(); await downloadOperativeReport(buildReport()); };
+  const onPrint = async () => { const id = await save(); if (id) await printOperativeReport(buildReport(id)); };
+  const onDownload = async () => { const id = await save(); if (id) await downloadOperativeReport(buildReport(id)); };
   const onDelete = () => {
     if (!existingId) return;
     ask("operative_reports", existingId, { label: "Compte rendu opératoire", onDone: () => onClose(true) });
   };
 
-  const T = ({ label, value, onChange, rows = 2, full = false }: { label: string; value: string; onChange: (v: string) => void; rows?: number; full?: boolean }) => (
-    <label className={`block ${full ? "md:col-span-2" : ""}`}>
-      <span className="mb-1 block text-xs font-medium">{label}</span>
-      <textarea value={value} onChange={(e) => onChange(e.target.value)} rows={rows} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
-    </label>
-  );
-  const I = ({ label, value, onChange, type = "text" }: { label: string; value: string; onChange: (v: string) => void; type?: string }) => (
+  const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((p) => ({ ...p, [k]: v }));
+  const addShortcut = (k: keyof typeof SHORTCUTS, txt: string) =>
+    setF((p) => { const cur = (p[k] as string).trim(); return { ...p, [k]: cur ? `${cur}${/[.;,]$/.test(cur) ? "" : ","} ${txt}` : txt }; });
+
+  const inputCls = "w-full rounded-md border bg-background px-3 py-2 text-sm";
+  const field = (label: string, k: keyof Form, type = "text") => (
     <label className="block">
       <span className="mb-1 block text-xs font-medium">{label}</span>
-      <input type={type} value={value} onChange={(e) => onChange(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+      <input type={type} value={f[k] as string} onChange={(e) => set(k, e.target.value as never)} className={inputCls} />
     </label>
   );
+  const area = (label: string, k: keyof Form, rows = 2, full = false) => (
+    <label className={`block ${full ? "md:col-span-2" : ""}`}>
+      <span className="mb-1 block text-xs font-medium">{label}</span>
+      <textarea value={f[k] as string} onChange={(e) => set(k, e.target.value as never)} rows={rows} className={inputCls} />
+    </label>
+  );
+  const section = (n: number, title: string, k: keyof typeof SHORTCUTS) => (
+    <div className="md:col-span-2 rounded-lg border bg-muted/30 p-3">
+      <div className="mb-2 text-sm font-semibold uppercase tracking-wide text-primary">{n}. {title}</div>
+      <div className="mb-2 flex flex-wrap gap-1.5">
+        {SHORTCUTS[k].map((s) => (
+          <button key={s} type="button" onClick={() => addShortcut(k, s)} className="rounded-full border bg-card px-2.5 py-0.5 text-xs hover:bg-accent">+ {s}</button>
+        ))}
+      </div>
+      <textarea value={f[k] as string} onChange={(e) => set(k, e.target.value as never)} rows={4} className={inputCls} />
+    </div>
+  );
+  const age = (() => {
+    if (!patient?.date_naissance) return patient?.tranche_age ?? "—";
+    const d = new Date(patient.date_naissance), now = new Date();
+    const mois = (now.getFullYear() - d.getFullYear()) * 12 + now.getMonth() - d.getMonth() - (now.getDate() < d.getDate() ? 1 : 0);
+    return mois < 24 ? `${mois} mois` : `${Math.floor(mois / 12)} ans`;
+  })();
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose(false)}>
-      <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{existingId ? "Modifier le compte rendu opératoire" : "Nouveau compte rendu opératoire"}</DialogTitle>
         </DialogHeader>
         {loading ? <div className="py-10 text-center text-sm text-muted-foreground">Chargement…</div> : (
           <div className="grid gap-3 md:grid-cols-2">
-            <I label="Date du CRO" type="date" value={f.report_date} onChange={(v) => setF({ ...f, report_date: v })} />
-            <I label="Type d'intervention" value={f.procedure_type} onChange={(v) => setF({ ...f, procedure_type: v })} />
-            <I label="Chirurgien" value={f.surgeon} onChange={(v) => setF({ ...f, surgeon: v })} />
-            <I label="Aides opératoires" value={f.assistants} onChange={(v) => setF({ ...f, assistants: v })} />
-            <I label="Anesthésiste" value={f.anesthetist} onChange={(v) => setF({ ...f, anesthetist: v })} />
-            <I label="Signature (nom)" value={f.signature} onChange={(v) => setF({ ...f, signature: v })} />
-            <T label="Diagnostic préopératoire" value={f.preoperative_diagnosis} onChange={(v) => setF({ ...f, preoperative_diagnosis: v })} />
-            <T label="Diagnostic postopératoire" value={f.postoperative_diagnosis} onChange={(v) => setF({ ...f, postoperative_diagnosis: v })} />
-            <T label="Indication opératoire" value={f.indication} onChange={(v) => setF({ ...f, indication: v })} full />
-            <T label="Description opératoire détaillée" value={f.operative_description} onChange={(v) => setF({ ...f, operative_description: v })} rows={6} full />
-            <T label="Incidents peropératoires" value={f.incidents} onChange={(v) => setF({ ...f, incidents: v })} />
-            <T label="Complications" value={f.complications} onChange={(v) => setF({ ...f, complications: v })} />
-            <T label="Prélèvements" value={f.specimens} onChange={(v) => setF({ ...f, specimens: v })} />
-            <T label="Drainages" value={f.drains} onChange={(v) => setF({ ...f, drains: v })} />
-            <T label="Consignes post-opératoires" value={f.postoperative_instructions} onChange={(v) => setF({ ...f, postoperative_instructions: v })} rows={3} full />
-            <T label="Conclusion" value={f.conclusion} onChange={(v) => setF({ ...f, conclusion: v })} rows={2} full />
+            {patient && (
+              <div className="md:col-span-2 grid grid-cols-2 gap-2 rounded-lg border bg-card p-3 text-sm sm:grid-cols-4">
+                <div><div className="text-xs text-muted-foreground">Nom</div><div className="font-medium">{patient.nom}</div></div>
+                <div><div className="text-xs text-muted-foreground">Prénoms</div><div className="font-medium">{patient.prenom}</div></div>
+                <div><div className="text-xs text-muted-foreground">Âge</div><div className="font-medium">{age}</div></div>
+                <div><div className="text-xs text-muted-foreground">N° dossier</div><div className="font-medium">{patient.numero_dossier}</div></div>
+              </div>
+            )}
+            {field("Date opératoire", "report_date", "date")}
+            {field("Type d'intervention", "procedure_type")}
+            {field("Opérateur(s)", "surgeon")}
+            {field("Aides opératoires", "assistants")}
+            {field("Anesthésiste", "anesthetist")}
+            {field("Signature de l'opérateur", "signature")}
+            {area("Diagnostic", "preoperative_diagnosis")}
+            {area("Diagnostic postopératoire", "postoperative_diagnosis")}
+            {area("Indication opératoire", "indication", 2, true)}
+            {section(1, "Installation", "installation")}
+            {section(2, "Voie d'abord", "abord")}
+            {section(3, "Exploration peropératoire", "exploration")}
+            {section(4, "Gestes opératoires", "gestes")}
+            {section(5, "Suites post-opératoires (SPO)", "spo")}
+            <div className="md:col-span-2 grid gap-3 rounded-lg border-2 border-primary/30 p-3 sm:grid-cols-2">
+              <div>
+                <label className="flex items-center gap-2 text-sm font-semibold">
+                  <input type="checkbox" className="h-4 w-4" checked={f.prelevement_bacterio} onChange={(e) => set("prelevement_bacterio", e.target.checked)} />
+                  Pus / liquide en bactériologie
+                </label>
+                {f.prelevement_bacterio && <input placeholder="Précisions" value={f.prelevement_bacterio_details} onChange={(e) => set("prelevement_bacterio_details", e.target.value)} className={`${inputCls} mt-2`} />}
+              </div>
+              <div>
+                <label className="flex items-center gap-2 text-sm font-semibold">
+                  <input type="checkbox" className="h-4 w-4" checked={f.prelevement_anapath} onChange={(e) => set("prelevement_anapath", e.target.checked)} />
+                  Pièce en anatomopathologie
+                </label>
+                {f.prelevement_anapath && <input placeholder="Précisions" value={f.prelevement_anapath_details} onChange={(e) => set("prelevement_anapath_details", e.target.value)} className={`${inputCls} mt-2`} />}
+              </div>
+            </div>
+            {area("Incidents peropératoires", "incidents")}
+            {area("Complications", "complications")}
+            {f.operative_description && area("Description opératoire (ancien format)", "operative_description", 4, true)}
+            {area("Conclusion", "conclusion", 2, true)}
           </div>
         )}
         <DialogFooter className="flex-wrap gap-2 sm:justify-between">
