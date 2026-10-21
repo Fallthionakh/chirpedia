@@ -1018,7 +1018,7 @@ function InterventionsTab({ patientId, onChange, initialInterventionId }: { pati
   const [croDialog, setCroDialog] = useState<Interv | null>(null);
 
   const load = useCallback(async () => {
-    const { data } = await supabase.from("interventions").select("*").eq("patient_id", patientId).order("date_operatoire", { ascending: false });
+    const { data } = await supabase.from("interventions").select("*").eq("patient_id", patientId).is("deleted_at", null).order("date_operatoire", { ascending: false }).order("temps_numero", { ascending: true });
     const list = (data ?? []) as Interv[];
     setItems(list);
     if (list.length) {
@@ -1048,7 +1048,7 @@ function InterventionsTab({ patientId, onChange, initialInterventionId }: { pati
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2">
         <p className="text-xs text-muted-foreground">Historique des interventions. Cliquer sur la date pour voir le détail, le compte rendu opératoire et les documents.</p>
-        {!isSecretaire && <button onClick={() => setAdding(true)} className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Plus className="h-4 w-4" />Nouvelle intervention</button>}
+        {!isSecretaire && <Link to="/interventions/nouveau" search={{ patient_id: patientId, from_patient: 1 }} className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Plus className="h-4 w-4" />Nouvelle intervention</Link>}
       </div>
       {adding && <NouvelleInterv patientId={patientId} onClose={() => { setAdding(false); load(); onChange(); }} />}
       {items.length === 0 && !adding && <div className="rounded-lg border bg-card p-8 text-center text-sm text-muted-foreground"><Scissors className="mx-auto mb-2 h-6 w-6" />Aucune intervention.</div>}
