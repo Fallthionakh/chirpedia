@@ -1,3 +1,4 @@
+import { PrescriptionList } from "@/components/PrescriptionList";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -185,7 +186,7 @@ function PatientDetail() {
           ["interventions", `Interventions (${counts.i})`],
           ["examens", `Examens (${counts.e})`],
           ["documents", `Documents (${counts.d})`],
-          ["prescriptions", "Prescriptions spécialisées"],
+          ["prescriptions", "Prescrire"],
         ] as [Tab, string][]).map(([t, label]) => (
           <button key={t} onClick={() => setTab(t)} className={`whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-medium transition ${tab === t ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>{label}</button>
         ))}
@@ -200,7 +201,7 @@ function PatientDetail() {
       {tab === "interventions" && <InterventionsTab patientId={id} onChange={reload} initialInterventionId={search.intervention_id} />}
       {tab === "examens" && <ExamensTab patientId={id} onChange={reload} />}
       {tab === "documents" && <DocumentsTab patientId={id} onChange={reload} />}
-      {tab === "prescriptions" && <SpecialtyPrescriptionsTab patientId={id} patientLabel={`${patient.prenom} ${patient.nom}`} />}
+      {tab === "prescriptions" && <PrescriptionList patientId={id} patientLabel={`${patient.prenom} ${patient.nom}`} />}
     </div>
   );
 }
