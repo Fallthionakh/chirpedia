@@ -255,6 +255,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
                           <Link
                             key={item.to}
                             to={item.to}
+                            search={item.tab ? ({ tab: item.tab } as never) : undefined}
                             className={`relative grid min-h-10 grid-cols-[2rem_minmax(0,1fr)] items-center gap-2 rounded-md px-2.5 py-2 text-sm transition-colors before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full ${active ? `${style.soft} ${style.color} ${style.border} font-bold` : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"}`}
                           >
                             <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-md ${active ? style.soft : "bg-muted/65"} ${style.color}`}>
