@@ -63,6 +63,10 @@ function Page() {
   const [saving, setSaving] = useState(false);
   const [loadingEdit, setLoadingEdit] = useState(!!editId);
 
+  const goBack = (pid: string) => {
+    if (search.from_patient) navigate({ to: "/patients/$id", params: { id: pid }, search: { tab: "interventions" } as never });
+    else navigate({ to: "/interventions" });
+  };
   const t = temps[Math.min(active, temps.length - 1)];
   const setT = (patch: Partial<Temps>) => setTemps((all) => all.map((x, i) => (i === active ? { ...x, ...patch } : x)));
 
@@ -231,7 +235,7 @@ function Page() {
         }
         await uploadFiles(editId, patient.id, u.user?.id);
         toast.success("Intervention mise à jour");
-        navigate({ to: "/interventions" });
+        goBack(patient.id);
         return;
       }
       const groupe = temps.length > 1 ? crypto.randomUUID() : null;
@@ -258,7 +262,7 @@ function Page() {
         await uploadFiles(firstId, patient.id, u.user?.id);
       }
       toast.success(temps.length > 1 ? `${temps.length} temps opératoires enregistrés` : "Intervention ajoutée");
-      navigate({ to: "/interventions" });
+      goBack(patient.id);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Erreur");
     } finally { setSaving(false); }
