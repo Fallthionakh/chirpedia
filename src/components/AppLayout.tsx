@@ -21,7 +21,7 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 
-type NavItem = { to: string; label: string; icon: typeof Users; perm: Permission; group?: string };
+type NavItem = { to: string; label: string; icon: typeof Users; perm: Permission; group?: string; tab?: string };
 const groupOrder = ["Pilotage", "Soins", "Bloc", "Référentiels", "Rapports", "Archives", "Administration"] as const;
 type GroupName = (typeof groupOrder)[number];
 const groupStyles: Record<GroupName, { icon: typeof Users; color: string; soft: string; border: string }> = {
@@ -43,6 +43,7 @@ const navItems: NavItem[] = [
   { to: "/observations", label: "Mises en observation", icon: Eye, perm: "hospitalisations.read", group: "Soins" },
   { to: "/lits", label: "Lits", icon: BedDouble, perm: "lits.read", group: "Soins" },
   { to: "/consignes", label: "Consignes", icon: ClipboardList, perm: "surveillance.read", group: "Soins" },
+  { to: "/interventions", label: "Interventions réalisées", icon: Scissors, perm: "interventions.read", group: "Soins", tab: "realisees" },
   { to: "/programme-operatoire", label: "Programme opératoire", icon: CalendarClock, perm: "programme.read", group: "Bloc" },
   { to: "/interventions", label: "Interventions", icon: Scissors, perm: "interventions.read", group: "Bloc" },
   { to: "/vpa", label: "Visite pré-anesthésique", icon: HeartPulse, perm: "vpa.read", group: "Bloc" },
@@ -62,7 +63,8 @@ const navItems: NavItem[] = [
 function buildCrumbs(pathname: string): { label: string; to?: string }[] {
   const segments = pathname.split("/").filter(Boolean);
   if (!segments.length) return [{ label: "Accueil" }];
-  const match = navItems.find((i) => pathname === i.to || pathname.startsWith(i.to + "/"));
+  const pathMatch = (i: (typeof navItems)[number]) => pathname === i.to || pathname.startsWith(i.to + "/");
+  const match = navItems.find((i) => pathMatch(i) && !i.tab) ?? navItems.find(pathMatch);
   const crumbs: { label: string; to?: string }[] = [{ label: "CHIRPEDIA", to: "/dashboard" }];
   if (match) {
     crumbs.push({ label: match.label, to: match.to });
@@ -156,7 +158,14 @@ export function AppLayout({ children }: { children: ReactNode }) {
     (acc[g] ||= []).push(item);
     return acc;
   }, {});
-  const activeGroup = visible.find((item) => pathname === item.to || pathname.startsWith(item.to + "/"))?.group;
+  const currentTab = (useRouterState({ select: (s) => s.location.search }) as { tab?: string } | undefined)?.tab;
+  const isActive = (item: NavItem) => {
+    const pathMatch = pathname === item.to || pathname.startsWith(item.to + "/");
+    if (!pathMatch) return false;
+    if (item.tab) return currentTab === item.tab;
+    return !visible.some((o) => o.to === item.to && o.tab && currentTab === o.tab);
+  };
+  const activeGroup = visible.find((item) => isActive(item))?.group;
   useEffect(() => {
     if (!activeGroup) return;
     setOpenGroups((current) => current[activeGroup] ? current : { ...current, [activeGroup]: true });
@@ -201,12 +210,13 @@ export function AppLayout({ children }: { children: ReactNode }) {
                 return (
                   <div key={group} className="flex flex-col gap-1 border-b border-sidebar-border/70 pb-2 last:border-0">
                     {items.map((item) => {
-                      const active = pathname === item.to || pathname.startsWith(item.to + "/");
+                      const active = isActive(item);
                       return (
                         <Tooltip key={item.to}>
                           <TooltipTrigger asChild>
                             <Link
                               to={item.to}
+                              search={item.tab ? ({ tab: item.tab } as never) : undefined}
                               aria-label={item.label}
                               className={`relative mx-auto grid h-11 w-11 place-items-center rounded-lg transition-colors before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full ${active ? `${style.soft} ${style.color} ${style.border}` : `${style.color} hover:bg-sidebar-accent`}`}
                             >
@@ -240,7 +250,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
                   <CollapsibleContent className="border-t border-sidebar-border/60 px-1.5 py-1.5 data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down">
                     <div className="flex flex-col gap-1">
                       {items.map((item) => {
-                        const active = pathname === item.to || pathname.startsWith(item.to + "/");
+                        const active = isActive(item);
                         return (
                           <Link
                             key={item.to}
