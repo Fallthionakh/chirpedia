@@ -14,7 +14,7 @@ import { BackButton } from "@/components/BackButton";
 import { SHORTCUTS } from "@/components/OperativeReportDialog";
 import { Plus, Trash2 } from "lucide-react";
 
-const schema = z.object({ patient_id: z.string().optional(), id: z.string().optional(), prog_id: z.string().optional() });
+const schema = z.object({ patient_id: z.string().optional(), id: z.string().optional(), prog_id: z.string().optional(), from_patient: z.coerce.number().optional() });
 
 export const Route = createFileRoute("/_authenticated/interventions/nouveau")({
   head: () => ({ meta: [{ title: "Intervention — CHIRPED" }] }),
