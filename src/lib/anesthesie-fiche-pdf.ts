@@ -78,6 +78,7 @@ export async function generateFicheAnesthesiePdf(vpa: Any, patient: Any): Promis
       ["Phlébite", v(vpa.atcd_phlebite)],
       ["Affection rénale", v(vpa.atcd_affection_renale)],
       ["Chimiothérapie", v(vpa.atcd_chimiotherapie)],
+      ["Autre", v(vpa.atcd_autres)],
       ["Traitement en cours", v(vpa.traitements_en_cours)],
     ],
   });
