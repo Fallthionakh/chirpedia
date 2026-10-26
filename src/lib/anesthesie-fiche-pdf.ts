@@ -1,5 +1,5 @@
 import jsPDF from "jspdf";
-import { NFS_FIELDS, parseNfs, nfsUnit } from "@/lib/nfs";
+import { NFS_FIELDS, parseNfs, nfsUnit, nfsAuto, nfsHighlighted } from "@/lib/nfs";
 import autoTable from "jspdf-autotable";
 import { LAB_FIELDS } from "@/lib/medical";
 import { loadLabReferences, interpretLab, ageJours, type LabReference } from "@/lib/lab-references";
@@ -183,11 +183,11 @@ export async function generateFicheAnesthesiePdf(vpa: Any, patient: Any): Promis
         startY: yN, theme: "grid", styles: { fontSize: 8, cellPadding: 1.5 },
         headStyles: { fillColor: [30, 64, 175], textColor: 255 },
         head: [["NFS — Hémogramme", "Résultat", "Unité", "Réf."]],
-        body: filled.map((fd) => { const x = nfs[fd.key]; return [`${fd.abbr} — ${fd.label}`, `${x.valeur}${x.critique ? " (CRITIQUE)" : ""}`, nfsUnit(fd, x), fd.ref ?? ""]; }),
+        body: filled.map((fd) => { const x = nfs[fd.key]; return [`${fd.abbr} — ${fd.label}`, `${x.valeur}${x.critique ? " (CRITIQUE)" : nfsHighlighted(fd, x) ? (nfsAuto(fd, x) === "bas" ? " (Bas)" : " (Élevé)") : ""}`, nfsUnit(fd, x), fd.ref ?? ""]; }),
         didParseCell: (data) => {
           if (data.section !== "body") return;
-          const x = nfs[filled[data.row.index].key];
-          if (!x?.critique) return;
+          const fdd = filled[data.row.index]; const x = nfs[fdd.key];
+          if (!nfsHighlighted(fdd, x)) return;
           data.cell.styles.fillColor = [254, 226, 226];
           if (data.column.index === 1) { data.cell.styles.textColor = [153, 27, 27]; data.cell.styles.fontStyle = "bold"; }
         },

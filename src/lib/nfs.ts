@@ -1,5 +1,5 @@
 // Numération Formule Sanguine (hémogramme) — saisie individualisée, criticité marquée manuellement.
-export type NfsValue = { valeur?: string; unite?: string; critique?: boolean };
+export type NfsValue = { valeur?: string; unite?: string; critique?: boolean; alerte?: "approuvee" | "rejetee" };
 export type NfsData = Record<string, NfsValue>;
 
 export type NfsField = { key: string; label: string; abbr: string; unites: string[]; ref?: string };
@@ -51,3 +51,15 @@ export function parseNfs(raw: unknown): NfsData {
   return raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as NfsData) : {};
 }
 export function nfsUnit(f: NfsField, v?: NfsValue) { return v?.unite || f.unites[0]; }
+
+// Alerte automatique : hors plage de référence (seulement dans l'unité par défaut).
+export function nfsAuto(f: NfsField, v?: NfsValue): "bas" | "haut" | null {
+  if (!v?.valeur || !f.ref || nfsUnit(f, v) !== f.unites[0]) return null;
+  const n = parseFloat(v.valeur.replace(",", ".")); if (isNaN(n)) return null;
+  const [lo, hi] = f.ref.split("–").map((s) => parseFloat(s.trim().replace(",", ".")));
+  return n < lo ? "bas" : n > hi ? "haut" : null;
+}
+/** Résultat à surligner : marqué critique, ou alerte automatique non rejetée. */
+export function nfsHighlighted(f: NfsField, v?: NfsValue) {
+  return !!v?.valeur && (!!v.critique || (!!nfsAuto(f, v) && v.alerte !== "rejetee"));
+}
