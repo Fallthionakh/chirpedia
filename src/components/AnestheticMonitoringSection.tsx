@@ -20,6 +20,32 @@ async function allRows<T>(fetch: (start: number, end: number) => PromiseLike<{ d
   const rows: T[] = [];
   for (let start = 0; ; start += 500) { const { data, error } = await fetch(start, start + 499); if (error) throw new Error(error.message); rows.push(...(data ?? [])); if (!data || data.length < 500) return rows; }
 }
+export type MonitoringStatus = "a_creer" | "en_cours" | "terminee";
+export const STATUS_LABEL: Record<MonitoringStatus, string> = { a_creer: "À créer", en_cours: "En cours", terminee: "Terminée" };
+/** Change le statut d'une fiche (la crée si besoin) et, si terminée, propose de marquer la programmation comme réalisée. */
+async function applyStatus(source: MonitoringSource, report: MonitoringRow | undefined, status: MonitoringStatus, userId: string): Promise<MonitoringRow | null> {
+  let row: MonitoringRow | null = null;
+  if (report) {
+    const { data, error } = await supabase.from("anesthetic_monitoring").update({ status, updated_by: userId }).eq("id", report.id).select().single();
+    if (error) throw error; row = data;
+  } else {
+    if (status === "a_creer") return null;
+    const { data, error } = await supabase.from("anesthetic_monitoring").insert({ patient_id: source.patientId, programmation_id: source.kind === "programme" ? source.id : null, intervention_id: source.kind === "intervention" ? source.id : null, status, data: emptyMonitoring() as unknown as Json, created_by: userId, updated_by: userId }).select().single();
+    if (error) throw error; row = data;
+  }
+  if (status === "terminee" && source.kind === "programme") {
+    const { data: prog } = await supabase.from("programmation_interventions").select("statut,note").eq("id", source.id).maybeSingle();
+    if (prog && ["programme", "reporte"].includes(prog.statut) && window.confirm("Surveillance terminée : marquer aussi l'intervention comme « Réalisée » dans le programme opératoire ?")) {
+      const { error } = await supabase.from("programmation_interventions").update({ statut: "realise", note: `[Effectué] Surveillance anesthésique terminée${prog.note ? `\n${prog.note}` : ""}` }).eq("id", source.id);
+      if (error) toast.error("Programme opératoire non mis à jour : " + error.message); else toast.success("Programme opératoire : intervention réalisée");
+    }
+  }
+  return row;
+}
+function StatusSelect({ value, disabled, onChange }: { value: MonitoringStatus; disabled?: boolean; onChange: (s: MonitoringStatus) => void }) {
+  const tone = value === "terminee" ? "bg-success/15 text-success" : value === "en_cours" ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground";
+  return <select aria-label="Statut de la surveillance" disabled={disabled} value={value} onChange={e => onChange(e.target.value as MonitoringStatus)} className={`rounded border-0 px-2 py-1 text-xs font-medium ${tone} ${disabled ? "" : "cursor-pointer"}`}>{(Object.keys(STATUS_LABEL) as MonitoringStatus[]).map(k => <option key={k} value={k}>{STATUS_LABEL[k]}</option>)}</select>;
+}
 export function AnestheticMonitoringSection() {
   const { user } = useAuth(); const { roles } = useRoles(user?.id);
   const canWrite = roles.some(r => ["administrateur", "chirurgien", "medecin_anesthesiste", "infirmier"].includes(r));
