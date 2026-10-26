@@ -1,0 +1,1 @@
+ALTER TABLE public.vpa_requests ADD COLUMN IF NOT EXISTS date_demande_examens date, ADD COLUMN IF NOT EXISTS date_resultats_examens date;

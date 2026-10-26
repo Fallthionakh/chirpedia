@@ -2459,10 +2459,12 @@ export type Database = {
           consulte_par_chirurgien_le: string | null
           created_at: string
           created_by: string | null
+          date_demande_examens: string | null
           date_entree_hospitalisation: string | null
           date_fiche: string | null
           date_intervention_souhaitee: string | null
           date_realisation_vpa: string | null
+          date_resultats_examens: string | null
           date_validation_vpa: string | null
           decision: string | null
           deleted_at: string | null
@@ -2598,10 +2600,12 @@ export type Database = {
           consulte_par_chirurgien_le?: string | null
           created_at?: string
           created_by?: string | null
+          date_demande_examens?: string | null
           date_entree_hospitalisation?: string | null
           date_fiche?: string | null
           date_intervention_souhaitee?: string | null
           date_realisation_vpa?: string | null
+          date_resultats_examens?: string | null
           date_validation_vpa?: string | null
           decision?: string | null
           deleted_at?: string | null
@@ -2737,10 +2741,12 @@ export type Database = {
           consulte_par_chirurgien_le?: string | null
           created_at?: string
           created_by?: string | null
+          date_demande_examens?: string | null
           date_entree_hospitalisation?: string | null
           date_fiche?: string | null
           date_intervention_souhaitee?: string | null
           date_realisation_vpa?: string | null
+          date_resultats_examens?: string | null
           date_validation_vpa?: string | null
           decision?: string | null
           deleted_at?: string | null
