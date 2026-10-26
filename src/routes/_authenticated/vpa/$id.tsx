@@ -5,7 +5,7 @@ import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDate, ageDisplay } from "@/lib/medical";
-import { PatientAgeFix } from "@/components/PatientAgeFix";
+import { PatientAgeFix, PatientInfoEditor, DelaiPastille } from "@/components/PatientAgeFix";
 import { Pencil, Save, FlaskConical, Stethoscope, ClipboardCheck, ListChecks, History as HistoryIcon, AlertTriangle, CheckCircle2, XCircle, FileText, Download, Printer, Plus, ClipboardList, BedDouble, Pill, CalendarClock } from "lucide-react";
 import { PrescriptionDialog } from "@/components/PrescriptionDialog";
 import { PrescriptionList } from "@/components/PrescriptionList";
@@ -151,13 +151,14 @@ function VpaDetail() {
   const canExams = can("vpa.exams") || canManage;
 
   const [vpa, setVpa] = useState<Vpa | null>(null);
-  const [patient, setPatient] = useState<{ id: string; prenom: string; nom: string; numero_dossier: string; sexe: string | null; date_naissance: string | null; tranche_age?: string | null } | null>(null);
+  const [patient, setPatient] = useState<{ id: string; prenom: string; nom: string; numero_dossier: string; sexe: string | null; date_naissance: string | null; tranche_age?: string | null; telephone_parent?: string | null; adresse?: string | null } | null>(null);
   const [items, setItems] = useState<ExamItem[]>([]);
   const [history, setHistory] = useState<Hist[]>([]);
   const [activeHospi, setActiveHospi] = useState<{ id: string; date_entree: string; service: string | null; lit: string | null } | null>(null);
 
   const [saving, setSaving] = useState(false);
   const [rdvOpen, setRdvOpen] = useState(false);
+  const [infoOpen, setInfoOpen] = useState(false);
 
   const load = useCallback(async () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -165,7 +166,7 @@ function VpaDetail() {
     if (!v) { toast.error("Demande VPA introuvable"); return; }
 
     // Backfill silencieux des champs manquants depuis consultation / prescription
-    const { data: p } = await supabase.from("patients").select("id,prenom,nom,numero_dossier,sexe,date_naissance,tranche_age").eq("id", v.patient_id).maybeSingle();
+    const { data: p } = await supabase.from("patients").select("id,prenom,nom,numero_dossier,sexe,date_naissance,tranche_age,telephone_parent,adresse").eq("id", v.patient_id).maybeSingle();
     setPatient(p as never);
 
     const patch: Record<string, unknown> = {};
@@ -256,8 +257,10 @@ function VpaDetail() {
           <div>
             <h1 className="text-xl font-semibold">Visite pré-anesthésique</h1>
             <p className="text-sm text-muted-foreground">
-              {patient ? <>Patient : <b>{patient.prenom} {patient.nom}</b> — N° dossier : <span className="font-mono">{patient.numero_dossier}</span> — Âge : {ageDisplay({ date_naissance: patient.date_naissance })} — Sexe : {patient.sexe ?? "—"}</> : "…"}
+              {patient ? <>Patient : <b>{patient.prenom} {patient.nom}</b> — N° dossier : <span className="font-mono">{patient.numero_dossier}</span> — Âge : {ageDisplay(patient)} — Sexe : {patient.sexe ?? "—"}{patient.telephone_parent ? <> — Tél : {patient.telephone_parent}</> : null}{patient.adresse ? <> — {patient.adresse}</> : null}
+                <button type="button" onClick={() => setInfoOpen((o) => !o)} className="ml-2 inline-flex items-center gap-1 rounded border px-2 py-0.5 text-xs hover:bg-accent"><Pencil className="h-3 w-3" />Modifier</button></> : "…"}
             </p>
+            {patient && infoOpen && <PatientInfoEditor patient={patient} onSaved={(x) => setPatient((p) => (p ? { ...p, ...x } : p))} onClose={() => setInfoOpen(false)} />}
           </div>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
@@ -366,7 +369,7 @@ function DemandeTab({ vpa, patient }: { vpa: Vpa; patient: { numero_dossier: str
 }
 
 
-function ResumeTab({ vpa, patient, items, canManage, saving, save }: { vpa: Vpa; patient: { numero_dossier: string; prenom: string; nom: string; sexe: string | null; date_naissance: string | null } | null; items: ExamItem[]; canManage: boolean; saving: boolean; save: (p: Partial<Vpa>, m?: string) => Promise<void>; onPatientChange?: (p: { date_naissance?: string | null; tranche_age?: string | null; sexe?: string | null }) => void }) {
+function ResumeTab({ vpa, patient, items, canManage, saving, save }: { vpa: Vpa; patient: { numero_dossier: string; prenom: string; nom: string; sexe: string | null; date_naissance: string | null } | null; items: ExamItem[]; canManage: boolean; saving: boolean; save: (p: Partial<Vpa>, m?: string) => Promise<void>; onPatientChange?: (p: Record<string, unknown>) => void }) {
   const [edit, setEdit] = useState(false);
   const [recommandations, setReco] = useState<string>(vpa.recommandations ?? "");
   const [observations, setObs] = useState<string>(vpa.observations_cliniques ?? "");
@@ -596,7 +599,7 @@ function ExamsTab({ items, canExams, saveItem, reload }: { items: ExamItem[]; ca
   );
 }
 
-function RealisationTab({ vpa, canManage, saving, save }: { vpa: Vpa; canManage: boolean; saving: boolean; save: (p: Partial<Vpa>, m?: string) => Promise<void>; onPatientChange?: (p: { date_naissance?: string | null; tranche_age?: string | null; sexe?: string | null }) => void }) {
+function RealisationTab({ vpa, canManage, saving, save }: { vpa: Vpa; canManage: boolean; saving: boolean; save: (p: Partial<Vpa>, m?: string) => Promise<void>; onPatientChange?: (p: Record<string, unknown>) => void }) {
   const [f, setF] = useState<Vpa>(vpa);
   useEffect(() => { setF(vpa); }, [vpa]);
   const upd = (k: string, v: unknown) => setF((s: Vpa) => ({ ...s, [k]: v }));
@@ -1019,7 +1022,7 @@ function ExtensibleChipsMulti({ table, disabled, values, onChange, seed }: {
   );
 }
 
-function FicheTab({ vpa, patient, canManage, saving, save, onPatientChange }: { vpa: Vpa; patient: { id: string; prenom: string; nom: string; numero_dossier: string; sexe: string | null; date_naissance: string | null; tranche_age?: string | null } | null; canManage: boolean; saving: boolean; save: (p: Partial<Vpa>, m?: string) => Promise<void>; onPatientChange?: (p: { date_naissance?: string | null; tranche_age?: string | null; sexe?: string | null }) => void }) {
+function FicheTab({ vpa, patient, canManage, saving, save, onPatientChange }: { vpa: Vpa; patient: { id: string; prenom: string; nom: string; numero_dossier: string; sexe: string | null; date_naissance: string | null; tranche_age?: string | null } | null; canManage: boolean; saving: boolean; save: (p: Partial<Vpa>, m?: string) => Promise<void>; onPatientChange?: (p: Record<string, unknown>) => void }) {
   const [f, setF] = useState<Vpa>(vpa);
   useEffect(() => { setF(vpa); }, [vpa]);
   const [mode, setMode] = useState<"edit" | "view">(vpa.date_realisation_vpa ? "view" : "edit");
@@ -1290,6 +1293,14 @@ function FicheTab({ vpa, patient, canManage, saving, save, onPatientChange }: { 
 
       <Section title="Examens de laboratoire & imagerie">
         {patient && <PatientAgeFix patient={patient} onSaved={(x) => onPatientChange?.(x)} />}
+        <div className="mb-3 flex flex-wrap items-end gap-3 rounded-md border bg-muted/30 p-2 text-xs">
+          <label>Date de la demande<br /><input type="date" disabled={dis} value={f.date_demande_examens ?? ""} onChange={(e) => upd("date_demande_examens", e.target.value || null)} className={cls} /></label>
+          <label>Date des résultats<br /><input type="date" disabled={dis} value={f.date_resultats_examens ?? ""} onChange={(e) => upd("date_resultats_examens", e.target.value || null)} className={cls} /></label>
+          <div className="flex flex-wrap gap-2 pb-1">
+            <DelaiPastille label="Demande → résultats" from={f.date_demande_examens} to={f.date_resultats_examens} />
+            <DelaiPastille label="Résultats → VPA" from={f.date_resultats_examens} to={f.date_realisation_vpa ?? f.rdv_date ?? vpa.rdv_date} />
+          </div>
+        </div>
         <div className="grid gap-3 sm:grid-cols-4">
           {LAB_FIELDS.map((L) => (
             <Field key={L.key} label={L.label}>
