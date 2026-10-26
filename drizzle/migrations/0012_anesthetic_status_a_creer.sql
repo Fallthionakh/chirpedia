@@ -1,0 +1,2 @@
+ALTER TABLE public.anesthetic_monitoring DROP CONSTRAINT IF EXISTS anesthetic_monitoring_status_check;
+ALTER TABLE public.anesthetic_monitoring ADD CONSTRAINT anesthetic_monitoring_status_check CHECK (status IN ('a_creer','en_cours','terminee'));
