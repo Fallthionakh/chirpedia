@@ -1148,6 +1148,8 @@ function FicheTab({ vpa, patient, canManage, saving, save, onPatientChange }: { 
     bouche: f.bouche || null,
     mallampati: f.mallampati ?? null,
     appareil_urinaire: f.appareil_urinaire || null,
+    date_demande_examens: f.date_demande_examens || null,
+    date_resultats_examens: f.date_resultats_examens || null,
     dents: f.dents || null,
     prothese: f.prothese || null,
     endocrines: f.endocrines || null,
