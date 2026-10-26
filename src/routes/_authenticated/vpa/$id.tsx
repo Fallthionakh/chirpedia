@@ -1031,6 +1031,7 @@ function ExtensibleChipsMulti({ table, disabled, values, onChange, seed }: {
 
 function FicheTab({ vpa, patient, canManage, saving, save, onPatientChange }: { vpa: Vpa; patient: { id: string; prenom: string; nom: string; numero_dossier: string; sexe: string | null; date_naissance: string | null; tranche_age?: string | null } | null; canManage: boolean; saving: boolean; save: (p: Partial<Vpa>, m?: string) => Promise<void>; onPatientChange?: (p: Record<string, unknown>) => void }) {
   const [f, setF] = useState<Vpa>(vpa);
+  useEffect(() => { setF((x: Vpa) => ({ ...x, date_fiche: vpa.date_fiche })); }, [vpa.date_fiche]);
   useEffect(() => { setF(vpa); }, [vpa]);
   const [mode, setMode] = useState<"edit" | "view">(vpa.date_realisation_vpa ? "view" : "edit");
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -1307,7 +1308,7 @@ function FicheTab({ vpa, patient, canManage, saving, save, onPatientChange }: { 
           <label>Date des résultats<br /><input type="date" disabled={dis} value={f.date_resultats_examens ?? ""} onChange={(e) => upd("date_resultats_examens", e.target.value || null)} className={cls} /></label>
           <div className="flex flex-wrap gap-2 pb-1">
             <DelaiPastille label="Demande → résultats" from={f.date_demande_examens} to={f.date_resultats_examens} />
-            <DelaiPastille label="Résultats → VPA" from={f.date_resultats_examens} to={vpa.date_fiche ?? new Date().toISOString().slice(0, 10)} />
+            <DelaiPastille label="Résultats → VPA" from={f.date_resultats_examens} to={f.date_fiche || new Date().toISOString().slice(0, 10)} />
           </div>
         </div>
         <div className="grid gap-3 sm:grid-cols-4">
