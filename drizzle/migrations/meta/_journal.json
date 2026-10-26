@@ -64,6 +64,13 @@
       "when": 1792510323354,
       "tag": "0008_interventions_unique_temps",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1793017014991,
+      "tag": "0009_allow_secretary_add_intervention_types",
+      "breakpoints": true
     }
   ]
 }
