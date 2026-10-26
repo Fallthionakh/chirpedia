@@ -1127,6 +1127,7 @@ function FicheTab({ vpa, patient, canManage, saving, save, onPatientChange }: { 
     atcd_phlebite: f.atcd_phlebite || null,
     atcd_affection_renale: f.atcd_affection_renale || null,
     atcd_chimiotherapie: f.atcd_chimiotherapie || null,
+    atcd_autres: f.atcd_autres || null,
     allergies_precision: f.allergies_precision || null,
     diabete: f.diabete, asthme: f.asthme, allergies: f.allergies,
     traitements_en_cours: f.traitements_en_cours,
@@ -1248,8 +1249,9 @@ function FicheTab({ vpa, patient, canManage, saving, save, onPatientChange }: { 
           <Field label="Allergies (préciser)"><textarea disabled={dis} value={f.allergies_precision ?? ""} onChange={(e) => upd("allergies_precision", e.target.value)} rows={2} className={cls} /></Field>
           <Field label="Phlébite"><textarea disabled={dis} value={f.atcd_phlebite ?? ""} onChange={(e) => upd("atcd_phlebite", e.target.value)} rows={2} className={cls} /></Field>
           <Field label="Affection rénale"><textarea disabled={dis} value={f.atcd_affection_renale ?? ""} onChange={(e) => upd("atcd_affection_renale", e.target.value)} rows={2} className={cls} /></Field>
+          <Field label="Traitement en cours"><textarea disabled={dis} value={f.traitements_en_cours ?? ""} onChange={(e) => upd("traitements_en_cours", e.target.value)} rows={2} className={cls} /></Field>
           <Field label="Chimiothérapie" className="sm:col-span-2"><textarea disabled={dis} value={f.atcd_chimiotherapie ?? ""} onChange={(e) => upd("atcd_chimiotherapie", e.target.value)} rows={2} className={cls} /></Field>
-          <Field label="Traitement en cours" className="sm:col-span-2"><textarea disabled={dis} value={f.traitements_en_cours ?? ""} onChange={(e) => upd("traitements_en_cours", e.target.value)} rows={2} className={cls} /></Field>
+          <Field label="Autre" className="sm:col-span-2"><textarea disabled={dis} value={f.atcd_autres ?? ""} onChange={(e) => upd("atcd_autres", e.target.value)} rows={2} placeholder="Autres antécédents (saisie libre)" className={cls} /></Field>
         </div>
       </Section>
 

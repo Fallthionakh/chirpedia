@@ -2442,6 +2442,7 @@ export type Database = {
           asthme: boolean | null
           atcd_affection_renale: string | null
           atcd_anesthesiques: string | null
+          atcd_autres: string | null
           atcd_chimiotherapie: string | null
           atcd_chirurgicaux: string | null
           atcd_grossesse: string | null
@@ -2583,6 +2584,7 @@ export type Database = {
           asthme?: boolean | null
           atcd_affection_renale?: string | null
           atcd_anesthesiques?: string | null
+          atcd_autres?: string | null
           atcd_chimiotherapie?: string | null
           atcd_chirurgicaux?: string | null
           atcd_grossesse?: string | null
@@ -2724,6 +2726,7 @@ export type Database = {
           asthme?: boolean | null
           atcd_affection_renale?: string | null
           atcd_anesthesiques?: string | null
+          atcd_autres?: string | null
           atcd_chimiotherapie?: string | null
           atcd_chirurgicaux?: string | null
           atcd_grossesse?: string | null
