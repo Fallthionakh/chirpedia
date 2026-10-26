@@ -2505,6 +2505,7 @@ export type Database = {
           lab_hematocrite: string | null
           lab_k: string | null
           lab_na: string | null
+          lab_nfs: Json
           lab_plaquettes: string | null
           lab_protides: string | null
           lab_rx_poumons: string | null
@@ -2647,6 +2648,7 @@ export type Database = {
           lab_hematocrite?: string | null
           lab_k?: string | null
           lab_na?: string | null
+          lab_nfs?: Json
           lab_plaquettes?: string | null
           lab_protides?: string | null
           lab_rx_poumons?: string | null
@@ -2789,6 +2791,7 @@ export type Database = {
           lab_hematocrite?: string | null
           lab_k?: string | null
           lab_na?: string | null
+          lab_nfs?: Json
           lab_plaquettes?: string | null
           lab_protides?: string | null
           lab_rx_poumons?: string | null
