@@ -1,0 +1,1 @@
+ALTER TABLE public.vpa_requests ADD COLUMN IF NOT EXISTS lab_nfs jsonb NOT NULL DEFAULT '{}'::jsonb;

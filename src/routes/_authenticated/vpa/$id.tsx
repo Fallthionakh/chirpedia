@@ -1,5 +1,7 @@
 import { ExamensAutresFields, type ExamenAutre } from "@/components/ExamensAutresFields";
 import { LabValueInput, useLabReferences } from "@/components/LabValueInput";
+import { NfsFields } from "@/components/NfsFields";
+import { parseNfs, LEGACY_NFS_KEYS } from "@/lib/nfs";
 import { ageJours } from "@/lib/lab-references";
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useEffect, useState, useCallback } from "react";
@@ -1170,6 +1172,7 @@ function FicheTab({ vpa, patient, canManage, saving, save, onPatientChange }: { 
     ...Object.fromEntries(LAB_FIELDS.map((L) => [L.key, (f[L.key] as string | null) || null])),
     lab_autres: (Array.isArray(f.lab_autres) ? f.lab_autres : []).filter((x: ExamenAutre) => x?.libelle),
     lab_unites: f.lab_unites && typeof f.lab_unites === "object" ? f.lab_unites : {},
+    lab_nfs: parseNfs(f.lab_nfs),
   }, "Fiche d'anesthésie enregistrée — VPA réalisée"); setMode("view"); window.scrollTo({ top: 0, behavior: "smooth" }); };
 
   const telecharger = async () => {
@@ -1313,8 +1316,9 @@ function FicheTab({ vpa, patient, canManage, saving, save, onPatientChange }: { 
             <DelaiPastille label="Résultats → VPA" from={f.date_resultats_examens} to={f.date_fiche || new Date().toISOString().slice(0, 10)} />
           </div>
         </div>
+        <NfsFields value={parseNfs(f.lab_nfs)} onChange={(v) => upd("lab_nfs", v)} disabled={dis} />
         <div className="grid gap-3 sm:grid-cols-4">
-          {LAB_FIELDS.map((L) => (
+          {LAB_FIELDS.filter((L) => !LEGACY_NFS_KEYS.includes(L.key) || f[L.key]).map((L) => (
             <Field key={L.key} label={L.label}>
               <LabValueInput examen={L.label} refs={labRefs} sexe={patient?.sexe} ageJours={ageJours(patient?.date_naissance, patient?.tranche_age)} disabled={dis} value={(f[L.key] as string | null) ?? ""} onChange={(v) => upd(L.key, v)} className={cls}
                 unite={(f.lab_unites ?? {})[L.key] ?? null} onUniteChange={(u) => upd("lab_unites", { ...(f.lab_unites ?? {}), [L.key]: u })} />
