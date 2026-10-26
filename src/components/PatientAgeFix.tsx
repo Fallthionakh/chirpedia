@@ -49,7 +49,18 @@ export function PatientAgeFix({ patient, onSaved }: { patient: P; onSaved: (p: P
     <div className={`mb-3 rounded-md border p-2 text-xs ${missing ? "border-destructive/50 bg-destructive/10" : "bg-muted/40"}`}>
       <div className="flex flex-wrap items-center gap-2">
         {missing && <AlertTriangle className="h-4 w-4 text-destructive" />}
-        <span>{missing ? "Âge non renseigné : les alertes biologiques dépendant de l'âge ne peuvent pas être calculées." : <>Interprétation selon : <b>{ageDisplay(patient)}</b>{!patient.date_naissance && " (tranche d'âge)"} · sexe <b>{patient.sexe ?? "—"}</b></>}</span>
+        <span>{missing ? "Âge non renseigné : les alertes biologiques dépendant de l'âge ne peuvent pas être calculées." : <>Interprétation selon : <b>{ageDisplay(patient)}</b>{!patient.date_naissance && " (tranche d'âge)"}</>}</span>
+        <span className="flex flex-wrap gap-1.5">
+          {([
+            ["Naissance", patient.date_naissance ? new Date(patient.date_naissance).toLocaleDateString("fr-FR") : null],
+            ["Tranche d'âge", TRANCHES_AGE.find((t) => t.value === patient.tranche_age)?.label ?? null],
+            ["Sexe", patient.sexe === "M" ? "Masculin" : patient.sexe === "F" ? "Féminin" : patient.sexe === "I" ? "Indéterminé" : null],
+            ["Tél", patient.telephone_parent ?? null],
+            ["Adresse", patient.adresse ?? null],
+          ] as [string, string | null][]).map(([k, v]) => (
+            <span key={k} className={`rounded-full border px-2 py-0.5 ${v ? "bg-background" : "border-destructive/40 bg-destructive/10 text-destructive"}`}>{k} : <b>{v || "non renseigné"}</b></span>
+          ))}
+        </span>
         <button type="button" onClick={() => setOpen((o) => !o)} className="ml-auto inline-flex items-center gap-1 rounded border px-2 py-1 hover:bg-accent"><Pencil className="h-3 w-3" />Corriger</button>
       </div>
       {open && <PatientInfoEditor patient={patient} onSaved={onSaved} onClose={() => setOpen(false)} />}
