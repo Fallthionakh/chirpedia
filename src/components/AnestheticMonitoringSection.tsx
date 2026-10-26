@@ -20,6 +20,32 @@ async function allRows<T>(fetch: (start: number, end: number) => PromiseLike<{ d
   const rows: T[] = [];
   for (let start = 0; ; start += 500) { const { data, error } = await fetch(start, start + 499); if (error) throw new Error(error.message); rows.push(...(data ?? [])); if (!data || data.length < 500) return rows; }
 }
+export type MonitoringStatus = "a_creer" | "en_cours" | "terminee";
+export const STATUS_LABEL: Record<MonitoringStatus, string> = { a_creer: "À créer", en_cours: "En cours", terminee: "Terminée" };
+/** Change le statut d'une fiche (la crée si besoin) et, si terminée, propose de marquer la programmation comme réalisée. */
+async function applyStatus(source: MonitoringSource, report: MonitoringRow | undefined, status: MonitoringStatus, userId: string): Promise<MonitoringRow | null> {
+  let row: MonitoringRow | null = null;
+  if (report) {
+    const { data, error } = await supabase.from("anesthetic_monitoring").update({ status, updated_by: userId }).eq("id", report.id).select().single();
+    if (error) throw error; row = data;
+  } else {
+    if (status === "a_creer") return null;
+    const { data, error } = await supabase.from("anesthetic_monitoring").insert({ patient_id: source.patientId, programmation_id: source.kind === "programme" ? source.id : null, intervention_id: source.kind === "intervention" ? source.id : null, status, data: emptyMonitoring() as unknown as Json, created_by: userId, updated_by: userId }).select().single();
+    if (error) throw error; row = data;
+  }
+  if (status === "terminee" && source.kind === "programme") {
+    const { data: prog } = await supabase.from("programmation_interventions").select("statut,note").eq("id", source.id).maybeSingle();
+    if (prog && ["programme", "reporte"].includes(prog.statut) && window.confirm("Surveillance terminée : marquer aussi l'intervention comme « Réalisée » dans le programme opératoire ?")) {
+      const { error } = await supabase.from("programmation_interventions").update({ statut: "realise", note: `[Effectué] Surveillance anesthésique terminée${prog.note ? `\n${prog.note}` : ""}` }).eq("id", source.id);
+      if (error) toast.error("Programme opératoire non mis à jour : " + error.message); else toast.success("Programme opératoire : intervention réalisée");
+    }
+  }
+  return row;
+}
+function StatusSelect({ value, disabled, onChange }: { value: MonitoringStatus; disabled?: boolean; onChange: (s: MonitoringStatus) => void }) {
+  const tone = value === "terminee" ? "bg-success/15 text-success" : value === "en_cours" ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground";
+  return <select aria-label="Statut de la surveillance" disabled={disabled} value={value} onChange={e => onChange(e.target.value as MonitoringStatus)} className={`rounded border-0 px-2 py-1 text-xs font-medium ${tone} ${disabled ? "" : "cursor-pointer"}`}>{(Object.keys(STATUS_LABEL) as MonitoringStatus[]).map(k => <option key={k} value={k}>{STATUS_LABEL[k]}</option>)}</select>;
+}
 export function AnestheticMonitoringSection() {
   const { user } = useAuth(); const { roles } = useRoles(user?.id);
   const canWrite = roles.some(r => ["administrateur", "chirurgien", "medecin_anesthesiste", "infirmier"].includes(r));
@@ -55,6 +81,11 @@ export function AnestheticMonitoringSection() {
     const text = normalized(`${s.patientName} ${s.dossier} ${s.procedure} ${s.surgeon} ${s.date} ${formatDate(s.date)}`);
     return (filter === "tous" || filter === status) && normalized(q).split(/[\s;]+/).every(term => text.includes(term));
   });
+  const changeStatus = async (s: MonitoringSource, r: MonitoringRow | undefined, st: MonitoringStatus) => {
+    if (!user) return;
+    try { const row = await applyStatus(s, r, st, user.id); if (row) setReports(prev => [...prev.filter(x => x.id !== row.id), row]); toast.success(`Statut : ${STATUS_LABEL[st]}`); }
+    catch (e) { toast.error((e as { message?: string }).message || "Changement de statut impossible"); }
+  };
   const [page, setPage] = useState(1);
   useEffect(() => setPage(1), [q, filter]);
   if (selected) return <MonitoringEditor key={selected.key} source={selected} report={reportFor(selected)} userId={user?.id} canWrite={canWrite} onBack={() => setSelected(null)} onSaved={row => setReports(previous => [...previous.filter(r => r.id !== row.id), row])} />;
@@ -64,7 +95,7 @@ export function AnestheticMonitoringSection() {
     {error ? <div role="alert" className="space-y-2 text-destructive">{error}<div><Button variant="outline" onClick={() => setReload(r => r + 1)}>Réessayer</Button></div></div> : <>
       <div className="overflow-x-auto rounded-md border"><table className="w-full text-sm"><thead className="bg-secondary text-left"><tr>{["Date", "Patient", "Intervention", "Statut", "Fiche"].map(h => <th key={h} className="px-4 py-3">{h}</th>)}</tr></thead><tbody className="divide-y">
         {loading ? <tr><td colSpan={5} className="p-8 text-center text-muted-foreground">Chargement…</td></tr> : filtered.length === 0 ? <tr><td colSpan={5} className="p-8 text-center text-muted-foreground">Aucune intervention correspondante.</td></tr> : filtered.slice((page - 1) * 30, page * 30).map(s => {
-          const r = reportFor(s); return <tr key={s.key} className="hover:bg-accent/40"><td className="whitespace-nowrap px-4 py-3">{formatDate(s.date)}</td><td className="px-4 py-3"><div className="font-medium">{s.patientName}</div><div className="text-xs text-muted-foreground">{s.dossier}</div></td><td className="px-4 py-3">{s.procedure || "—"}</td><td className="px-4 py-3"><span className={`rounded px-2 py-1 text-xs font-medium ${r?.status === "terminee" ? "bg-success/15 text-success" : r ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"}`}>{r?.status === "terminee" ? "Terminée" : r ? "En cours" : "À créer"}</span></td><td className="px-4 py-3">{(r || canWrite) && <Button size="sm" variant="outline" onClick={() => setSelected(s)}>{r ? <Eye /> : <Plus />}{r ? "Voir la fiche" : "Créer la fiche"}</Button>}</td></tr>;
+          const r = reportFor(s); return <tr key={s.key} className="hover:bg-accent/40"><td className="whitespace-nowrap px-4 py-3">{formatDate(s.date)}</td><td className="px-4 py-3"><div className="font-medium">{s.patientName}</div><div className="text-xs text-muted-foreground">{s.dossier}</div></td><td className="px-4 py-3">{s.procedure || "—"}</td><td className="px-4 py-3"><StatusSelect value={(r?.status as MonitoringStatus) ?? "a_creer"} disabled={!canWrite || !user} onChange={st => changeStatus(s, r, st)} /></td><td className="px-4 py-3">{(r || canWrite) && <Button size="sm" variant="outline" onClick={() => setSelected(s)}>{r ? <Eye /> : <Plus />}{r ? "Voir la fiche" : "Créer la fiche"}</Button>}</td></tr>;
         })}</tbody></table></div>
       {!loading && filtered.length > 30 && <div className="flex items-center justify-end gap-3 text-sm"><Button variant="outline" disabled={page <= 1} onClick={() => setPage(p => p - 1)}>Précédent</Button><span>{page} / {Math.ceil(filtered.length / 30)}</span><Button variant="outline" disabled={page * 30 >= filtered.length} onClick={() => setPage(p => p + 1)}>Suivant</Button></div>}
     </>}
@@ -126,7 +157,7 @@ function MonitoringEditor({ source, report, userId, canWrite, onBack, onSaved }:
   const addEvent = () => { if (!event.time || !event.name.trim()) { toast.error("Renseignez l’heure et le nom de l’agent ou de l’événement."); return; } if (event.volume && (!Number.isFinite(Number(event.volume)) || Number(event.volume) < 0)) { toast.error("Volume invalide"); return; } update({ ...data, events: [...data.events, { ...event, id: crypto.randomUUID() }] }); setEvent({ id: "", time: localNow(), kind: event.kind, name: "", dose: "", volume: "", route: "", note: "" }); };
   if (loading) return <div className="py-10 text-center text-muted-foreground">Préparation de la fiche…</div>;
   return <div className="space-y-5">
-    <div className="flex flex-wrap items-center justify-between gap-3"><Button variant="ghost" onClick={back}><ArrowLeft />Retour à la liste</Button><span className={`rounded px-3 py-1 text-sm font-medium ${savedReport?.status === "terminee" ? "bg-success/15 text-success" : "bg-primary/10 text-primary"}`}>{savedReport?.status === "terminee" ? "Terminée" : "En cours"}</span></div>
+    <div className="flex flex-wrap items-center justify-between gap-3"><Button variant="ghost" onClick={back}><ArrowLeft />Retour à la liste</Button><label className="flex items-center gap-2 text-sm">Statut<StatusSelect value={(savedReport?.status as MonitoringStatus) ?? "a_creer"} disabled={!canWrite || !userId || saving || dirty} onChange={async st => { if (!userId) return; try { const row = await applyStatus(source, savedReport, st, userId); if (row) { setSavedReport(row); onSaved(row); } toast.success(`Statut : ${STATUS_LABEL[st]}`); } catch (e) { toast.error((e as { message?: string }).message || "Changement de statut impossible"); } }} /></label></div>
     <header className="border-b pb-4"><h2 className="text-xl font-semibold">{source.patientName}</h2><p className="text-sm text-muted-foreground">Dossier {source.dossier} · {source.birthDate ? ageDisplay({ date_naissance: source.birthDate }) : "Âge non renseigné"} · {source.procedure}</p>{savedReport && <p className="mt-1 text-xs text-muted-foreground">Dernier enregistrement : {dateTimeLabel(savedReport.updated_at)}</p>}</header>
     <details open className="border-b pb-4"><summary className="cursor-pointer py-2 font-semibold">Patient, équipe et anesthésie</summary><div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{CONTEXT_FIELDS.map(([key,label,type]) => <Field key={key} label={label} type={type} value={data.context[key] || ""} disabled={disabled} onChange={v => update({ ...data, context: { ...data.context, [key]: v } })} />)}</div></details>
     <details open className="border-b pb-4"><summary className="cursor-pointer py-2 font-semibold">Constantes et ventilation</summary>
