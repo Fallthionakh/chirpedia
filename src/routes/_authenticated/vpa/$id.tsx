@@ -255,7 +255,14 @@ function VpaDetail() {
             </button>
           )}
           <div>
-            <h1 className="text-xl font-semibold">Visite pré-anesthésique</h1>
+            <div className="flex flex-wrap items-center gap-3">
+              <h1 className="text-xl font-semibold">Visite pré-anesthésique</h1>
+              <label className="flex items-center gap-1.5 text-xs text-muted-foreground">Date de la VPA
+                <input type="date" value={vpa.date_fiche ?? new Date().toISOString().slice(0, 10)} disabled={!canManage || saving}
+                  onChange={(e) => { if (e.target.value) void save({ date_fiche: e.target.value }, "Date de la VPA enregistrée"); }}
+                  className="rounded-md border bg-background px-2 py-1 text-sm text-foreground" />
+              </label>
+            </div>
             <p className="text-sm text-muted-foreground">
               {patient ? <>Patient : <b>{patient.prenom} {patient.nom}</b> — N° dossier : <span className="font-mono">{patient.numero_dossier}</span> — Âge : {ageDisplay(patient)} — Sexe : {patient.sexe ?? "—"}{patient.telephone_parent ? <> — Tél : {patient.telephone_parent}</> : null}{patient.adresse ? <> — {patient.adresse}</> : null}
                 <button type="button" onClick={() => setInfoOpen((o) => !o)} className="ml-2 inline-flex items-center gap-1 rounded border px-2 py-0.5 text-xs hover:bg-accent"><Pencil className="h-3 w-3" />Modifier</button></> : "…"}
@@ -1024,6 +1031,7 @@ function ExtensibleChipsMulti({ table, disabled, values, onChange, seed }: {
 
 function FicheTab({ vpa, patient, canManage, saving, save, onPatientChange }: { vpa: Vpa; patient: { id: string; prenom: string; nom: string; numero_dossier: string; sexe: string | null; date_naissance: string | null; tranche_age?: string | null } | null; canManage: boolean; saving: boolean; save: (p: Partial<Vpa>, m?: string) => Promise<void>; onPatientChange?: (p: Record<string, unknown>) => void }) {
   const [f, setF] = useState<Vpa>(vpa);
+  useEffect(() => { setF((x: Vpa) => ({ ...x, date_fiche: vpa.date_fiche })); }, [vpa.date_fiche]);
   useEffect(() => { setF(vpa); }, [vpa]);
   const [mode, setMode] = useState<"edit" | "view">(vpa.date_realisation_vpa ? "view" : "edit");
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -1300,7 +1308,7 @@ function FicheTab({ vpa, patient, canManage, saving, save, onPatientChange }: { 
           <label>Date des résultats<br /><input type="date" disabled={dis} value={f.date_resultats_examens ?? ""} onChange={(e) => upd("date_resultats_examens", e.target.value || null)} className={cls} /></label>
           <div className="flex flex-wrap gap-2 pb-1">
             <DelaiPastille label="Demande → résultats" from={f.date_demande_examens} to={f.date_resultats_examens} />
-            <DelaiPastille label="Résultats → VPA" from={f.date_resultats_examens} to={f.date_realisation_vpa ?? f.rdv_date ?? vpa.rdv_date} />
+            <DelaiPastille label="Résultats → VPA" from={f.date_resultats_examens} to={f.date_fiche || new Date().toISOString().slice(0, 10)} />
           </div>
         </div>
         <div className="grid gap-3 sm:grid-cols-4">
