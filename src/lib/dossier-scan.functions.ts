@@ -50,7 +50,7 @@ export const extraireDossierPhoto = createServerFn({ method: "POST" })
         body: JSON.stringify({
           contents: [{ parts: [
             { inline_data: { mime_type: data.mime, data: data.base64 } },
-            { text: "Photo d'un dossier patient papier d'un service de chirurgie (Sénégal, français). Extrais les informations du patient et de la consultation. Ne devine rien : null si absent ou illisible. Dates au format AAAA-MM-JJ. Sexe M ou F." },
+            { text: "Photo d'un dossier patient papier d'un service de chirurgie (Sénégal, français). Extrais les informations du patient et de la consultation. Extrais impérativement le diagnostic (diagnostic, Dc, Dg, impression) dans diagnostic_principal. Tranche d'âge : uniquement l'un de 0_28j, 29j_35m, 3_6a, 7_11a, 12_15a sinon null. Ne devine rien : null si absent ou illisible. Dates au format AAAA-MM-JJ. Sexe M ou F." },
           ] }],
           generationConfig: { responseMimeType: "application/json", responseSchema: schema },
         }),
