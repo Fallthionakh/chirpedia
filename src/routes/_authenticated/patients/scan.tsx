@@ -175,7 +175,7 @@ function ScanPage() {
                 <F label="Nom *"><input className={inp} value={data.patient.nom ?? ""} onChange={(e) => setP("nom", e.target.value)} /></F>
                 <F label="Sexe"><select className={inp} value={data.patient.sexe ?? ""} onChange={(e) => setP("sexe", e.target.value)}><option value="">—</option><option value="M">Masculin</option><option value="F">Féminin</option></select></F>
                 <F label="Date de naissance"><input type="date" className={inp} value={data.patient.date_naissance ?? ""} onChange={(e) => setP("date_naissance", e.target.value)} /></F>
-                <F label="Tranche d'âge / âge"><input className={inp} value={data.patient.tranche_age ?? ""} onChange={(e) => setP("tranche_age", e.target.value)} /></F>
+                <F label="Tranche d'âge"><select className={inp} value={data.patient.tranche_age ?? ""} onChange={(e) => setP("tranche_age", e.target.value)}><option value="">—</option><option value="0_28j">0–28 jours</option><option value="29j_35m">29 j – 35 mois</option><option value="3_6a">3–6 ans</option><option value="7_11a">7–11 ans</option><option value="12_15a">12–15 ans</option><option value="inconnu">Inconnu</option></select></F>
                 <F label="Téléphone"><input className={inp} value={data.patient.telephone_parent ?? ""} onChange={(e) => setP("telephone_parent", e.target.value)} /></F>
                 <F label="Adresse"><input className={inp} value={data.patient.adresse ?? ""} onChange={(e) => setP("adresse", e.target.value)} /></F>
                 <F label="N° du dossier papier"><input className={inp} value={data.patient.numero_dossier ?? ""} onChange={(e) => setP("numero_dossier", e.target.value)} /></F>
