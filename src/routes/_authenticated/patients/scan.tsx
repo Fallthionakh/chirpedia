@@ -17,11 +17,22 @@ export const Route = createFileRoute("/_authenticated/patients/scan")({
 
 type Match = { id: string; prenom: string; nom: string; numero_dossier: string; date_naissance: string | null; telephone_parent: string | null };
 
-const toBase64 = (f: File) => new Promise<string>((res, rej) => {
-  const r = new FileReader();
-  r.onload = () => res(String(r.result).split(",")[1] ?? "");
-  r.onerror = rej; r.readAsDataURL(f);
-});
+// Réduit la photo (max 1600 px, JPEG) pour éviter les envois trop lourds qui font planter la page.
+const toBase64 = async (f: File): Promise<{ base64: string; mime: string }> => {
+  try {
+    const bmp = await createImageBitmap(f);
+    const scale = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement("canvas");
+    c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
+    c.getContext("2d")!.drawImage(bmp, 0, 0, c.width, c.height);
+    bmp.close?.();
+    const url = c.toDataURL("image/jpeg", 0.82);
+    return { base64: url.split(",")[1] ?? "", mime: "image/jpeg" };
+  } catch {
+    const url = await new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = rej; r.readAsDataURL(f); });
+    return { base64: url.split(",")[1] ?? "", mime: f.type || "image/jpeg" };
+  }
+};
 
 function ScanPage() {
   const navigate = useNavigate();
@@ -43,7 +54,8 @@ function ScanPage() {
     if (!file) return;
     setBusy(true);
     try {
-      const d = await extract({ data: { mime: file.type || "image/jpeg", base64: await toBase64(file) } });
+      const img = await toBase64(file);
+      const d = await extract({ data: img });
       setData(d);
       await findMatches(d);
     } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
