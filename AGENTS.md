@@ -1,4 +1,5 @@
 # Architecture decisions
+- VPA antecedent suggestions use a shared form-only default helper; saved history and explicit patient prefill take precedence, so opening a record never writes medical defaults.
 
 - All hospital, consultation, VPA, and discharge medication prescriptions reuse `TraitementPrescriptionForm` so text and guided entry remain consistent.
 - Prescription records retain explicit encounter origins, an ordonnance group and printed lines; `PrescriptionList` reads those origins without guessing from dates to keep reopening and PDF numbering consistent.
