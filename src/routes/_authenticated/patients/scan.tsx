@@ -106,7 +106,7 @@ function ScanPage() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-4 p-4">
-      <div className="flex items-center gap-3"><BackButton /><h1 className="text-xl font-bold">Numériser un dossier patient</h1></div>
+      <div className="flex items-center gap-3"><BackButton fallback="/patients" /><h1 className="text-xl font-bold">Numériser un dossier patient</h1></div>
       <div className="grid gap-4 md:grid-cols-[320px_1fr]">
         <div className="space-y-3 rounded-xl border bg-card p-4">
           <label className="flex cursor-pointer flex-col items-center gap-2 rounded-lg border-2 border-dashed p-6 text-sm text-muted-foreground hover:bg-accent">
