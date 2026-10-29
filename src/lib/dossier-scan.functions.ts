@@ -66,7 +66,7 @@ export const extraireDossierPhoto = createServerFn({ method: "POST" })
     const json = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
     const text = json.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ?? "";
     if (!text.trim()) throw new Error("Aucune information n'a pu être extraite.");
-    let parsed: DossierExtrait;
+    let parsed: Partial<{ patient: Partial<DossierExtrait["patient"]>; consultation: Partial<DossierExtrait["consultation"]> }>;
     try { parsed = JSON.parse(text); } catch { throw new Error("Réponse illisible, réessayez."); }
     return {
       patient: { prenom: null, nom: null, sexe: null, date_naissance: null, tranche_age: null, adresse: null, telephone_parent: null, numero_dossier: null, ...(parsed.patient ?? {}) },
