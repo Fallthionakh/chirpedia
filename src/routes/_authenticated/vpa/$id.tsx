@@ -24,6 +24,7 @@ import { BackButton } from "@/components/BackButton";
 import { GROUPES_SANGUINS, ASA_VALUES, ETAT_GENERAL_TAGS, LAB_FIELDS, PLAN_ANESTH_TYPES } from "@/lib/medical";
 import { useServerFn } from "@tanstack/react-start";
 import { fixerRdvVpa } from "@/lib/vpa.functions";
+import { withVpaDefaults, canPrefillVpaField } from "@/lib/vpa-defaults";
 
 function RdvEditDialog({ vpa, onClose, onSaved }: { vpa: { id: string; patient_id: string; rdv_date?: string | null; rdv_heure?: string | null; rdv_lieu?: string | null; anesthesiste_nom?: string | null; intervention_prevue?: string | null }; onClose: () => void; onSaved: () => void | Promise<void> }) {
   const fixer = useServerFn(fixerRdvVpa);
@@ -1032,9 +1033,9 @@ function ExtensibleChipsMulti({ table, disabled, values, onChange, seed }: {
 }
 
 function FicheTab({ vpa, patient, canManage, saving, save, onPatientChange }: { vpa: Vpa; patient: { id: string; prenom: string; nom: string; numero_dossier: string; sexe: string | null; date_naissance: string | null; tranche_age?: string | null } | null; canManage: boolean; saving: boolean; save: (p: Partial<Vpa>, m?: string) => Promise<void>; onPatientChange?: (p: Record<string, unknown>) => void }) {
-  const [f, setF] = useState<Vpa>(vpa);
+  const [f, setF] = useState<Vpa>(() => withVpaDefaults(vpa));
   useEffect(() => { setF((x: Vpa) => ({ ...x, date_fiche: vpa.date_fiche })); }, [vpa.date_fiche]);
-  useEffect(() => { setF(vpa); }, [vpa]);
+  useEffect(() => { setF(withVpaDefaults(vpa)); }, [vpa]);
   const [mode, setMode] = useState<"edit" | "view">(vpa.date_realisation_vpa ? "view" : "edit");
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   useEffect(() => {
@@ -1075,7 +1076,7 @@ function FicheTab({ vpa, patient, canManage, saving, save, onPatientChange }: { 
         ["atcd_chimiotherapie","atcd_chimiotherapie"],
       ];
       for (const [src, dst] of map) {
-        if (!f[dst] && p[src]) patch[dst] = p[src];
+        if (canPrefillVpaField(f, vpa, dst) && p[src]) patch[dst] = p[src];
       }
     }
     // Dernière consultation → diagnostic + antécédents éventuels
@@ -1097,7 +1098,7 @@ function FicheTab({ vpa, patient, canManage, saving, save, onPatientChange }: { 
         ["allergies_precision","allergies_precision"],
       ];
       for (const [src, dst] of map2) {
-        if (!patch[dst] && !f[dst] && c[src]) patch[dst] = c[src];
+        if (!patch[dst] && canPrefillVpaField(f, vpa, dst) && c[src]) patch[dst] = c[src];
       }
       if (c.diabete === true && !f.diabete) patch.diabete = true;
       if (c.asthme === true && !f.asthme) patch.asthme = true;
@@ -1244,9 +1245,9 @@ function FicheTab({ vpa, patient, canManage, saving, save, onPatientChange }: { 
           <Field label="Chirurgicaux"><textarea disabled={dis} value={f.atcd_chirurgicaux ?? ""} onChange={(e) => upd("atcd_chirurgicaux", e.target.value)} rows={2} className={cls} /></Field>
           <Field label="Anesthésiques"><textarea disabled={dis} value={f.atcd_anesthesiques ?? ""} onChange={(e) => upd("atcd_anesthesiques", e.target.value)} rows={2} className={cls} /></Field>
           <Field label="Transfusion"><textarea disabled={dis} value={f.atcd_transfusion ?? ""} onChange={(e) => upd("atcd_transfusion", e.target.value)} rows={2} className={cls} /></Field>
-          <Field label="Grossesse"><textarea disabled={dis} value={f.atcd_grossesse ?? ""} onChange={(e) => upd("atcd_grossesse", e.target.value)} rows={2} className={cls} /></Field>
+          <Field label="Obstétricaux"><textarea disabled={dis} value={f.atcd_grossesse ?? ""} onChange={(e) => upd("atcd_grossesse", e.target.value)} rows={2} className={cls} /></Field>
           <div className="grid grid-cols-2 gap-2">
-            <Field label="Diabète"><label className="flex items-center gap-2 text-xs"><input disabled={dis} type="checkbox" checked={!!f.diabete} onChange={(e) => upd("diabete", e.target.checked)} /> Oui</label></Field>
+            <Field label="Diabète"><label className="flex items-center gap-2 text-xs"><input disabled={dis} type="checkbox" checked={!!f.diabete} onChange={(e) => upd("diabete", e.target.checked)} /> {f.diabete ? "Oui" : "RAS"}</label></Field>
             <Field label="Asthme"><label className="flex items-center gap-2 text-xs"><input disabled={dis} type="checkbox" checked={!!f.asthme} onChange={(e) => upd("asthme", e.target.checked)} /> Oui</label></Field>
           </div>
           <Field label="Allergies (préciser)"><textarea disabled={dis} value={f.allergies_precision ?? ""} onChange={(e) => upd("allergies_precision", e.target.value)} rows={2} className={cls} /></Field>
