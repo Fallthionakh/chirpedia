@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Camera, Loader2, UserCheck, UserPlus } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -44,17 +44,35 @@ function ScanPage() {
   const [matches, setMatches] = useState<Match[]>([]);
   const [chosen, setChosen] = useState<string | "new">("new");
 
-  const pick = (f: File | undefined) => {
+  // Si le téléphone recharge la page (mémoire), on récupère la photo déjà réduite.
+  useEffect(() => {
+    try {
+      const saved = sessionStorage.getItem("scan-photo");
+      if (saved && !file) {
+        const bin = atob(saved.split(",")[1] ?? "");
+        const arr = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+        setFile(new File([arr], "dossier.jpg", { type: "image/jpeg" })); setPreview(saved);
+      }
+    } catch { /* ignore */ }
+  }, []);
+
+  const pick = async (f: File | undefined) => {
     if (!f) return;
-    if (f.size > 10 * 1024 * 1024) return toast.error("Photo trop lourde (10 Mo max).");
-    setFile(f); setPreview(URL.createObjectURL(f)); setData(null); setMatches([]);
+    if (f.size > 25 * 1024 * 1024) return toast.error("Photo trop lourde.");
+    setData(null); setMatches([]);
+    const img = await toBase64(f);
+    const url = `data:${img.mime};base64,${img.base64}`;
+    const bin = atob(img.base64); const arr = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    setFile(new File([arr], "dossier.jpg", { type: img.mime })); setPreview(url);
+    try { sessionStorage.setItem("scan-photo", url); } catch { /* quota */ }
   };
 
   const analyse = async () => {
     if (!file) return;
     setBusy(true);
     try {
-      const img = await toBase64(file);
+      const b64 = (preview ?? "").split(",")[1];
+      const img = b64 && preview?.startsWith("data:") ? { mime: file.type || "image/jpeg", base64: b64 } : await toBase64(file);
       const d = await extract({ data: img });
       setData(d);
       await findMatches(d);
@@ -108,6 +126,7 @@ function ScanPage() {
         patient_id: patientId, type: "Dossier papier numérisé", categorie: "Autre", titre: "Photo du dossier papier",
         storage_path: path, mime_type: file.type || null, taille: file.size, created_by: uid,
       });
+      try { sessionStorage.removeItem("scan-photo"); } catch { /* ignore */ }
       toast.success("Dossier enregistré");
       navigate({ to: "/patients/$id", params: { id: patientId } });
     } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
@@ -123,7 +142,7 @@ function ScanPage() {
         <div className="space-y-3 rounded-xl border bg-card p-4">
           <label className="flex cursor-pointer flex-col items-center gap-2 rounded-lg border-2 border-dashed p-6 text-sm text-muted-foreground hover:bg-accent">
             <Camera className="h-8 w-8" /> Prendre / choisir une photo
-            <input type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => pick(e.target.files?.[0])} />
+            <input type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ""; }} />
           </label>
           {preview && <img src={preview} alt="Dossier" className="w-full rounded-md border" />}
           <button disabled={!file || busy} onClick={analyse} className="flex w-full items-center justify-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50">
