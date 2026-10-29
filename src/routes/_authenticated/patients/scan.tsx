@@ -15,6 +15,7 @@ export const Route = createFileRoute("/_authenticated/patients/scan")({
   component: ScanPage,
 });
 
+const TRANCHES = ["0_28j", "29j_35m", "3_6a", "7_11a", "12_15a", "0j_15a", "inconnu"];
 type Match = { id: string; prenom: string; nom: string; numero_dossier: string; date_naissance: string | null; telephone_parent: string | null };
 
 // Réduit la photo (max 1600 px, JPEG) pour éviter les envois trop lourds qui font planter la page.
@@ -96,15 +97,16 @@ function ScanPage() {
   const valider = async () => {
     if (!data || !file) return;
     const p = data.patient; const c = data.consultation;
-    if (chosen === "new" && (!p.nom || !p.prenom || !p.sexe)) return toast.error("Nom, prénom et sexe sont obligatoires.");
+    if (chosen === "new" && (!p.nom || !p.prenom)) return toast.error("Nom et prénom sont obligatoires.");
     setBusy(true);
     try {
       const uid = (await supabase.auth.getUser()).data.user?.id;
       let patientId = chosen;
       if (chosen === "new") {
         const { data: ins, error } = await supabase.from("patients").insert({
-          nom: p.nom!.trim().toUpperCase(), prenom: p.prenom!.trim(), sexe: p.sexe!,
-          date_naissance: p.date_naissance, tranche_age: p.tranche_age, adresse: p.adresse,
+          nom: p.nom!.trim().toUpperCase(), prenom: p.prenom!.trim(), sexe: p.sexe === "M" || p.sexe === "F" ? p.sexe : "I",
+          date_naissance: p.date_naissance || null,
+          tranche_age: TRANCHES.includes(p.tranche_age ?? "") ? p.tranche_age : (p.date_naissance ? null : "inconnu"), adresse: p.adresse,
           telephone_parent: p.telephone_parent, ancien_numero_dossier: p.numero_dossier, created_by: uid,
         } as any).select("id").single();
         if (error) throw new Error("Patient non enregistré : " + error.message);
@@ -121,11 +123,11 @@ function ScanPage() {
       }
       const path = `${patientId}/${crypto.randomUUID()}-${file.name.replace(/[^\w.\-]+/g, "_")}`;
       const { error: upErr } = await supabase.storage.from("patient-documents").upload(path, file, { contentType: file.type || undefined });
-      if (upErr) toast.error("Photo non enregistrée dans les documents.");
-      else await (supabase.from("patient_documents") as any).insert({
-        patient_id: patientId, type: "Dossier papier numérisé", categorie: "Autre", titre: "Photo du dossier papier",
+      if (upErr) toast.error("Photo non enregistrée dans les documents : " + upErr.message);
+      else { const { error: dErr } = await (supabase.from("patient_documents") as any).insert({
+        patient_id: patientId, type: "Dossier papier numérisé", categorie: "image", titre: "Photo du dossier papier",
         storage_path: path, mime_type: file.type || null, taille: file.size, created_by: uid,
-      });
+      }); if (dErr) toast.error("Photo non rangée dans les documents : " + dErr.message); }
       try { sessionStorage.removeItem("scan-photo"); } catch { /* ignore */ }
       toast.success("Dossier enregistré");
       navigate({ to: "/patients/$id", params: { id: patientId } });
@@ -171,7 +173,7 @@ function ScanPage() {
                 <h2 className="font-semibold sm:col-span-2">Informations patient</h2>
                 <F label="Prénom *"><input className={inp} value={data.patient.prenom ?? ""} onChange={(e) => setP("prenom", e.target.value)} /></F>
                 <F label="Nom *"><input className={inp} value={data.patient.nom ?? ""} onChange={(e) => setP("nom", e.target.value)} /></F>
-                <F label="Sexe *"><select className={inp} value={data.patient.sexe ?? ""} onChange={(e) => setP("sexe", e.target.value)}><option value="">—</option><option value="M">Masculin</option><option value="F">Féminin</option></select></F>
+                <F label="Sexe"><select className={inp} value={data.patient.sexe ?? ""} onChange={(e) => setP("sexe", e.target.value)}><option value="">—</option><option value="M">Masculin</option><option value="F">Féminin</option></select></F>
                 <F label="Date de naissance"><input type="date" className={inp} value={data.patient.date_naissance ?? ""} onChange={(e) => setP("date_naissance", e.target.value)} /></F>
                 <F label="Tranche d'âge / âge"><input className={inp} value={data.patient.tranche_age ?? ""} onChange={(e) => setP("tranche_age", e.target.value)} /></F>
                 <F label="Téléphone"><input className={inp} value={data.patient.telephone_parent ?? ""} onChange={(e) => setP("telephone_parent", e.target.value)} /></F>
