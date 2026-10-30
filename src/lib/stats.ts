@@ -2,7 +2,7 @@
 // filtres cliniques combinés et calcul des indicateurs.
 import { supabase } from "@/integrations/supabase/client";
 import { fetchAllRows } from "@/lib/fetch-all-rows";
-import { normalizeDiag, trancheAtDate, type TrancheCons } from "@/lib/rapports";
+import { buildPathoGroupeIndex, resolvePathoGroupe, normalizeDiag, trancheAtDate, type TrancheCons } from "@/lib/rapports";
 import { editDistance, normalizeLabel } from "@/lib/similarity";
 
 export type Synonyme = { id: string; terme: string; libelle_normalise: string; groupe_id: string | null; note: string | null };
@@ -281,6 +281,7 @@ const REGLES_GROUPE: { mots: string[]; groupes: string[] }[] = [
 ];
 
 export function buildNormalizer(ds: Pick<Dataset, "pathologies" | "groupes" | "synonymes">): Normalizer {
+  const reference = buildPathoGroupeIndex(ds.pathologies, ds.groupes, ds.synonymes);
   const syn = new Map<string, Synonyme>();
   for (const s of ds.synonymes) syn.set(normalizeLabel(s.terme), s);
   const ambiguousShortWords = new Set(["a", "au", "aux", "d", "de", "des", "du", "en", "et", "l", "la", "le", "les", "ou", "un", "une"]);
@@ -357,14 +358,20 @@ export function buildNormalizer(ds: Pick<Dataset, "pathologies" | "groupes" | "s
     const cached = canonicalCache.get(base);
     if (cached) return cached;
     if (base === "(non précisé)") return { label: base, groupe: null };
+    const current = resolvePathoGroupe(base, reference);
+    if (reference.pathoToGroupe.has(base) || (reference.synonymes.has(base) && reference.pathoToGroupe.has(current.patho))) {
+      const result = { label: current.patho, groupe: current.groupe === "(sans groupe)" ? null : current.groupe };
+      canonicalCache.set(base, result);
+      return result;
+    }
     // 1) synonyme exact sur le libellé entier
     const wholeKey = normalizeLabel(base);
     const whole = syn.get(wholeKey);
     if (whole) {
       const label = labelsOf(whole)[0] ?? base;
-      const groupe = whole.groupe_id
-        ? (groupById.get(whole.groupe_id) ?? null)
-        : groupFromPathologies(label, base) ?? inferGroup(normalizeLabel(label));
+      const groupe = groupFromPathologies(label, base)
+        ?? (whole.groupe_id ? groupById.get(whole.groupe_id) : null)
+        ?? inferGroup(normalizeLabel(label));
       const result = { label, groupe };
       canonicalCache.set(base, result);
       return result;
