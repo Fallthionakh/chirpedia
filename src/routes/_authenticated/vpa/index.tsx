@@ -8,6 +8,7 @@ import { searchAndScore, type FieldSpec } from "@/lib/smart-search";
 import { ListPagination } from "@/components/ListPagination";
 import { useListPagination } from "@/hooks/use-list-pagination";
 import { newestFirst } from "@/lib/list-pagination";
+import { fetchAllRows } from "@/lib/fetch-all-rows";
 import { toast } from "sonner";
 import { PatientPicker, type PickedPatient } from "@/components/PatientPicker";
 import { InterventionsMultiSelect, serializeInterventions } from "@/components/InterventionsMultiSelect";
@@ -211,7 +212,9 @@ function VpaList() {
     );
     if (filtreSup === "actifs") req = req.is("deleted_at", null);
     else if (filtreSup === "supprimes") req = req.not("deleted_at", "is", null);
-    const { data } = await req.order("created_at", { ascending: false });
+    req = req.order("created_at", { ascending: false }).order("id");
+    const { data, error } = await fetchAllRows<VpaRow>((from, to) => req.range(from, to));
+    if (error) { toast.error("Impossible de charger toutes les VPA"); setLoading(false); return; }
     const list = ((data ?? []) as VpaRow[]);
     // Hydrate hospi info for patients decided "hospitaliser"
     const pids = Array.from(new Set(list.filter((r) => r.decision === "hospitaliser" && r.patient?.id).map((r) => r.patient!.id)));

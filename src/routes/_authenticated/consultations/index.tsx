@@ -14,6 +14,7 @@ import { useAuth, useRoles } from "@/hooks/use-auth";
 import { ListPagination } from "@/components/ListPagination";
 import { useListPagination } from "@/hooks/use-list-pagination";
 import { newestFirst } from "@/lib/list-pagination";
+import { fetchAllRows } from "@/lib/fetch-all-rows";
 
 export const Route = createFileRoute("/_authenticated/consultations/")({
   head: () => ({ meta: [{ title: "Consultations — CHIRPEDIA" }, { name: "description", content: "Consultations et suivi des patients dans CHIRPEDIA." }, { property: "og:title", content: "Consultations — CHIRPEDIA" }, { property: "og:description", content: "Retrouvez les consultations et leur suivi." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
@@ -79,18 +80,18 @@ function ConsultationsList() {
       let req = supabase.from("consultations")
         .select("id,date_consultation,motif,diagnostic_principal,statut,modifie_le,deleted_at,deletion_reason,patient:patients!inner(id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent)")
         .order("date_consultation", { ascending: false })
-        .order("created_at", { ascending: false })
-        .limit(150);
+        .order("created_at", { ascending: false }).order("id");
       if (filtreStatut !== "tous") req = req.eq("statut", filtreStatut);
       if (filtreSup === "actifs") req = req.is("deleted_at", null);
       if (filtreSup === "supprimes") req = req.not("deleted_at", "is", null);
       if (debut) req = req.gte("date_consultation", debut);
       if (fin) req = req.lte("date_consultation", fin);
-      if (motif.trim()) req = req.ilike("motif", `%${motif.trim()}%`);
-      if (diag.trim()) req = req.ilike("diagnostic_principal", `%${diag.trim()}%`);
-      const { data } = await req;
+      const { data, error } = await fetchAllRows((from, to) => req.range(from, to));
+      if (error) { if (!cancelled) { toast.error("Impossible de charger toutes les consultations"); setLoading(false); } return; }
       if (cancelled) return;
       let list = (data ?? []) as unknown as Row[];
+      if (motif.trim()) list = searchAndScore(list, motif, [{ get: (c) => c.motif }]).map(({ row }) => row);
+      if (diag.trim()) list = searchAndScore(list, diag, [{ get: (c) => c.diagnostic_principal }]).map(({ row }) => row);
       if (q.trim()) {
         const statutLabel = (s: string) => s === "en_cours" ? "en cours" : s === "hospitalise" ? "hospitalisé hospitalise" : s === "cloturee" ? "clôturée cloturee terminée termine" : s;
         const fields: FieldSpec<Row>[] = [
@@ -278,7 +279,7 @@ function ConsultationsList() {
         </div>
       </div>
 
-      <AttenteResultatsPanel canAct={!isSecretaire} />
+      <AttenteResultatsPanel canAct={!isSecretaire} query={q} />
 
       <div className="flex flex-wrap items-center gap-3">
         <SmartSearch

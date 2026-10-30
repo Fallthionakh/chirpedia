@@ -1,6 +1,7 @@
 import { SmartSearch, matchesQuery } from "@/components/SmartSearch";
 import { ListPagination } from "@/components/ListPagination";
 import { useListPagination } from "@/hooks/use-list-pagination";
+import { fetchAllRows } from "@/lib/fetch-all-rows";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -95,13 +96,12 @@ function SuppressionsPage() {
 
   const load = useCallback(async () => {
     setLoading(true);
-    const { data, error } = await supabase
+    const { data, error } = await fetchAllRows((from, to) => supabase
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       .from(tab as any)
       .select(selectFor(tab))
       .not("deleted_at", "is", null)
-      .order("deleted_at", { ascending: false })
-      .limit(500);
+      .order("deleted_at", { ascending: false }).order("id").range(from, to));
     if (error) { toast.error(error.message); setLoading(false); return; }
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     setRows((data ?? []).map((r: any) => mapRow(tab, r)));

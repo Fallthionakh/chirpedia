@@ -14,6 +14,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { ListPagination } from "@/components/ListPagination";
 import { useListPagination } from "@/hooks/use-list-pagination";
 import { newestFirst } from "@/lib/list-pagination";
+import { fetchAllRows } from "@/lib/fetch-all-rows";
 
 export const Route = createFileRoute("/_authenticated/hospitalisations/")({
   head: () => ({ meta: [{ title: "Hospitalisations — CHIRPEDIA" }, { name: "description", content: "Hospitalisations et séjours des patients CHIRPEDIA." }, { property: "og:title", content: "Hospitalisations — CHIRPEDIA" }, { property: "og:description", content: "Consultez les admissions, séjours et sorties des patients." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
@@ -57,13 +58,12 @@ function List() {
   useEffect(() => {
     (async () => {
       const [{ data: h }, { data: b }] = await Promise.all([
-        supabase.from("hospitalisations")
+        fetchAllRows((from, to) => supabase.from("hospitalisations")
           .select("id,date_entree,date_sortie,service,lit,hospitalization_status,discharge_reason,patient:patients!inner(id,prenom,nom,numero_dossier)")
           .is("deleted_at", null)
           .not("lit", "is", null)
           .neq("lit", "")
-          .order("date_entree", { ascending: false })
-          .limit(2000),
+          .order("date_entree", { ascending: false }).order("id").range(from, to)),
         supabase.from("beds").select("id,service,room,label").eq("status", "actif"),
       ]);
       setAllHospi((h ?? []) as unknown as StatRow[]);
@@ -86,12 +86,11 @@ function List() {
   const [vpaHosp, setVpaHosp] = useState<VpaHosp[]>([]);
   useEffect(() => {
     (async () => {
-      const { data } = await supabase.from("vpa_requests")
+      const { data } = await fetchAllRows((from, to) => supabase.from("vpa_requests")
         .select("id,patient_id,motif,diagnostic,date_validation_vpa,date_realisation_vpa,patient:patients!inner(id,prenom,nom,numero_dossier)")
         .eq("decision", "hospitaliser")
         .is("deleted_at", null)
-        .order("date_realisation_vpa", { ascending: false })
-        .limit(50);
+        .order("date_realisation_vpa", { ascending: false }).order("id").range(from, to));
       const openIds = new Set(allHospi.filter((r) => !r.date_sortie && r.hospitalization_status !== "cloturee").map((r) => r.patient?.id).filter(Boolean) as string[]);
       const rows = ((data ?? []) as unknown as VpaHosp[]).filter((v) => v.patient && !openIds.has(v.patient.id));
       setVpaHosp(rows);
@@ -102,11 +101,11 @@ function List() {
   useEffect(() => {
     (async () => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { data } = await (supabase.from("hospitalisations") as any)
+      const { data } = await fetchAllRows<Pending>((from, to) => (supabase.from("hospitalisations") as any)
         .select("id,date_entree,motif,diagnostic_entree,type_sejour,patient:patients!inner(id,prenom,nom,numero_dossier,telephone_parent)")
         .eq("pending_admission", true)
         .is("deleted_at", null)
-        .order("date_entree", { ascending: false });
+        .order("date_entree", { ascending: false }).order("id").range(from, to));
       setPending(((data ?? []) as unknown) as Pending[]);
     })();
   }, [reloadKey]);
@@ -119,8 +118,7 @@ function List() {
         .select("id,numero_dossier_hospitalisation,date_entree,date_sortie,service,lit,diagnostic_entree,hospitalization_status,discharge_reason,modifie_le,deleted_at,deletion_reason,type_sejour,patient:patients!inner(id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent,date_naissance,tranche_age,sexe)")
         .not("lit", "is", null)
         .neq("lit", "")
-        .order("date_entree", { ascending: false })
-        .limit(500);
+        .order("date_entree", { ascending: false }).order("id");
       req = req.eq("pending_admission", false);
       if (typeSejour !== "tous") req = req.eq("type_sejour", typeSejour);
       if (statut === "en_cours") req = req.is("date_sortie", null);
@@ -128,12 +126,13 @@ function List() {
       if (motifSortie !== "tous") req = req.eq("discharge_reason", motifSortie);
       if (filtreSup === "actifs") req = req.is("deleted_at", null);
       if (filtreSup === "supprimes") req = req.not("deleted_at", "is", null);
-      if (service.trim()) req = req.ilike("service", `%${service.trim()}%`);
       if (debut) req = req.gte("date_entree", debut);
       if (fin) req = req.lte("date_entree", fin);
-      if (diag.trim()) req = req.ilike("diagnostic_entree", `%${diag.trim()}%`);
-      const { data } = await req;
+      const { data, error } = await fetchAllRows((from, to) => req.range(from, to));
+      if (error) { toast.error("Impossible de charger toutes les hospitalisations"); setLoading(false); return; }
       let list = (data ?? []) as unknown as Row[];
+      if (service.trim()) list = searchAndScore(list, service, [{ get: (h) => h.service }]).map(({ row }) => row);
+      if (diag.trim()) list = searchAndScore(list, diag, [{ get: (h) => h.diagnostic_entree }]).map(({ row }) => row);
       if (q.trim()) {
         const statutLabel = (h: Row) => {
           if (h.hospitalization_status === "cloturee") {
@@ -180,8 +179,8 @@ function List() {
   const hasF = statut !== "tous" || typeSejour !== "tous" || motifSortie !== "tous" || !!service || !!debut || !!fin || !!diag || filtreSup !== "actifs";
   const orderedItems = useMemo(() => newestFirst(items, (h) => h.date_entree), [items]);
   const pagination = useListPagination(orderedItems, JSON.stringify([q, statut, typeSejour, motifSortie, service, debut, fin, diag, filtreSup]));
-  const pendingPagination = useListPagination(pending);
-  const vpaPagination = useListPagination(vpaHosp);
+  const pendingPagination = useListPagination(searchAndScore(pending, q, [{ get: (p) => `${p.patient?.prenom ?? ""} ${p.patient?.nom ?? ""} ${p.patient?.numero_dossier ?? ""} ${p.patient?.telephone_parent ?? ""} ${p.motif ?? ""} ${p.diagnostic_entree ?? ""}` }]).map(({ row }) => row), q);
+  const vpaPagination = useListPagination(searchAndScore(vpaHosp, q, [{ get: (p) => `${p.patient?.prenom ?? ""} ${p.patient?.nom ?? ""} ${p.patient?.numero_dossier ?? ""} ${p.motif ?? ""} ${p.diagnostic ?? ""}` }]).map(({ row }) => row), q);
 
   const handleCloturer = async (id: string) => {
     const reason = window.prompt("Motif de clôture (Exéat, Décès, Référence, Transfert) :", "Exéat");

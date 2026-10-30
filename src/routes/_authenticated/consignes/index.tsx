@@ -1,6 +1,9 @@
 import { SmartSearch } from "@/components/SmartSearch";
+import { searchAndScore } from "@/lib/smart-search";
 import { ListPagination } from "@/components/ListPagination";
 import { useListPagination } from "@/hooks/use-list-pagination";
+import { fetchAllRows } from "@/lib/fetch-all-rows";
+import { toast } from "sonner";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -103,14 +106,14 @@ function ConsignesPage() {
 
   const load = async () => {
     setLoading(true);
-    const { data } = await supabase
+    const { data, error } = await fetchAllRows((from, to) => supabase
       .from("patient_consignes")
       .select(
         "id,patient_id,hospitalisation_id,service,lit,type,priorite,contenu,echeance,statut,done_at,done_nom,auteur_nom,created_at,patients(id,prenom,nom,numero_dossier),hospitalisations(id,hospitalization_status,date_sortie,discharge_date,lit,service)",
       )
       .is("deleted_at", null)
-      .order("created_at", { ascending: false })
-      .limit(3000);
+      .order("created_at", { ascending: false }).order("id").range(from, to));
+    if (error) { toast.error("Impossible de charger toutes les consignes"); setLoading(false); return; }
     setRows((data ?? []) as unknown as Row[]);
     setLoading(false);
   };
@@ -167,12 +170,11 @@ function ConsignesPage() {
   }, [rows, now]);
 
   const filtered = useMemo(() => {
-    const terms = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
     return groups.filter((g) => {
       if (statutPatient !== "tous" && g.statut !== statutPatient) return false;
       if (statutConsigne !== "tous" && !g.items.some((c) => consigneStatut(c, now) === statutConsigne)) return false;
       if (typeFilter !== "tous" && !g.items.some((c) => c.type === typeFilter)) return false;
-      if (!terms.length) return true;
+      if (!q.trim()) return true;
       const hay = [
         g.label,
         g.numero,
@@ -183,7 +185,7 @@ function ConsignesPage() {
       ]
         .join(" ")
         .toLowerCase();
-      return terms.every((t) => hay.includes(t));
+      return searchAndScore([hay], q, [{ get: (value) => value }]).length > 0;
     });
   }, [groups, q, statutPatient, statutConsigne, typeFilter, now]);
   const pagination = useListPagination(filtered, JSON.stringify([q, statutPatient, statutConsigne, typeFilter]));

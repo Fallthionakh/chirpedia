@@ -127,9 +127,7 @@ export function searchAndScore<T>(
   else textPart = raw;
 
   const tokens = textPart ? tokenize(textPart) : [];
-  const effectiveTokens = tokens.length === 1
-    ? tokens
-    : tokens.filter((t) => t.length >= minTextChars);
+  const effectiveTokens = tokens;
 
   const textFields = fields.filter((f) => (f.mode ?? "text") === "text");
 
@@ -140,10 +138,11 @@ export function searchAndScore<T>(
 
     // Identifiant : au moins un champ doit contenir la suite exacte saisie.
     if (idPart) {
+      const idTerms = idPart.split(/[\s;]+/).filter(Boolean);
+      idMatched = idTerms.every((term) => fields.some((f) => scoreIdentifierField(String(f.get(row) ?? ""), term) > 0));
       for (const f of fields) {
-        const s = scoreIdentifierField(String(f.get(row) ?? ""), idPart);
+        const s = idTerms.reduce((sum, term) => sum + scoreIdentifierField(String(f.get(row) ?? ""), term), 0);
         if (s > 0) {
-          idMatched = true;
           const w = f.weight ?? 1;
           const fieldMode = f.mode ?? "text";
           score += s * w * (fieldMode === "identifier" ? 1.5 : 0.6);

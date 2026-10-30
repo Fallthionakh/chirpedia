@@ -1,3 +1,8 @@
+## Recherche complète multicritère
+- [x] Rechercher sans limite de dossiers dans les listes principales
+- [x] Inclure les archives et les attentes de résultats selon les accès existants
+- [x] Tester les critères combinés et le parcours de recherche
+
 ## Pagination des listes
 - [x] Appliquer 15 éléments par page et le classement récent aux listes principales
 - [x] Harmoniser les contrôles de navigation avec des couleurs douces
