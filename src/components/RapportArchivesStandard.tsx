@@ -1,12 +1,12 @@
 import { Fragment, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { fetchDiagnosticIndex } from "@/lib/diagnostic-reference";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Download, FileSpreadsheet, FileText } from "lucide-react";
 import {
   TRANCHES_CONS, TRANCHES_NOUV, EMPTY_TRANCHES,
-  buildPathoGroupeIndex, resolveAllPathoGroupes,
+  resolveAllPathoGroupes,
   type TrancheCons,
 } from "@/lib/rapports";
 import { exportRapportCsv, exportRapportPdf, exportRapportXlsx } from "@/lib/rapports-export";
@@ -44,15 +44,8 @@ function emptyRow(diag: string): Row {
 export function RapportArchivesStandard({ rows, sousTitre }: { rows: ArchiveRow[]; sousTitre: string }) {
   const { data: idx } = useQuery({
     queryKey: ["patho-groupe-index"],
-    staleTime: 5 * 60_000,
-    queryFn: async () => {
-      const [pathosRes, groupesRes, synRes] = await Promise.all([
-        supabase.from("pathologies").select("nom, groupe_id"),
-        supabase.from("groupes_diagnostiques").select("id, nom"),
-        supabase.from("diagnostic_synonymes").select("terme, libelle_normalise"),
-      ]);
-      return buildPathoGroupeIndex((pathosRes.data ?? []) as never[], (groupesRes.data ?? []) as never[], (synRes.data ?? []) as never[]);
-    },
+    staleTime: 0,
+    queryFn: fetchDiagnosticIndex,
   });
 
   const groupsData = useMemo<GroupData[]>(() => {

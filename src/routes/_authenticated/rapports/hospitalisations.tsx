@@ -10,18 +10,26 @@ import { exportRapportCsv, exportRapportPdf, exportRapportXlsx } from "@/lib/rap
 import { PatientsCellDialog, type CellPatient } from "@/components/PatientsCellDialog";
 import { RapportPastilles, type Pastille } from "@/components/RapportPastilles";
 import { RapportFiltres, filterGroups } from "@/components/RapportFiltres";
+import { fetchDiagnosticIndex } from "@/lib/diagnostic-reference";
 import {
   TRANCHES_CONS,
   EMPTY_TRANCHES,
   trancheAtDate,
   joursEntre,
   
-  buildPathoGroupeIndex,
   resolveAllPathoGroupes,
   type TrancheCons,
 } from "@/lib/rapports";
 
 export const Route = createFileRoute("/_authenticated/rapports/hospitalisations")({
+  head: () => ({ meta: [
+    { title: "Rapport des hospitalisations — CHIRPEDIA" },
+    { name: "description", content: "Rapport des séjours par pathologie et groupe diagnostique." },
+    { property: "og:title", content: "Rapport des hospitalisations — CHIRPEDIA" },
+    { property: "og:description", content: "Indicateurs des séjours hospitaliers par groupe diagnostique." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: () => <RapportSejour lockedType={null} />,
 });
 
@@ -72,9 +80,11 @@ export function RapportSejour({ lockedType }: { lockedType: "hospitalisation" | 
   useEffect(() => {
     const refresh = () => { if (document.visibilityState === "visible") void load(); };
     window.addEventListener("focus", refresh);
+    window.addEventListener("diagnostic-reference-changed", refresh);
     document.addEventListener("visibilitychange", refresh);
     return () => {
       window.removeEventListener("focus", refresh);
+      window.removeEventListener("diagnostic-reference-changed", refresh);
       document.removeEventListener("visibilitychange", refresh);
     };
     // eslint-disable-next-line
@@ -84,7 +94,7 @@ export function RapportSejour({ lockedType }: { lockedType: "hospitalisation" | 
     if (!from || !to) { setGroupsData([]); return; }
     setLoading(true);
     try {
-      const [hospiRes, pathosRes, groupesRes, synRes] = await Promise.all([
+      const [hospiRes, idx] = await Promise.all([
         supabase
           .from("hospitalisations")
           .select("id, date_entree, date_sortie, diagnostic_sortie, diagnostic_entree, discharge_reason, patient_id, type_sejour, patients!inner(id, prenom, nom, numero_dossier, date_naissance, sexe, tranche_age, deleted_at)")
@@ -95,13 +105,10 @@ export function RapportSejour({ lockedType }: { lockedType: "hospitalisation" | 
           .gte("date_entree", from)
           .lte("date_entree", to)
           .order("date_entree", { ascending: true }),
-        supabase.from("pathologies").select("nom, groupe_id"),
-        supabase.from("groupes_diagnostiques").select("id, nom"),
-    supabase.from("diagnostic_synonymes").select("terme, libelle_normalise"),
+        fetchDiagnosticIndex(),
       ]);
 
       if (hospiRes.error) throw hospiRes.error;
-      const idx = buildPathoGroupeIndex((pathosRes.data ?? []) as any[], (groupesRes.data ?? []) as any[], (synRes.data ?? []) as any[]);
 
       const groups = new Map<string, { total: Row; children: Map<string, Row> }>();
 

@@ -11,6 +11,7 @@ import { exportRapportCsv, exportRapportPdf, exportRapportXlsx } from "@/lib/rap
 import { PatientsCellDialog, type CellPatient } from "@/components/PatientsCellDialog";
 import { RapportPastilles, type Pastille } from "@/components/RapportPastilles";
 import { RapportFiltres, filterGroups } from "@/components/RapportFiltres";
+import { fetchDiagnosticIndex } from "@/lib/diagnostic-reference";
 import {
   TRANCHES_CONS,
   TRANCHES_NOUV,
@@ -18,13 +19,20 @@ import {
   trancheAtDate,
   trancheNouvAtDate,
   
-  buildPathoGroupeIndex,
   resolveAllPathoGroupes,
   type TrancheCons,
   type TrancheNouv,
 } from "@/lib/rapports";
 
 export const Route = createFileRoute("/_authenticated/rapports/consultations")({
+  head: () => ({ meta: [
+    { title: "Rapport des consultations — CHIRPEDIA" },
+    { name: "description", content: "Rapport des consultations par pathologie et groupe diagnostique." },
+    { property: "og:title", content: "Rapport des consultations — CHIRPEDIA" },
+    { property: "og:description", content: "Indicateurs des consultations par groupe diagnostique." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: RapportConsultations,
 });
 
@@ -63,13 +71,11 @@ function today() {
 }
 
 async function fetchRapport(from: string, to: string): Promise<GroupData[]> {
-  const [consRes, pathosRes, groupesRes, synRes] = await Promise.all([
+  const [consRes, idx] = await Promise.all([
     supabase.rpc("rapport_consultations", { _from: from, _to: to }),
-    supabase.from("pathologies").select("nom, groupe_id"),
-    supabase.from("groupes_diagnostiques").select("id, nom"),
-    supabase.from("diagnostic_synonymes").select("terme, libelle_normalise"),
+    fetchDiagnosticIndex(),
   ]);
-  const idx = buildPathoGroupeIndex((pathosRes.data ?? []) as any[], (groupesRes.data ?? []) as any[], (synRes.data ?? []) as any[]);
+  if (consRes.error) throw consRes.error;
   const rows = (consRes.data ?? []) as any[];
 
   const groups = new Map<string, { total: Row; children: Map<string, Row> }>();
