@@ -1424,7 +1424,7 @@ function NeuroScoreField({ value, onChange, isChild, disabled, cls }: { value: s
     const core = n.mode === "glasgow" ? `Glasgow ${n.e + n.vv + n.m}/15 (E${n.e} V${n.vv} M${n.m})` : `Blantyre ${n.b}/5`;
     return n.extra.trim() ? `${core} ; ${n.extra.trim()}` : core;
   };
-  React.useEffect(() => { if (!value && !disabled) onChange(build(st)); // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!value && !disabled) onChange(build(st)); // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const set = (patch: Partial<typeof st>) => onChange(build({ ...st, ...patch }));
   const sel = (label: string, k: "e" | "vv" | "m", max: number) => (
