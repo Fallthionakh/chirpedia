@@ -62,41 +62,70 @@ function stripAccents(s: string): string {
   return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 }
 
+/** Corrections orthographiques et abréviations courantes (après majuscules/sans accents). */
+const SPELLING: [RegExp, string][] = [
+  [/\bFX\b/g, "FRACTURE"],
+  [/\bFRACTURES\b/g, "FRACTURE"],
+  [/\bCONTUSIONS\b/g, "CONTUSION"],
+  [/\bFEMURE?S?\b/g, "FEMUR"],
+  [/\bAVANT\s*-\s*BRAS\b/g, "AVANT BRAS"],
+  [/\bAVANT BRAS BRAS\b/g, "AVANT BRAS"],
+  [/\b0+(\d)\b/g, "$1"],
+  [/\bDEUX\b/g, "2"],
+  [/\b2 BRAS DE L' ?AVANT BRAS\b/g, "2 OS DE L'AVANT BRAS"],
+  [/\bL' ?AVANT\b/g, "L'AVANT"],
+  [/\bLAVANT\b/g, "L'AVANT"],
+  [/\bSUPRA\s*-?\s*CONDYLIENNE\b/g, "SUPRACONDYLIENNE"],
+];
+
+/** Articles et prépositions ignorés pour le regroupement (« du coude » = « coude »). */
+const ARTICLES = /(^|\s)(DE L'|DE LA|D'|L'|DU|DES|DE|LA|LE|LES|AU|AUX)(?=\s|$)/g;
+
 /**
- * Normalise un diagnostic pour les rapports :
- * majuscules, sans accents, sans mention de côté (droit / gauche / bilatéral),
- * afin que les variantes latérales d'une même affection soient comptées ensemble.
+ * Normalise un diagnostic pour les rapports, SANS modifier les données enregistrées :
+ * majuscules, sans accents, sans latéralité (droit / gauche / bilatéral),
+ * fautes et abréviations courantes corrigées (Fx, fémure, 02 os, avant-bras),
+ * articles ignorés — afin que les variantes d'une même affection soient comptées ensemble.
  */
 export function normalizeDiag(s: string | null | undefined): string {
   let out = stripAccents((s ?? "").toUpperCase())
     .replace(/[’`]/g, "'")
-    .replace(/[()]/g, " ")
+    .replace(/[()?]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
   if (!out) return "(non précisé)";
+  for (const [re, rep] of SPELLING) out = out.replace(re, rep);
 
   // Retrait des mentions de latéralité (mots entiers)
-  const LAT = /\b(DROITES?|DROITS?|DROITE|DROIT|GAUCHES?|GAUCHE|BILATERALES?|BILATERAUX|BILATERALE|BILATERAL|BILAT|DRTE?|DRT|DTS?|DT)\b/g;
+  const LAT = /\b(DROITES?|DROITS?|GAUCHES?|BILATERALES?|BILATERAUX|BILATERAL|BILAT|DRTE?|DRT|DTS?|DT)\b/g;
   let cleaned = out.replace(LAT, " ");
-  // Abréviations isolées D / G (jamais si c'est le seul mot restant)
-  cleaned = cleaned.replace(/\b[DG]\b/g, " ");
+  // Abréviations isolées D / G et « G/D »
+  cleaned = cleaned.replace(/\b[DG]\s*\/\s*[DG]\b/g, " ").replace(/\b[DG]\b/g, " ");
   cleaned = cleaned.replace(/\s+/g, " ").trim();
 
-  // Nettoyage des articles/prépositions orphelins en fin de libellé
-  cleaned = cleaned
-    .replace(/\s*[-,;/]+\s*$/g, "")
-    .replace(/\b(DE\s+L'|DE\s+LA|DE\s+|DU\s+|DES\s+|D'|LE\s+|LA\s+|L'|LES\s+|AU\s+|AUX\s+)$/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
+  cleaned = cleaned.replace(ARTICLES, " ").replace(/\s+/g, " ").trim();
+  cleaned = cleaned.replace(/\s*[-,;/+]+\s*$/g, "").replace(/^\s*[-,;/+]+\s*/g, "").trim();
 
   if (!cleaned) return out; // ex. diagnostic réduit à « GAUCHE » : on garde l'original
   return cleaned;
 }
 
+/** Clé de groupe : « Fracture », « Fractures », « FRACTURE » sont le même groupe. */
+function groupKey(nom: string): string {
+  return stripAccents(nom.toUpperCase()).replace(/[^A-Z ]/g, " ").replace(/\b(\w+?)S\b/g, "$1").replace(/\s+/g, " ").trim();
+}
+
+/** Groupe imposé par la nature du diagnostic (premier mot), quel que soit le groupe saisi. */
+function forcedGroupe(key: string): string | null {
+  if (/^CONTUSION\b/.test(key)) return "Contusions";
+  if (/^FRACTURE\b/.test(key)) return "Fractures";
+  return null;
+}
+
 
 export type PathoGroupeIndex = {
   pathoToGroupe: Map<string, string | null>; // normalized nom -> groupe_id
-  groupesById: Map<string, string>; // groupe_id -> nom
+  groupesById: Map<string, string>; // groupe_id -> nom (canonique)
 };
 
 export function buildPathoGroupeIndex(
@@ -104,9 +133,19 @@ export function buildPathoGroupeIndex(
   groupes: { id: string; nom: string }[],
 ): PathoGroupeIndex {
   const pathoToGroupe = new Map<string, string | null>();
-  for (const p of pathologies) pathoToGroupe.set(normalizeDiag(p.nom), p.groupe_id);
+  for (const p of pathologies) {
+    const k = normalizeDiag(p.nom);
+    if (!pathoToGroupe.get(k)) pathoToGroupe.set(k, p.groupe_id);
+  }
+  // Fusion des groupes synonymes : le premier nom rencontré (ordre alpha) sert de libellé.
+  const canon = new Map<string, string>();
+  const sorted = [...groupes].sort((a, b) => a.nom.localeCompare(b.nom));
   const groupesById = new Map<string, string>();
-  for (const g of groupes) groupesById.set(g.id, g.nom);
+  for (const g of sorted) {
+    const k = groupKey(g.nom);
+    if (!canon.has(k)) canon.set(k, g.nom.charAt(0).toUpperCase() + g.nom.slice(1));
+    groupesById.set(g.id, canon.get(k)!);
+  }
   return { pathoToGroupe, groupesById };
 }
 
@@ -115,19 +154,19 @@ export function resolveGroupeName(diag: string | null | undefined, idx: PathoGro
 }
 
 /**
- * Résout un diagnostic (texte libre) vers la pathologie de référence et son groupe.
+ * Résout un diagnostic (texte libre) vers la pathologie normalisée et son groupe.
+ * - contusions et fractures toujours dans leur groupe respectif
  * - correspondance exacte (normalisée) en priorité
- * - sinon, correspondance souple par inclusion sur le nom de la pathologie
- *   (la plus longue gagne), afin de rattacher les diagnostics libres au
- *   groupe défini dans la gestion des pathologies.
+ * - sinon, correspondance souple par inclusion (la plus longue gagne)
  */
 export function resolvePathoGroupe(
   diag: string | null | undefined,
   idx: PathoGroupeIndex,
 ): { patho: string; groupe: string } {
   const key = normalizeDiag(diag);
+  const forced = forcedGroupe(key);
   const nameForGid = (gid: string | null | undefined) =>
-    gid ? (idx.groupesById.get(gid) ?? "(sans groupe)") : "(sans groupe)";
+    forced ?? (gid ? (idx.groupesById.get(gid) ?? "(sans groupe)") : "(sans groupe)");
   if (idx.pathoToGroupe.has(key)) {
     return { patho: key, groupe: nameForGid(idx.pathoToGroupe.get(key)) };
   }
@@ -139,7 +178,7 @@ export function resolvePathoGroupe(
     }
   }
   if (best) return { patho: best.patho, groupe: nameForGid(best.gid) };
-  return { patho: key, groupe: "(sans groupe)" };
+  return { patho: key, groupe: forced ?? "(sans groupe)" };
 }
 
 

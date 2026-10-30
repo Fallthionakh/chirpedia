@@ -194,6 +194,7 @@ function AddPathologieDialog({
       <div className="w-full max-w-md rounded-lg border bg-background p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
         <h3 className="mb-1 text-base font-semibold">Ajouter la pathologie</h3>
         <p className="mb-4 text-sm text-muted-foreground">« {nom} »</p>
+        <p className="mb-4 rounded-md bg-warning/10 px-3 py-2 text-xs text-foreground">Vérifiez d'abord que la pathologie n'existe pas déjà. Le côté (droit / gauche) est inutile pour les rapports : « Contusion du coude droit » et « Contusion du coude gauche » sont comptées ensemble.</p>
         <label className="mb-3 block">
           <span className="mb-1.5 block text-sm font-medium">Groupe de pathologie *</span>
           <select
