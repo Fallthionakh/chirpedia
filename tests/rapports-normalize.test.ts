@@ -43,3 +43,14 @@ describe("diagnostics composés", () => {
     expect(splitDiagnostics("Amputation traumatique des orteils 2, 3, 4 et 5")).toEqual(["Amputation traumatique des orteils 2, 3, 4 et 5"]);
   });
 });
+
+describe("renommage d'une pathologie", () => {
+  it("l'ancien libellé saisi suit le nouveau nom et son groupe", () => {
+    const idx = buildPathoGroupeIndex(
+      [{ nom: "Hernie ombilicale", groupe_id: "g" }],
+      [{ id: "g", nom: "Pathologies pariétales" }],
+      [{ terme: "HO simple", libelle_normalise: "Hernie ombilicale" }],
+    );
+    expect(resolvePathoGroupe("HO simple", idx)).toEqual({ patho: normalizeDiag("Hernie ombilicale"), groupe: "Pathologies pariétales" });
+  });
+});
