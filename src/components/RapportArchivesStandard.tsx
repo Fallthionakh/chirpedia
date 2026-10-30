@@ -46,11 +46,12 @@ export function RapportArchivesStandard({ rows, sousTitre }: { rows: ArchiveRow[
     queryKey: ["patho-groupe-index"],
     staleTime: 5 * 60_000,
     queryFn: async () => {
-      const [pathosRes, groupesRes] = await Promise.all([
+      const [pathosRes, groupesRes, synRes] = await Promise.all([
         supabase.from("pathologies").select("nom, groupe_id"),
         supabase.from("groupes_diagnostiques").select("id, nom"),
+        supabase.from("diagnostic_synonymes").select("terme, libelle_normalise"),
       ]);
-      return buildPathoGroupeIndex((pathosRes.data ?? []) as never[], (groupesRes.data ?? []) as never[]);
+      return buildPathoGroupeIndex((pathosRes.data ?? []) as never[], (groupesRes.data ?? []) as never[], (synRes.data ?? []) as never[]);
     },
   });
 
