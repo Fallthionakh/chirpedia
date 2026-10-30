@@ -1,7 +1,7 @@
 # Architecture decisions
 - Reference deletion uses an in-app confirmation, live dependency checks and returned deleted IDs; linked clinical records stay protected and denied deletes cannot appear successful.
 - Stay duration in observation and hospitalisation lists uses shared date-only-safe calculations; record creation timestamps never substitute for missing admission times.
-- List searches read permitted datasets in bounded pages through fetchAllRows, and SmartSearch supplements matches with independently identified archive rows under existing archive access; historic records never masquerade as current encounters.
+- List searches read permitted datasets in bounded 1000-row pages through fetchAllRows, which snapshots each shared query builder so pages load in parallel without duplicates, and SmartSearch supplements matches with independently identified archive rows under existing archive access; historic records never masquerade as current encounters.
 - The awaiting-results panel splits consultations through a dedicated oldest-first helper; its collapsed remainder preserves the same row actions and full count.
 - Primary record lists paginate filtered results through shared list-pagination helpers and ListPagination; counts and exports retain the complete filtered data, independent of the displayed page.
 - VPA patient information and exam delays use shared semantic soft Badge variants to keep their presentation consistent with the application theme.

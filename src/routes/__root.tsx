@@ -132,7 +132,7 @@ function ErrorComponent({ error: rawError, reset }: { error: unknown; reset: () 
             href="/"
             className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
           >
-            Rentrez chez vous
+            Retour à l’accueil
           </a>
         </div>
       </div>
@@ -170,6 +170,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     scripts: [
       {
         children: `(function(){try{var t=localStorage.getItem('chirpedia-theme');var d=t?t==='dark':window.matchMedia('(prefers-color-scheme: dark)').matches;if(d)document.documentElement.classList.add('dark');}catch(e){}})();`,
+      },
+      {
+        // Les traducteurs intégrés au navigateur modifient le texte de la page : React plante alors
+        // (removeChild / insertBefore) et affiche « Cette page n'a pas pu être chargée ». On tolère ces nœuds déplacés.
+        children: `(function(){if(typeof Node!=='function'||!Node.prototype||Node.prototype.__chirpGuard)return;Node.prototype.__chirpGuard=true;var rc=Node.prototype.removeChild;Node.prototype.removeChild=function(c){if(c&&c.parentNode!==this){if(c.parentNode)c.parentNode.removeChild(c);return c;}return rc.apply(this,arguments);};var ib=Node.prototype.insertBefore;Node.prototype.insertBefore=function(n,r){if(r&&r.parentNode!==this){return this.appendChild(n);}return ib.apply(this,arguments);};})();`,
       },
     ],
   }),

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { withVpaDefaults, canPrefillVpaField } from "../src/lib/vpa-defaults";
 
 describe("VPA suggested antecedents", () => {
