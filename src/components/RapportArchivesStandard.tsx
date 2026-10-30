@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Download, FileSpreadsheet, FileText } from "lucide-react";
 import {
   TRANCHES_CONS, TRANCHES_NOUV, EMPTY_TRANCHES,
-  buildPathoGroupeIndex, resolvePathoGroupe,
+  buildPathoGroupeIndex, resolveAllPathoGroupes,
   type TrancheCons,
 } from "@/lib/rapports";
 import { exportRapportCsv, exportRapportPdf, exportRapportXlsx } from "@/lib/rapports-export";
@@ -67,13 +67,15 @@ export function RapportArchivesStandard({ rows, sousTitre }: { rows: ArchiveRow[
       r.total++;
     };
     for (const c of rows) {
-      const { patho, groupe } = resolvePathoGroupe(c.diagnostic, idx);
-      let g = groups.get(groupe);
-      if (!g) { g = { total: emptyRow(groupe), children: new Map() }; groups.set(groupe, g); }
-      let child = g.children.get(patho);
-      if (!child) { child = emptyRow(patho); g.children.set(patho, child); }
-      accum(child, c);
-      accum(g.total, c);
+      const doneGroups = new Set<string>();
+      for (const { patho, groupe } of resolveAllPathoGroupes(c.diagnostic, idx)) {
+        let g = groups.get(groupe);
+        if (!g) { g = { total: emptyRow(groupe), children: new Map() }; groups.set(groupe, g); }
+        let child = g.children.get(patho);
+        if (!child) { child = emptyRow(patho); g.children.set(patho, child); }
+        accum(child, c);
+        if (!doneGroups.has(groupe)) { doneGroups.add(groupe); accum(g.total, c); }
+      }
     }
     const arr = Array.from(groups.entries()).map(([name, g]) => ({
       name,

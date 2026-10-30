@@ -19,7 +19,7 @@ import {
   trancheNouvAtDate,
   
   buildPathoGroupeIndex,
-  resolvePathoGroupe,
+  resolveAllPathoGroupes,
   type TrancheCons,
   type TrancheNouv,
 } from "@/lib/rapports";
@@ -91,14 +91,16 @@ async function fetchRapport(from: string, to: string): Promise<GroupData[]> {
   };
 
   for (const c of rows) {
-    const { patho, groupe } = resolvePathoGroupe(c.diagnostic_principal, idx);
-    let g = groups.get(groupe);
-    if (!g) { g = { total: emptyRow(groupe), children: new Map() }; groups.set(groupe, g); }
-    let child = g.children.get(patho);
-    if (!child) { child = emptyRow(patho); g.children.set(patho, child); }
     const cp: CellPatient = { id: c.patient_id, prenom: c.prenom, nom: c.nom, numero_dossier: c.numero_dossier, date: c.date_consultation };
-    accum(child, c, !!c.is_new, cp);
-    accum(g.total, c, !!c.is_new, cp);
+    const doneGroups = new Set<string>();
+    for (const { patho, groupe } of resolveAllPathoGroupes(c.diagnostic_principal, idx)) {
+      let g = groups.get(groupe);
+      if (!g) { g = { total: emptyRow(groupe), children: new Map() }; groups.set(groupe, g); }
+      let child = g.children.get(patho);
+      if (!child) { child = emptyRow(patho); g.children.set(patho, child); }
+      accum(child, c, !!c.is_new, cp);
+      if (!doneGroups.has(groupe)) { doneGroups.add(groupe); accum(g.total, c, !!c.is_new, cp); }
+    }
   }
 
   const arr: GroupData[] = Array.from(groups.entries()).map(([name, g]) => ({
