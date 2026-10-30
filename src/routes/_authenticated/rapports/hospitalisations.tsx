@@ -84,7 +84,7 @@ export function RapportSejour({ lockedType }: { lockedType: "hospitalisation" | 
     if (!from || !to) { setGroupsData([]); return; }
     setLoading(true);
     try {
-      const [hospiRes, pathosRes, groupesRes] = await Promise.all([
+      const [hospiRes, pathosRes, groupesRes, synRes] = await Promise.all([
         supabase
           .from("hospitalisations")
           .select("id, date_entree, date_sortie, diagnostic_sortie, diagnostic_entree, discharge_reason, patient_id, type_sejour, patients!inner(id, prenom, nom, numero_dossier, date_naissance, sexe, tranche_age, deleted_at)")
@@ -97,10 +97,11 @@ export function RapportSejour({ lockedType }: { lockedType: "hospitalisation" | 
           .order("date_entree", { ascending: true }),
         supabase.from("pathologies").select("nom, groupe_id"),
         supabase.from("groupes_diagnostiques").select("id, nom"),
+    supabase.from("diagnostic_synonymes").select("terme, libelle_normalise"),
       ]);
 
       if (hospiRes.error) throw hospiRes.error;
-      const idx = buildPathoGroupeIndex((pathosRes.data ?? []) as any[], (groupesRes.data ?? []) as any[]);
+      const idx = buildPathoGroupeIndex((pathosRes.data ?? []) as any[], (groupesRes.data ?? []) as any[], (synRes.data ?? []) as any[]);
 
       const groups = new Map<string, { total: Row; children: Map<string, Row> }>();
 
