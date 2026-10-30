@@ -1,3 +1,8 @@
+## Référentiel diagnostique et rapports
+- [ ] Unifier les fractures sous le groupe actuel du référentiel
+- [ ] Répercuter renommages et déplacements dans les rapports, statistiques et saisies sans réécrire les dossiers
+- [ ] Tester le regroupement et vérifier le rapport
+
 ## Recherche complète multicritère
 - [x] Rechercher sans limite de dossiers dans les listes principales
 - [x] Inclure les archives et les attentes de résultats selon les accès existants

@@ -15,10 +15,10 @@ describe("regroupement des diagnostics dans les rapports", () => {
   it("fémur et fémure sont identiques", () => {
     expect(normalizeDiag("FRACTURE DU FEMURE GAUCHE")).toBe(normalizeDiag("Fracture du fémur droit"));
   });
-  it("une contusion n'est jamais classée dans les fractures", () => {
+  it("la correction d'une contusion dans le référentiel est respectée", () => {
     const idx = buildPathoGroupeIndex(
-      [{ nom: "Contusion coude droit", groupe_id: "g1" }],
-      [{ id: "g1", nom: "Fracture" }],
+      [{ nom: "Contusion coude droit", groupe_id: "g2" }],
+      [{ id: "g1", nom: "Fracture" }, { id: "g2", nom: "Contusions" }],
     );
     expect(resolvePathoGroupe("Contusion du coude gauche", idx).groupe).toBe("Contusions");
   });
@@ -45,6 +45,29 @@ describe("diagnostics composés", () => {
 });
 
 describe("renommage d'une pathologie", () => {
+  it("les fractures connues et non répertoriées ont un seul groupe Fracture", () => {
+    const idx = buildPathoGroupeIndex(
+      [{ nom: "Fracture fémur", groupe_id: "f" }, { nom: "Lésion osseuse", groupe_id: "f" }],
+      [{ id: "f", nom: "Fracture" }],
+    );
+    const groups = ["Fracture fémur", "Lésion osseuse", "Fracture clavicule"].map(d => resolvePathoGroupe(d, idx).groupe);
+    expect(groups).toEqual(["Fracture", "Fracture", "Fracture"]);
+  });
+  it("un déplacement et un renommage du groupe priment sur le classement automatique", () => {
+    const idx = buildPathoGroupeIndex(
+      [{ nom: "Fracture fémur", groupe_id: "o" }],
+      [{ id: "o", nom: "Orthopédie pédiatrique" }],
+    );
+    expect(resolvePathoGroupe("Fracture du fémur gauche", idx).groupe).toBe("Orthopédie pédiatrique");
+  });
+  it("un ancien synonyme suit plusieurs renommages et le groupe actuel", () => {
+    const idx = buildPathoGroupeIndex(
+      [{ nom: "Hernie ombilicale", groupe_id: "g" }],
+      [{ id: "g", nom: "Hernies" }],
+      [{ terme: "HO", libelle_normalise: "HO simple" }, { terme: "HO simple", libelle_normalise: "Hernie ombilicale" }],
+    );
+    expect(resolvePathoGroupe("HO", idx).groupe).toBe("Hernies");
+  });
   it("l'ancien libellé saisi suit le nouveau nom et son groupe", () => {
     const idx = buildPathoGroupeIndex(
       [{ nom: "Hernie ombilicale", groupe_id: "g" }],

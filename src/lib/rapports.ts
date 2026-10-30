@@ -151,7 +151,7 @@ export function buildPathoGroupeIndex(
   for (const g of sorted) {
     const k = groupKey(g.nom);
     if (!canon.has(k)) canon.set(k, g.nom.charAt(0).toUpperCase() + g.nom.slice(1));
-    groupesById.set(g.id, canon.get(k)!);
+    groupesById.set(g.id, canon.get(k) ?? g.nom);
   }
   return { pathoToGroupe, groupesById, synonymes: syn };
 }
@@ -162,7 +162,7 @@ export function resolveGroupeName(diag: string | null | undefined, idx: PathoGro
 
 /**
  * Résout un diagnostic (texte libre) vers la pathologie normalisée et son groupe.
- * - contusions et fractures toujours dans leur groupe respectif
+ * - le groupe actuel du référentiel est prioritaire
  * - correspondance exacte (normalisée) en priorité
  * - sinon, correspondance souple par inclusion (la plus longue gagne)
  */
@@ -171,10 +171,21 @@ export function resolvePathoGroupe(
   idx: PathoGroupeIndex,
 ): { patho: string; groupe: string } {
   let key = normalizeDiag(diag);
-  for (let i = 0; i < 5 && idx.synonymes?.has(key); i++) key = idx.synonymes.get(key)!;
-  const forced = forcedGroupe(key);
+  const visited = new Set<string>();
+  while (!idx.pathoToGroupe.has(key) && !visited.has(key)) {
+    visited.add(key);
+    const next = idx.synonymes.get(key);
+    if (!next) break;
+    key = next;
+  }
+  const fallback = forcedGroupe(key);
+  // Un diagnostic absent du référentiel utilise le même libellé de groupe,
+  // jamais un second groupe artificiel « Fractures » à côté de « Fracture ».
+  const fallbackName = fallback
+    ? [...idx.groupesById.values()].find((name) => groupKey(name) === groupKey(fallback)) ?? fallback
+    : "(sans groupe)";
   const nameForGid = (gid: string | null | undefined) =>
-    forced ?? (gid ? (idx.groupesById.get(gid) ?? "(sans groupe)") : "(sans groupe)");
+    gid ? (idx.groupesById.get(gid) ?? "(sans groupe)") : "(sans groupe)";
   if (idx.pathoToGroupe.has(key)) {
     return { patho: key, groupe: nameForGid(idx.pathoToGroupe.get(key)) };
   }
@@ -186,7 +197,7 @@ export function resolvePathoGroupe(
     }
   }
   if (best) return { patho: best.patho, groupe: nameForGid(best.gid) };
-  return { patho: key, groupe: forced ?? "(sans groupe)" };
+  return { patho: key, groupe: fallbackName };
 }
 
 
