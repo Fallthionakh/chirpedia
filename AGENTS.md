@@ -1,4 +1,5 @@
 # Architecture decisions
+- Reference deletion uses an in-app confirmation, live dependency checks and returned deleted IDs; linked clinical records stay protected and denied deletes cannot appear successful.
 - Stay duration in observation and hospitalisation lists uses shared date-only-safe calculations; record creation timestamps never substitute for missing admission times.
 - List searches read permitted datasets in bounded pages through fetchAllRows, and SmartSearch supplements matches with independently identified archive rows under existing archive access; historic records never masquerade as current encounters.
 - The awaiting-results panel splits consultations through a dedicated oldest-first helper; its collapsed remainder preserves the same row actions and full count.
