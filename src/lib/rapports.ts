@@ -203,3 +203,40 @@ export function downloadCSV(filename: string, rows: (string | number)[][]) {
   a.click();
   URL.revokeObjectURL(url);
 }
+
+/**
+ * Sépare un diagnostic composé (« HO + Hernie inguinale », « A et B ») en diagnostics distincts,
+ * pour les compter séparément. Les fragments sans au moins 3 lettres (ex. « orteils 4 et 5 »)
+ * restent rattachés au précédent. Le texte enregistré n'est jamais modifié.
+ */
+export function splitDiagnostics(s: string | null | undefined): string[] {
+  const raw = (s ?? "").trim();
+  if (!raw) return [raw];
+  const parts = raw.split(/\s*\+\s*|\s*;\s*|\s+(?:et|ET|Et)\s+/);
+  const out: string[] = [];
+  for (const p of parts) {
+    const t = p.trim();
+    if (!t) continue;
+    const letters = (t.match(/\p{L}/gu) ?? []).length;
+    if (letters < 3 && out.length) out[out.length - 1] += " et " + t;
+    else out.push(t);
+  }
+  return out.length ? out : [raw];
+}
+
+/** Résout chaque diagnostic d'un libellé composé, sans doublon de pathologie. */
+export function resolveAllPathoGroupes(
+  diag: string | null | undefined,
+  idx: PathoGroupeIndex,
+): { patho: string; groupe: string }[] {
+  const seen = new Set<string>();
+  const res: { patho: string; groupe: string }[] = [];
+  for (const part of splitDiagnostics(diag)) {
+    const r = resolvePathoGroupe(part, idx);
+    const k = r.groupe + "|" + r.patho;
+    if (seen.has(k)) continue;
+    seen.add(k);
+    res.push(r);
+  }
+  return res;
+}

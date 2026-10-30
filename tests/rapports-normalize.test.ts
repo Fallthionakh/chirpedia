@@ -30,3 +30,16 @@ describe("regroupement des diagnostics dans les rapports", () => {
     expect(resolvePathoGroupe("Luxation hanche", idx).groupe).toBe(resolvePathoGroupe("Luxation épaule", idx).groupe);
   });
 });
+
+import { splitDiagnostics } from "../src/lib/rapports";
+describe("diagnostics composés", () => {
+  it("« + » sépare les pathologies", () => {
+    expect(splitDiagnostics("HO + Hernie inguinale droite")).toEqual(["HO", "Hernie inguinale droite"]);
+  });
+  it("« et » sépare les pathologies", () => {
+    expect(splitDiagnostics("Contusion genou droit et dermabrasion")).toEqual(["Contusion genou droit", "dermabrasion"]);
+  });
+  it("« 4 et 5 » n'est pas coupé", () => {
+    expect(splitDiagnostics("Amputation traumatique des orteils 2, 3, 4 et 5")).toEqual(["Amputation traumatique des orteils 2, 3, 4 et 5"]);
+  });
+});

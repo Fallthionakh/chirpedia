@@ -17,7 +17,7 @@ import {
   joursEntre,
   
   buildPathoGroupeIndex,
-  resolvePathoGroupe,
+  resolveAllPathoGroupes,
   type TrancheCons,
 } from "@/lib/rapports";
 
@@ -122,15 +122,17 @@ export function RapportSejour({ lockedType }: { lockedType: "hospitalisation" | 
 
       for (const h of (hospiRes.data ?? []) as any[]) {
         const src = h.diagnostic_sortie || h.diagnostic_entree;
-        const { patho, groupe } = resolvePathoGroupe(src, idx);
-        let g = groups.get(groupe);
-        if (!g) { g = { total: emptyRow(groupe), children: new Map() }; groups.set(groupe, g); }
-        let child = g.children.get(patho);
-        if (!child) { child = emptyRow(patho); g.children.set(patho, child); }
         const p = h.patients;
         const cp: CellPatient | null = p ? { id: p.id, prenom: p.prenom, nom: p.nom, numero_dossier: p.numero_dossier, date: h.date_entree } : null;
-        accum(child, h, cp);
-        accum(g.total, h, cp);
+        const doneGroups = new Set<string>();
+        for (const { patho, groupe } of resolveAllPathoGroupes(src, idx)) {
+          let g = groups.get(groupe);
+          if (!g) { g = { total: emptyRow(groupe), children: new Map() }; groups.set(groupe, g); }
+          let child = g.children.get(patho);
+          if (!child) { child = emptyRow(patho); g.children.set(patho, child); }
+          accum(child, h, cp);
+          if (!doneGroups.has(groupe)) { doneGroups.add(groupe); accum(g.total, h, cp); }
+        }
       }
 
       const arr: GroupData[] = Array.from(groups.entries()).map(([name, g]) => ({
