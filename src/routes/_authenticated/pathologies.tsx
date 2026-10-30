@@ -40,6 +40,7 @@ function PathologiesPage() {
   const [editGroupe, setEditGroupe] = useState("");
   const [editGroupeId, setEditGroupeId] = useState<string | null>(null);
   const [editGroupeNom, setEditGroupeNom] = useState("");
+  const [selGroupe, setSelGroupe] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const [g, p] = await Promise.all([
@@ -55,12 +56,13 @@ function PathologiesPage() {
 
   const rows = useMemo(
     () => pathos
+      .filter((p) => !selGroupe || p.groupe_id === selGroupe)
       .filter((p) => matchesQuery([p.nom, groupeNom(p.groupe_id)], q))
       .sort((a, b) => (groupeNom(a.groupe_id) || "~").localeCompare(groupeNom(b.groupe_id) || "~") || a.nom.localeCompare(b.nom)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [pathos, groupes, q],
+    [pathos, groupes, q, selGroupe],
   );
-  const pg = useListPagination(rows, q);
+  const pg = useListPagination(rows, q + "|" + (selGroupe ?? ""));
 
   const addGroupe = async () => {
     if (!newGroupe.trim()) return;
@@ -138,7 +140,7 @@ function PathologiesPage() {
                   </>
                 ) : (
                   <>
-                    <span className="flex-1">{g.nom} <span className="text-xs text-muted-foreground">({pathos.filter((p) => p.groupe_id === g.id).length})</span></span>
+                    <button type="button" onClick={() => { const next = selGroupe === g.id ? null : g.id; setSelGroupe(next); setNewPathoGroupe(next ?? ""); }} className={`flex-1 rounded px-1.5 py-1 text-left hover:bg-accent ${selGroupe === g.id ? "bg-primary/10 font-medium text-primary" : ""}`}>{g.nom} <span className="text-xs text-muted-foreground">({pathos.filter((p) => p.groupe_id === g.id).length})</span></button>
                     <Button size="icon" variant="ghost" onClick={() => { setEditGroupeId(g.id); setEditGroupeNom(g.nom); }}><Pencil className="h-4 w-4" /></Button>
                     <Button size="icon" variant="ghost" onClick={() => delGroupe(g.id)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
                   </>
@@ -149,6 +151,12 @@ function PathologiesPage() {
         </div>
 
         <div className="rounded-lg border bg-card p-4 shadow-sm">
+          {selGroupe && (
+            <div className="mb-3 flex items-center justify-between rounded-md bg-primary/10 px-3 py-2 text-sm">
+              <span>Pathologies du groupe <b>{groupeNom(selGroupe)}</b> ({rows.length})</span>
+              <Button size="sm" variant="ghost" onClick={() => { setSelGroupe(null); setNewPathoGroupe(""); }}><X className="h-4 w-4" />Tous les groupes</Button>
+            </div>
+          )}
           <div className="mb-3 grid gap-2 md:grid-cols-[1fr_1fr_auto]">
             <select value={newPathoGroupe} onChange={(e) => setNewPathoGroupe(e.target.value)} className={inputCls}>
               <option value="">— Groupe —</option>
