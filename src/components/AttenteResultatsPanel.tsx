@@ -4,6 +4,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { formatDate } from "@/lib/medical";
 import { FlaskConical, Phone, Eye, Plus, ChevronDown } from "lucide-react";
 import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from "@/components/ui/accordion";
+import { splitAwaitingResults } from "@/lib/awaiting-results";
 
 type Row = {
   id: string;
@@ -37,6 +40,7 @@ export function AttenteResultatsPanel({ canAct }: { canAct: boolean }) {
   }, []);
 
   if (rows.length === 0) return null;
+  const { visible, remaining } = splitAwaitingResults(rows);
 
   const nouvelle = async (r: Row) => {
     if (!r.patient) return;
@@ -46,18 +50,9 @@ export function AttenteResultatsPanel({ canAct }: { canAct: boolean }) {
     navigate({ to: "/consultations/nouveau", search: { patient_id: r.patient.id } as never });
   };
 
-  return (
-    <div className="rounded-lg border border-sky-500/40 bg-sky-500/5">
-      <button type="button" onClick={() => setOpen((o) => !o)} className="flex w-full items-center justify-between px-4 py-3 text-left">
-        <span className="flex items-center gap-2 font-semibold text-sky-700 dark:text-sky-300">
-          <FlaskConical className="h-4 w-4" /> Attente de résultats
-          <span className="rounded-full bg-sky-600 px-2 py-0.5 text-xs text-primary-foreground">{rows.length}</span>
-        </span>
-        <ChevronDown className={`h-4 w-4 transition ${open ? "rotate-180" : ""}`} />
-      </button>
-      {open && (
-        <ul className="divide-y border-t border-sky-500/20">
-          {rows.map((r) => {
+  const renderRows = (items: Row[]) => (
+        <ul className="divide-y divide-info/20">
+          {items.map((r) => {
             const j = joursDepuis(r.date_consultation);
             return (
               <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 text-sm">
@@ -70,16 +65,39 @@ export function AttenteResultatsPanel({ canAct }: { canAct: boolean }) {
                 </div>
                 <div className="flex items-center gap-2">
                   {r.patient?.telephone_parent && (
-                    <a href={`tel:${r.patient.telephone_parent}`} className="inline-flex items-center gap-1 rounded-md border bg-card px-2 py-1 text-xs hover:bg-accent"><Phone className="h-3.5 w-3.5" />{r.patient.telephone_parent}</a>
+                    <Button asChild variant="outline" size="sm"><a href={`tel:${r.patient.telephone_parent}`}><Phone className="h-3.5 w-3.5" />{r.patient.telephone_parent}</a></Button>
                   )}
-                  <button onClick={() => navigate({ to: "/consultations/$id", params: { id: r.id } })} className="inline-flex items-center gap-1 rounded-md border bg-card px-2 py-1 text-xs hover:bg-accent"><Eye className="h-3.5 w-3.5" />Consulter</button>
-                  {canAct && <button onClick={() => nouvelle(r)} className="inline-flex items-center gap-1 rounded-md bg-primary px-2 py-1 text-xs text-primary-foreground hover:bg-primary/90"><Plus className="h-3.5 w-3.5" />Nouvelle consultation</button>}
+                  <Button variant="outline" size="sm" onClick={() => navigate({ to: "/consultations/$id", params: { id: r.id } })}><Eye className="h-3.5 w-3.5" />Consulter</Button>
+                  {canAct && <Button size="sm" onClick={() => nouvelle(r)}><Plus className="h-3.5 w-3.5" />Nouvelle consultation</Button>}
                 </div>
               </li>
             );
           })}
         </ul>
+  );
+
+  return (
+    <section aria-label="Attente de résultats" className="rounded-lg border border-info/40 bg-info/5">
+      <Button variant="ghost" type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="h-auto w-full justify-between whitespace-normal px-4 py-3 text-left hover:bg-info/10">
+        <span className="flex items-center gap-2 font-semibold text-info">
+          <FlaskConical className="h-4 w-4" /> Attente de résultats
+          <span className="rounded-full bg-info/15 px-2 py-0.5 text-xs">{rows.length}</span>
+        </span>
+        <ChevronDown className={`h-4 w-4 transition ${open ? "rotate-180" : ""}`} />
+      </Button>
+      {open && (
+        <div className="border-t border-info/20">
+          {renderRows(visible)}
+          {remaining.length > 0 && (
+            <Accordion type="single" collapsible>
+              <AccordionItem value="remaining" className="border-b-0 border-t border-info/20">
+                <AccordionTrigger className="px-4 py-3 text-info">Autres attentes de résultats ({remaining.length})</AccordionTrigger>
+                <AccordionContent className="pb-0">{renderRows(remaining)}</AccordionContent>
+              </AccordionItem>
+            </Accordion>
+          )}
+        </div>
       )}
-    </div>
+    </section>
   );
 }
