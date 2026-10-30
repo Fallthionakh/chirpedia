@@ -1,4 +1,5 @@
 # Architecture decisions
+- VPA patient information and exam delays use shared semantic soft Badge variants to keep their presentation consistent with the application theme.
 - VPA antecedent suggestions use a shared form-only default helper; saved history and explicit patient prefill take precedence, so opening a record never writes medical defaults.
 
 - All hospital, consultation, VPA, and discharge medication prescriptions reuse `TraitementPrescriptionForm` so text and guided entry remain consistent.

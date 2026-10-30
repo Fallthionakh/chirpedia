@@ -3,6 +3,8 @@ import { toast } from "sonner";
 import { AlertTriangle, Pencil } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { TRANCHES_AGE, ageDisplay } from "@/lib/medical";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 
 type P = { id: string; sexe: string | null; date_naissance: string | null; tranche_age?: string | null; telephone_parent?: string | null; adresse?: string | null };
 
@@ -46,11 +48,13 @@ export function PatientAgeFix({ patient, onSaved }: { patient: P; onSaved: (p: P
   const missing = !patient.date_naissance && (!patient.tranche_age || patient.tranche_age === "inconnu");
   const [open, setOpen] = useState(false);
   return (
-    <div className={`mb-3 rounded-md border p-2 text-xs ${missing ? "border-destructive/50 bg-destructive/10" : "bg-muted/40"}`}>
+    <div className="mb-3 text-xs">
       <div className="flex flex-wrap items-center gap-2">
-        {missing && <AlertTriangle className="h-4 w-4 text-destructive" />}
-        <span>{missing ? "Âge non renseigné : les alertes biologiques dépendant de l'âge ne peuvent pas être calculées." : <>Interprétation selon : <b>{ageDisplay(patient)}</b>{!patient.date_naissance && " (tranche d'âge)"}</>}</span>
-        <span className="flex flex-wrap gap-1.5">
+        <Badge variant={missing ? "softDanger" : "softInfo"}>
+          {missing && <AlertTriangle className="h-3.5 w-3.5 shrink-0" />}
+          <span>{missing ? "Âge non renseigné : les alertes biologiques dépendant de l'âge ne peuvent pas être calculées." : <>Interprétation selon : <b>{ageDisplay(patient)}</b>{!patient.date_naissance && " (tranche d'âge)"}</>}</span>
+        </Badge>
+        <div className="flex flex-wrap gap-2">
           {([
             ["Naissance", patient.date_naissance ? new Date(patient.date_naissance).toLocaleDateString("fr-FR") : null],
             ["Tranche d'âge", TRANCHES_AGE.find((t) => t.value === patient.tranche_age)?.label ?? null],
@@ -58,10 +62,10 @@ export function PatientAgeFix({ patient, onSaved }: { patient: P; onSaved: (p: P
             ["Tél", patient.telephone_parent ?? null],
             ["Adresse", patient.adresse ?? null],
           ] as [string, string | null][]).map(([k, v]) => (
-            <span key={k} className={`rounded-full border px-2 py-0.5 ${v ? "bg-background" : "border-destructive/40 bg-destructive/10 text-destructive"}`}>{k} : <b>{v || "non renseigné"}</b></span>
+            <Badge key={k} variant={!v ? "softDanger" : k === "Sexe" ? "softSuccess" : k === "Tél" || k === "Adresse" ? "softNeutral" : "softInfo"}>{k} : <b>{v || "non renseigné"}</b></Badge>
           ))}
-        </span>
-        <button type="button" onClick={() => setOpen((o) => !o)} className="ml-auto inline-flex items-center gap-1 rounded border px-2 py-1 hover:bg-accent"><Pencil className="h-3 w-3" />Corriger</button>
+        </div>
+        <Button type="button" variant="outline" size="sm" onClick={() => setOpen((o) => !o)} className="h-7 gap-1 rounded-full px-3 text-xs"><Pencil className="h-3 w-3" />Corriger</Button>
       </div>
       {open && <PatientInfoEditor patient={patient} onSaved={onSaved} onClose={() => setOpen(false)} />}
     </div>
@@ -70,11 +74,8 @@ export function PatientAgeFix({ patient, onSaved }: { patient: P; onSaved: (p: P
 
 /** Pastille colorée indiquant un délai en jours entre deux dates. */
 export function DelaiPastille({ label, from, to }: { label: string; from?: string | null; to?: string | null }) {
-  if (!from || !to) return <span className="inline-flex items-center rounded-full border bg-muted px-2.5 py-0.5 text-xs text-muted-foreground">{label} : —</span>;
+  if (!from || !to) return <Badge variant="softNeutral">{label} : —</Badge>;
   const d = Math.round((new Date(to).getTime() - new Date(from).getTime()) / 86400000);
-  const tone = d < 0 ? "bg-destructive/15 text-destructive border-destructive/40"
-    : d <= 3 ? "bg-emerald-500/15 text-emerald-700 border-emerald-500/40"
-    : d <= 7 ? "bg-amber-500/15 text-amber-700 border-amber-500/40"
-    : "bg-destructive/15 text-destructive border-destructive/40";
-  return <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${tone}`} title={d < 0 ? "Date incohérente (ordre inversé)" : undefined}>{label} : {d} j</span>;
+  const tone = d < 0 ? "softDanger" : d <= 3 ? "softSuccess" : d <= 7 ? "softWarning" : "softDanger";
+  return <Badge variant={tone} title={d < 0 ? "Date incohérente (ordre inversé)" : undefined}>{label} : {d} j</Badge>;
 }

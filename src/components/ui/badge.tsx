@@ -14,6 +14,11 @@ const badgeVariants = cva(
         destructive:
           "border-transparent bg-destructive text-destructive-foreground shadow hover:bg-destructive/80",
         outline: "text-foreground",
+        softInfo: "rounded-full border-info/20 bg-info/10 text-foreground font-medium gap-1.5 px-3 py-1 whitespace-normal break-words",
+        softSuccess: "rounded-full border-success/20 bg-success/10 text-foreground font-medium gap-1.5 px-3 py-1 whitespace-normal break-words",
+        softWarning: "rounded-full border-warning/25 bg-warning/10 text-foreground font-medium gap-1.5 px-3 py-1 whitespace-normal break-words",
+        softDanger: "rounded-full border-destructive/20 bg-destructive/10 text-destructive font-medium gap-1.5 px-3 py-1 whitespace-normal break-words",
+        softNeutral: "rounded-full border-border bg-muted/60 text-muted-foreground font-medium gap-1.5 px-3 py-1 whitespace-normal break-words",
       },
     },
     defaultVariants: {
