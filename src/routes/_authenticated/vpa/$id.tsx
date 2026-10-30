@@ -1302,7 +1302,7 @@ function FicheTab({ vpa, patient, canManage, saving, save, onPatientChange }: { 
           <Field label="Prothèse"><input disabled={dis} value={f.prothese ?? ""} onChange={(e) => upd("prothese", e.target.value)} className={cls} /></Field>
           <Field label="Endocrines"><input disabled={dis} value={f.endocrines ?? ""} onChange={(e) => upd("endocrines", e.target.value)} className={cls} /></Field>
           <Field label="Colonne vertébrale"><input disabled={dis} value={f.colonne_vertebrale ?? ""} onChange={(e) => upd("colonne_vertebrale", e.target.value)} className={cls} /></Field>
-          <Field label="Système nerveux"><input disabled={dis} value={f.systeme_nerveux ?? ""} onChange={(e) => upd("systeme_nerveux", e.target.value)} className={cls} /></Field>
+          <Field label="Système nerveux" className="sm:col-span-3"><NeuroScoreField disabled={dis} value={f.systeme_nerveux ?? ""} onChange={(v) => upd("systeme_nerveux", v)} isChild={isChildPatient(patient)} cls={cls} /></Field>
           <Field label="Psychisme"><input disabled={dis} value={f.psychisme ?? ""} onChange={(e) => upd("psychisme", e.target.value)} className={cls} /></Field>
         </div>
       </Section>
@@ -1396,6 +1396,59 @@ function FicheTab({ vpa, patient, canManage, saving, save, onPatientChange }: { 
           <button onClick={submit} disabled={saving} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground hover:bg-primary/90 disabled:opacity-60"><Save className="h-4 w-4" />Enregistrer la fiche</button>
         </div>
       )}
+    </div>
+  );
+}
+
+
+function isChildPatient(p: { date_naissance: string | null; tranche_age?: string | null } | null): boolean {
+  if (p?.date_naissance) {
+    const d = new Date(p.date_naissance);
+    if (!isNaN(d.getTime())) return (Date.now() - d.getTime()) / (365.25 * 864e5) < 15;
+  }
+  return /enfant|nourris|nouveau|pédiat|pediat/i.test(p?.tranche_age ?? "");
+}
+
+function parseNeuro(v: string) {
+  const g = v.match(/Glasgow\s*(\d+)\/15(?:\s*\(E(\d)\s*V(\d)\s*M(\d)\))?/i);
+  if (g) return { mode: "glasgow" as const, e: Number(g[2] ?? 4), vv: Number(g[3] ?? 5), m: Number(g[4] ?? 6), b: 5, extra: v.replace(g[0], "").replace(/^\s*[;,-]\s*/, "") };
+  const b = v.match(/Blantyre\s*(\d)\/5/i);
+  if (b) return { mode: "blantyre" as const, e: 4, vv: 5, m: 6, b: Number(b[1]), extra: v.replace(b[0], "").replace(/^\s*[;,-]\s*/, "") };
+  return null;
+}
+
+function NeuroScoreField({ value, onChange, isChild, disabled, cls }: { value: string; onChange: (v: string) => void; isChild: boolean; disabled?: boolean; cls: string }) {
+  const parsed = parseNeuro(value);
+  const st = parsed ?? { mode: isChild ? "blantyre" as const : "glasgow" as const, e: 4, vv: 5, m: 6, b: 5, extra: value };
+  const build = (n: typeof st) => {
+    const core = n.mode === "glasgow" ? `Glasgow ${n.e + n.vv + n.m}/15 (E${n.e} V${n.vv} M${n.m})` : `Blantyre ${n.b}/5`;
+    return n.extra.trim() ? `${core} ; ${n.extra.trim()}` : core;
+  };
+  React.useEffect(() => { if (!value && !disabled) onChange(build(st)); // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const set = (patch: Partial<typeof st>) => onChange(build({ ...st, ...patch }));
+  const sel = (label: string, k: "e" | "vv" | "m", max: number) => (
+    <label className="flex items-center gap-1 text-xs">{label}
+      <select disabled={disabled} value={st[k]} onChange={(e) => set({ [k]: Number(e.target.value) } as Partial<typeof st>)} className="rounded border bg-background px-1 py-1">
+        {Array.from({ length: max }, (_, i) => max - i).map((n) => <option key={n} value={n}>{n}</option>)}
+      </select></label>
+  );
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="inline-flex overflow-hidden rounded-md border text-xs">
+          {(["glasgow", "blantyre"] as const).map((m) => (
+            <button key={m} type="button" disabled={disabled} onClick={() => set({ mode: m })} className={`px-3 py-1 ${st.mode === m ? "bg-primary text-primary-foreground" : "bg-background"}`}>{m === "glasgow" ? "Glasgow (adulte)" : "Blantyre (enfant)"}</button>
+          ))}
+        </div>
+        {st.mode === "glasgow" ? (<>{sel("E", "e", 4)}{sel("V", "vv", 5)}{sel("M", "m", 6)}<span className="text-sm font-semibold">= {st.e + st.vv + st.m}/15</span></>) : (
+          <label className="flex items-center gap-1 text-xs">Score
+            <select disabled={disabled} value={st.b} onChange={(e) => set({ b: Number(e.target.value) })} className="rounded border bg-background px-1 py-1">
+              {[5, 4, 3, 2, 1, 0].map((n) => <option key={n} value={n}>{n}</option>)}
+            </select><span className="text-sm font-semibold">/5</span></label>
+        )}
+      </div>
+      <input disabled={disabled} placeholder="Remarque (déficit, épilepsie…)" value={st.extra} onChange={(e) => set({ extra: e.target.value })} className={cls} />
     </div>
   );
 }
