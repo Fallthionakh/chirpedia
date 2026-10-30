@@ -11,9 +11,12 @@ import { useSoftDelete } from "@/components/DeleteReasonDialog";
 import { SmartSearch } from "@/components/SmartSearch";
 import { searchAndScore, type FieldSpec } from "@/lib/smart-search";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { ListPagination } from "@/components/ListPagination";
+import { useListPagination } from "@/hooks/use-list-pagination";
+import { newestFirst } from "@/lib/list-pagination";
 
 export const Route = createFileRoute("/_authenticated/hospitalisations/")({
-  head: () => ({ meta: [{ title: "Hospitalisations — CHIRPED" }] }),
+  head: () => ({ meta: [{ title: "Hospitalisations — CHIRPEDIA" }, { name: "description", content: "Hospitalisations et séjours des patients CHIRPEDIA." }, { property: "og:title", content: "Hospitalisations — CHIRPEDIA" }, { property: "og:description", content: "Consultez les admissions, séjours et sorties des patients." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: List,
 });
 
@@ -175,6 +178,10 @@ function List() {
 
   const reset = () => { setStatut("tous"); setTypeSejour("tous"); setMotifSortie("tous"); setService(""); setDebut(""); setFin(""); setDiag(""); setFiltreSup("actifs"); };
   const hasF = statut !== "tous" || typeSejour !== "tous" || motifSortie !== "tous" || !!service || !!debut || !!fin || !!diag || filtreSup !== "actifs";
+  const orderedItems = useMemo(() => newestFirst(items, (h) => h.date_entree), [items]);
+  const pagination = useListPagination(orderedItems, JSON.stringify([q, statut, typeSejour, motifSortie, service, debut, fin, diag, filtreSup]));
+  const pendingPagination = useListPagination(pending);
+  const vpaPagination = useListPagination(vpaHosp);
 
   const handleCloturer = async (id: string) => {
     const reason = window.prompt("Motif de clôture (Exéat, Décès, Référence, Transfert) :", "Exéat");
@@ -240,7 +247,7 @@ function List() {
               <tr><th className="px-4 py-2">Date VPA</th><th className="px-4 py-2">Patient</th><th className="px-4 py-2">Diagnostic</th><th className="px-4 py-2">Motif</th><th className="px-4 py-2 text-right">Action</th></tr>
             </thead>
             <tbody className="divide-y divide-indigo-200/60 dark:divide-indigo-900/40">
-              {vpaHosp.map((v) => (
+              {vpaPagination.rows.map((v) => (
                 <tr key={v.id} className="hover:bg-indigo-100/40 dark:hover:bg-indigo-950/40">
                   <td className="px-4 py-2 whitespace-nowrap text-xs text-muted-foreground">{formatDate(v.date_validation_vpa ?? v.date_realisation_vpa)}</td>
                   <td className="px-4 py-2">
@@ -265,6 +272,7 @@ function List() {
               ))}
             </tbody>
           </table>
+          <ListPagination {...vpaPagination} />
         </div>
       )}
 
@@ -299,7 +307,7 @@ function List() {
               <tr><th className="px-4 py-2">Date</th><th className="px-4 py-2">Type</th><th className="px-4 py-2">Patient</th><th className="px-4 py-2">Diagnostic</th><th className="px-4 py-2">Motif</th><th className="px-4 py-2 text-right">Action</th></tr>
             </thead>
             <tbody className="divide-y divide-amber-200/60 dark:divide-amber-900/40">
-              {pending.map((p) => (
+              {pendingPagination.rows.map((p) => (
                 <tr key={p.id} className="hover:bg-amber-100/40 dark:hover:bg-amber-950/40">
                   <td className="px-4 py-2 whitespace-nowrap text-xs text-muted-foreground">{formatDate(p.date_entree)}</td>
                   <td className="px-4 py-2">
@@ -333,6 +341,7 @@ function List() {
               ))}
             </tbody>
           </table>
+          <ListPagination {...pendingPagination} />
         </div>
       )}
 
@@ -366,7 +375,7 @@ function List() {
         <label className="block"><span className="mb-1 block text-xs font-medium">Au</span><input type="date" value={fin} onChange={(e) => setFin(e.target.value)} className="rounded-md border bg-background px-3 py-2 text-sm" /></label>
         {hasF && <button onClick={reset} className="rounded-md border px-3 py-2 text-sm hover:bg-accent">Réinitialiser</button>}
       </div>
-      <div className="overflow-hidden rounded-lg border bg-card shadow-sm">
+      <div className="overflow-x-auto rounded-lg border border-border/70 bg-card shadow-soft">
         <table className="w-full text-sm">
           <thead className="bg-secondary/60 text-left text-xs uppercase text-muted-foreground">
             <tr><th className="px-4 py-3">N° hosp.</th><th className="px-4 py-3">Entrée</th><th className="px-4 py-3">Sortie</th><th className="px-4 py-3">Patient</th><th className="px-4 py-3">Salle</th><th className="px-4 py-3">Lit</th><th className="px-4 py-3">Diagnostic d'entrée</th><th className="px-4 py-3">Statut</th><th className="px-4 py-3 text-right">Actions</th></tr>
@@ -374,7 +383,7 @@ function List() {
           <tbody className="divide-y">
             {loading && <tr><td colSpan={9} className="p-8 text-center text-muted-foreground">Chargement…</td></tr>}
             {!loading && items.length === 0 && <tr><td colSpan={9} className="p-10 text-center text-muted-foreground"><BedDouble className="mx-auto mb-2 h-6 w-6" />Aucune hospitalisation.</td></tr>}
-            {items.map((h) => {
+            {!loading && pagination.rows.map((h) => {
               const b = badgeFor(h);
               const isDeleted = !!h.deleted_at;
               return (
@@ -421,6 +430,7 @@ function List() {
             })}
           </tbody>
         </table>
+        {!loading && <ListPagination {...pagination} />}
       </div>
       {deleteDialog}
 

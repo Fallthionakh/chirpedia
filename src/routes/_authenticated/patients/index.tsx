@@ -9,9 +9,12 @@ import { downloadCsv } from "@/lib/csv-export";
 import { SmartSearch } from "@/components/SmartSearch";
 import { Highlight } from "@/components/Highlight";
 import { searchAndScore, type FieldSpec } from "@/lib/smart-search";
+import { ListPagination } from "@/components/ListPagination";
+import { useListPagination } from "@/hooks/use-list-pagination";
+import { newestFirst } from "@/lib/list-pagination";
 
 export const Route = createFileRoute("/_authenticated/patients/")({
-  head: () => ({ meta: [{ title: "Patients — CHIRPED" }] }),
+  head: () => ({ meta: [{ title: "Patients — CHIRPEDIA" }, { name: "description", content: "Liste des patients CHIRPEDIA et recherche de dossiers." }, { property: "og:title", content: "Patients — CHIRPEDIA" }, { property: "og:description", content: "Consultez et recherchez les dossiers patients." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: PatientsList,
 });
 
@@ -85,6 +88,8 @@ function PatientsList() {
     if (!q.trim()) return patients;
     return searchAndScore(patients, q, patientFields).map((s) => s.row);
   }, [q, patients, patientFields]);
+  const orderedPatients = useMemo(() => newestFirst(filteredPatients, (p) => p.date_enregistrement), [filteredPatients]);
+  const pagination = useListPagination(orderedPatients, JSON.stringify([q, sexe, tranche, debut, fin]));
 
   const resetFiltres = () => { setSexe("tous"); setTranche("toutes"); setDebut(""); setFin(""); setQ(""); };
   const activeFiltersCount = (sexe !== "tous" ? 1 : 0) + (tranche !== "toutes" ? 1 : 0) + (debut ? 1 : 0) + (fin ? 1 : 0);
@@ -174,7 +179,7 @@ function PatientsList() {
         {hasFiltres && <button onClick={resetFiltres} className="rounded-md border px-3 py-2 text-sm hover:bg-accent">Réinitialiser</button>}
       </div>
 
-      <div className="overflow-hidden rounded-lg border bg-card shadow-sm">
+      <div className="overflow-x-auto rounded-lg border border-border/70 bg-card shadow-soft">
         <table className="w-full text-sm">
           <thead className="bg-secondary/60 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">
             <tr>
@@ -194,7 +199,7 @@ function PatientsList() {
                 {q.trim() ? "Aucun résultat correspondant à votre recherche." : "Aucun patient trouvé."}
               </td></tr>
             )}
-            {filteredPatients.map((p) => {
+            {!loading && pagination.rows.map((p) => {
               const ds = !!p.deleted_at;
               const dCls = "inline-flex h-8 w-8 items-center justify-center rounded-md hover:bg-accent hover:text-foreground disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent";
               return (
@@ -252,6 +257,7 @@ function PatientsList() {
             })}
           </tbody>
         </table>
+        {!loading && <ListPagination {...pagination} />}
       </div>
 
     </div>

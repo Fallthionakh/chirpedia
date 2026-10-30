@@ -1,4 +1,6 @@
 import { SmartSearch } from "@/components/SmartSearch";
+import { ListPagination } from "@/components/ListPagination";
+import { useListPagination } from "@/hooks/use-list-pagination";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -184,6 +186,7 @@ function ConsignesPage() {
       return terms.every((t) => hay.includes(t));
     });
   }, [groups, q, statutPatient, statutConsigne, typeFilter, now]);
+  const pagination = useListPagination(filtered, JSON.stringify([q, statutPatient, statutConsigne, typeFilter]));
 
   const totals = useMemo(() => {
     let aFaire = 0, enRetard = 0, faites = 0;
@@ -237,7 +240,7 @@ function ConsignesPage() {
         </div>
       ) : (
         <ul className="space-y-2">
-          {filtered.map((g) => (
+          {pagination.rows.map((g) => (
             <li key={g.patientId}>
               <button
                 onClick={() => setSelected(g)}
@@ -267,6 +270,7 @@ function ConsignesPage() {
           ))}
         </ul>
       )}
+      {!loading && <ListPagination {...pagination} />}
 
       {selected && (
         <ConsignesDialog

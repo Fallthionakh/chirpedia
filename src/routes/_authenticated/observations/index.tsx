@@ -7,9 +7,12 @@ import { downloadCsv } from "@/lib/csv-export";
 import { useIsSecretaire } from "@/hooks/use-role";
 import { SmartSearch } from "@/components/SmartSearch";
 import { searchAndScore, type FieldSpec } from "@/lib/smart-search";
+import { ListPagination } from "@/components/ListPagination";
+import { useListPagination } from "@/hooks/use-list-pagination";
+import { newestFirst } from "@/lib/list-pagination";
 
 export const Route = createFileRoute("/_authenticated/observations/")({
-  head: () => ({ meta: [{ title: "Mises en observation — CHIRPED" }] }),
+  head: () => ({ meta: [{ title: "Mises en observation — CHIRPEDIA" }, { name: "description", content: "Liste et suivi des patients en observation dans CHIRPEDIA." }, { property: "og:title", content: "Mises en observation — CHIRPEDIA" }, { property: "og:description", content: "Retrouvez les mises en observation et admissions." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: List,
 });
 
@@ -97,6 +100,9 @@ function List() {
 
   const pending = useMemo(() => items.filter((r) => r.pending_admission), [items]);
   const nonPending = useMemo(() => filtered.filter((r) => !r.pending_admission), [filtered]);
+  const orderedRows = useMemo(() => newestFirst(nonPending, (r) => r.date_entree), [nonPending]);
+  const pagination = useListPagination(orderedRows, JSON.stringify([q, statut]));
+  const pendingPagination = useListPagination(pending);
 
   const counts = useMemo(() => ({
     attente: items.filter((r) => r.pending_admission).length,
@@ -180,7 +186,7 @@ function List() {
               <tr><th className="px-4 py-2">Date</th><th className="px-4 py-2">Patient</th><th className="px-4 py-2">Diagnostic</th><th className="px-4 py-2">Motif</th><th className="px-4 py-2 text-right">Action</th></tr>
             </thead>
             <tbody className="divide-y divide-amber-200/60 dark:divide-amber-900/40">
-              {pending.map((p) => (
+              {pendingPagination.rows.map((p) => (
                 <tr key={p.id} className="hover:bg-amber-100/40 dark:hover:bg-amber-950/40">
                   <td className="px-4 py-2 whitespace-nowrap text-xs text-muted-foreground">{formatDate(p.date_entree)}</td>
                   <td className="px-4 py-2">
@@ -200,6 +206,7 @@ function List() {
               ))}
             </tbody>
           </table>
+          <ListPagination {...pendingPagination} />
         </div>
       )}
 
@@ -217,7 +224,7 @@ function List() {
         )}
       </div>
 
-      <div className="overflow-hidden rounded-lg border bg-card shadow-sm">
+      <div className="overflow-x-auto rounded-lg border border-border/70 bg-card shadow-soft">
         <table className="w-full text-sm">
           <thead className="bg-muted/40 text-left text-xs uppercase text-muted-foreground">
             <tr>
@@ -233,7 +240,7 @@ function List() {
           <tbody className="divide-y">
             {loading && (<tr><td colSpan={7} className="px-4 py-6 text-center text-muted-foreground">Chargement…</td></tr>)}
             {!loading && nonPending.length === 0 && (<tr><td colSpan={7} className="px-4 py-6 text-center text-muted-foreground">Aucune mise en observation.</td></tr>)}
-            {!loading && nonPending.map((r) => {
+            {!loading && pagination.rows.map((r) => {
               const b = statusBadge(r);
               return (
                 <tr key={r.id} className="hover:bg-muted/30">
@@ -267,6 +274,7 @@ function List() {
             })}
           </tbody>
         </table>
+        {!loading && <ListPagination {...pagination} />}
       </div>
     </div>
   );

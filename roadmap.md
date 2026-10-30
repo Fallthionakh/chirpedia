@@ -1,3 +1,8 @@
+## Pagination des listes
+- [x] Appliquer 15 éléments par page et le classement récent aux listes principales
+- [x] Harmoniser les contrôles de navigation avec des couleurs douces
+- [x] Tester la pagination et vérifier l’affichage
+
 ## Refonte des prescriptions
 - [x] Recenser tous les points de prescription
 - [x] Numéroter les prescriptions et conserver leur présentation à la réouverture

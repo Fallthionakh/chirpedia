@@ -11,9 +11,12 @@ import { AttenteResultatsPanel } from "@/components/AttenteResultatsPanel";
 import { SmartSearch } from "@/components/SmartSearch";
 import { searchAndScore, type FieldSpec } from "@/lib/smart-search";
 import { useAuth, useRoles } from "@/hooks/use-auth";
+import { ListPagination } from "@/components/ListPagination";
+import { useListPagination } from "@/hooks/use-list-pagination";
+import { newestFirst } from "@/lib/list-pagination";
 
 export const Route = createFileRoute("/_authenticated/consultations/")({
-  head: () => ({ meta: [{ title: "Consultations — CHIRPED" }] }),
+  head: () => ({ meta: [{ title: "Consultations — CHIRPEDIA" }, { name: "description", content: "Consultations et suivi des patients dans CHIRPEDIA." }, { property: "og:title", content: "Consultations — CHIRPEDIA" }, { property: "og:description", content: "Retrouvez les consultations et leur suivi." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: ConsultationsGate,
 });
 
@@ -118,12 +121,7 @@ function ConsultationsList() {
         const isDoublon = !!c.patient && (activeByPatient.get(c.patient.id) ?? 0) > 1 && (c.statut === "en_cours" || c.statut === "hospitalise");
         return { ...c, derived, isDoublon };
       });
-      const rank: Record<DerivedStatut, number> = { en_cours: 0, suivi: 1, hospitalise: 2, termine: 3 };
-      const sorter = (a: Enriched, b: Enriched) => {
-        const r = rank[a.derived] - rank[b.derived];
-        if (r !== 0) return r;
-        return b.date_consultation.localeCompare(a.date_consultation);
-      };
+      const sorter = (a: Enriched, b: Enriched) => b.date_consultation.localeCompare(a.date_consultation);
       baseEnriched.sort(sorter);
       listCache.key = cacheKey;
       listCache.items = baseEnriched;
@@ -171,6 +169,8 @@ function ConsultationsList() {
 
   const reset = () => { setDebut(""); setFin(""); setMotif(""); setDiag(""); setFiltreStatut("tous"); setFiltreSup("actifs"); };
   const hasF = !!debut || !!fin || !!motif || !!diag || filtreStatut !== "tous" || filtreSup !== "actifs";
+  const orderedItems = useMemo(() => newestFirst(items, (c) => c.date_consultation), [items]);
+  const pagination = useListPagination(orderedItems, JSON.stringify([q, filtreStatut, filtreSup, debut, fin, motif, diag]));
 
   const stats = useMemo(() => {
     let enCours = 0, cloturees = 0;
@@ -195,7 +195,7 @@ function ConsultationsList() {
     });
   }, [items]);
 
-  const selectableIds = useMemo(() => items.filter((c) => c.derived === "en_cours").map((c) => c.id), [items]);
+  const selectableIds = pagination.rows.filter((c) => c.derived === "en_cours" && !c.deleted_at).map((c) => c.id);
   const allSelected = selectableIds.length > 0 && selectableIds.every((id) => selected.has(id));
   const someSelected = selected.size > 0 && !allSelected;
 
@@ -331,7 +331,7 @@ function ConsultationsList() {
         </div>
       )}
 
-      <div ref={tableRef} className="overflow-hidden rounded-lg border bg-card shadow-sm">
+      <div ref={tableRef} className="overflow-x-auto rounded-lg border border-border/70 bg-card shadow-soft">
         <table className="w-full text-sm">
           <thead className="bg-secondary/60 text-left text-xs uppercase text-muted-foreground">
             <tr>
@@ -354,7 +354,7 @@ function ConsultationsList() {
           <tbody className="divide-y">
             {loading && <tr><td colSpan={isSecretaire ? 6 : 7} className="p-8 text-center text-muted-foreground">Chargement…</td></tr>}
             {!loading && items.length === 0 && <tr><td colSpan={isSecretaire ? 6 : 7} className="p-10 text-center text-muted-foreground"><Stethoscope className="mx-auto mb-2 h-6 w-6" />Aucune consultation.</td></tr>}
-            {items.map((c) => {
+            {!loading && pagination.rows.map((c) => {
               const isDeleted = !!c.deleted_at;
               return (
               <tr key={c.id} className={`hover:bg-accent/40 ${isDeleted ? "opacity-60" : ""}`}>
@@ -420,6 +420,7 @@ function ConsultationsList() {
             );})}
           </tbody>
         </table>
+        {!loading && <ListPagination {...pagination} />}
       </div>
       {deleteDialog}
 

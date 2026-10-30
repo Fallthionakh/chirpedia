@@ -12,6 +12,8 @@ import { generateMonitoringPdf } from "@/lib/anesthetic-monitoring-pdf";
 import { ageDisplay, formatDate } from "@/lib/medical";
 import { toast } from "sonner";
 import { AnestheticMonitoringFiles } from "@/components/AnestheticMonitoringFiles";
+import { ListPagination } from "@/components/ListPagination";
+import { useListPagination } from "@/hooks/use-list-pagination";
 
 type MonitoringRow = Tables<"anesthetic_monitoring">;
 const control = "min-w-0 w-full rounded-md border bg-background px-3 py-2 text-sm";
@@ -86,18 +88,17 @@ export function AnestheticMonitoringSection() {
     try { const row = await applyStatus(s, r, st, user.id); if (row) setReports(prev => [...prev.filter(x => x.id !== row.id), row]); toast.success(`Statut : ${STATUS_LABEL[st]}`); }
     catch (e) { toast.error((e as { message?: string }).message || "Changement de statut impossible"); }
   };
-  const [page, setPage] = useState(1);
-  useEffect(() => setPage(1), [q, filter]);
+  const pagination = useListPagination(filtered, JSON.stringify([q, filter]));
   if (selected) return <MonitoringEditor key={selected.key} source={selected} report={reportFor(selected)} userId={user?.id} canWrite={canWrite} onBack={() => setSelected(null)} onSaved={row => setReports(previous => [...previous.filter(r => r.id !== row.id), row])} />;
   return <div className="space-y-4">
     <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="flex items-center gap-2 text-lg font-semibold"><Activity className="h-5 w-5 text-primary" />Surveillance anesthésique</h2><label className="flex items-center gap-2 text-sm">Statut<select className={control} value={filter} onChange={e => setFilter(e.target.value)}><option value="tous">Tous</option><option value="a_creer">À créer</option><option value="en_cours">En cours</option><option value="terminee">Terminée</option></select></label></div>
     <SmartSearch value={q} onSubmit={setQ} placeholder="Patient, numéro de dossier, intervention, chirurgien, date…" resultsCount={filtered.length} loading={loading} />
     {error ? <div role="alert" className="space-y-2 text-destructive">{error}<div><Button variant="outline" onClick={() => setReload(r => r + 1)}>Réessayer</Button></div></div> : <>
       <div className="overflow-x-auto rounded-md border"><table className="w-full text-sm"><thead className="bg-secondary text-left"><tr>{["Date", "Patient", "Intervention", "Statut", "Fiche"].map(h => <th key={h} className="px-4 py-3">{h}</th>)}</tr></thead><tbody className="divide-y">
-        {loading ? <tr><td colSpan={5} className="p-8 text-center text-muted-foreground">Chargement…</td></tr> : filtered.length === 0 ? <tr><td colSpan={5} className="p-8 text-center text-muted-foreground">Aucune intervention correspondante.</td></tr> : filtered.slice((page - 1) * 30, page * 30).map(s => {
+        {loading ? <tr><td colSpan={5} className="p-8 text-center text-muted-foreground">Chargement…</td></tr> : filtered.length === 0 ? <tr><td colSpan={5} className="p-8 text-center text-muted-foreground">Aucune intervention correspondante.</td></tr> : pagination.rows.map(s => {
           const r = reportFor(s); return <tr key={s.key} className="hover:bg-accent/40"><td className="whitespace-nowrap px-4 py-3">{formatDate(s.date)}</td><td className="px-4 py-3"><div className="font-medium">{s.patientName}</div><div className="text-xs text-muted-foreground">{s.dossier}</div></td><td className="px-4 py-3">{s.procedure || "—"}</td><td className="px-4 py-3"><StatusSelect value={(r?.status as MonitoringStatus) ?? "a_creer"} disabled={!canWrite || !user} onChange={st => changeStatus(s, r, st)} /></td><td className="px-4 py-3">{(r || canWrite) && <Button size="sm" variant="outline" onClick={() => setSelected(s)}>{r && r.status !== "a_creer" ? <Eye /> : <Plus />}{r && r.status !== "a_creer" ? "Voir la fiche" : "Créer la fiche"}</Button>}</td></tr>;
         })}</tbody></table></div>
-      {!loading && filtered.length > 30 && <div className="flex items-center justify-end gap-3 text-sm"><Button variant="outline" disabled={page <= 1} onClick={() => setPage(p => p - 1)}>Précédent</Button><span>{page} / {Math.ceil(filtered.length / 30)}</span><Button variant="outline" disabled={page * 30 >= filtered.length} onClick={() => setPage(p => p + 1)}>Suivant</Button></div>}
+      {!loading && <ListPagination {...pagination} />}
     </>}
   </div>;
 }
