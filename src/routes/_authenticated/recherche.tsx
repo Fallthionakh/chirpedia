@@ -68,8 +68,8 @@ function RecherchePage() {
     gcTime: 30 * 60_000,
   });
 
-  const nz = useMemo(() => (ds ? buildNormalizer(ds) : null), [ds]);
-  const rows = useMemo(() => (ds && nz ? buildClinicalRows(ds, nz) : []), [ds, nz]);
+  const nz = useMemo(() => { const t = performance.now(); const r = ds ? buildNormalizer(ds) : null; console.log("PERF nz", performance.now() - t); return r; }, [ds]);
+  const rows = useMemo(() => { const t = performance.now(); const r = ds && nz ? buildClinicalRows(ds, nz) : []; console.log("PERF rows", performance.now() - t); return r; }, [ds, nz]);
 
   const tabs: { key: TabKey; label: string }[] = [
     { key: "patients", label: "Recherche de patients" },
