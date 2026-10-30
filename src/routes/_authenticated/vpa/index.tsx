@@ -610,6 +610,7 @@ function VpaList() {
             })}
           </tbody>
         </table>
+        {!loading && <ListPagination {...pagination} />}
       </div>
 
 

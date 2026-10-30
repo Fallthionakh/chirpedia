@@ -1,4 +1,6 @@
 import { SmartSearch, matchesQuery } from "@/components/SmartSearch";
+import { ListPagination } from "@/components/ListPagination";
+import { useListPagination } from "@/hooks/use-list-pagination";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -12,7 +14,7 @@ import {
 } from "@/components/ui/alert-dialog";
 
 export const Route = createFileRoute("/_authenticated/suppressions/")({
-  head: () => ({ meta: [{ title: "Suppressions — CHIRPED" }] }),
+  head: () => ({ meta: [{ title: "Corbeille — CHIRPEDIA" }, { name: "description", content: "Éléments supprimés et restauration des dossiers CHIRPEDIA." }, { property: "og:title", content: "Corbeille — CHIRPEDIA" }, { property: "og:description", content: "Consultez les suppressions et restaurez les éléments autorisés." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: SuppressionsPage,
 });
 
@@ -86,6 +88,7 @@ function SuppressionsPage() {
   const [allRows, setRows] = useState<Row[]>([]);
   const [q, setQ] = useState("");
   const rows = allRows.filter((r) => matchesQuery([r.label, r.sublabel, r.patient_label, r.deletion_reason, new Date(r.deleted_at).toLocaleString("fr-FR")], q));
+  const pagination = useListPagination(rows, JSON.stringify([q, tab]));
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<{ open: boolean; kind: "restore" | "hard"; row: Row | null }>({ open: false, kind: "restore", row: null });
@@ -185,7 +188,7 @@ function SuppressionsPage() {
               <tr><td colSpan={5} className="px-4 py-10 text-center text-muted-foreground"><Loader2 className="mx-auto h-5 w-5 animate-spin" /></td></tr>
             ) : rows.length === 0 ? (
               <tr><td colSpan={5} className="px-4 py-10 text-center text-muted-foreground">Aucun élément supprimé</td></tr>
-            ) : rows.map((r) => (
+            ) : pagination.rows.map((r) => (
               <tr key={r.id} className="opacity-90 hover:bg-accent/30">
                 <td className="px-4 py-3">
                   <div className="font-medium">{r.label}</div>
@@ -224,6 +227,7 @@ function SuppressionsPage() {
             ))}
           </tbody>
         </table>
+        {!loading && <ListPagination {...pagination} />}
       </div>
 
       <AlertDialog open={confirm.open} onOpenChange={(o) => !o && setConfirm({ open: false, kind: "restore", row: null })}>
