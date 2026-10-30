@@ -63,7 +63,7 @@ function RecherchePage() {
 
   const { data: ds, isLoading, refetch, dataUpdatedAt } = useQuery({
     queryKey: ["recherche-dataset"],
-    queryFn: fetchDataset,
+    queryFn: async () => { const t = performance.now(); const r = await fetchDataset(); console.log("PERF fetch", performance.now() - t); return r; },
     staleTime: 10 * 60_000,
     gcTime: 30 * 60_000,
   });
