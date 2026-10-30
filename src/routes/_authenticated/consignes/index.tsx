@@ -1,4 +1,5 @@
 import { SmartSearch } from "@/components/SmartSearch";
+import { searchAndScore } from "@/lib/smart-search";
 import { ListPagination } from "@/components/ListPagination";
 import { useListPagination } from "@/hooks/use-list-pagination";
 import { fetchAllRows } from "@/lib/fetch-all-rows";
@@ -169,12 +170,11 @@ function ConsignesPage() {
   }, [rows, now]);
 
   const filtered = useMemo(() => {
-    const terms = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
     return groups.filter((g) => {
       if (statutPatient !== "tous" && g.statut !== statutPatient) return false;
       if (statutConsigne !== "tous" && !g.items.some((c) => consigneStatut(c, now) === statutConsigne)) return false;
       if (typeFilter !== "tous" && !g.items.some((c) => c.type === typeFilter)) return false;
-      if (!terms.length) return true;
+      if (!q.trim()) return true;
       const hay = [
         g.label,
         g.numero,
@@ -185,7 +185,7 @@ function ConsignesPage() {
       ]
         .join(" ")
         .toLowerCase();
-      return terms.every((t) => hay.includes(t));
+      return searchAndScore([hay], q, [{ get: (value) => value }]).length > 0;
     });
   }, [groups, q, statutPatient, statutConsigne, typeFilter, now]);
   const pagination = useListPagination(filtered, JSON.stringify([q, statutPatient, statutConsigne, typeFilter]));

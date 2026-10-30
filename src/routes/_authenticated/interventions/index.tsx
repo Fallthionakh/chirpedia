@@ -124,8 +124,6 @@ function List() {
         .order("created_at", { ascending: false }).order("id");
       if (debut) req = req.gte("date_operatoire", debut);
       if (fin) req = req.lte("date_operatoire", fin);
-      if (typeF.trim()) req = req.ilike("type_intervention", `%${typeF.trim()}%`);
-      if (chirF.trim()) req = req.ilike("chirurgien", `%${chirF.trim()}%`);
       if (evoF !== "tous") req = req.eq("evolution", evoF);
       if (filtreSup === "actifs") req = req.is("deleted_at", null);
       if (filtreSup === "supprimes") req = req.not("deleted_at", "is", null);
@@ -139,7 +137,6 @@ function List() {
         .order("created_at", { ascending: false }).order("id");
       if (debut) reqExp = reqExp.gte("date_prevue", debut);
       if (fin) reqExp = reqExp.lte("date_prevue", fin);
-      if (typeF.trim()) reqExp = reqExp.ilike("diagnostic", `%${typeF.trim()}%`);
       if (filtreSup === "actifs") reqExp = reqExp.is("deleted_at", null);
       if (filtreSup === "supprimes") reqExp = reqExp.not("deleted_at", "is", null);
 
@@ -161,8 +158,9 @@ function List() {
       const ivKeys = new Set(baseList.filter((b) => !b.deleted_at && b.patient).map((b) => `${b.patient?.id}|${b.date_operatoire}`));
       const expFiltered = expList.filter((e) => !(e.express_statut === "realise" && e.patient && ivKeys.has(`${e.patient.id}|${e.date_operatoire}`)));
       let list = [...baseList, ...expFiltered].sort((a, b) => (a.date_operatoire < b.date_operatoire ? 1 : a.date_operatoire > b.date_operatoire ? -1 : 0));
+      if (typeF.trim()) list = searchAndScore(list, typeF, [{ get: (i) => i.type_intervention }]).map(({ row }) => row);
+      if (chirF.trim()) list = searchAndScore(list, chirF, [{ get: (i) => i.chirurgien }]).map(({ row }) => row);
       if (evoF !== "tous") list = list.filter((r) => !r.express); // évolution non applicable aux express
-      if (chirF.trim()) list = list.filter((r) => !r.express || (r.chirurgien && r.chirurgien.toLowerCase().includes(chirF.trim().toLowerCase())));
       if (q.trim()) {
         const evoLabel = (i: Row) => {
           if (i.express) return i.express_statut === "realise" ? "opéré express" : i.express_statut === "refuse" ? "refusé express" : "express";

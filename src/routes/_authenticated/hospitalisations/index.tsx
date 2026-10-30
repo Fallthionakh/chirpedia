@@ -126,13 +126,13 @@ function List() {
       if (motifSortie !== "tous") req = req.eq("discharge_reason", motifSortie);
       if (filtreSup === "actifs") req = req.is("deleted_at", null);
       if (filtreSup === "supprimes") req = req.not("deleted_at", "is", null);
-      if (service.trim()) req = req.ilike("service", `%${service.trim()}%`);
       if (debut) req = req.gte("date_entree", debut);
       if (fin) req = req.lte("date_entree", fin);
-      if (diag.trim()) req = req.ilike("diagnostic_entree", `%${diag.trim()}%`);
       const { data, error } = await fetchAllRows((from, to) => req.range(from, to));
       if (error) { toast.error("Impossible de charger toutes les hospitalisations"); setLoading(false); return; }
       let list = (data ?? []) as unknown as Row[];
+      if (service.trim()) list = searchAndScore(list, service, [{ get: (h) => h.service }]).map(({ row }) => row);
+      if (diag.trim()) list = searchAndScore(list, diag, [{ get: (h) => h.diagnostic_entree }]).map(({ row }) => row);
       if (q.trim()) {
         const statutLabel = (h: Row) => {
           if (h.hospitalization_status === "cloturee") {

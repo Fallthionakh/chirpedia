@@ -1,7 +1,7 @@
 ## Recherche complète multicritère
-- [ ] Rechercher sans limite de dossiers dans les listes principales
-- [ ] Inclure les archives et les attentes de résultats selon les accès existants
-- [ ] Tester les critères combinés et le parcours de recherche
+- [x] Rechercher sans limite de dossiers dans les listes principales
+- [x] Inclure les archives et les attentes de résultats selon les accès existants
+- [x] Tester les critères combinés et le parcours de recherche
 
 ## Pagination des listes
 - [x] Appliquer 15 éléments par page et le classement récent aux listes principales

@@ -86,12 +86,12 @@ function ConsultationsList() {
       if (filtreSup === "supprimes") req = req.not("deleted_at", "is", null);
       if (debut) req = req.gte("date_consultation", debut);
       if (fin) req = req.lte("date_consultation", fin);
-      if (motif.trim()) req = req.ilike("motif", `%${motif.trim()}%`);
-      if (diag.trim()) req = req.ilike("diagnostic_principal", `%${diag.trim()}%`);
       const { data, error } = await fetchAllRows((from, to) => req.range(from, to));
       if (error) { if (!cancelled) { toast.error("Impossible de charger toutes les consultations"); setLoading(false); } return; }
       if (cancelled) return;
       let list = (data ?? []) as unknown as Row[];
+      if (motif.trim()) list = searchAndScore(list, motif, [{ get: (c) => c.motif }]).map(({ row }) => row);
+      if (diag.trim()) list = searchAndScore(list, diag, [{ get: (c) => c.diagnostic_principal }]).map(({ row }) => row);
       if (q.trim()) {
         const statutLabel = (s: string) => s === "en_cours" ? "en cours" : s === "hospitalise" ? "hospitalisé hospitalise" : s === "cloturee" ? "clôturée cloturee terminée termine" : s;
         const fields: FieldSpec<Row>[] = [
