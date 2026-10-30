@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Search, X, Loader2 } from "lucide-react";
+import { ArchiveSearchResults } from "@/components/ArchiveSearchResults";
 
 // Barre de recherche unifiée : debounce, seuil de caractères, indicateur de
 // chargement, compteur de résultats, bouton réinitialisation des filtres.
@@ -18,6 +19,7 @@ export function SmartSearch({
   className = "w-full rounded-md border bg-card py-2.5 pl-9 pr-9 text-sm outline-none focus:border-ring focus:ring-2 focus:ring-ring",
   containerClassName = "space-y-1.5",
   autoFocus,
+  includeArchives = true,
 }: {
   value: string;
   onSubmit: (v: string) => void;
@@ -32,6 +34,7 @@ export function SmartSearch({
   className?: string;
   containerClassName?: string;
   autoFocus?: boolean;
+  includeArchives?: boolean;
 }) {
   const [draft, setDraft] = useState(value);
   useEffect(() => { setDraft(value); }, [value]);
@@ -115,6 +118,7 @@ export function SmartSearch({
           )}
         </div>
       )}
+      {includeArchives && <ArchiveSearchResults query={value} />}
     </div>
   );
 }

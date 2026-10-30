@@ -8,6 +8,8 @@ import { ArchiveRecordDialog, type ArchiveRecord } from "@/components/ArchiveRec
 import { searchAndScore, type FieldSpec } from "@/lib/smart-search";
 import { ListPagination } from "@/components/ListPagination";
 import { useListPagination } from "@/hooks/use-list-pagination";
+import { fetchAllRows } from "@/lib/fetch-all-rows";
+import { toast } from "sonner";
 import {
   ageArchive, moisLabel, trancheArchive, exportArchivesPdf, exportArchivesXlsx,
   MOIS_LABELS, type ArchiveRow,
@@ -51,7 +53,7 @@ export function useArchiveYears() {
 
 function ArchivesPage() {
   const years = useArchiveYears();
-  const [annee, setAnnee] = useState<string>("");
+  const [annee, setAnnee] = useState<string>("toutes");
   const [mois, setMois] = useState<string>("tous");
   const [q, setQ] = useState("");
   const [rows, setRows] = useState<Row[]>([]);
@@ -70,10 +72,10 @@ function ArchivesPage() {
         .from("archives_consultations")
         .select("id,numero_dossier,nom,prenom,adresse,age_texte,sexe,telephone,revoyez_vous,diagnostic,mois_cs,frequence,annee,mois,age_mois")
         .order("mois", { ascending: false, nullsFirst: false })
-        .order("numero_dossier", { ascending: false })
-        .range(0, 4999);
-      query = annee === "inconnu" ? query.is("annee", null) : query.eq("annee", Number(annee));
-      const { data } = await query;
+        .order("numero_dossier", { ascending: false }).order("id");
+      if (annee !== "toutes") query = annee === "inconnu" ? query.is("annee", null) : query.eq("annee", Number(annee));
+      const { data, error } = await fetchAllRows((from, to) => query.range(from, to));
+      if (error) { toast.error("Impossible de charger toutes les archives"); setLoading(false); return; }
       setRows((data ?? []) as Row[]);
       setLoading(false);
     })();
@@ -135,6 +137,7 @@ function ArchivesPage() {
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
+        <button type="button" onClick={() => setAnnee("toutes")} className={`rounded-full border px-3 py-1.5 text-sm font-medium ${annee === "toutes" ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:bg-accent"}`}>Toutes les années</button>
         {years.map((y) => {
           const val = String(y.annee ?? "inconnu");
           const active = annee === val;
@@ -149,6 +152,7 @@ function ArchivesPage() {
 
       <div className="flex flex-wrap items-center gap-2">
         <SmartSearch
+          includeArchives={false}
           value={q}
           onSubmit={setQ}
           placeholder="Rechercher nom, prénom, n° dossier, diagnostic, adresse…"

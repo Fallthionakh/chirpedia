@@ -7,6 +7,9 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from "@/components/ui/accordion";
 import { splitAwaitingResults } from "@/lib/awaiting-results";
+import { fetchAllRows } from "@/lib/fetch-all-rows";
+import { SmartSearch } from "@/components/SmartSearch";
+import { searchAndScore } from "@/lib/smart-search";
 
 type Row = {
   id: string;
@@ -21,26 +24,29 @@ function joursDepuis(d: string) {
 }
 
 /** Patients attendus avec leurs résultats (sans date de rendez-vous fixée). */
-export function AttenteResultatsPanel({ canAct }: { canAct: boolean }) {
+export function AttenteResultatsPanel({ canAct, query = "" }: { canAct: boolean; query?: string }) {
   const navigate = useNavigate();
   const [rows, setRows] = useState<Row[]>([]);
   const [open, setOpen] = useState(true);
+  const [localQuery, setLocalQuery] = useState("");
 
   useEffect(() => {
     let alive = true;
-    supabase
+    fetchAllRows((from, to) => supabase
       .from("consultations")
       .select("id,date_consultation,diagnostic_principal,patient:patients!inner(id,prenom,nom,numero_dossier,telephone_parent)")
       .eq("statut", "attente_resultat")
       .is("deleted_at", null)
       .order("date_consultation", { ascending: true })
-      .limit(200)
-      .then(({ data }) => { if (alive) setRows((data ?? []) as unknown as Row[]); });
+      .order("id")
+      .range(from, to))
+      .then(({ data, error }) => { if (!alive) return; if (error) { toast.error("Impossible de charger les attentes de résultats"); return; } setRows((data ?? []) as unknown as Row[]); });
     return () => { alive = false; };
   }, []);
 
   if (rows.length === 0) return null;
-  const { visible, remaining } = splitAwaitingResults(rows);
+  const filtered = searchAndScore(rows, [query, localQuery].filter(Boolean).join(" "), [{ get: (row) => `${row.patient?.prenom ?? ""} ${row.patient?.nom ?? ""} ${row.patient?.numero_dossier ?? ""} ${row.patient?.telephone_parent ?? ""} ${row.diagnostic_principal ?? ""} ${row.date_consultation} ${formatDate(row.date_consultation)}` }]).map(({ row }) => row);
+  const { visible, remaining } = splitAwaitingResults(filtered);
 
   const nouvelle = async (r: Row) => {
     if (!r.patient) return;
@@ -81,12 +87,14 @@ export function AttenteResultatsPanel({ canAct }: { canAct: boolean }) {
       <Button variant="ghost" type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="h-auto w-full justify-between whitespace-normal px-4 py-3 text-left hover:bg-info/10">
         <span className="flex items-center gap-2 font-semibold text-info">
           <FlaskConical className="h-4 w-4" /> Attente de résultats
-          <span className="rounded-full bg-info/15 px-2 py-0.5 text-xs">{rows.length}</span>
+          <span className="rounded-full bg-info/15 px-2 py-0.5 text-xs">{filtered.length}{query || localQuery ? ` / ${rows.length}` : ""}</span>
         </span>
         <ChevronDown className={`h-4 w-4 transition ${open ? "rotate-180" : ""}`} />
       </Button>
       {open && (
         <div className="border-t border-info/20">
+          <div className="px-4 py-2"><SmartSearch value={localQuery} onSubmit={setLocalQuery} includeArchives={false} placeholder="Rechercher : patient, dossier, téléphone, diagnostic…" /></div>
+          {filtered.length === 0 && <p className="px-4 py-3 text-sm text-muted-foreground">Aucune attente correspondant à la recherche.</p>}
           {renderRows(visible)}
           {remaining.length > 0 && (
             <Accordion type="single" collapsible>
