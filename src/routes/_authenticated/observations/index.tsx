@@ -11,6 +11,8 @@ import { ListPagination } from "@/components/ListPagination";
 import { useListPagination } from "@/hooks/use-list-pagination";
 import { newestFirst } from "@/lib/list-pagination";
 import { fetchAllRows } from "@/lib/fetch-all-rows";
+import { StayDurationBadge } from "@/components/StayDurationBadge";
+import { stayExitDate, formatStayDuration } from "@/lib/stay-duration";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/observations/")({
@@ -23,6 +25,8 @@ type Row = {
   numero_dossier_hospitalisation: string | null;
   date_entree: string;
   date_sortie: string | null;
+  discharge_date: string | null;
+  discharge_time: string | null;
   service: string | null;
   lit: string | null;
   motif: string | null;
@@ -60,7 +64,7 @@ function List() {
     const t = setTimeout(async () => {
       const { data, error } = await fetchAllRows((from, to) => supabase
         .from("hospitalisations")
-        .select("id,numero_dossier_hospitalisation,date_entree,date_sortie,service,lit,motif,diagnostic_entree,hospitalization_status,discharge_reason,pending_admission,patient:patients!inner(id,prenom,nom,numero_dossier,telephone_parent)")
+        .select("id,numero_dossier_hospitalisation,date_entree,date_sortie,discharge_date,discharge_time,service,lit,motif,diagnostic_entree,hospitalization_status,discharge_reason,pending_admission,patient:patients!inner(id,prenom,nom,numero_dossier,telephone_parent)")
         .eq("type_sejour", "observation")
         .is("deleted_at", null)
         .order("date_entree", { ascending: false })
@@ -134,6 +138,8 @@ function List() {
             disabled={filtered.length === 0}
             onClick={() => downloadCsv("mises-en-observation", filtered, [
               { header: "Date d'entrée", value: (r) => r.date_entree },
+              { header: "Date de sortie", value: (r) => stayExitDate(r) },
+              { header: "Durée du séjour", value: (r) => formatStayDuration(r) },
               { header: "Patient", value: (r) => r.patient ? `${r.patient.prenom} ${r.patient.nom}` : "" },
               { header: "N° dossier", value: (r) => r.patient?.numero_dossier },
               { header: "Téléphone", value: (r) => r.patient?.telephone_parent },
@@ -231,6 +237,8 @@ function List() {
           <thead className="bg-muted/40 text-left text-xs uppercase text-muted-foreground">
             <tr>
               <th className="px-4 py-2">Date d'entrée</th>
+              <th className="px-4 py-2">Date de sortie</th>
+              <th className="px-4 py-2">Durée du séjour</th>
               <th className="px-4 py-2">Patient</th>
               <th className="px-4 py-2">Service / Lit</th>
               <th className="px-4 py-2">Motif</th>
@@ -240,13 +248,15 @@ function List() {
             </tr>
           </thead>
           <tbody className="divide-y">
-            {loading && (<tr><td colSpan={7} className="px-4 py-6 text-center text-muted-foreground">Chargement…</td></tr>)}
-            {!loading && nonPending.length === 0 && (<tr><td colSpan={7} className="px-4 py-6 text-center text-muted-foreground">Aucune mise en observation.</td></tr>)}
+            {loading && (<tr><td colSpan={9} className="px-4 py-6 text-center text-muted-foreground">Chargement…</td></tr>)}
+            {!loading && nonPending.length === 0 && (<tr><td colSpan={9} className="px-4 py-6 text-center text-muted-foreground">Aucune mise en observation.</td></tr>)}
             {!loading && pagination.rows.map((r) => {
               const b = statusBadge(r);
               return (
                 <tr key={r.id} className="hover:bg-muted/30">
                   <td className="px-4 py-2 whitespace-nowrap text-xs text-muted-foreground">{formatDate(r.date_entree)}</td>
+                  <td className="px-4 py-2 whitespace-nowrap text-xs text-muted-foreground">{stayExitDate(r) ? <>{formatDate(stayExitDate(r) ?? "")} {r.discharge_time?.slice(0, 5)}</> : r.hospitalization_status === "cloturee" ? "Non renseignée" : "En cours"}</td>
+                  <td className="px-4 py-2 whitespace-nowrap"><StayDurationBadge stay={r} /></td>
                   <td className="px-4 py-2">
                     {r.patient ? (
                       <Link to="/patients/$id" params={{ id: r.patient.id }} className="font-medium text-primary hover:underline">

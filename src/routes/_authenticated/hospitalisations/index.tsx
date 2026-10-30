@@ -15,13 +15,15 @@ import { ListPagination } from "@/components/ListPagination";
 import { useListPagination } from "@/hooks/use-list-pagination";
 import { newestFirst } from "@/lib/list-pagination";
 import { fetchAllRows } from "@/lib/fetch-all-rows";
+import { StayDurationBadge } from "@/components/StayDurationBadge";
+import { stayExitDate } from "@/lib/stay-duration";
 
 export const Route = createFileRoute("/_authenticated/hospitalisations/")({
   head: () => ({ meta: [{ title: "Hospitalisations — CHIRPEDIA" }, { name: "description", content: "Hospitalisations et séjours des patients CHIRPEDIA." }, { property: "og:title", content: "Hospitalisations — CHIRPEDIA" }, { property: "og:description", content: "Consultez les admissions, séjours et sorties des patients." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: List,
 });
 
-type Row = { id: string; numero_dossier_hospitalisation: string | null; date_entree: string; date_sortie: string | null; service: string | null; lit: string | null; diagnostic_entree: string | null; hospitalization_status: string | null; discharge_reason: string | null; modifie_le: string | null; deleted_at: string | null; deletion_reason: string | null; type_sejour: string | null; patient: { id: string; prenom: string; nom: string; numero_dossier: string; ancien_numero_dossier: string | null; telephone_parent: string | null; date_naissance: string | null; tranche_age: string | null; sexe: string | null } | null; isDoublon?: boolean };
+type Row = { discharge_date: string | null; discharge_time: string | null; id: string; numero_dossier_hospitalisation: string | null; date_entree: string; date_sortie: string | null; service: string | null; lit: string | null; diagnostic_entree: string | null; hospitalization_status: string | null; discharge_reason: string | null; modifie_le: string | null; deleted_at: string | null; deletion_reason: string | null; type_sejour: string | null; patient: { id: string; prenom: string; nom: string; numero_dossier: string; ancien_numero_dossier: string | null; telephone_parent: string | null; date_naissance: string | null; tranche_age: string | null; sexe: string | null } | null; isDoublon?: boolean };
 
 type Pending = { id: string; date_entree: string; motif: string | null; diagnostic_entree: string | null; type_sejour: string; patient: { id: string; prenom: string; nom: string; numero_dossier: string; telephone_parent: string | null } | null };
 
@@ -115,7 +117,7 @@ function List() {
     setLoading(true);
     const t = setTimeout(async () => {
       let req = supabase.from("hospitalisations")
-        .select("id,numero_dossier_hospitalisation,date_entree,date_sortie,service,lit,diagnostic_entree,hospitalization_status,discharge_reason,modifie_le,deleted_at,deletion_reason,type_sejour,patient:patients!inner(id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent,date_naissance,tranche_age,sexe)")
+        .select("id,numero_dossier_hospitalisation,date_entree,date_sortie,discharge_date,discharge_time,service,lit,diagnostic_entree,hospitalization_status,discharge_reason,modifie_le,deleted_at,deletion_reason,type_sejour,patient:patients!inner(id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent,date_naissance,tranche_age,sexe)")
         .not("lit", "is", null)
         .neq("lit", "")
         .order("date_entree", { ascending: false }).order("id");
@@ -377,11 +379,11 @@ function List() {
       <div className="overflow-x-auto rounded-lg border border-border/70 bg-card shadow-soft">
         <table className="w-full text-sm">
           <thead className="bg-secondary/60 text-left text-xs uppercase text-muted-foreground">
-            <tr><th className="px-4 py-3">N° hosp.</th><th className="px-4 py-3">Entrée</th><th className="px-4 py-3">Sortie</th><th className="px-4 py-3">Patient</th><th className="px-4 py-3">Salle</th><th className="px-4 py-3">Lit</th><th className="px-4 py-3">Diagnostic d'entrée</th><th className="px-4 py-3">Statut</th><th className="px-4 py-3 text-right">Actions</th></tr>
+            <tr><th className="px-4 py-3">N° hosp.</th><th className="px-4 py-3">Entrée</th><th className="px-4 py-3">Sortie</th><th className="px-4 py-3">Durée du séjour</th><th className="px-4 py-3">Patient</th><th className="px-4 py-3">Salle</th><th className="px-4 py-3">Lit</th><th className="px-4 py-3">Diagnostic d'entrée</th><th className="px-4 py-3">Statut</th><th className="px-4 py-3 text-right">Actions</th></tr>
           </thead>
           <tbody className="divide-y">
-            {loading && <tr><td colSpan={9} className="p-8 text-center text-muted-foreground">Chargement…</td></tr>}
-            {!loading && items.length === 0 && <tr><td colSpan={9} className="p-10 text-center text-muted-foreground"><BedDouble className="mx-auto mb-2 h-6 w-6" />Aucune hospitalisation.</td></tr>}
+            {loading && <tr><td colSpan={10} className="p-8 text-center text-muted-foreground">Chargement…</td></tr>}
+            {!loading && items.length === 0 && <tr><td colSpan={10} className="p-10 text-center text-muted-foreground"><BedDouble className="mx-auto mb-2 h-6 w-6" />Aucune hospitalisation.</td></tr>}
             {!loading && pagination.rows.map((h) => {
               const b = badgeFor(h);
               const isDeleted = !!h.deleted_at;
@@ -389,7 +391,8 @@ function List() {
               <tr key={h.id} className={`hover:bg-accent/40 ${isDeleted ? "opacity-60" : ""}`}>
                 <td className="px-4 py-3 whitespace-nowrap font-mono text-xs">{h.numero_dossier_hospitalisation ?? "—"}</td>
                 <td className="px-4 py-3 whitespace-nowrap">{isDeleted ? formatDate(h.date_entree) : <Link to="/hospitalisations/$id" params={{ id: h.id }} className="text-primary hover:underline">{formatDate(h.date_entree)}</Link>}</td>
-                <td className="px-4 py-3 whitespace-nowrap">{h.date_sortie ? formatDate(h.date_sortie) : <span className="text-success">En cours</span>}</td>
+                <td className="px-4 py-3 whitespace-nowrap">{stayExitDate(h) ? <>{formatDate(stayExitDate(h) ?? "")} <span className="text-xs text-muted-foreground">{h.discharge_time?.slice(0, 5)}</span></> : h.hospitalization_status === "cloturee" ? "Non renseignée" : <span className="text-success">En cours</span>}</td>
+                <td className="px-4 py-3 whitespace-nowrap"><StayDurationBadge stay={h} /></td>
                 <td className="px-4 py-3">
                   {h.patient ? <Link to="/patients/$id" params={{ id: h.patient.id }} className="font-medium text-primary hover:underline">{h.patient.prenom} {h.patient.nom}</Link> : "—"}
                   {h.patient && (
