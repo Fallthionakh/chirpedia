@@ -4,12 +4,23 @@ export const VPA_ANTECEDENT_DEFAULTS: Record<string, string | boolean> = {
   atcd_chirurgicaux: "RAS",
   atcd_anesthesiques: "RAS",
   atcd_transfusion: "RAS",
-  atcd_grossesse: "A : VB (accouchement par voie basse)",
+  atcd_grossesse: "A : VB",
   diabete: false,
   atcd_phlebite: "RAS",
   atcd_affection_renale: "RAS",
   traitements_en_cours: "RAS",
-  allergies_precision: "NC (non connues)",
+  allergies_precision: "NC",
+  // Examen clinique
+  muqueuses: "Normocolorées anictériques",
+  appareil_respiratoire: "CPL ; eupnéique",
+  appareil_circulatoire: "BDC audibles sans BSA",
+  appareil_digestif: "Abdomen souple",
+  appareil_urinaire: "RAS",
+  endocrines: "RAS",
+  veines: "Visibles",
+  bouche: "BOB",
+  prothese: "Non",
+  colonne_vertebrale: "Souple",
 };
 
 export function withVpaDefaults<T extends Record<string, unknown>>(vpa: T): T {
