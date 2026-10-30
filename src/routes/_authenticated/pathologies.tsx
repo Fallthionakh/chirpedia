@@ -40,6 +40,8 @@ function PathologiesPage() {
   const [editGroupe, setEditGroupe] = useState("");
   const [editGroupeId, setEditGroupeId] = useState<string | null>(null);
   const [editGroupeNom, setEditGroupeNom] = useState("");
+  const [checked, setChecked] = useState<Set<string>>(new Set());
+  const [bulkGroupe, setBulkGroupe] = useState("");
   const [selGroupe, setSelGroupe] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -90,6 +92,21 @@ function PathologiesPage() {
     const { error } = await supabase.from("pathologies").insert({ nom: newPathoNom.trim(), groupe_id: newPathoGroupe });
     if (error) return toast.error(error.message);
     setNewPathoNom(""); toast.success("Pathologie ajoutée"); load();
+  };
+  const toggleCheck = (id: string) => setChecked((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const allPageChecked = pg.rows.length > 0 && pg.rows.every((p) => checked.has(p.id));
+  const togglePage = () => setChecked((s) => { const n = new Set(s); for (const p of pg.rows) { if (allPageChecked) n.delete(p.id); else n.add(p.id); } return n; });
+  const applyBulk = async () => {
+    if (!checked.size) return;
+    if (!bulkGroupe) return toast.error("Choisissez le groupe de destination.");
+    if (!confirm(`Déplacer ${checked.size} pathologie(s) vers « ${groupeNom(bulkGroupe)} » ?`)) return;
+    const ids = [...checked];
+    for (let i = 0; i < ids.length; i += 200) {
+      const { error } = await supabase.from("pathologies").update({ groupe_id: bulkGroupe }).in("id", ids.slice(i, i + 200));
+      if (error) return toast.error(error.message);
+    }
+    toast.success(`${ids.length} pathologie(s) déplacée(s) — pris en compte dans les rapports`);
+    setChecked(new Set()); setBulkGroupe(""); load();
   };
   const startEdit = (p: Patho) => { setEditId(p.id); setEditNom(p.nom); setEditGroupe(p.groupe_id ?? ""); };
   const savePatho = async (p: Patho) => {
@@ -165,9 +182,22 @@ function PathologiesPage() {
             <input value={newPathoNom} onChange={(e) => setNewPathoNom(e.target.value)} placeholder="Nouvelle pathologie (sans le côté)…" className={inputCls} />
             <Button onClick={addPatho}><Plus className="h-4 w-4" />Ajouter</Button>
           </div>
+          {checked.size > 0 && (
+            <div className="mb-3 flex flex-wrap items-center gap-2 rounded-md border border-primary/20 bg-primary/5 px-3 py-2 text-sm">
+              <span className="font-medium">{checked.size} sélectionnée(s)</span>
+              <Button size="sm" variant="ghost" onClick={() => setChecked(new Set(rows.map((p) => p.id)))}>Tout sélectionner ({rows.length})</Button>
+              <select value={bulkGroupe} onChange={(e) => setBulkGroupe(e.target.value)} className="rounded-md border bg-background px-2 py-1.5 text-sm">
+                <option value="">— Déplacer vers le groupe —</option>
+                {groupes.map((g) => <option key={g.id} value={g.id}>{g.nom}</option>)}
+              </select>
+              <Button size="sm" onClick={applyBulk}>Appliquer</Button>
+              <Button size="sm" variant="ghost" onClick={() => setChecked(new Set())}><X className="h-4 w-4" />Annuler</Button>
+            </div>
+          )}
           <Table>
             <TableHeader>
               <TableRow>
+                <TableHead className="w-8"><input type="checkbox" aria-label="Sélectionner la page" checked={allPageChecked} onChange={togglePage} /></TableHead>
                 <TableHead className="w-[32%]">Groupe</TableHead>
                 <TableHead>Pathologie</TableHead>
                 <TableHead className="w-24 text-right">Actions</TableHead>
@@ -176,6 +206,7 @@ function PathologiesPage() {
             <TableBody>
               {pg.rows.map((p) => editId === p.id ? (
                 <TableRow key={p.id} className="bg-accent/40">
+                  <TableCell />
                   <TableCell>
                     <select value={editGroupe} onChange={(e) => setEditGroupe(e.target.value)} className={inputCls}>
                       <option value="">— Sans groupe —</option>
@@ -191,7 +222,8 @@ function PathologiesPage() {
                   </TableCell>
                 </TableRow>
               ) : (
-                <TableRow key={p.id}>
+                <TableRow key={p.id} className={checked.has(p.id) ? "bg-primary/5" : ""}>
+                  <TableCell><input type="checkbox" aria-label={`Sélectionner ${p.nom}`} checked={checked.has(p.id)} onChange={() => toggleCheck(p.id)} /></TableCell>
                   <TableCell className="text-muted-foreground">{groupeNom(p.groupe_id) || <span className="text-destructive">Sans groupe</span>}</TableCell>
                   <TableCell>{p.nom}</TableCell>
                   <TableCell className="text-right">
@@ -201,7 +233,7 @@ function PathologiesPage() {
                 </TableRow>
               ))}
               {rows.length === 0 && (
-                <TableRow><TableCell colSpan={3} className="py-6 text-center text-muted-foreground">Aucune pathologie.</TableCell></TableRow>
+                <TableRow><TableCell colSpan={4} className="py-6 text-center text-muted-foreground">Aucune pathologie.</TableCell></TableRow>
               )}
             </TableBody>
           </Table>
