@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ListPagination } from "@/components/ListPagination";
 import { useListPagination } from "@/hooks/use-list-pagination";
+import { fetchAllRows } from "@/lib/fetch-all-rows";
+import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel } from "@/components/ui/alert-dialog";
 
 export const Route = createFileRoute("/_authenticated/pathologies")({
   head: () => ({
@@ -43,12 +45,16 @@ function PathologiesPage() {
   const [checked, setChecked] = useState<Set<string>>(new Set());
   const [bulkGroupe, setBulkGroupe] = useState("");
   const [selGroupe, setSelGroupe] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{ kind: "groupe" | "pathologie"; id: string; nom: string } | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
 
   const load = useCallback(async () => {
     const [g, p] = await Promise.all([
-      supabase.from("groupes_diagnostiques").select("id,nom").order("nom"),
-      supabase.from("pathologies").select("id,nom,groupe_id").order("nom"),
+      fetchAllRows<Groupe>((from, to) => supabase.from("groupes_diagnostiques").select("id,nom").order("nom").order("id").range(from, to)),
+      fetchAllRows<Patho>((from, to) => supabase.from("pathologies").select("id,nom,groupe_id").order("nom").order("id").range(from, to)),
     ]);
+    if (g.error || p.error) { toast.error("Impossible de charger le référentiel complet."); return; }
     setGroupes(g.data ?? []);
     setPathos(p.data ?? []);
   }, []);
@@ -72,13 +78,43 @@ function PathologiesPage() {
     if (error) return toast.error(error.message);
     setNewGroupe(""); toast.success("Groupe ajouté"); load();
   };
-  const delGroupe = async (id: string) => {
-    const n = pathos.filter((p) => p.groupe_id === id).length;
-    if (n > 0) return toast.error(`Ce groupe contient ${n} pathologie(s) : réaffectez-les avant de le supprimer.`);
-    if (!confirm("Supprimer ce groupe ?")) return;
-    const { error } = await supabase.from("groupes_diagnostiques").delete().eq("id", id);
-    if (error) return toast.error(error.message);
-    load();
+  const requestDelete = (kind: "groupe" | "pathologie", id: string, nom: string) => {
+    setDeleteError("");
+    setDeleteTarget({ kind, id, nom });
+  };
+  const confirmDelete = async () => {
+    if (!deleteTarget || deleting) return;
+    setDeleting(true);
+    setDeleteError("");
+    try {
+      if (deleteTarget.kind === "groupe") {
+        const { count, error } = await supabase.from("pathologies").select("id", { count: "exact", head: true }).eq("groupe_id", deleteTarget.id);
+        if (error) throw error;
+        if (count == null) throw new Error("Impossible de vérifier les pathologies de ce groupe.");
+        if (count > 0) throw new Error(`Ce groupe contient ${count} pathologie(s). Déplacez-les vers un autre groupe avant de le supprimer.`);
+      }
+      const table = deleteTarget.kind === "groupe" ? "groupes_diagnostiques" : "pathologies";
+      const { data, error } = await supabase.from(table).delete().eq("id", deleteTarget.id).select("id");
+      if (error) {
+        if (error.code === "23503") throw new Error("Cet élément est utilisé dans des consultations : modifiez-le plutôt que de le supprimer. Les dossiers patients restent inchangés.");
+        throw new Error("Suppression impossible. Vérifiez vos droits d’administration et réessayez.");
+      }
+      if (!data?.some((row) => row.id === deleteTarget.id)) throw new Error("Aucun élément supprimé. La suppression est réservée aux administrateurs.");
+      if (deleteTarget.kind === "groupe") {
+        if (selGroupe === deleteTarget.id) setSelGroupe(null);
+        if (newPathoGroupe === deleteTarget.id) setNewPathoGroupe("");
+        if (bulkGroupe === deleteTarget.id) setBulkGroupe("");
+      } else {
+        setChecked((previous) => { const next = new Set(previous); next.delete(deleteTarget.id); return next; });
+      }
+      setDeleteTarget(null);
+      toast.success(deleteTarget.kind === "groupe" ? "Groupe supprimé" : "Pathologie supprimée");
+      await load();
+    } catch (error) {
+      setDeleteError(error instanceof Error ? error.message : "Suppression impossible. Réessayez.");
+    } finally {
+      setDeleting(false);
+    }
   };
   const saveGroupe = async () => {
     if (!editGroupeId || !editGroupeNom.trim()) return;
@@ -123,12 +159,6 @@ function PathologiesPage() {
     }
     setEditId(null); toast.success("Modification enregistrée — prise en compte dans les rapports"); load();
   };
-  const delPatho = async (id: string) => {
-    if (!confirm("Supprimer cette pathologie du référentiel ?")) return;
-    const { error } = await supabase.from("pathologies").delete().eq("id", id);
-    if (error) return toast.error(error.message.includes("foreign key") ? "Pathologie utilisée dans des consultations : modifiez-la plutôt que de la supprimer." : error.message);
-    load();
-  };
 
   return (
     <div className="space-y-6">
@@ -159,7 +189,7 @@ function PathologiesPage() {
                   <>
                     <button type="button" onClick={() => { const next = selGroupe === g.id ? null : g.id; setSelGroupe(next); setNewPathoGroupe(next ?? ""); }} className={`flex-1 rounded px-1.5 py-1 text-left hover:bg-accent ${selGroupe === g.id ? "bg-primary/10 font-medium text-primary" : ""}`}>{g.nom} <span className="text-xs text-muted-foreground">({pathos.filter((p) => p.groupe_id === g.id).length})</span></button>
                     <Button size="icon" variant="ghost" onClick={() => { setEditGroupeId(g.id); setEditGroupeNom(g.nom); }}><Pencil className="h-4 w-4" /></Button>
-                    <Button size="icon" variant="ghost" onClick={() => delGroupe(g.id)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+                    <Button size="icon" variant="ghost" aria-label={`Supprimer le groupe ${g.nom}`} title={`Supprimer le groupe ${g.nom}`} onClick={() => requestDelete("groupe", g.id, g.nom)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
                   </>
                 )}
               </li>
@@ -228,7 +258,7 @@ function PathologiesPage() {
                   <TableCell>{p.nom}</TableCell>
                   <TableCell className="text-right">
                     <Button size="icon" variant="ghost" onClick={() => startEdit(p)}><Pencil className="h-4 w-4" /></Button>
-                    <Button size="icon" variant="ghost" onClick={() => delPatho(p.id)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+                    <Button size="icon" variant="ghost" aria-label={`Supprimer la pathologie ${p.nom}`} title={`Supprimer la pathologie ${p.nom}`} onClick={() => requestDelete("pathologie", p.id, p.nom)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
                   </TableCell>
                 </TableRow>
               ))}
@@ -240,6 +270,22 @@ function PathologiesPage() {
           <ListPagination {...pg} />
         </div>
       </div>
+      <AlertDialog open={deleteTarget !== null} onOpenChange={(open) => { if (!open && !deleting) setDeleteTarget(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Supprimer {deleteTarget?.kind === "groupe" ? "le groupe" : "la pathologie"} ?</AlertDialogTitle>
+            <AlertDialogDescription>
+              « {deleteTarget?.nom} » sera retiré du référentiel. Un élément utilisé dans une consultation ne peut pas être supprimé.
+              {deleteTarget?.kind === "groupe" && " Les pathologies du groupe doivent d’abord être déplacées."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {deleteError && <p role="alert" className="text-sm text-destructive">{deleteError}</p>}
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting}>Annuler</AlertDialogCancel>
+            <Button variant="destructive" disabled={deleting} onClick={confirmDelete}><Trash2 className="h-4 w-4" />{deleting ? "Suppression…" : "Supprimer"}</Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
