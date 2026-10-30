@@ -63,12 +63,13 @@ function today() {
 }
 
 async function fetchRapport(from: string, to: string): Promise<GroupData[]> {
-  const [consRes, pathosRes, groupesRes] = await Promise.all([
+  const [consRes, pathosRes, groupesRes, synRes] = await Promise.all([
     supabase.rpc("rapport_consultations", { _from: from, _to: to }),
     supabase.from("pathologies").select("nom, groupe_id"),
     supabase.from("groupes_diagnostiques").select("id, nom"),
+    supabase.from("diagnostic_synonymes").select("terme, libelle_normalise"),
   ]);
-  const idx = buildPathoGroupeIndex((pathosRes.data ?? []) as any[], (groupesRes.data ?? []) as any[]);
+  const idx = buildPathoGroupeIndex((pathosRes.data ?? []) as any[], (groupesRes.data ?? []) as any[], (synRes.data ?? []) as any[]);
   const rows = (consRes.data ?? []) as any[];
 
   const groups = new Map<string, { total: Row; children: Map<string, Row> }>();

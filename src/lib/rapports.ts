@@ -126,12 +126,19 @@ function forcedGroupe(key: string): string | null {
 export type PathoGroupeIndex = {
   pathoToGroupe: Map<string, string | null>; // normalized nom -> groupe_id
   groupesById: Map<string, string>; // groupe_id -> nom (canonique)
+  synonymes: Map<string, string>; // ancien libellé normalisé -> libellé normalisé actuel
 };
 
 export function buildPathoGroupeIndex(
   pathologies: { nom: string; groupe_id: string | null }[],
   groupes: { id: string; nom: string }[],
+  synonymes: { terme: string; libelle_normalise: string }[] = [],
 ): PathoGroupeIndex {
+  const syn = new Map<string, string>();
+  for (const s of synonymes) {
+    const a = normalizeDiag(s.terme), b = normalizeDiag(s.libelle_normalise);
+    if (a && b && a !== b) syn.set(a, b);
+  }
   const pathoToGroupe = new Map<string, string | null>();
   for (const p of pathologies) {
     const k = normalizeDiag(p.nom);
@@ -146,7 +153,7 @@ export function buildPathoGroupeIndex(
     if (!canon.has(k)) canon.set(k, g.nom.charAt(0).toUpperCase() + g.nom.slice(1));
     groupesById.set(g.id, canon.get(k)!);
   }
-  return { pathoToGroupe, groupesById };
+  return { pathoToGroupe, groupesById, synonymes: syn };
 }
 
 export function resolveGroupeName(diag: string | null | undefined, idx: PathoGroupeIndex): string {
@@ -163,7 +170,8 @@ export function resolvePathoGroupe(
   diag: string | null | undefined,
   idx: PathoGroupeIndex,
 ): { patho: string; groupe: string } {
-  const key = normalizeDiag(diag);
+  let key = normalizeDiag(diag);
+  for (let i = 0; i < 5 && idx.synonymes?.has(key); i++) key = idx.synonymes.get(key)!;
   const forced = forcedGroupe(key);
   const nameForGid = (gid: string | null | undefined) =>
     forced ?? (gid ? (idx.groupesById.get(gid) ?? "(sans groupe)") : "(sans groupe)");
