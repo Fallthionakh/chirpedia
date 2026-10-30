@@ -76,7 +76,6 @@ const SPELLING: [RegExp, string][] = [
   [/\bL' ?AVANT\b/g, "L'AVANT"],
   [/\bLAVANT\b/g, "L'AVANT"],
   [/\bSUPRA\s*-?\s*CONDYLIENNE\b/g, "SUPRACONDYLIENNE"],
-  [/\bAIGUE\b/g, "AIGUE"],
 ];
 
 /** Articles et prépositions ignorés pour le regroupement (« du coude » = « coude »). */
