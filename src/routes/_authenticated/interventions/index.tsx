@@ -19,6 +19,9 @@ import { z } from "zod";
 import { useSoftDelete } from "@/components/DeleteReasonDialog";
 import { AnestheticMonitoringSection } from "@/components/AnestheticMonitoringSection";
 import { Button } from "@/components/ui/button";
+import { ListPagination } from "@/components/ListPagination";
+import { useListPagination } from "@/hooks/use-list-pagination";
+import { newestFirst } from "@/lib/list-pagination";
 
 const interventionsSearch = z.object({
   tab: fallback(z.enum(["programme", "anesthesie", "realisees"]), "programme").default("programme"),
@@ -189,6 +192,8 @@ function List() {
 
   const resetF = () => navigate({ search: (s: typeof search) => ({ ...s, debut: "", fin: "", type: "", chir: "", evo: "tous" }) });
   const hasF = !!debut || !!fin || !!typeF || !!chirF || evoF !== "tous";
+  const orderedItems = useMemo(() => newestFirst(items, (i) => i.date_operatoire), [items]);
+  const pagination = useListPagination(orderedItems, JSON.stringify([q, debut, fin, typeF, chirF, evoF, filtreSup, tab]));
 
   return (
     <div className="space-y-5">
@@ -236,13 +241,13 @@ function List() {
             </label>
             {hasF && <button onClick={resetF} className="rounded-md border px-3 py-2 text-sm hover:bg-accent">Réinitialiser</button>}
           </div>
-          <div className="overflow-hidden rounded-lg border bg-card shadow-sm">
+          <div className="overflow-x-auto rounded-lg border border-border/70 bg-card shadow-soft">
             <table className="w-full text-sm">
               <thead className="bg-secondary/60 text-left text-xs uppercase text-muted-foreground"><tr><th className="px-4 py-3">Date</th><th className="px-4 py-3">Patient</th><th className="px-4 py-3">Temps</th><th className="px-4 py-3">Type</th><th className="px-4 py-3">Chirurgien</th><th className="px-4 py-3">Évolution</th><th className="px-4 py-3 text-right">Actions</th></tr></thead>
               <tbody className="divide-y">
                 {loading && <tr><td colSpan={7} className="p-8 text-center text-muted-foreground">Chargement…</td></tr>}
                 {!loading && items.length === 0 && <tr><td colSpan={7} className="p-10 text-center text-muted-foreground"><Scissors className="mx-auto mb-2 h-6 w-6" />Aucune intervention.</td></tr>}
-                {items.map((i) => {
+                {!loading && pagination.rows.map((i) => {
                   const isDeleted = !!i.deleted_at;
                   const isExp = !!i.express;
                   return (
@@ -307,6 +312,7 @@ function List() {
                 })}
               </tbody>
             </table>
+            {!loading && <ListPagination {...pagination} />}
           </div>
         </>
       )}
@@ -396,6 +402,7 @@ function ProgrammeSection({ reload, focusDate, onReload, onEdit }: { reload: num
       }
     })();
   }, [debut, fin, statutF, filtreSup, reload]);
+  const pagination = useListPagination(rows, JSON.stringify([debut, fin, statutF, filtreSup, progQ]));
 
   const annuler = async (p: Prog) => {
     const motif = window.prompt("Motif d'annulation :", p.commentaire ?? "");
@@ -552,7 +559,7 @@ function ProgrammeSection({ reload, focusDate, onReload, onEdit }: { reload: num
           </thead>
           <tbody className="divide-y">
             {rows.length === 0 && <tr><td colSpan={15} className="p-8 text-center text-muted-foreground">Aucune intervention programmée sur cette période.</td></tr>}
-            {rows.map((r) => {
+            {pagination.rows.map((r) => {
               const st = computeStatut(r);
               const isDeleted = !!r.deleted_at;
               return (
@@ -596,6 +603,7 @@ function ProgrammeSection({ reload, focusDate, onReload, onEdit }: { reload: num
             })}
           </tbody>
         </table>
+        <ListPagination {...pagination} />
       </div>
       {voir && (
         <Dialog open onOpenChange={(o) => !o && setVoir(null)}>

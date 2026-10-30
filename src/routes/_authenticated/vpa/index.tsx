@@ -5,6 +5,9 @@ import { ageDisplay, formatDate } from "@/lib/medical";
 import { HeartPulse, Eye, Zap, CalendarClock, CalendarPlus, Save, X, FileSpreadsheet, FileText, Trash2, ChevronLeft, ChevronRight, BedDouble, AlertTriangle } from "lucide-react";
 import { SmartSearch } from "@/components/SmartSearch";
 import { searchAndScore, type FieldSpec } from "@/lib/smart-search";
+import { ListPagination } from "@/components/ListPagination";
+import { useListPagination } from "@/hooks/use-list-pagination";
+import { newestFirst } from "@/lib/list-pagination";
 import { toast } from "sonner";
 import { PatientPicker, type PickedPatient } from "@/components/PatientPicker";
 import { InterventionsMultiSelect, serializeInterventions } from "@/components/InterventionsMultiSelect";
@@ -17,7 +20,7 @@ import autoTable from "jspdf-autotable";
 import { useSoftDelete } from "@/components/DeleteReasonDialog";
 
 export const Route = createFileRoute("/_authenticated/vpa/")({
-  head: () => ({ meta: [{ title: "VPA — CHIRPED" }] }),
+  head: () => ({ meta: [{ title: "Visites pré-anesthésiques — CHIRPEDIA" }, { name: "description", content: "Demandes et rendez-vous de visite pré-anesthésique dans CHIRPEDIA." }, { property: "og:title", content: "Visites pré-anesthésiques — CHIRPEDIA" }, { property: "og:description", content: "Suivez les demandes VPA, examens et décisions anesthésiques." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: VpaList,
 });
 
@@ -296,6 +299,8 @@ function VpaList() {
     if (!q.trim()) return base;
     return searchAndScore(base, q, vpaFields).map((s) => s.row);
   }, [enriched, statut, periodBounds, q, vpaFields]);
+  const orderedRows = useMemo(() => newestFirst(filtered, (r) => r.created_at), [filtered]);
+  const pagination = useListPagination(orderedRows, JSON.stringify([q, statut, periode, dateFrom, dateTo, filtreSup]));
 
   const openDemande = (id: string) => navigate({ to: "/vpa/$id", params: { id }, search: { tab: "fiche" } });
 
@@ -496,7 +501,7 @@ function VpaList() {
       </div>
 
 
-      <div className="overflow-x-auto rounded-md border bg-card">
+      <div className="overflow-x-auto rounded-lg border border-border/70 bg-card shadow-soft">
         <table className="w-full text-sm">
           <thead className="bg-muted/40 text-xs uppercase text-muted-foreground">
             {statut === "validee" ? (
@@ -525,7 +530,7 @@ function VpaList() {
           <tbody>
             {loading && <tr><td colSpan={statut === "validee" ? 5 : 10} className="px-3 py-6 text-center text-muted-foreground">Chargement…</td></tr>}
             {!loading && filtered.length === 0 && <tr><td colSpan={statut === "validee" ? 5 : 10} className="px-3 py-6 text-center text-muted-foreground">Aucune demande VPA.</td></tr>}
-            {filtered.map((r) => {
+            {!loading && pagination.rows.map((r) => {
               const isDeleted = !!r.deleted_at;
               const tel = r.patient?.telephone_parent ?? r.patient?.telephone_urgence ?? "—";
               const statutCell = isDeleted

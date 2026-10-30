@@ -6,6 +6,8 @@ import { Link } from "@tanstack/react-router";
 import { SmartSearch } from "@/components/SmartSearch";
 import { ArchiveRecordDialog, type ArchiveRecord } from "@/components/ArchiveRecordDialog";
 import { searchAndScore, type FieldSpec } from "@/lib/smart-search";
+import { ListPagination } from "@/components/ListPagination";
+import { useListPagination } from "@/hooks/use-list-pagination";
 import {
   ageArchive, moisLabel, trancheArchive, exportArchivesPdf, exportArchivesXlsx,
   MOIS_LABELS, type ArchiveRow,
@@ -26,8 +28,6 @@ export const Route = createFileRoute("/_authenticated/archives/")({
 });
 
 type Row = ArchiveRow & { id: string };
-
-const PAGE_SIZE = 50;
 
 export function useArchiveYears() {
   const [years, setYears] = useState<{ annee: number | null; count: number }[]>([]);
@@ -56,7 +56,6 @@ function ArchivesPage() {
   const [q, setQ] = useState("");
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
-  const [page, setPage] = useState(0);
   const [selected, setSelected] = useState<Row | null>(null);
 
   useEffect(() => {
@@ -77,7 +76,6 @@ function ArchivesPage() {
       const { data } = await query;
       setRows((data ?? []) as Row[]);
       setLoading(false);
-      setPage(0);
     })();
   }, [annee]);
 
@@ -104,11 +102,13 @@ function ArchivesPage() {
       return r.mois === Number(mois);
     });
     if (!q.trim()) return base;
-    return searchAndScore(base, q, fields).map((s) => s.row);
+    const matches = searchAndScore(base, q, fields).map((s) => s.row);
+    const ids = new Set(matches.map((r) => r.id));
+    return base.filter((r) => ids.has(r.id));
   }, [rows, mois, q, fields]);
 
-  const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const pageRows = filtered.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE);
+  const pagination = useListPagination(filtered, JSON.stringify([annee, mois, q]));
+  const pageRows = pagination.rows;
 
   return (
     <div className="space-y-5">
@@ -156,7 +156,7 @@ function ArchivesPage() {
           resultsCount={q.trim() ? filtered.length : undefined}
           containerClassName="flex-1 min-w-[260px] space-y-1.5"
         />
-        <select value={mois} onChange={(e) => { setMois(e.target.value); setPage(0); }}
+        <select value={mois} onChange={(e) => setMois(e.target.value)}
           className="h-10 rounded-md border bg-card px-3 text-sm">
           <option value="tous">Tous les mois</option>
           {MOIS_LABELS.map((m, i) => <option key={m} value={String(i + 1)}>{m}</option>)}
@@ -208,15 +208,8 @@ function ArchivesPage() {
             ))}
           </tbody>
         </table>
+        {!loading && <ListPagination {...pagination} />}
       </div>
-
-      {pages > 1 && (
-        <div className="flex items-center justify-between text-sm">
-          <button disabled={page === 0} onClick={() => setPage((p) => p - 1)} className="rounded-md border bg-card px-3 py-1.5 disabled:opacity-40">Précédent</button>
-          <span className="text-muted-foreground">Page {page + 1} / {pages}</span>
-          <button disabled={page >= pages - 1} onClick={() => setPage((p) => p + 1)} className="rounded-md border bg-card px-3 py-1.5 disabled:opacity-40">Suivant</button>
-        </div>
-      )}
 
       <ArchiveRecordDialog
         record={selected as ArchiveRecord | null}
