@@ -1,5 +1,6 @@
 import { SmartSearch, matchesQuery } from "@/components/SmartSearch";
 import { createFileRoute } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, useCallback, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Check, Pencil, Plus, Trash2, X } from "lucide-react";
@@ -31,6 +32,7 @@ type Patho = { id: string; nom: string; groupe_id: string | null };
 const inputCls = "w-full rounded-md border bg-background px-2 py-1.5 text-sm";
 
 function PathologiesPage() {
+  const queryClient = useQueryClient();
   const [groupes, setGroupes] = useState<Groupe[]>([]);
   const [pathos, setPathos] = useState<Patho[]>([]);
   const [q, setQ] = useState("");
@@ -49,7 +51,13 @@ function PathologiesPage() {
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (referencesChanged = false) => {
+    if (referencesChanged) {
+      await Promise.all(["recherche-dataset", "patho-groupe-index", "rapport-consultations"].map(key =>
+        queryClient.invalidateQueries({ queryKey: [key] })
+      ));
+      window.dispatchEvent(new Event("diagnostic-reference-changed"));
+    }
     const [g, p] = await Promise.all([
       fetchAllRows<Groupe>((from, to) => supabase.from("groupes_diagnostiques").select("id,nom").order("nom").order("id").range(from, to)),
       fetchAllRows<Patho>((from, to) => supabase.from("pathologies").select("id,nom,groupe_id").order("nom").order("id").range(from, to)),
@@ -57,7 +65,7 @@ function PathologiesPage() {
     if (g.error || p.error) { toast.error("Impossible de charger le référentiel complet."); return; }
     setGroupes(g.data ?? []);
     setPathos(p.data ?? []);
-  }, []);
+  }, [queryClient]);
   useEffect(() => { load(); }, [load]);
 
   const groupeNom = (id: string | null) => groupes.find((x) => x.id === id)?.nom ?? "";
@@ -76,7 +84,7 @@ function PathologiesPage() {
     if (!newGroupe.trim()) return;
     const { error } = await supabase.from("groupes_diagnostiques").insert({ nom: newGroupe.trim() });
     if (error) return toast.error(error.message);
-    setNewGroupe(""); toast.success("Groupe ajouté"); load();
+    setNewGroupe(""); toast.success("Groupe ajouté"); void load(true);
   };
   const requestDelete = (kind: "groupe" | "pathologie", id: string, nom: string) => {
     setDeleteError("");
@@ -109,7 +117,7 @@ function PathologiesPage() {
       }
       setDeleteTarget(null);
       toast.success(deleteTarget.kind === "groupe" ? "Groupe supprimé" : "Pathologie supprimée");
-      await load();
+      await load(true);
     } catch (error) {
       setDeleteError(error instanceof Error ? error.message : "Suppression impossible. Réessayez.");
     } finally {
@@ -120,14 +128,14 @@ function PathologiesPage() {
     if (!editGroupeId || !editGroupeNom.trim()) return;
     const { error } = await supabase.from("groupes_diagnostiques").update({ nom: editGroupeNom.trim() }).eq("id", editGroupeId);
     if (error) return toast.error(error.message);
-    setEditGroupeId(null); toast.success("Groupe renommé — pris en compte dans les rapports"); load();
+    setEditGroupeId(null); toast.success("Groupe renommé — pris en compte dans les rapports"); void load(true);
   };
   const addPatho = async () => {
     if (!newPathoNom.trim()) return;
     if (!newPathoGroupe) return toast.error("Choisissez un groupe.");
     const { error } = await supabase.from("pathologies").insert({ nom: newPathoNom.trim(), groupe_id: newPathoGroupe });
     if (error) return toast.error(error.message);
-    setNewPathoNom(""); toast.success("Pathologie ajoutée"); load();
+    setNewPathoNom(""); toast.success("Pathologie ajoutée"); void load(true);
   };
   const toggleCheck = (id: string) => setChecked((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const allPageChecked = pg.rows.length > 0 && pg.rows.every((p) => checked.has(p.id));
@@ -142,7 +150,7 @@ function PathologiesPage() {
       if (error) return toast.error(error.message);
     }
     toast.success(`${ids.length} pathologie(s) déplacée(s) — pris en compte dans les rapports`);
-    setChecked(new Set()); setBulkGroupe(""); load();
+    setChecked(new Set()); setBulkGroupe(""); void load(true);
   };
   const startEdit = (p: Patho) => { setEditId(p.id); setEditNom(p.nom); setEditGroupe(p.groupe_id ?? ""); };
   const savePatho = async (p: Patho) => {
@@ -157,7 +165,7 @@ function PathologiesPage() {
       });
       if (sErr) toast.warning("Pathologie renommée, mais l'ancien libellé n'a pas pu être relié : " + sErr.message);
     }
-    setEditId(null); toast.success("Modification enregistrée — prise en compte dans les rapports"); load();
+    setEditId(null); toast.success("Modification enregistrée — prise en compte dans les rapports"); void load(true);
   };
 
   return (

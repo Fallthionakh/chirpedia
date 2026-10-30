@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { fetchAllRows } from "@/lib/fetch-all-rows";
 import { Check, Plus, Search, X } from "lucide-react";
 import { toast } from "sonner";
 
@@ -25,14 +26,21 @@ export function DiagnosticsPicker({
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    (async () => {
+    const load = async () => {
       const [p, g] = await Promise.all([
-        supabase.from("pathologies").select("id,nom,groupe_id").order("nom"),
-        supabase.from("groupes_diagnostiques").select("id,nom").order("nom"),
+        fetchAllRows((from, to) => supabase.from("pathologies").select("id,nom,groupe_id").order("nom").order("id").range(from, to)),
+        fetchAllRows((from, to) => supabase.from("groupes_diagnostiques").select("id,nom").order("nom").order("id").range(from, to)),
       ]);
       setPathos(p.data ?? []);
       setGroupes(g.data ?? []);
-    })();
+    };
+    void load();
+    window.addEventListener("diagnostic-reference-changed", load);
+    window.addEventListener("focus", load);
+    return () => {
+      window.removeEventListener("diagnostic-reference-changed", load);
+      window.removeEventListener("focus", load);
+    };
   }, []);
 
   useEffect(() => {
