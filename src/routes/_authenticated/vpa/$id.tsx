@@ -1404,9 +1404,9 @@ function FicheTab({ vpa, patient, canManage, saving, save, onPatientChange }: { 
 function isChildPatient(p: { date_naissance: string | null; tranche_age?: string | null } | null): boolean {
   if (p?.date_naissance) {
     const d = new Date(p.date_naissance);
-    if (!isNaN(d.getTime())) return (Date.now() - d.getTime()) / (365.25 * 864e5) < 15;
+    if (!isNaN(d.getTime())) return (Date.now() - d.getTime()) / (365.25 * 864e5) < 5;
   }
-  return /enfant|nourris|nouveau|pédiat|pediat/i.test(p?.tranche_age ?? "");
+  return /nourris|nouveau|0\s*-\s*[1-4]\s*an|< ?5/i.test(p?.tranche_age ?? "");
 }
 
 function parseNeuro(v: string) {
@@ -1438,7 +1438,7 @@ function NeuroScoreField({ value, onChange, isChild, disabled, cls }: { value: s
       <div className="flex flex-wrap items-center gap-2">
         <div className="inline-flex overflow-hidden rounded-md border text-xs">
           {(["glasgow", "blantyre"] as const).map((m) => (
-            <button key={m} type="button" disabled={disabled} onClick={() => set({ mode: m })} className={`px-3 py-1 ${st.mode === m ? "bg-primary text-primary-foreground" : "bg-background"}`}>{m === "glasgow" ? "Glasgow (adulte)" : "Blantyre (enfant)"}</button>
+            <button key={m} type="button" disabled={disabled} onClick={() => set({ mode: m, e: 4, vv: 5, m: 6, b: 5 })} className={`px-3 py-1 ${st.mode === m ? "bg-primary text-primary-foreground" : "bg-background"}`}>{m === "glasgow" ? "Glasgow (≥ 5 ans)" : "Blantyre (< 5 ans)"}</button>
           ))}
         </div>
         {st.mode === "glasgow" ? (<>{sel("E", "e", 4)}{sel("V", "vv", 5)}{sel("M", "m", 6)}<span className="text-sm font-semibold">= {st.e + st.vv + st.m}/15</span></>) : (
