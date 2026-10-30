@@ -8,6 +8,8 @@ import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDate, ageDisplay } from "@/lib/medical";
 import { PatientAgeFix, PatientInfoEditor, DelaiPastille } from "@/components/PatientAgeFix";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Pencil, Save, FlaskConical, Stethoscope, ClipboardCheck, ListChecks, History as HistoryIcon, AlertTriangle, CheckCircle2, XCircle, FileText, Download, Printer, Plus, ClipboardList, BedDouble, Pill, CalendarClock } from "lucide-react";
 import { PrescriptionDialog } from "@/components/PrescriptionDialog";
 import { PrescriptionList } from "@/components/PrescriptionList";
@@ -246,7 +248,7 @@ function VpaDetail() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex items-start gap-3">
+        <div className="flex min-w-0 flex-1 flex-wrap items-start gap-3">
           <BackButton fallback="/vpa" variant="pill" />
           {from === "intervention-nouveau" && (
             <button
@@ -257,7 +259,7 @@ function VpaDetail() {
               ← Retour à la nouvelle intervention
             </button>
           )}
-          <div>
+          <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-3">
               <h1 className="text-xl font-semibold">Visite pré-anesthésique</h1>
               <label className="flex items-center gap-1.5 text-xs text-muted-foreground">Date de la VPA
@@ -266,10 +268,17 @@ function VpaDetail() {
                   className="rounded-md border bg-background px-2 py-1 text-sm text-foreground" />
               </label>
             </div>
-            <p className="text-sm text-muted-foreground">
-              {patient ? <>Patient : <b>{patient.prenom} {patient.nom}</b> — N° dossier : <span className="font-mono">{patient.numero_dossier}</span> — Âge : {ageDisplay(patient)} — Sexe : {patient.sexe ?? "—"}{patient.telephone_parent ? <> — Tél : {patient.telephone_parent}</> : null}{patient.adresse ? <> — {patient.adresse}</> : null}
-                <button type="button" onClick={() => setInfoOpen((o) => !o)} className="ml-2 inline-flex items-center gap-1 rounded border px-2 py-0.5 text-xs hover:bg-accent"><Pencil className="h-3 w-3" />Modifier</button></> : "…"}
-            </p>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              {patient ? <>
+                <Badge variant="softInfo">Patient : <b>{patient.prenom} {patient.nom}</b></Badge>
+                <Badge variant="softNeutral">N° dossier : <span className="font-mono">{patient.numero_dossier}</span></Badge>
+                <Badge variant="softInfo">Âge : <b>{ageDisplay(patient)}</b></Badge>
+                <Badge variant="softSuccess">Sexe : <b>{patient.sexe ?? "—"}</b></Badge>
+                {patient.telephone_parent && <Badge variant="softNeutral">Tél : <b>{patient.telephone_parent}</b></Badge>}
+                {patient.adresse && <Badge variant="softNeutral">Adresse : <b>{patient.adresse}</b></Badge>}
+                <Button type="button" variant="outline" size="sm" onClick={() => setInfoOpen((o) => !o)} className="h-7 gap-1 rounded-full px-3 text-xs"><Pencil className="h-3 w-3" />Modifier</Button>
+              </> : "…"}
+            </div>
             {patient && infoOpen && <PatientInfoEditor patient={patient} onSaved={(x) => setPatient((p) => (p ? { ...p, ...x } : p))} onClose={() => setInfoOpen(false)} />}
           </div>
         </div>
@@ -1309,7 +1318,7 @@ function FicheTab({ vpa, patient, canManage, saving, save, onPatientChange }: { 
 
       <Section title="Examens de laboratoire & imagerie">
         {patient && <PatientAgeFix patient={patient} onSaved={(x) => onPatientChange?.(x)} />}
-        <div className="mb-3 flex flex-wrap items-end gap-3 rounded-md border bg-muted/30 p-2 text-xs">
+        <div className="mb-3 flex flex-wrap items-end gap-3 text-xs">
           <label>Date de la demande<br /><input type="date" disabled={dis} value={f.date_demande_examens ?? ""} onChange={(e) => upd("date_demande_examens", e.target.value || null)} className={cls} /></label>
           <label>Date des résultats<br /><input type="date" disabled={dis} value={f.date_resultats_examens ?? ""} onChange={(e) => upd("date_resultats_examens", e.target.value || null)} className={cls} /></label>
           <div className="flex flex-wrap gap-2 pb-1">
