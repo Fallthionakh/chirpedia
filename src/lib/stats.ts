@@ -125,7 +125,7 @@ async function fetchAll<T>(
   opts: { aliveOnly?: boolean } = {},
 ): Promise<T[]> {
   const build = () => {
-    let q = supabase.from(table as never).select(columns, { count: "exact" }).order("id", { ascending: true });
+    let q = supabase.from(table as never).select(columns).order("id", { ascending: true });
     if (opts.aliveOnly) q = (q as unknown as { is: (c: string, v: null) => typeof q }).is("deleted_at", null);
     return q;
   };
