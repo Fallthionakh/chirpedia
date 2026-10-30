@@ -502,7 +502,7 @@ function ProgrammeSection({ reload, focusDate, onReload, onEdit }: { reload: num
     doc.save(`programme_${p.patient?.numero_dossier ?? p.id}.pdf`);
   };
 
-  const toggleAll = (checked: boolean) => setSelected(checked ? new Set(rows.map((r) => r.id)) : new Set());
+  const toggleAll = (checked: boolean) => setSelected(checked ? new Set(pagination.rows.filter((r) => !r.deleted_at).map((r) => r.id)) : new Set());
   const toggleOne = (id: string) => setSelected((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const selectedRows = rows.filter((r) => selected.has(r.id));
 
@@ -540,7 +540,7 @@ function ProgrammeSection({ reload, focusDate, onReload, onEdit }: { reload: num
         <table className="w-full text-sm">
           <thead className="bg-secondary/60 text-left text-xs uppercase text-muted-foreground">
             <tr>
-              <th className="px-2 py-3"><input type="checkbox" checked={rows.length > 0 && selected.size === rows.length} onChange={(e) => toggleAll(e.target.checked)} /></th>
+              <th className="px-2 py-3"><input type="checkbox" aria-label="Sélectionner cette page" checked={pagination.rows.some((r) => !r.deleted_at) && pagination.rows.filter((r) => !r.deleted_at).every((r) => selected.has(r.id))} onChange={(e) => toggleAll(e.target.checked)} /></th>
               <th className="px-3 py-3">Date</th>
               <th className="px-3 py-3">Heure</th>
               <th className="px-3 py-3">Patient</th>
