@@ -1,6 +1,8 @@
 import { SmartSearch } from "@/components/SmartSearch";
 import { ListPagination } from "@/components/ListPagination";
 import { useListPagination } from "@/hooks/use-list-pagination";
+import { fetchAllRows } from "@/lib/fetch-all-rows";
+import { toast } from "sonner";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -103,14 +105,14 @@ function ConsignesPage() {
 
   const load = async () => {
     setLoading(true);
-    const { data } = await supabase
+    const { data, error } = await fetchAllRows((from, to) => supabase
       .from("patient_consignes")
       .select(
         "id,patient_id,hospitalisation_id,service,lit,type,priorite,contenu,echeance,statut,done_at,done_nom,auteur_nom,created_at,patients(id,prenom,nom,numero_dossier),hospitalisations(id,hospitalization_status,date_sortie,discharge_date,lit,service)",
       )
       .is("deleted_at", null)
-      .order("created_at", { ascending: false })
-      .limit(3000);
+      .order("created_at", { ascending: false }).order("id").range(from, to));
+    if (error) { toast.error("Impossible de charger toutes les consignes"); setLoading(false); return; }
     setRows((data ?? []) as unknown as Row[]);
     setLoading(false);
   };

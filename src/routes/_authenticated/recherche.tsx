@@ -19,6 +19,10 @@ import {
 import { exportRowsExcel, exportRowsPdf, exportStatsExcel, exportStatsPdf, filtersSummary } from "@/lib/stats-export";
 import { normalizeLabel } from "@/lib/similarity";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { SmartSearch } from "@/components/SmartSearch";
+import { searchAndScore } from "@/lib/smart-search";
+import { ListPagination } from "@/components/ListPagination";
+import { useListPagination } from "@/hooks/use-list-pagination";
 
 export const Route = createFileRoute("/_authenticated/recherche")({
   head: () => ({
@@ -133,13 +137,13 @@ function PatientsTab({ ds, nominatif }: { ds: Dataset; nominatif: boolean }) {
   const results = useMemo(() => {
     const n = normalizeLabel(q);
     if (!n && !dob) return [];
-    return ds.patients.filter((p) => {
+    const base = ds.patients.filter((p) => {
       if (dob && p.date_naissance !== dob) return false;
-      if (!n) return true;
-      const hay = normalizeLabel([p.numero_dossier, p.nom, p.prenom, p.telephone_parent, p.telephone_urgence].join(" "));
-      return n.split(" ").every((w) => hay.includes(w));
-    }).slice(0, 200);
+      return true;
+    });
+    return searchAndScore(base, q, [{ get: (p) => Object.values(p).join(" ") }]).map(({ row }) => row);
   }, [ds.patients, q, dob]);
+  const pagination = useListPagination(results, JSON.stringify([q, dob]));
 
   return (
     <div className="space-y-4">
@@ -147,10 +151,7 @@ function PatientsTab({ ds, nominatif }: { ds: Dataset; nominatif: boolean }) {
         <div className="grid gap-3 md:grid-cols-3">
           <div className="md:col-span-2">
             <label className="mb-1 block text-xs font-medium text-muted-foreground">Numéro de dossier, nom, prénom ou téléphone</label>
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <input className={`${input} pl-9`} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ex. 2026-0145, Diop, 77 123 45 67…" />
-            </div>
+            <SmartSearch value={q} onSubmit={setQ} includeArchives={nominatif} placeholder="Ex. 2026-0145, Diop, téléphone, adresse…" />
           </div>
           <div>
             <label className="mb-1 block text-xs font-medium text-muted-foreground">Date de naissance</label>
@@ -174,7 +175,7 @@ function PatientsTab({ ds, nominatif }: { ds: Dataset; nominatif: boolean }) {
             </tr>
           </thead>
           <tbody className="divide-y">
-            {results.map((p) => (
+            {pagination.rows.map((p) => (
               <tr key={p.id} className="hover:bg-accent/40">
                 <td className="px-4 py-3 font-mono text-xs">{p.numero_dossier}</td>
                 <td className="px-4 py-3 font-medium">{p.nom} {p.prenom}</td>
@@ -199,6 +200,7 @@ function PatientsTab({ ds, nominatif }: { ds: Dataset; nominatif: boolean }) {
             )}
           </tbody>
         </table>
+        <ListPagination {...pagination} />
       </div>
     </div>
   );
@@ -354,6 +356,7 @@ const SuggestList = memo(function SuggestList({ id, values, query }: { id: strin
 });
 
 const ResultsTable = memo(function ResultsTable({ rows, nominatif }: { rows: ClinicalRow[]; nominatif: boolean }) {
+  const pagination = useListPagination(rows);
   return (
     <div className={`${card} overflow-x-auto p-0`}>
       <table className="w-full text-sm">
@@ -370,7 +373,7 @@ const ResultsTable = memo(function ResultsTable({ rows, nominatif }: { rows: Cli
           </tr>
         </thead>
         <tbody className="divide-y">
-          {rows.slice(0, 500).map((r) => (
+          {pagination.rows.map((r) => (
             <tr key={r.key} className="hover:bg-accent/40">
               <td className="px-4 py-3">{new Date(r.date).toLocaleDateString("fr-FR")}</td>
               <td className="px-4 py-3">{r.type}</td>
@@ -396,7 +399,7 @@ const ResultsTable = memo(function ResultsTable({ rows, nominatif }: { rows: Cli
           )}
         </tbody>
       </table>
-      {rows.length > 500 && <div className="border-t px-4 py-2 text-xs text-muted-foreground">Affichage des 500 premiers dossiers — affinez les filtres ou exportez la liste complète.</div>}
+      <ListPagination {...pagination} />
     </div>
   );
 });

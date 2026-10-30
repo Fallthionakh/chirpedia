@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Search, X } from "lucide-react";
 import { sexeLabel, calculerAge, trancheLabel } from "@/lib/medical";
-import { searchAndScore, tokenize, splitQuery } from "@/lib/smart-search";
+import { searchAndScore } from "@/lib/smart-search";
+import { fetchAllRows } from "@/lib/fetch-all-rows";
+import { toast } from "sonner";
 
 export type PickedPatient = { id: string; prenom: string; nom: string; numero_dossier: string; ancien_numero_dossier: string | null; telephone_parent: string | null; sexe?: string | null; date_naissance?: string | null; tranche_age?: string | null };
 
@@ -32,21 +34,10 @@ export function PatientPicker({ value, onChange, label = "Patient *", excludeIds
     (async () => {
       const term = submitted.trim();
       const cols = "id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent,telephone_urgence,sexe,date_naissance,tranche_age";
-      let req = supabase.from("patients").select(cols).order("date_enregistrement", { ascending: false }).limit(term ? 500 : 50);
+      let req = supabase.from("patients").select(cols).order("date_enregistrement", { ascending: false }).order("id");
       if (includeIds && includeIds.length) req = req.in("id", includeIds);
-      if (term) {
-        // Pré-filtre serveur large (OR par token sur tous les champs), scoring/AND côté client.
-        const { idPart, textPart } = splitQuery(term);
-        const tokens = [...tokenize(textPart), ...(idPart ? idPart.split(/\s+/).filter(Boolean) : [])];
-        const fields = ["prenom", "nom", "numero_dossier", "ancien_numero_dossier", "telephone_parent", "telephone_urgence"];
-        const clauses: string[] = [];
-        for (const t of tokens) {
-          const like = `%${t.replace(/[,()]/g, " ")}%`;
-          for (const f of fields) clauses.push(`${f}.ilike.${like}`);
-        }
-        if (clauses.length) req = req.or(clauses.join(","));
-      }
-      const { data } = await req;
+      const { data, error } = term ? await fetchAllRows((from, to) => req.range(from, to)) : await req.limit(50);
+      if (error) { toast.error("Impossible de rechercher les patients"); return; }
       let list = (data ?? []) as (PickedPatient & { telephone_urgence?: string | null })[];
       if (excludeIds && excludeIds.length) list = list.filter((p) => !excludeIds.includes(p.id));
       if (term) {

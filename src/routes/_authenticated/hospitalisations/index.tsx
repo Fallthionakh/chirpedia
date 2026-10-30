@@ -179,8 +179,8 @@ function List() {
   const hasF = statut !== "tous" || typeSejour !== "tous" || motifSortie !== "tous" || !!service || !!debut || !!fin || !!diag || filtreSup !== "actifs";
   const orderedItems = useMemo(() => newestFirst(items, (h) => h.date_entree), [items]);
   const pagination = useListPagination(orderedItems, JSON.stringify([q, statut, typeSejour, motifSortie, service, debut, fin, diag, filtreSup]));
-  const pendingPagination = useListPagination(pending);
-  const vpaPagination = useListPagination(vpaHosp);
+  const pendingPagination = useListPagination(searchAndScore(pending, q, [{ get: (p) => `${p.patient?.prenom ?? ""} ${p.patient?.nom ?? ""} ${p.patient?.numero_dossier ?? ""} ${p.patient?.telephone_parent ?? ""} ${p.motif ?? ""} ${p.diagnostic_entree ?? ""}` }]).map(({ row }) => row), q);
+  const vpaPagination = useListPagination(searchAndScore(vpaHosp, q, [{ get: (p) => `${p.patient?.prenom ?? ""} ${p.patient?.nom ?? ""} ${p.patient?.numero_dossier ?? ""} ${p.motif ?? ""} ${p.diagnostic ?? ""}` }]).map(({ row }) => row), q);
 
   const handleCloturer = async (id: string) => {
     const reason = window.prompt("Motif de clôture (Exéat, Décès, Référence, Transfert) :", "Exéat");

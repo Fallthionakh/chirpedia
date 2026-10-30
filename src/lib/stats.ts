@@ -1,6 +1,7 @@
 // Recherche et statistiques : chargement des données, normalisation des libellés,
 // filtres cliniques combinés et calcul des indicateurs.
 import { supabase } from "@/integrations/supabase/client";
+import { fetchAllRows } from "@/lib/fetch-all-rows";
 import { normalizeDiag, trancheAtDate, type TrancheCons } from "@/lib/rapports";
 import { editDistance, normalizeLabel } from "@/lib/similarity";
 
@@ -123,27 +124,14 @@ async function fetchAll<T>(
   columns: string,
   opts: { aliveOnly?: boolean } = {},
 ): Promise<T[]> {
-  const PAGE = 1000;
   const build = () => {
     let q = supabase.from(table as never).select(columns, { count: "exact" }).order("id", { ascending: true });
     if (opts.aliveOnly) q = (q as unknown as { is: (c: string, v: null) => typeof q }).is("deleted_at", null);
     return q;
   };
-  // 1re page + nombre total, puis toutes les pages restantes en parallèle.
-  const first = await build().range(0, PAGE - 1);
-  if (first.error) {
-    console.error(`[stats] lecture de ${table} impossible`, first.error);
-    return [];
-  }
-  const batches: unknown[][] = [(first.data ?? []) as unknown[]];
-  const total = first.count ?? 0;
-  const pages = Math.min(200, Math.ceil(total / PAGE));
-  if (pages > 1) {
-    const rest = await Promise.all(
-      Array.from({ length: pages - 1 }, (_, i) => build().range((i + 1) * PAGE, (i + 2) * PAGE - 1)),
-    );
-    for (const r of rest) batches.push((r.data ?? []) as unknown[]);
-  }
+  const result = await fetchAllRows((from, to) => build().range(from, to));
+  if (result.error) throw new Error(`Lecture de ${table} impossible : ${result.error.message}`);
+  const batches: unknown[][] = [result.data ?? []];
   const out: T[] = [];
   const seen = new Set<string>();
   for (const batch of batches) {
