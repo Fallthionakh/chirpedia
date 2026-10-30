@@ -10,6 +10,8 @@ import { searchAndScore, type FieldSpec } from "@/lib/smart-search";
 import { ListPagination } from "@/components/ListPagination";
 import { useListPagination } from "@/hooks/use-list-pagination";
 import { newestFirst } from "@/lib/list-pagination";
+import { fetchAllRows } from "@/lib/fetch-all-rows";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/observations/")({
   head: () => ({ meta: [{ title: "Mises en observation — CHIRPEDIA" }, { name: "description", content: "Liste et suivi des patients en observation dans CHIRPEDIA." }, { property: "og:title", content: "Mises en observation — CHIRPEDIA" }, { property: "og:description", content: "Retrouvez les mises en observation et admissions." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
@@ -56,14 +58,14 @@ function List() {
   useEffect(() => {
     setLoading(true);
     const t = setTimeout(async () => {
-      const { data } = await supabase
+      const { data, error } = await fetchAllRows((from, to) => supabase
         .from("hospitalisations")
         .select("id,numero_dossier_hospitalisation,date_entree,date_sortie,service,lit,motif,diagnostic_entree,hospitalization_status,discharge_reason,pending_admission,patient:patients!inner(id,prenom,nom,numero_dossier,telephone_parent)")
         .eq("type_sejour", "observation")
         .is("deleted_at", null)
         .order("date_entree", { ascending: false })
-        .order("created_at", { ascending: false })
-        .limit(500);
+        .order("created_at", { ascending: false }).order("id").range(from, to));
+      if (error) { toast.error("Impossible de charger toutes les observations"); setLoading(false); return; }
       setItems(((data ?? []) as unknown) as Row[]);
       setLoading(false);
     }, 150);
@@ -98,11 +100,11 @@ function List() {
     return searchAndScore(base, q, obsFields).map((s) => s.row);
   }, [items, q, statut, obsFields]);
 
-  const pending = useMemo(() => items.filter((r) => r.pending_admission), [items]);
+  const pending = useMemo(() => filtered.filter((r) => r.pending_admission), [filtered]);
   const nonPending = useMemo(() => filtered.filter((r) => !r.pending_admission), [filtered]);
   const orderedRows = useMemo(() => newestFirst(nonPending, (r) => r.date_entree), [nonPending]);
   const pagination = useListPagination(orderedRows, JSON.stringify([q, statut]));
-  const pendingPagination = useListPagination(pending);
+  const pendingPagination = useListPagination(pending, JSON.stringify([q, statut]));
 
   const counts = useMemo(() => ({
     attente: items.filter((r) => r.pending_admission).length,

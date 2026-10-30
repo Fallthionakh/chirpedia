@@ -22,6 +22,7 @@ import { Button } from "@/components/ui/button";
 import { ListPagination } from "@/components/ListPagination";
 import { useListPagination } from "@/hooks/use-list-pagination";
 import { newestFirst } from "@/lib/list-pagination";
+import { fetchAllRows } from "@/lib/fetch-all-rows";
 
 const interventionsSearch = z.object({
   tab: fallback(z.enum(["programme", "anesthesie", "realisees"]), "programme").default("programme"),
@@ -120,8 +121,7 @@ function List() {
         .select("id,date_operatoire,type_intervention,chirurgien,evolution,temps_numero,temps_groupe_id,deleted_at,deletion_reason,patient:patients!inner(id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent)")
         .order("date_operatoire", { ascending: false })
         .order("temps_numero", { ascending: true })
-        .order("created_at", { ascending: false })
-        .limit(500);
+        .order("created_at", { ascending: false }).order("id");
       if (debut) req = req.gte("date_operatoire", debut);
       if (fin) req = req.lte("date_operatoire", fin);
       if (typeF.trim()) req = req.ilike("type_intervention", `%${typeF.trim()}%`);
@@ -136,15 +136,15 @@ function List() {
         .eq("express", true)
         .in("statut", ["realise", "refuse"])
         .order("date_prevue", { ascending: false })
-        .order("created_at", { ascending: false })
-        .limit(500);
+        .order("created_at", { ascending: false }).order("id");
       if (debut) reqExp = reqExp.gte("date_prevue", debut);
       if (fin) reqExp = reqExp.lte("date_prevue", fin);
       if (typeF.trim()) reqExp = reqExp.ilike("diagnostic", `%${typeF.trim()}%`);
       if (filtreSup === "actifs") reqExp = reqExp.is("deleted_at", null);
       if (filtreSup === "supprimes") reqExp = reqExp.not("deleted_at", "is", null);
 
-      const [{ data }, { data: dataExp }] = await Promise.all([req, reqExp]);
+      const [{ data, error }, { data: dataExp, error: errorExp }] = await Promise.all([fetchAllRows((from, to) => req.range(from, to)), fetchAllRows((from, to) => reqExp.range(from, to))]);
+      if (error || errorExp) { toast.error("Impossible de charger toutes les interventions"); setLoading(false); return; }
       const baseList = (data ?? []) as unknown as Row[];
       const expList: Row[] = ((dataExp ?? []) as unknown as Array<{ id: string; date_prevue: string; diagnostic: string | null; indication: string | null; statut: string; commentaire: string | null; deleted_at: string | null; deletion_reason: string | null; patient: Row["patient"] }>).map((e) => ({
         id: e.id,
@@ -158,7 +158,7 @@ function List() {
         express: true,
         express_statut: e.statut,
       }));
-      const ivKeys = new Set(baseList.filter((b) => !b.deleted_at && b.patient).map((b) => `${b.patient!.id}|${b.date_operatoire}`));
+      const ivKeys = new Set(baseList.filter((b) => !b.deleted_at && b.patient).map((b) => `${b.patient?.id}|${b.date_operatoire}`));
       const expFiltered = expList.filter((e) => !(e.express_statut === "realise" && e.patient && ivKeys.has(`${e.patient.id}|${e.date_operatoire}`)));
       let list = [...baseList, ...expFiltered].sort((a, b) => (a.date_operatoire < b.date_operatoire ? 1 : a.date_operatoire > b.date_operatoire ? -1 : 0));
       if (evoF !== "tous") list = list.filter((r) => !r.express); // évolution non applicable aux express
@@ -380,11 +380,13 @@ function ProgrammeSection({ reload, focusDate, onReload, onEdit }: { reload: num
 
   useEffect(() => {
     (async () => {
-      let req = supabase.from("programmation_interventions").select("id,patient_id,date_prevue,heure_prevue,type_intervention,chirurgien,salle,statut,commentaire,numero_vpa,numero_vpa_texte,date_vpa,responsable_vpa,note,diagnostic,indication,express,deleted_at,deletion_reason,patient:patients(id,prenom,nom,numero_dossier,ancien_numero_dossier,date_naissance,tranche_age)").gte("date_prevue", debut).lte("date_prevue", fin).order("date_prevue", { ascending: false }).order("heure_prevue", { ascending: false });
+      let req = supabase.from("programmation_interventions").select("id,patient_id,date_prevue,heure_prevue,type_intervention,chirurgien,salle,statut,commentaire,numero_vpa,numero_vpa_texte,date_vpa,responsable_vpa,note,diagnostic,indication,express,deleted_at,deletion_reason,patient:patients(id,prenom,nom,numero_dossier,ancien_numero_dossier,date_naissance,tranche_age)").order("date_prevue", { ascending: false }).order("heure_prevue", { ascending: false }).order("id");
+      if (!progQ.trim()) req = req.gte("date_prevue", debut).lte("date_prevue", fin);
       if (statutF !== "tous") req = req.eq("statut", statutF as "programme" | "annule" | "reporte" | "realise" | "refuse");
       if (filtreSup === "actifs") req = req.is("deleted_at", null);
       if (filtreSup === "supprimes") req = req.not("deleted_at", "is", null);
-      const { data } = await req;
+      const { data, error } = await fetchAllRows((from, to) => req.range(from, to));
+      if (error) { toast.error("Impossible de charger tout le programme opératoire"); return; }
       const list = (data ?? []) as unknown as Prog[];
       setRows(list);
       setSelected(new Set());
@@ -401,7 +403,7 @@ function ProgrammeSection({ reload, focusDate, onReload, onEdit }: { reload: num
         setBloodSet(new Set());
       }
     })();
-  }, [debut, fin, statutF, filtreSup, reload]);
+  }, [debut, fin, statutF, filtreSup, reload, progQ]);
   const pagination = useListPagination(rows, JSON.stringify([debut, fin, statutF, filtreSup, progQ]));
 
   const annuler = async (p: Prog) => {
