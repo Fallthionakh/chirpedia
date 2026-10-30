@@ -63,13 +63,13 @@ function RecherchePage() {
 
   const { data: ds, isLoading, refetch, dataUpdatedAt } = useQuery({
     queryKey: ["recherche-dataset"],
-    queryFn: async () => { const t = performance.now(); const r = await fetchDataset(); console.log("PERF fetch", performance.now() - t); return r; },
+    queryFn: fetchDataset,
     staleTime: 10 * 60_000,
     gcTime: 30 * 60_000,
   });
 
-  const nz = useMemo(() => { const t = performance.now(); const r = ds ? buildNormalizer(ds) : null; console.log("PERF nz", performance.now() - t); return r; }, [ds]);
-  const rows = useMemo(() => { const t = performance.now(); const r = ds && nz ? buildClinicalRows(ds, nz) : []; console.log("PERF rows", performance.now() - t); return r; }, [ds, nz]);
+  const nz = useMemo(() => (ds ? buildNormalizer(ds) : null), [ds]);
+  const rows = useMemo(() => (ds && nz ? buildClinicalRows(ds, nz) : []), [ds, nz]);
 
   const tabs: { key: TabKey; label: string }[] = [
     { key: "patients", label: "Recherche de patients" },

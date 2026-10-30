@@ -289,6 +289,13 @@ export function buildNormalizer(ds: Pick<Dataset, "pathologies" | "groupes" | "s
   const pathoGroup = new Map<string, string | null>();
   for (const p of ds.pathologies) pathoGroup.set(normalizeDiag(p.nom), p.groupe_id);
   const canonicalCache = new Map<string, { label: string; groupe: string | null }>();
+  // Noms de référence normalisés une seule fois (≥ 8 caractères, du plus long au plus court) :
+  // les recalculer pour chaque diagnostic rendait la page Recherche très lente.
+  const pathoRefs = [...pathoGroup.entries()]
+    .filter((e): e is [string, string] => !!e[1])
+    .map(([name, gid]) => ({ n: normalizeLabel(name), gid }))
+    .filter((r) => r.n.length >= 8)
+    .sort((a, b) => b.n.length - a.n.length);
 
   /** Nom réel du groupe correspondant au premier candidat existant. */
   const resolveGroupName = (candidats: string[]): string | null => {
@@ -340,18 +347,9 @@ export function buildNormalizer(ds: Pick<Dataset, "pathologies" | "groupes" | "s
     const direct = pathoGroup.get(label) ?? pathoGroup.get(base) ?? null;
     if (direct) return groupById.get(direct) ?? null;
     const key = normalizeLabel(label);
-    let best: { len: number; gid: string | null } | null = null;
-    for (const [name, gid] of pathoGroup.entries()) {
-      if (!gid) continue;
-      const n = normalizeLabel(name);
-      // Le nom de référence doit être contenu dans le diagnostic saisi :
-      // un simple fragment commun conduirait à des rattachements erronés.
-      if (n.length < 8) continue;
-      if (key.includes(n)) {
-        if (!best || n.length > best.len) best = { len: n.length, gid };
-      }
-    }
-    return best?.gid ? (groupById.get(best.gid) ?? null) : null;
+    // Le nom de référence doit être contenu dans le diagnostic saisi : le plus long l'emporte.
+    for (const ref of pathoRefs) if (key.includes(ref.n)) return groupById.get(ref.gid) ?? null;
+    return null;
   };
 
   const canonical = (raw: string | null | undefined): { label: string; groupe: string | null } => {
