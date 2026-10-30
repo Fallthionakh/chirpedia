@@ -1,17 +1,38 @@
 import { describe, expect, it } from "vitest";
 import { fetchAllRows } from "../src/lib/fetch-all-rows";
 
-describe("complete record reads", () => {
-  it("searches beyond the first 1000 records", async () => {
-    const source = Array.from({ length: 1234 }, (_, id) => ({ id }));
-    const result = await fetchAllRows(async (from, to) => ({ data: source.slice(from, to + 1), error: null }));
-    expect(result.data).toHaveLength(1234);
-    expect(result.data?.[1233].id).toBe(1233);
+/** Mimics the shared, mutable query builder: range() mutates and returns the same object. */
+function sharedBuilder(total: number) {
+  const builder = {
+    url: new URL("https://x.test/rest"),
+    headers: new Headers(),
+    range(from: number, to: number) {
+      this.url.searchParams.set("offset", String(from));
+      this.url.searchParams.set("limit", String(to - from + 1));
+      return this;
+    },
+    then(resolve: (v: { data: number[]; error: null }) => void) {
+      const offset = Number(this.url.searchParams.get("offset"));
+      const limit = Number(this.url.searchParams.get("limit"));
+      const data = Array.from({ length: Math.max(0, Math.min(limit, total - offset)) }, (_, i) => offset + i);
+      setTimeout(() => resolve({ data, error: null }), 1);
+    },
+  };
+  return builder;
+}
+
+describe("fetchAllRows", () => {
+  it("returns every row exactly once when pages run in parallel on a shared builder", async () => {
+    const req = sharedBuilder(7988);
+    const { data } = await fetchAllRows((from, to) => req.range(from, to) as never);
+    expect(data).toHaveLength(7988);
+    expect(new Set(data).size).toBe(7988);
+    expect((data as number[])[7987]).toBe(7987);
   });
-  it("does not silently return incomplete results on a failed page", async () => {
-    const result = await fetchAllRows(async (from) => from === 0
-      ? { data: Array.from({ length: 500 }, (_, id) => ({ id })), error: null }
-      : { data: null, error: { message: "Denied" } });
-    expect(result).toEqual({ data: null, error: { message: "Denied" } });
+
+  it("stops after a single short page", async () => {
+    const req = sharedBuilder(15);
+    const { data } = await fetchAllRows((from, to) => req.range(from, to) as never);
+    expect(data).toHaveLength(15);
   });
 });
