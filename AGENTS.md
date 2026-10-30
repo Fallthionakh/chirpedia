@@ -1,4 +1,5 @@
 # Architecture decisions
+- Stay duration in observation and hospitalisation lists uses shared date-only-safe calculations; record creation timestamps never substitute for missing admission times.
 - List searches read permitted datasets in bounded pages through fetchAllRows, and SmartSearch supplements matches with independently identified archive rows under existing archive access; historic records never masquerade as current encounters.
 - The awaiting-results panel splits consultations through a dedicated oldest-first helper; its collapsed remainder preserves the same row actions and full count.
 - Primary record lists paginate filtered results through shared list-pagination helpers and ListPagination; counts and exports retain the complete filtered data, independent of the displayed page.
