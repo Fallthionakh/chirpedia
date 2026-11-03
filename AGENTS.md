@@ -1,4 +1,5 @@
 # Architecture decisions
+- Consigne actions store per-line completion author/time in additive JSON alongside unchanged legacy content; shared helpers interpret historic groups and optimistic timestamp checks prevent concurrent completion overwrites.
 - Reference deletion uses an in-app confirmation, live dependency checks and returned deleted IDs; linked clinical records stay protected and denied deletes cannot appear successful.
 - Stay duration in observation and hospitalisation lists uses shared date-only-safe calculations; record creation timestamps never substitute for missing admission times.
 - List searches read permitted datasets in bounded 1000-row pages through fetchAllRows, which snapshots each shared query builder so pages load in parallel without duplicates, and SmartSearch supplements matches with independently identified archive rows under existing archive access; historic records never masquerade as current encounters.

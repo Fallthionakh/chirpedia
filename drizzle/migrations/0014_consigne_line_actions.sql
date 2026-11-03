@@ -1,0 +1,2 @@
+ALTER TABLE public.patient_consignes ADD COLUMN IF NOT EXISTS actions jsonb;
+COMMENT ON COLUMN public.patient_consignes.actions IS 'Per-line action text and completion author/time; NULL retains legacy contenu and statut semantics.';
