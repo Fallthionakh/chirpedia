@@ -1,3 +1,8 @@
+## Consignes et actions
+- [ ] Séparer les lignes et conserver la validation individuelle avec auteur et date
+- [ ] Permettre de valider toutes les actions ensemble et préserver les anciennes consignes
+- [ ] Tester le suivi et vérifier la page des lits
+
 ## Référentiel diagnostique et rapports
 - [x] Unifier les fractures sous le groupe actuel du référentiel
 - [x] Répercuter renommages et déplacements dans les rapports, statistiques et saisies sans réécrire les dossiers
