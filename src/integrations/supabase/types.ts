@@ -1186,6 +1186,7 @@ export type Database = {
       }
       patient_consignes: {
         Row: {
+          actions: Json | null
           auteur_nom: string | null
           contenu: string
           created_at: string
@@ -1208,6 +1209,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          actions?: Json | null
           auteur_nom?: string | null
           contenu: string
           created_at?: string
@@ -1230,6 +1232,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          actions?: Json | null
           auteur_nom?: string | null
           contenu?: string
           created_at?: string

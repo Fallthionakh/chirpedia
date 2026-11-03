@@ -3,6 +3,9 @@ import { useNavigate } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { getCurrentUserName } from "@/lib/current-user";
+import { Button } from "@/components/ui/button";
+import { ConsigneActionList } from "@/components/ConsigneActionList";
+import { actionIsDone, consigneIsComplete, readConsigneActions, setConsigneCompletion, splitConsigneActions } from "@/lib/consigne-actions";
 import { fetchPatientActivity, ACTIVITY_LABEL, type ActivityEvent, type ActivityKind } from "@/lib/patient-activity";
 import {
   AlertTriangle,
@@ -31,6 +34,8 @@ export type Consigne = {
   done_nom: string | null;
   auteur_nom: string | null;
   created_at: string;
+  updated_at: string;
+  actions: unknown;
 };
 
 export const CONSIGNE_TYPES: { value: string; label: string }[] = [
@@ -61,7 +66,7 @@ const typeLabel = (v: string) => CONSIGNE_TYPES.find((t) => t.value === v)?.labe
 const prioriteOf = (v: string) => PRIORITES.find((p) => p.value === v) ?? PRIORITES[0];
 
 const SELECT =
-  "id,patient_id,hospitalisation_id,service,lit,type,priorite,contenu,echeance,statut,done_at,done_nom,auteur_nom,created_at";
+  "id,patient_id,hospitalisation_id,service,lit,type,priorite,contenu,echeance,statut,done_at,done_nom,auteur_nom,created_at,updated_at,actions";
 
 /** Résumé des consignes, par hospitalisation. */
 export type ConsigneSummary = { total: number; urgentes: number; enRetard: number; faites: number };
@@ -133,6 +138,7 @@ export function ConsignesDialog({
   const [echeance, setEcheance] = useState("");
   const [events, setEvents] = useState<ActivityEvent[]>([]);
   const [kindFilter, setKindFilter] = useState<ActivityKind | "">("");
+  const [updating, setUpdating] = useState(false);
 
   useEffect(() => {
     if (tab !== "historique") return;
@@ -143,7 +149,8 @@ export function ConsignesDialog({
     setLoading(true);
     let q = supabase.from("patient_consignes").select(SELECT).is("deleted_at", null);
     q = hospitalisationId ? q.eq("hospitalisation_id", hospitalisationId) : q.eq("patient_id", patientId);
-    const { data } = await q.order("created_at", { ascending: false });
+    const { data, error } = await q.order("created_at", { ascending: false });
+    if (error) toast.error("Impossible de charger les consignes");
     setRows((data ?? []) as Consigne[]);
     setLoading(false);
   }, [patientId, hospitalisationId]);
@@ -169,6 +176,7 @@ export function ConsignesDialog({
       type,
       priorite,
       contenu: contenu.trim(),
+      actions: splitConsigneActions(contenu),
       echeance: echeance ? new Date(echeance).toISOString() : null,
       auteur_nom: auteur || null,
       created_by: u.user?.id ?? null,
@@ -184,28 +192,39 @@ export function ConsignesDialog({
     onChanged?.();
   };
 
-  const markDone = async (c: Consigne) => {
+  const completeActions = async (c: Consigne, indices: number[], done: boolean) => {
+    if (updating || locked) return;
+    setUpdating(true);
+    try {
     const { data: u } = await supabase.auth.getUser();
+    if (!u.user) return toast.error("Reconnectez-vous pour valider les actions");
     const nom = await getCurrentUserName();
-    const { error } = await supabase
+    const at = new Date().toISOString();
+    const actions = setConsigneCompletion(readConsigneActions(c), indices, done, { at, id: u.user.id, name: nom || null });
+    const complete = consigneIsComplete(actions);
+    const { data, error } = await supabase
       .from("patient_consignes")
-      .update({ statut: "faite", done_at: new Date().toISOString(), done_by: u.user?.id ?? null, done_nom: nom || null })
-      .eq("id", c.id);
+      .update({ actions, statut: complete ? "faite" : "a_faire", done_at: complete ? at : null, done_by: complete ? u.user.id : null, done_nom: complete ? nom || null : null })
+      .eq("id", c.id).eq("updated_at", c.updated_at).is("deleted_at", null).select("id");
     if (error) return toast.error(error.message);
-    toast.success("Action marquée comme faite");
+    if (!data?.length) {
+      toast.error("Cette consigne a été modifiée. Vérifiez les actions puis réessayez.");
+      await load();
+      return;
+    }
+    toast.success(done ? "Actions validées" : "Action remise à faire");
     await load();
+    if (tab === "historique") setEvents(await fetchPatientActivity(patientId, hospitalisationId));
     onChanged?.();
+    } catch {
+      toast.error("Impossible d’enregistrer la validation");
+    } finally {
+      setUpdating(false);
+    }
   };
 
-  const reopen = async (c: Consigne) => {
-    const { error } = await supabase
-      .from("patient_consignes")
-      .update({ statut: "a_faire", done_at: null, done_by: null, done_nom: null })
-      .eq("id", c.id);
-    if (error) return toast.error(error.message);
-    await load();
-    onChanged?.();
-  };
+  const markDone = (c: Consigne) => completeActions(c, readConsigneActions(c).map((_, i) => i), true);
+  const reopen = (c: Consigne) => completeActions(c, readConsigneActions(c).map((_, i) => i), false);
 
   const remove = async (c: Consigne) => {
     if (!confirm("Retirer cette consigne ?")) return;
@@ -295,9 +314,9 @@ export function ConsignesDialog({
                 onKeyDown={(e) => {
                   if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && !saving) void add();
                 }}
-                rows={2}
+                rows={4}
                 autoFocus
-                placeholder="Ex. Laisser à jeun à partir de minuit, prévoir bilan préopératoire…"
+                placeholder={"Laisser à jeun à partir de minuit\nPrévoir le bilan préopératoire\nPoser une sonde nasogastrique"}
                 className="w-full rounded-lg border bg-background px-3 py-2 text-sm"
               />
             </label>
@@ -375,6 +394,11 @@ export function ConsignesDialog({
 
         {tab === "historique" ? (
           <div className="flex-1 overflow-y-auto px-5 py-4">
+            {historique.filter(c => c.statut === "faite").map(c => <div key={c.id} className="mb-3 rounded-lg border border-success/40 bg-success/10 p-3">
+              <p className="text-xs font-semibold text-success">Consigne effectuée</p>
+              <ConsigneActionList actions={readConsigneActions(c)} disabled={updating || locked} onToggle={(index, done) => void completeActions(c, [index], done)} />
+              <Button variant="ghost" size="sm" disabled={updating || locked} onClick={() => void reopen(c)}><Undo2 />Tout remettre à faire</Button>
+            </div>)}
             <div className="mb-3 flex flex-wrap gap-1.5">
               {([["", "Tout"], ...(Object.entries(ACTIVITY_LABEL) as [ActivityKind, string][])] as [ActivityKind | "", string][]).map(([k, label]) => (
                 <button
@@ -437,6 +461,8 @@ export function ConsignesDialog({
           )}
           <ul className="space-y-2.5">
             {list.map((c) => {
+              const actions = readConsigneActions(c);
+              const doneCount = actions.filter(actionIsDone).length;
               const p = prioriteOf(c.priorite);
               const late = c.statut === "a_faire" && c.echeance && new Date(c.echeance).getTime() < Date.now();
               return (
@@ -450,7 +476,7 @@ export function ConsignesDialog({
                         : "border-warning/50 bg-warning/10"
                   }`}
                 >
-                  <div className="flex items-start gap-3">
+                  <div className="flex flex-wrap items-start gap-3 sm:flex-nowrap">
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span
@@ -471,9 +497,8 @@ export function ConsignesDialog({
                           {formatEcheance(c.echeance)}
                         </span>
                       </div>
-                      <p className={`mt-1.5 whitespace-pre-wrap text-sm ${c.statut === "faite" ? "text-muted-foreground line-through" : ""}`}>
-                        {c.contenu}
-                      </p>
+                      <p className="mt-2 text-xs font-medium text-muted-foreground">{doneCount}/{actions.length} actions effectuées</p>
+                      <ConsigneActionList actions={actions} disabled={updating || locked} onToggle={(index, done) => void completeActions(c, [index], done)} />
                       <p className="mt-1 text-[11px] text-muted-foreground">
                         {c.auteur_nom ? `Consigne de ${c.auteur_nom}` : "Consigne enregistrée"}
                         {c.statut === "faite" && c.done_at
@@ -483,14 +508,15 @@ export function ConsignesDialog({
                     </div>
                     <div className="flex shrink-0 gap-1">
                       {c.statut === "a_faire" ? (
-                        <button
+                        <Button variant="ghost" size="sm"
                           onClick={() => markDone(c)}
+                          disabled={updating || locked}
                           className="inline-flex items-center gap-1 rounded-lg bg-success/15 px-2.5 py-1.5 text-[11px] font-medium text-success hover:bg-success/25"
-                          title="Marquer comme faite"
+                          title="Marquer toutes les actions comme faites"
                         >
                           <Check className="h-3.5 w-3.5" />
-                          Fait
-                        </button>
+                          Tout fait
+                        </Button>
                       ) : (
                         <button onClick={() => reopen(c)} className="rounded-lg border px-2 py-1.5 text-[11px] hover:bg-accent" title="Rouvrir">
                           <Undo2 className="h-3.5 w-3.5" />
