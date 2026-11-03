@@ -14,7 +14,14 @@ function initials(prenom: string, nom: string) {
 }
 
 export const Route = createFileRoute("/_authenticated/lits/")({
-  head: () => ({ meta: [{ title: "Gestion des lits — CHIRPED" }] }),
+  head: () => ({ meta: [
+    { title: "Lits et actions de soins — CHIRPEDIA" },
+    { name: "description", content: "Occupation des lits et suivi des consignes de soins des patients." },
+    { property: "og:title", content: "Lits et actions de soins — CHIRPEDIA" },
+    { property: "og:description", content: "Occupation des lits et suivi des consignes de soins des patients." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: LitsPage,
 });
 

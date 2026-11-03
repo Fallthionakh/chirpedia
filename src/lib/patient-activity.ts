@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { actionIsDone, readConsigneActions } from "@/lib/consigne-actions";
 
 export type ActivityKind =
   | "consultation"
@@ -72,7 +73,7 @@ export async function fetchPatientActivity(
       .limit(100),
     supabase
       .from("patient_consignes")
-      .select("id,contenu,type,statut,done_at,done_nom,created_at,hospitalisation_id")
+      .select("id,contenu,type,statut,done_at,done_nom,created_at,hospitalisation_id,actions")
       .eq("patient_id", patientId)
       .is("deleted_at", null)
       .order("created_at", { ascending: false })
@@ -172,12 +173,14 @@ export async function fetchPatientActivity(
   });
 
   (consignes.data ?? []).forEach((c) => {
+    const actions = readConsigneActions(c);
+    const completed = actions.filter(actionIsDone);
     events.push({
       id: `cons-a-${c.id}`,
       kind: "consigne",
       at: c.done_at ?? c.created_at,
       title: c.contenu,
-      detail: c.done_nom ? `Faite par ${c.done_nom}` : c.statut === "a_faire" ? "En attente" : null,
+      detail: `${completed.length}/${actions.length} actions effectuées${c.done_nom ? ` · Faite par ${c.done_nom}` : ""}${completed.length ? ` · ${completed.map(a => `${a.text}${a.done_nom ? ` (${a.done_nom})` : ""}`).join(" ; ")}` : ""}`,
       status: c.statut === "faite" ? "ok" : c.statut === "a_faire" ? "attente" : null,
       ...(c.hospitalisation_id ? { to: "/hospitalisations/$id", params: { id: c.hospitalisation_id } } : {}),
     });
