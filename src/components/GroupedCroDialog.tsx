@@ -9,7 +9,7 @@ type Props = { interventionIds: string[]; patientId: string; onClose: () => void
 
 /** Compte rendu opératoire regroupant tous les temps d'une même intervention. */
 export function GroupedCroDialog({ interventionIds, patientId, onClose, onOpenTemps }: Props) {
-  const [data, setData] = useState<{ patient: CroExportPatient; temps: CroExportTemps[]; numeros: number[] } | null>(null);
+  const [data, setData] = useState<{ patient: CroExportPatient; temps: CroExportTemps[]; numeros: number[]; ids: string[] } | null>(null);
   const [url, setUrl] = useState<string | null>(null);
   const key = interventionIds.join(",");
   useEffect(() => {
@@ -21,7 +21,6 @@ export function GroupedCroDialog({ interventionIds, patientId, onClose, onOpenTe
     return () => { cancelled = true; if (u) URL.revokeObjectURL(u); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, patientId]);
-  const ordered = data ? interventionIds.slice().sort((a, b) => 0 * a.length * b.length) : [];
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-5xl">
@@ -31,8 +30,8 @@ export function GroupedCroDialog({ interventionIds, patientId, onClose, onOpenTe
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap gap-1">
-            {data && ordered.length > 0 && data.numeros.map((n, i) => (
-              <Button key={i} variant="outline" size="sm" onClick={() => onOpenTemps(idsByNumero[i] ?? ordered[i])}><Pencil className="mr-1 h-3.5 w-3.5" />{n === 1 ? "1er" : `${n}ème`} temps</Button>
+            {data && data.numeros.map((n, i) => (
+              <Button key={i} variant="outline" size="sm" onClick={() => onOpenTemps(data.ids[i])}><Pencil className="mr-1 h-3.5 w-3.5" />{n === 1 ? "1er" : `${n}ème`} temps</Button>
             ))}
           </div>
           <div className="flex gap-2">

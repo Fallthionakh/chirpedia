@@ -121,7 +121,7 @@ export async function downloadCroWord(p: CroExportPatient, temps: CroExportTemps
 }
 
 /** Charge les CRO enregistrés (ou les données d'intervention) pour plusieurs temps d'un même patient. */
-export async function loadGroupedCro(interventionIds: string[], patientId: string): Promise<{ patient: CroExportPatient; temps: CroExportTemps[]; numeros: number[] }> {
+export async function loadGroupedCro(interventionIds: string[], patientId: string): Promise<{ patient: CroExportPatient; temps: CroExportTemps[]; numeros: number[]; ids: string[] }> {
   const { supabase } = await import("@/integrations/supabase/client");
   const [{ data: ivs }, { data: reps }, { data: p }] = await Promise.all([
     supabase.from("interventions").select("id,temps_numero,date_operatoire,type_intervention,chirurgien,aide_operatoire,anesthesiste,diagnostic_preop,diagnostic_postop,compte_rendu,complications,observation_postop").in("id", interventionIds),
@@ -150,7 +150,7 @@ export async function loadGroupedCro(interventionIds: string[], patientId: strin
     const m = (now.getFullYear() - d.getFullYear()) * 12 + now.getMonth() - d.getMonth() - (now.getDate() < d.getDate() ? 1 : 0);
     age = m < 24 ? `${m} mois` : `${Math.floor(m / 12)} ans`;
   }
-  return { patient: { prenom: p?.prenom ?? "", nom: p?.nom ?? "", numero_dossier: p?.numero_dossier ?? "", age }, temps, numeros: sorted.map((x) => x.temps_numero ?? 0) };
+  return { patient: { prenom: p?.prenom ?? "", nom: p?.nom ?? "", numero_dossier: p?.numero_dossier ?? "", age }, temps, numeros: sorted.map((x) => x.temps_numero ?? 0), ids: sorted.map((x) => x.id) };
 }
 
 export function groupedCroPdfBlob(p: CroExportPatient, temps: CroExportTemps[]) {
