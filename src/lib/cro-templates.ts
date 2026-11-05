@@ -84,7 +84,7 @@ export const CRO_TEMPLATES: CroTemplate[] = [
   },
   {
     nom: "Néphro-urétérectomie totale élargie (néphroblastome)",
-    keys: /n[ée]?phro|wilms/i,
+    keys: /n[ée]?phr|wilms/i,
     indication: "Néphro-urétérectomie totale élargie …",
     installation: "DD/TO, AG + IOT, Billot sous-costal …, Asepsie et pose de champs stériles",
     abord: "Incision cutanée transversale bi-sous-costale … d'environ … cm, DHTCS/C au BE, ouverture musculo-aponévrotique puis coeliotomie.",
