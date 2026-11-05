@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { formatDate, ageDisplay } from "@/lib/medical";
 import { Plus, Scissors, CalendarPlus, Download, Eye, Pencil, X, Check, Printer, Trash2, Droplet, Zap, FileText } from "lucide-react";
 import { OperativeReportDialog } from "@/components/OperativeReportDialog";
+import { GroupedCroDialog } from "@/components/GroupedCroDialog";
 import { SmartSearch, matchesQuery } from "@/components/SmartSearch";
 import { searchAndScore, type FieldSpec } from "@/lib/smart-search";
 import { PatientPicker, type PickedPatient } from "@/components/PatientPicker";
@@ -59,7 +60,7 @@ function buildBackUrl(search: Record<string, unknown>) {
   return `/interventions${qs ? `?${qs}` : ""}`;
 }
 
-type Row = { id: string; date_operatoire: string; type_intervention: string | null; chirurgien: string | null; evolution: string | null; deleted_at: string | null; deletion_reason: string | null; patient: { id: string; prenom: string; nom: string; numero_dossier: string; ancien_numero_dossier: string | null; telephone_parent: string | null } | null; express?: boolean; express_statut?: string | null };
+type Row = { id: string; date_operatoire: string; type_intervention: string | null; chirurgien: string | null; evolution: string | null; deleted_at: string | null; deletion_reason: string | null; patient: { id: string; prenom: string; nom: string; numero_dossier: string; ancien_numero_dossier: string | null; telephone_parent: string | null } | null; express?: boolean; express_statut?: string | null; temps_numero?: number | null; temps_groupe_id?: string | null };
 
 type Prog = {
   id: string; patient_id: string; date_prevue: string; heure_prevue: string | null;
@@ -191,7 +192,19 @@ function List() {
   const resetF = () => navigate({ search: (s: typeof search) => ({ ...s, debut: "", fin: "", type: "", chir: "", evo: "tous" }) });
   const hasF = !!debut || !!fin || !!typeF || !!chirF || evoF !== "tous";
   const orderedItems = useMemo(() => newestFirst(items, (i) => i.date_operatoire), [items]);
-  const pagination = useListPagination(orderedItems, JSON.stringify([q, debut, fin, typeF, chirF, evoF, filtreSup, tab]));
+  // Regroupe les temps d'une même intervention (même patient) sur une seule entrée.
+  const groupedItems = useMemo(() => {
+    const map = new Map<string, Row[]>(); const out: Row[][] = [];
+    for (const r of orderedItems) {
+      const gid = !r.express && r.temps_groupe_id ? `g-${r.temps_groupe_id}-${r.deleted_at ? "d" : "a"}` : null;
+      if (gid && map.has(gid)) { map.get(gid)!.push(r); continue; }
+      const arr = [r]; out.push(arr); if (gid) map.set(gid, arr);
+    }
+    out.forEach((g) => g.sort((a, b) => (a.temps_numero ?? 0) - (b.temps_numero ?? 0)));
+    return out;
+  }, [orderedItems]);
+  const pagination = useListPagination(groupedItems, JSON.stringify([q, debut, fin, typeF, chirF, evoF, filtreSup, tab]));
+  const [groupCro, setGroupCro] = useState<{ ids: string[]; patientId: string } | null>(null);
 
   return (
     <div className="space-y-5">
@@ -245,16 +258,16 @@ function List() {
               <tbody className="divide-y">
                 {loading && <tr><td colSpan={7} className="p-8 text-center text-muted-foreground">Chargement…</td></tr>}
                 {!loading && items.length === 0 && <tr><td colSpan={7} className="p-10 text-center text-muted-foreground"><Scissors className="mx-auto mb-2 h-6 w-6" />Aucune intervention.</td></tr>}
-                {!loading && pagination.rows.map((i) => {
+                {!loading && pagination.rows.flatMap((grp) => grp.map((i, gi) => {
                   const isDeleted = !!i.deleted_at;
                   const isExp = !!i.express;
                   return (
                     <tr key={(isExp ? "e-" : "i-") + i.id} className={`hover:bg-accent/40 ${isDeleted ? "opacity-60" : ""}`}>
-                      <td className="px-4 py-3 whitespace-nowrap">
+                      {gi === 0 && <td rowSpan={grp.length} className="px-4 py-3 whitespace-nowrap align-top">
                         {isDeleted || isExp ? <span className="font-medium">{formatDate(i.date_operatoire)}</span> :
                           <button onClick={() => i.patient && navigate({ to: "/patients/$id", params: { id: i.patient.id }, search: { tab: "interventions", intervention_id: i.id, back: backUrl } })} className="font-medium text-primary hover:underline">{formatDate(i.date_operatoire)}</button>}
-                      </td>
-                      <td className="px-4 py-3">{i.patient ? (<><div className="flex items-center gap-1.5"><span className="font-medium">{i.patient.prenom} {i.patient.nom}</span>{isExp && <span title="Programmation Express" className="inline-flex items-center rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-700"><Zap className="h-3 w-3" /></span>}</div><div className="text-xs font-mono text-muted-foreground">{i.patient.numero_dossier}{i.patient.ancien_numero_dossier && <span className="ml-2">· ancien : {i.patient.ancien_numero_dossier}</span>}</div></>) : "—"}</td>
+                      </td>}
+                      {gi === 0 && <td rowSpan={grp.length} className="px-4 py-3 align-top">{i.patient ? (<><div className="flex items-center gap-1.5"><span className="font-medium">{i.patient.prenom} {i.patient.nom}</span>{isExp && <span title="Programmation Express" className="inline-flex items-center rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-700"><Zap className="h-3 w-3" /></span>}</div><div className="text-xs font-mono text-muted-foreground">{i.patient.numero_dossier}{i.patient.ancien_numero_dossier && <span className="ml-2">· ancien : {i.patient.ancien_numero_dossier}</span>}</div>{grp.length > 1 && !isDeleted && !isSecretaire && <button onClick={() => setGroupCro({ ids: grp.map((g) => g.id), patientId: i.patient!.id })} className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary hover:bg-primary/20"><FileText className="h-3 w-3" />CRO des {grp.length} temps</button>}</>) : "—"}</td>}
                       <td className="px-4 py-3 whitespace-nowrap">{(() => { const tn = (i as { temps_numero?: number | null }).temps_numero; return isExp || !tn ? "—" : <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">{tn === 1 ? "1er" : `${tn}ème`} temps</span>; })()}</td>
                       <td className="px-4 py-3">{i.type_intervention ?? "—"}</td>
                       <td className="px-4 py-3 text-muted-foreground">{i.chirurgien ?? "—"}</td>
@@ -307,12 +320,15 @@ function List() {
 
                     </tr>
                   );
-                })}
+                }))}
               </tbody>
             </table>
             {!loading && <ListPagination {...pagination} />}
           </div>
         </>
+      )}
+      {groupCro && (
+        <GroupedCroDialog interventionIds={groupCro.ids} patientId={groupCro.patientId} onClose={() => setGroupCro(null)} onOpenTemps={(id) => { const pid = groupCro.patientId; setGroupCro(null); setCroFor({ id, patientId: pid }); }} />
       )}
       {croFor && (
         <OperativeReportDialog open interventionId={croFor.id} patientId={croFor.patientId} onClose={() => setCroFor(null)} />
