@@ -208,7 +208,7 @@ function Page() {
     setActive(0);
   };
   const exportData = () => ({
-    p: { nom: patient ? `${patient.prenom} ${patient.nom}` : "", age: patientInfo ? ageOf(patientInfo.date_naissance, patientInfo.tranche_age) : "", dossier: patient?.numero_dossier ?? "" },
+    p: { prenom: patient?.prenom ?? "", nom: patient?.nom ?? "", numero_dossier: patient?.numero_dossier ?? "", age: patientInfo ? ageOf(patientInfo.date_naissance, patientInfo.tranche_age) : "" },
     t: temps,
   });
   const removeTemps = (i: number) => { setTemps((all) => all.filter((_, k) => k !== i)); setActive(0); };

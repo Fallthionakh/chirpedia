@@ -1,32 +1,38 @@
-import { Document, Packer, Paragraph, TextRun, AlignmentType } from "docx";
-import jsPDF from "jspdf";
+import {
+  Document, Packer, Paragraph, TextRun, AlignmentType, Table, TableRow, TableCell, WidthType, BorderStyle, ShadingType, TabStopType,
+} from "docx";
+import { buildOperativeReportsPdf, type OperativeReport, type CroPatientInfo } from "@/lib/operative-report-pdf";
 
 export type CroExportTemps = {
-  date_operatoire: string; type_intervention: string; diagnostic_preop: string; indication: string;
+  date_operatoire: string; type_intervention: string; diagnostic_preop: string; diagnostic_postop?: string; indication: string;
   chirurgien: string; aide_operatoire: string; anesthesiste: string; type_anesthesie: string;
   installation: string; abord: string; exploration: string; gestes: string; spo: string; incidents: string; conclusion: string;
+  complications?: string; compte_rendu?: string;
+  prelevement_bacterio?: boolean; prelevement_bacterio_details?: string;
+  prelevement_anapath?: boolean; prelevement_anapath_details?: string;
 };
-export type CroExportPatient = { nom: string; age: string; dossier: string };
+export type CroExportPatient = CroPatientInfo;
 
-const fr = (d: string) => (d ? d.split("-").reverse().join("/") : "…/…/…");
-const ord = (n: number) => (n === 1 ? "1er temps" : `${n}e temps`);
+const nz = (v?: string | null) => (v && v.trim() ? v.trim() : null);
+const tempsLabel = (i: number, n: number) => (n > 1 ? ` — ${i === 0 ? "1er" : i + 1 + "ème"} temps` : "");
 
-function lines(p: CroExportPatient, temps: CroExportTemps[]) {
-  const t0 = temps[0];
-  const head: [string, string][] = [
-    ["Nom du Patient", p.nom], ["Âge", p.age], ["N° dossier", p.dossier],
-    ["Diagnostic", t0.diagnostic_preop], ["Indication", temps.map((t) => t.indication || t.type_intervention).filter(Boolean).join(" / ")],
-    ["Opérateurs", [t0.chirurgien, t0.aide_operatoire].filter(Boolean).join(", ")],
-    ["Anesthésistes", [t0.anesthesiste, t0.type_anesthesie].filter(Boolean).join(" — ")],
-  ];
-  const blocks = temps.map((t, i) => ({
-    title: temps.length > 1 ? `${ord(i + 1)} : ${t.type_intervention}` : "",
-    rows: ([["Installation", t.installation], ["Abord", t.abord], ["Exploration", t.exploration], ["Gestes", t.gestes], ["Incidents", t.incidents], ["SPO", t.spo], ["Conclusion", t.conclusion]] as [string, string][]).filter(([, v]) => v.trim()),
-  }));
-  return { title: `COMPTE RENDU OPÉRATOIRE DU ${fr(t0.date_operatoire)}`, head, blocks };
+export function tempsToReport(t: CroExportTemps): OperativeReport {
+  return {
+    id: "", intervention_id: "", patient_id: "", report_date: t.date_operatoire,
+    surgeon: nz(t.chirurgien), assistants: nz(t.aide_operatoire),
+    anesthetist: [nz(t.anesthesiste), nz(t.type_anesthesie)].filter(Boolean).join(" — ") || null,
+    preoperative_diagnosis: nz(t.diagnostic_preop), postoperative_diagnosis: nz(t.diagnostic_postop),
+    indication: nz(t.indication), procedure_type: nz(t.type_intervention),
+    operative_description: null, incidents: nz(t.incidents), complications: nz(t.complications),
+    specimens: null, drains: null, postoperative_instructions: null, conclusion: nz(t.conclusion), signature: null,
+    installation: nz(t.installation), abord: nz(t.abord), exploration: nz(t.exploration), gestes: nz(t.gestes) ?? nz(t.compte_rendu), spo: nz(t.spo),
+    prelevement_bacterio: !!t.prelevement_bacterio, prelevement_bacterio_details: nz(t.prelevement_bacterio_details),
+    prelevement_anapath: !!t.prelevement_anapath, prelevement_anapath_details: nz(t.prelevement_anapath_details),
+  };
 }
 
-const fname = (p: CroExportPatient, ext: string) => `CRO_${p.nom.replace(/\s+/g, "_")}.${ext}`;
+const fname = (p: CroExportPatient, ext: string) => `CRO_${`${p.prenom} ${p.nom}`.trim().replace(/\s+/g, "_")}.${ext}`;
+const frDate = (d: string) => (d ? new Date(d).toLocaleDateString("fr-FR") : "—");
 
 function download(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob);
@@ -35,41 +41,81 @@ function download(blob: Blob, name: string) {
   setTimeout(() => URL.revokeObjectURL(url), 30_000);
 }
 
-export async function downloadCroWord(p: CroExportPatient, temps: CroExportTemps[]) {
-  const L = lines(p, temps);
-  const kv = (k: string, v: string) => new Paragraph({ spacing: { after: 80 }, children: [new TextRun({ text: `${k} : `, bold: true }), new TextRun(v || "")] });
-  const children: Paragraph[] = [
-    new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 240 }, children: [new TextRun({ text: L.title, bold: true, size: 28, underline: {} })] }),
-    ...L.head.map(([k, v]) => kv(k, v)),
-  ];
-  for (const b of L.blocks) {
-    if (b.title) children.push(new Paragraph({ spacing: { before: 200, after: 100 }, children: [new TextRun({ text: b.title.toUpperCase(), bold: true, underline: {} })] }));
-    b.rows.forEach(([k, v]) => children.push(kv(k, v)));
-  }
-  const doc = new Document({ styles: { default: { document: { run: { font: "Calibri", size: 22 } } } }, sections: [{ children }] });
-  download(await Packer.toBlob(doc), fname(p, "docx"));
+export function downloadCroPdf(p: CroExportPatient, temps: CroExportTemps[]) {
+  const doc = buildOperativeReportsPdf(temps.map((t, i) => ({ report: tempsToReport(t), tempsLabel: tempsLabel(i, temps.length) })), p);
+  doc.save(fname(p, "pdf"));
 }
 
-export function downloadCroPdf(p: CroExportPatient, temps: CroExportTemps[]) {
-  const L = lines(p, temps);
-  const doc = new jsPDF(); const M = 15; const W = doc.internal.pageSize.getWidth() - 2 * M; const H = doc.internal.pageSize.getHeight();
-  let y = 20;
-  const ensure = (h: number) => { if (y + h > H - 15) { doc.addPage(); y = 20; } };
-  doc.setFont("helvetica", "bold"); doc.setFontSize(13); doc.text(L.title, doc.internal.pageSize.getWidth() / 2, y, { align: "center" }); y += 10;
-  const kv = (k: string, v: string) => {
-    doc.setFontSize(10); doc.setFont("helvetica", "bold");
-    const kw = doc.getTextWidth(`${k} : `);
-    doc.setFont("helvetica", "normal");
-    const wrapped = doc.splitTextToSize(v || "", W - kw) as string[];
-    ensure(wrapped.length * 5 + 2);
-    doc.setFont("helvetica", "bold"); doc.text(`${k} : `, M, y);
-    doc.setFont("helvetica", "normal"); wrapped.forEach((l, i) => doc.text(l, M + kw, y + i * 5));
-    y += Math.max(1, wrapped.length) * 5 + 2;
+const PRI = "155E8C", LINE = "C4D6E4", MUTE = "6C757D";
+
+export async function downloadCroWord(p: CroExportPatient, temps: CroExportTemps[]) {
+  const children: (Paragraph | Table)[] = [];
+  const W = 9638; // A4, marges ~2 cm
+  const half = W / 2;
+  const border = { style: BorderStyle.SINGLE, size: 4, color: LINE };
+  const none = { style: BorderStyle.NONE, size: 0, color: "FFFFFF" };
+  const card = (title: string, rows: [string, string][]) => new TableCell({
+    width: { size: half, type: WidthType.DXA }, borders: { top: border, bottom: border, left: border, right: border },
+    margins: { top: 80, bottom: 80, left: 120, right: 120 },
+    children: [
+      new Paragraph({ spacing: { after: 60 }, children: [new TextRun({ text: title.toUpperCase(), bold: true, color: PRI, size: 17 })] }),
+      ...rows.map(([k, v]) => new Paragraph({ tabStops: [{ type: TabStopType.LEFT, position: 1650 }], children: [new TextRun({ text: k, color: MUTE, size: 18 }), new TextRun({ text: `\t${v || "—"}`, bold: true, size: 18 })] })),
+    ],
+  });
+  const section = (t: string, body: string | null | undefined, always = false) => {
+    if (!body && !always) return;
+    children.push(new Paragraph({ spacing: { before: 120, after: 40 }, border: { left: { style: BorderStyle.SINGLE, size: 18, color: PRI, space: 4 } }, children: [new TextRun({ text: t, bold: true, color: PRI, size: 20 })] }));
+    (body || "—").split("\n").forEach((l) => children.push(new Paragraph({ indent: { left: 120 }, children: [new TextRun({ text: l, size: 20, color: body ? "212529" : MUTE })] })));
   };
-  L.head.forEach(([k, v]) => kv(k, v));
-  for (const b of L.blocks) {
-    if (b.title) { ensure(10); y += 3; doc.setFont("helvetica", "bold"); doc.setFontSize(11); doc.text(b.title.toUpperCase(), M, y); y += 7; }
-    b.rows.forEach(([k, v]) => kv(k, v));
-  }
-  doc.save(fname(p, "pdf"));
+
+  temps.forEach((t, i) => {
+    const r = tempsToReport(t);
+    children.push(
+      new Paragraph({ pageBreakBefore: i > 0, tabStops: [{ type: TabStopType.RIGHT, position: W }], children: [
+        new TextRun({ text: "CENTRE HOSPITALIER RÉGIONAL DE THIÈS", bold: true, color: PRI, size: 22 }),
+        new TextRun({ text: "\tCOMPTE RENDU OPÉRATOIRE", bold: true, color: PRI, size: 28 }),
+      ] }),
+      new Paragraph({ tabStops: [{ type: TabStopType.RIGHT, position: W }], spacing: { after: 160 }, border: { bottom: { style: BorderStyle.SINGLE, size: 10, color: PRI, space: 4 } }, children: [
+        new TextRun({ text: "Service de Chirurgie Pédiatrique", color: PRI, size: 18 }),
+        new TextRun({ text: `\tDate : ${frDate(r.report_date)}${tempsLabel(i, temps.length)}`, color: PRI, size: 19 }),
+      ] }),
+      new Table({ width: { size: W, type: WidthType.DXA }, columnWidths: [half, half], borders: { top: none, bottom: none, left: none, right: none, insideHorizontal: none, insideVertical: none }, rows: [new TableRow({ children: [
+        card("Patient", [["Nom", p.nom], ["Prénoms", p.prenom], ["Âge", p.age], ["N° dossier", p.numero_dossier]]),
+        card("Équipe opératoire", [["Opérateur(s)", r.surgeon ?? ""], ["Aides", r.assistants ?? ""], ["Anesthésiste", r.anesthetist ?? ""], ["Intervention", r.procedure_type ?? ""]]),
+      ] })] }),
+      new Paragraph({ spacing: { after: 60 }, children: [] }),
+    );
+    section("DIAGNOSTIC", r.preoperative_diagnosis);
+    section("DIAGNOSTIC POSTOPÉRATOIRE", r.postoperative_diagnosis);
+    section("INDICATION", r.indication);
+    section("1. INSTALLATION", r.installation, true);
+    section("2. VOIE D'ABORD", r.abord, true);
+    section("3. EXPLORATION", r.exploration, true);
+    section("4. GESTES OPÉRATOIRES", r.gestes, true);
+    section("INCIDENTS PEROPÉRATOIRES", r.incidents);
+    section("COMPLICATIONS", r.complications);
+    section("5. SUITES POST-OPÉRATOIRES (SPO)", r.spo, true);
+    children.push(new Paragraph({ spacing: { before: 120, after: 40 }, border: { left: { style: BorderStyle.SINGLE, size: 18, color: PRI, space: 4 } }, children: [new TextRun({ text: "PRÉLÈVEMENTS", bold: true, color: PRI, size: 20 })] }));
+    const chk = (on: boolean | null | undefined, label: string, det?: string | null) =>
+      children.push(new Paragraph({ indent: { left: 120 }, children: [new TextRun({ text: on ? "☒ " : "☐ ", color: PRI, size: 20 }), new TextRun({ text: `${label}${on && det ? " : " + det : ""}`, size: 20 })] }));
+    chk(r.prelevement_bacterio, "Pus / liquide en bactériologie", r.prelevement_bacterio_details);
+    chk(r.prelevement_anapath, "Pièce opératoire en anatomopathologie", r.prelevement_anapath_details);
+    section("CONCLUSION", r.conclusion);
+    children.push(new Table({ width: { size: W, type: WidthType.DXA }, columnWidths: [W - 3500, 3500], borders: { top: none, bottom: none, left: none, right: none, insideHorizontal: none, insideVertical: none }, rows: [new TableRow({ children: [
+      new TableCell({ width: { size: W - 3500, type: WidthType.DXA }, borders: { top: none, bottom: none, left: none, right: none }, children: [new Paragraph({ children: [] })] }),
+      new TableCell({ width: { size: 3500, type: WidthType.DXA }, shading: { fill: "E8F2F9", type: ShadingType.CLEAR, color: "auto" }, borders: { top: border, bottom: border, left: border, right: border }, margins: { top: 80, bottom: 400, left: 120, right: 120 }, children: [
+        new Paragraph({ children: [new TextRun({ text: "L'opérateur", bold: true, color: PRI, size: 18 })] }),
+        new Paragraph({ children: [new TextRun({ text: r.surgeon ?? "", size: 19 })] }),
+      ] }),
+    ] })] }));
+  });
+
+  const doc = new Document({
+    styles: { default: { document: { run: { font: "Helvetica", size: 20 } } } },
+    sections: [{
+      properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 700, bottom: 700, left: 1134, right: 1134 } } },
+      children,
+    }],
+  });
+  download(await Packer.toBlob(doc), fname(p, "docx"));
 }
