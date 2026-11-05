@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { ChevronDown, Lightbulb, Star } from "lucide-react";
 import { SmartSearch, matchesQuery } from "@/components/SmartSearch";
-import { HELP_GUIDES, HELP_TOP10, type HelpGuide } from "@/lib/help-guides";
+import { HELP_GUIDES, HELP_GROUPS, HELP_TOP10, type HelpGroup, type HelpGuide } from "@/lib/help-guides";
 
 export const Route = createFileRoute("/_authenticated/aide")({
   head: () => ({
@@ -58,9 +58,10 @@ function GuideCard({ guide, open, onToggle }: { guide: HelpGuide; open: boolean;
 function AidePage() {
   const [q, setQ] = useState("");
   const [openPath, setOpenPath] = useState<string | null>(null);
+  const [group, setGroup] = useState<HelpGroup | null>(null);
 
   const top = useMemo(
-    () => HELP_TOP10.map((p) => HELP_GUIDES.find((g) => g.path === p)).filter((g): g is HelpGuide => !!g),
+    () => HELP_TOP10.map((p) => HELP_GUIDES.find((g) => g.id === p)).filter((g): g is HelpGuide => !!g),
     [],
   );
   const results = useMemo(
@@ -86,6 +87,19 @@ function AidePage() {
         autoFocus
       />
 
+      <div className="flex flex-wrap gap-2">
+        {HELP_GROUPS.map((gr) => {
+          const n = HELP_GUIDES.filter((g) => g.group === gr).length;
+          const active = group === gr;
+          return (
+            <button key={gr} type="button" onClick={() => { setGroup(active ? null : gr); setQ(""); setOpenPath(null); }}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm font-medium transition-colors ${active ? "border-primary bg-primary text-primary-foreground" : "bg-primary/10 text-primary hover:bg-primary/20"}`}>
+              {gr}<span className={`rounded-full px-1.5 text-xs ${active ? "bg-primary-foreground/20" : "bg-card"}`}>{n}</span>
+            </button>
+          );
+        })}
+      </div>
+
       {searching ? (
         <div className="space-y-3">
           {results.length === 0 && (
@@ -94,7 +108,14 @@ function AidePage() {
             </p>
           )}
           {results.map((g) => (
-            <GuideCard key={g.path} guide={g} open={openPath === g.path} onToggle={() => setOpenPath(openPath === g.path ? null : g.path)} />
+            <GuideCard key={g.id} guide={g} open={openPath === g.id} onToggle={() => setOpenPath(openPath === g.id ? null : g.id)} />
+          ))}
+        </div>
+      ) : group ? (
+        <div className="space-y-3">
+          <h2 className="text-sm font-semibold text-muted-foreground">Rubrique « {group} »</h2>
+          {HELP_GUIDES.filter((g) => g.group === group).map((g) => (
+            <GuideCard key={g.id} guide={g} open={openPath === g.id} onToggle={() => setOpenPath(openPath === g.id ? null : g.id)} />
           ))}
         </div>
       ) : (
@@ -103,7 +124,7 @@ function AidePage() {
             <Star className="h-4 w-4 text-primary" /> Les 10 fonctionnalités les plus utilisées
           </h2>
           {top.map((g) => (
-            <GuideCard key={g.path} guide={g} open={openPath === g.path} onToggle={() => setOpenPath(openPath === g.path ? null : g.path)} />
+            <GuideCard key={g.id} guide={g} open={openPath === g.id} onToggle={() => setOpenPath(openPath === g.id ? null : g.id)} />
           ))}
         </div>
       )}

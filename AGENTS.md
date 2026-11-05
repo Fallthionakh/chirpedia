@@ -13,3 +13,4 @@
 - Peroperative anesthetic surveillance uses an independent monitoring record linked to one programme or intervention, with role-restricted RLS and patient-source validation, to preserve existing surgical data and prevent duplicate sheets.
 - Anesthetic monitoring forms and PDF exports share field definitions and balance calculations, with interval rather than cumulative loss volumes, to keep displayed and printed results consistent.
 - Report diagnosis grouping normalises text only at read time and prioritizes current reference assignments over historical synonym groups or inference; complete reference reads and mutation cache invalidation keep reports, statistics and diagnostic choices aligned without rewriting clinical records.
+- The in-app Help guide content lives in one shared catalogue grouped like the sidebar; every functional change must update its guide in the same turn so users always read current steps.
