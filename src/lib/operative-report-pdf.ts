@@ -45,6 +45,8 @@ function calcAge(dn?: string | null, tranche?: string | null) {
   return mois < 24 ? `${mois} mois` : `${Math.floor(mois / 12)} ans`;
 }
 
+export type CroPatientInfo = { prenom: string; nom: string; numero_dossier: string; age: string };
+
 export async function generateOperativeReportPdf(report: OperativeReport) {
   const { data: p } = await supabase
     .from("patients")
@@ -53,8 +55,21 @@ export async function generateOperativeReportPdf(report: OperativeReport) {
     .maybeSingle();
   const { data: iv } = await supabase.from("interventions").select("temps_numero,temps_groupe_id").eq("id", report.intervention_id).maybeSingle();
   const tempsLabel = iv?.temps_groupe_id && iv.temps_numero ? ` — ${iv.temps_numero === 1 ? "1er" : iv.temps_numero + "ème"} temps` : "";
-
   const doc = new jsPDF();
+  drawOperativeReport(doc, report, { prenom: p?.prenom ?? "", nom: p?.nom ?? "", numero_dossier: p?.numero_dossier ?? "", age: calcAge(p?.date_naissance, p?.tranche_age) }, tempsLabel);
+  return doc;
+}
+
+/** Même rendu que le CRO du dossier patient, une page par temps. */
+export function buildOperativeReportsPdf(items: { report: OperativeReport; tempsLabel: string }[], patient: CroPatientInfo) {
+  const doc = new jsPDF();
+  items.forEach((it, i) => { if (i) doc.addPage(); drawOperativeReport(doc, it.report, patient, it.tempsLabel); });
+  return doc;
+}
+
+function drawOperativeReport(doc: jsPDF, report: OperativeReport, pi: CroPatientInfo, tempsLabel: string) {
+  const p = { prenom: pi.prenom || "—", nom: pi.nom || "—", numero_dossier: pi.numero_dossier || "—" };
+
   const W = doc.internal.pageSize.getWidth();
   const ph = doc.internal.pageSize.getHeight();
   const M = 12;
@@ -91,7 +106,7 @@ export async function generateOperativeReportPdf(report: OperativeReport) {
       doc.text((doc.splitTextToSize(v || "—", boxW - 32) as string[])[0] ?? "—", x + 29, yy);
     });
   };
-  card(M, "Patient", [["Nom", p?.nom ?? "—"], ["Prénoms", p?.prenom ?? "—"], ["Âge", calcAge(p?.date_naissance, p?.tranche_age)], ["N° dossier", p?.numero_dossier ?? "—"]]);
+  card(M, "Patient", [["Nom", p.nom], ["Prénoms", p.prenom], ["Âge", pi.age || "—"], ["N° dossier", p.numero_dossier]]);
   card(M + boxW + gap, "Équipe opératoire", [["Opérateur(s)", report.surgeon ?? ""], ["Aides", report.assistants ?? ""], ["Anesthésiste", report.anesthetist ?? ""], ["Intervention", report.procedure_type ?? ""]]);
 
   const start = y0 + boxH + 6;
@@ -165,11 +180,9 @@ export async function generateOperativeReportPdf(report: OperativeReport) {
   // Pied de page
   stroke(C.line); doc.setLineWidth(0.2); doc.line(M, ph - 8, W - M, ph - 8);
   ink(C.mute); doc.setFontSize(7.5);
-  doc.text(`CHR Thiès · Chirurgie pédiatrique · ${p?.prenom ?? ""} ${p?.nom ?? ""} · ${p?.numero_dossier ?? ""}`, M, ph - 4);
+  doc.text(`CHR Thiès · Chirurgie pédiatrique · ${pi.prenom} ${pi.nom} · ${pi.numero_dossier}`, M, ph - 4);
   doc.text(`Édité le ${new Date().toLocaleDateString("fr-FR")}`, W - M, ph - 4, { align: "right" });
   ink(C.txt);
-
-  return doc;
 }
 
 export async function downloadOperativeReport(report: OperativeReport) {
