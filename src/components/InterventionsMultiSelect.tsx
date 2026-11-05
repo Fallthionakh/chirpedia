@@ -18,7 +18,9 @@ export function InterventionsMultiSelect({
   value,
   onChange,
   placeholder = "Rechercher ou ajouter une intervention…",
+  extraOptions,
 }: {
+  extraOptions?: string[];
   value: string[];
   onChange: (next: string[]) => void;
   placeholder?: string;
@@ -32,7 +34,9 @@ export function InterventionsMultiSelect({
   useEffect(() => {
     (async () => {
       const { data } = await supabase.from("types_interventions").select("nom").order("nom");
-      setItems((data ?? []).map((d: { nom: string }) => d.nom));
+      const db = (data ?? []).map((d: { nom: string }) => d.nom);
+      const extra = (extraOptions ?? []).filter((e) => !db.some((n: string) => n.toLowerCase() === e.toLowerCase()));
+      setItems([...db, ...extra].sort((a, b) => a.localeCompare(b, "fr")));
     })();
   }, []);
 

@@ -12,7 +12,10 @@ import { PatientPicker, type PickedPatient } from "@/components/PatientPicker";
 import { PathologieCombobox } from "@/components/PathologieCombobox";
 import { BackButton } from "@/components/BackButton";
 import { SHORTCUTS } from "@/components/OperativeReportDialog";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2, FileDown } from "lucide-react";
+import { InterventionsMultiSelect } from "@/components/InterventionsMultiSelect";
+import { CRO_TEMPLATES, findCroTemplate } from "@/lib/cro-templates";
+import { downloadCroWord, downloadCroPdf } from "@/lib/cro-export";
 
 const schema = z.object({ patient_id: z.string().optional(), id: z.string().optional(), prog_id: z.string().optional(), from_patient: z.coerce.number().optional() });
 
@@ -182,6 +185,32 @@ function Page() {
     setTemps((all) => [...all, { ...emptyTemps(), date_operatoire: prev.date_operatoire, chirurgien: prev.chirurgien, aide_operatoire: prev.aide_operatoire, anesthesiste: prev.anesthesiste, type_anesthesie: prev.type_anesthesie, diagnostic_preop: prev.diagnostic_postop || prev.diagnostic_preop }]);
     setActive(temps.length);
   };
+  // Un temps par type d'intervention choisi, pré-rempli avec le modèle de CRO correspondant
+  const selectedTypes = temps.map((x) => x.type_intervention).filter(Boolean);
+  const applyTypes = (types: string[]) => {
+    setTemps((all) => {
+      const base = all[0] ?? emptyTemps();
+      const next = types.map((type) => {
+        const existing = all.find((x) => x.type_intervention === type);
+        if (existing) return existing;
+        const tpl = findCroTemplate(type);
+        return {
+          ...emptyTemps(), date_operatoire: base.date_operatoire, chirurgien: base.chirurgien, aide_operatoire: base.aide_operatoire,
+          anesthesiste: base.anesthesiste, type_anesthesie: base.type_anesthesie, diagnostic_preop: base.diagnostic_preop,
+          type_intervention: type,
+          indication: tpl?.indication || type,
+          installation: tpl?.installation ?? "", abord: tpl?.abord ?? "", exploration: tpl?.exploration ?? "",
+          gestes: tpl?.gestes ?? "", spo: tpl?.spo ?? "", prelevement_anapath: !!tpl?.anapath,
+        };
+      });
+      return next.length ? next : [{ ...base, type_intervention: "" }];
+    });
+    setActive(0);
+  };
+  const exportData = () => ({
+    p: { nom: patient ? `${patient.prenom} ${patient.nom}` : "", age: patientInfo ? ageOf(patientInfo.date_naissance, patientInfo.tranche_age) : "", dossier: patient?.numero_dossier ?? "" },
+    t: temps,
+  });
   const removeTemps = (i: number) => { setTemps((all) => all.filter((_, k) => k !== i)); setActive(0); };
 
   const uploadFiles = async (interventionId: string, patientId: string, userId?: string) => {
@@ -357,6 +386,13 @@ function Page() {
         </div>
       )}
       <div className="rounded-lg border bg-card p-5 shadow-sm">
+        {patient && !editId && (
+          <div className="mb-4 rounded-lg border border-primary/30 bg-primary/5 p-3">
+            <span className="mb-1.5 block text-sm font-medium">Interventions réalisées (choix multiple — un temps opératoire par intervention)</span>
+            <InterventionsMultiSelect value={selectedTypes} onChange={applyTypes} extraOptions={CRO_TEMPLATES.map((x) => x.nom)} />
+            <p className="mt-1.5 text-xs text-muted-foreground">Chaque intervention choisie remplit son temps avec le modèle de compte rendu correspondant ; tous les champs restent modifiables.</p>
+          </div>
+        )}
         {patient && !editId && prefillSrc.length > 0 && <p className="mb-3 text-xs text-muted-foreground">Pré-rempli depuis : {prefillSrc.join(", ")} (modifiable).</p>}
         <div className="mb-4 flex flex-wrap items-center gap-2">
           {editId ? (
@@ -455,6 +491,8 @@ function Page() {
           <Textarea label="Observation post-opératoire" value={t.observation_postop} onChange={(v) => setT({ observation_postop: v })} />
         </div>
         <div className="mt-5 flex justify-end gap-2">
+          <button type="button" disabled={!patient} onClick={() => { const d = exportData(); downloadCroWord(d.p, d.t).catch(() => toast.error("Export Word impossible")); }} className="inline-flex items-center gap-2 rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent disabled:opacity-60"><FileDown className="h-4 w-4" />Word</button>
+          <button type="button" disabled={!patient} onClick={() => { const d = exportData(); downloadCroPdf(d.p, d.t); }} className="inline-flex items-center gap-2 rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent disabled:opacity-60"><FileDown className="h-4 w-4" />PDF</button>
           <Link to="/interventions" className="rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent">Annuler</Link>
           <button onClick={save} disabled={saving || !patient || loadingEdit} className="inline-flex items-center gap-2 rounded-md bg-primary px-5 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60"><Save className="h-4 w-4" />{saving ? "…" : editId ? "Mettre à jour" : "Enregistrer"}</button>
         </div>
