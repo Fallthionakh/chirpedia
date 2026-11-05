@@ -119,3 +119,40 @@ export async function downloadCroWord(p: CroExportPatient, temps: CroExportTemps
   });
   download(await Packer.toBlob(doc), fname(p, "docx"));
 }
+
+/** Charge les CRO enregistrés (ou les données d'intervention) pour plusieurs temps d'un même patient. */
+export async function loadGroupedCro(interventionIds: string[], patientId: string): Promise<{ patient: CroExportPatient; temps: CroExportTemps[]; numeros: number[]; ids: string[] }> {
+  const { supabase } = await import("@/integrations/supabase/client");
+  const [{ data: ivs }, { data: reps }, { data: p }] = await Promise.all([
+    supabase.from("interventions").select("id,temps_numero,date_operatoire,type_intervention,chirurgien,aide_operatoire,anesthesiste,diagnostic_preop,diagnostic_postop,compte_rendu,complications,observation_postop").in("id", interventionIds),
+    supabase.from("operative_reports").select("*").in("intervention_id", interventionIds).is("deleted_at", null),
+    supabase.from("patients").select("prenom,nom,numero_dossier,date_naissance,tranche_age").eq("id", patientId).maybeSingle(),
+  ]);
+  const s = (v: unknown) => (typeof v === "string" ? v : "");
+  const sorted = [...(ivs ?? [])].sort((a, b) => (a.temps_numero ?? 0) - (b.temps_numero ?? 0));
+  const temps: CroExportTemps[] = sorted.map((iv) => {
+    const r = (reps ?? []).find((x) => x.intervention_id === iv.id);
+    return {
+      date_operatoire: s(r?.report_date || iv.date_operatoire), type_intervention: s(r?.procedure_type || iv.type_intervention),
+      diagnostic_preop: s(r?.preoperative_diagnosis || iv.diagnostic_preop), diagnostic_postop: s(r?.postoperative_diagnosis || iv.diagnostic_postop),
+      indication: s(r?.indication), chirurgien: s(r?.surgeon || iv.chirurgien), aide_operatoire: s(r?.assistants || iv.aide_operatoire),
+      anesthesiste: s(r?.anesthetist || iv.anesthesiste), type_anesthesie: "",
+      installation: s(r?.installation), abord: s(r?.abord), exploration: s(r?.exploration),
+      gestes: s(r?.gestes || r?.operative_description || iv.compte_rendu), spo: s(r?.spo || r?.postoperative_instructions || iv.observation_postop),
+      incidents: s(r?.incidents), conclusion: s(r?.conclusion), complications: s(r?.complications || iv.complications),
+      prelevement_bacterio: !!r?.prelevement_bacterio, prelevement_bacterio_details: s(r?.prelevement_bacterio_details),
+      prelevement_anapath: !!r?.prelevement_anapath, prelevement_anapath_details: s(r?.prelevement_anapath_details),
+    };
+  });
+  let age = p?.tranche_age || "—";
+  if (p?.date_naissance) {
+    const d = new Date(p.date_naissance); const now = new Date();
+    const m = (now.getFullYear() - d.getFullYear()) * 12 + now.getMonth() - d.getMonth() - (now.getDate() < d.getDate() ? 1 : 0);
+    age = m < 24 ? `${m} mois` : `${Math.floor(m / 12)} ans`;
+  }
+  return { patient: { prenom: p?.prenom ?? "", nom: p?.nom ?? "", numero_dossier: p?.numero_dossier ?? "", age }, temps, numeros: sorted.map((x) => x.temps_numero ?? 0), ids: sorted.map((x) => x.id) };
+}
+
+export function groupedCroPdfBlob(p: CroExportPatient, temps: CroExportTemps[]) {
+  return buildOperativeReportsPdf(temps.map((t, i) => ({ report: tempsToReport(t), tempsLabel: tempsLabel(i, temps.length) })), p).output("blob");
+}
