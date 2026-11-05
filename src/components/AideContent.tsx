@@ -13,7 +13,7 @@ const GROUP_ICONS: Record<HelpGroup, LucideIcon> = {
   Rapports: FileBarChart2, Archives: Archive, Administration: ShieldCheck,
 };
 const GUIDE_ICONS: Record<string, LucideIcon> = {
-  dashboard: LayoutDashboard, recherche: BarChart3, "recherche-listes": Search, patients: Users, "scan-dossier": Camera,
+  dashboard: LayoutDashboard, agenda: CalendarClock, recherche: BarChart3, "recherche-listes": Search, patients: Users, "scan-dossier": Camera,
   "dossier-patient": FolderOpen, consultations: Stethoscope, "attente-resultats": Hourglass, prescrire: Pill,
   hospitalisations: BedDouble, traitements: Syringe, observations: Eye, lits: BedDouble, consignes: ClipboardList,
   "interventions-soins": Scissors, programme: CalendarClock, "nouvelle-intervention": Scissors, "telecharger-cro": FileDown,
