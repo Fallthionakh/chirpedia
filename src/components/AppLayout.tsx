@@ -3,7 +3,7 @@ import {
   LayoutDashboard, Users, Stethoscope, BedDouble, Scissors, ListTree, FlaskConical, LogOut,
   Menu, X, FileBarChart2, ClipboardList, ShieldCheck, CalendarClock, History,
   HeartPulse, ChevronRight, ChevronLeft, ChevronDown, Trash2, Eye, Archive, BarChart3,
-  Activity, BookOpenCheck, BriefcaseMedical, Settings2, HelpCircle,
+  Activity, BookOpenCheck, BriefcaseMedical, Settings2, HelpCircle, CalendarDays,
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -35,6 +35,7 @@ const groupStyles: Record<GroupName, { icon: typeof Users; color: string; soft: 
 };
 const navItems: NavItem[] = [
   { to: "/dashboard", label: "Tableau de bord", icon: LayoutDashboard, perm: "dashboard.view", group: "Pilotage" },
+  { to: "/agenda", label: "Agenda", icon: CalendarDays, perm: "dashboard.view", group: "Pilotage" },
   { to: "/recherche", label: "Recherche et statistiques", icon: BarChart3, perm: "recherche.view", group: "Pilotage" },
   { to: "/aide", label: "Aide", icon: HelpCircle, perm: "dashboard.view", group: "Pilotage" },
   { to: "/patients", label: "Patients", icon: Users, perm: "patients.read", group: "Soins" },
