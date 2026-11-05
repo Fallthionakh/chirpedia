@@ -1,7 +1,8 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { Users, Stethoscope, BedDouble, Scissors, ChevronLeft, ChevronRight, Plus, X, CalendarPlus, Download, UserPlus, Printer, Ticket, Pencil } from "lucide-react";
+import { Users, Stethoscope, BedDouble, Scissors, ChevronLeft, ChevronRight, Plus, X, CalendarPlus, Download, UserPlus, Printer, Ticket, Pencil, ArrowRight } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { SmartSearch } from "@/components/SmartSearch";
 import { searchAndScore, type FieldSpec } from "@/lib/smart-search";
 import { formatDate } from "@/lib/medical";
@@ -229,9 +230,11 @@ export function Dashboard({ section = "dashboard" }: { section?: "dashboard" | "
         patients={drill.rows}
         loading={drill.loading}
         footer={drill.to ? (
-          <Link to={drill.to} className="text-primary hover:underline" onClick={() => setDrill((d) => ({ ...d, open: false }))}>
-            Voir la liste complète →
-          </Link>
+          <Button asChild variant="secondary" className="h-auto min-h-9 whitespace-normal border border-primary/20 bg-primary/10 font-bold text-primary shadow-none hover:bg-primary/20">
+            <Link to={drill.to} onClick={() => setDrill((d) => ({ ...d, open: false }))}>
+              Voir la liste complète <ArrowRight aria-hidden="true" />
+            </Link>
+          </Button>
         ) : null}
       />
 
