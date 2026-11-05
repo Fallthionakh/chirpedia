@@ -16,6 +16,7 @@ import { useSoftDeleteCtx } from "@/components/DeleteReasonDialog";
 import { telechargerTicketRdv, imprimerTicketRdv, telechargerPlancheTickets, imprimerPlancheTickets, type RdvTicket } from "@/lib/rdv-ticket-pdf";
 import { PatientsCellDialog, type CellPatient } from "@/components/PatientsCellDialog";
 import { RdvActionsDialog } from "@/components/RdvActionsDialog";
+import { AideContent } from "@/components/AideContent";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({ meta: [{ title: "Tableau de bord — CHIRPED" }] }),
@@ -42,7 +43,7 @@ type Rdv = {
 
 type AgendaView = "jour" | "semaine" | "mois";
 
-function Dashboard() {
+export function Dashboard({ section = "dashboard" }: { section?: "dashboard" | "agenda" }) {
   const [periode, setPeriode] = useState<Periode>("mois");
   const [stats, setStats] = useState({ patients: 0, consultations: 0, hospitalisations: 0, interventions: 0 });
   const [activite, setActivite] = useState<{ premier: string | null; dernier: string | null; total: number }>({ premier: null, dernier: null, total: 0 });
@@ -196,16 +197,17 @@ function Dashboard() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Tableau de bord</h1>
-          <p className="text-sm text-muted-foreground">Activité du service sur la période sélectionnée.</p>
+          <h1 className="text-2xl font-semibold tracking-tight">{section === "agenda" ? "Agenda" : "Tableau de bord"}</h1>
+          <p className="text-sm text-muted-foreground">{section === "agenda" ? "Rendez-vous et charge des journées." : "Activité du service sur la période sélectionnée."}</p>
         </div>
-        <div className="flex rounded-md border bg-card p-1 text-sm">
+        <div className={`flex rounded-md border bg-card p-1 text-sm ${section === "agenda" ? "hidden" : ""}`}>
           {(["jour", "semaine", "mois", "annee"] as Periode[]).map((p) => (
             <button key={p} onClick={() => setPeriode(p)} className={`rounded px-3 py-1.5 capitalize transition ${periode === p ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}>{p === "annee" ? "Année" : p}</button>
           ))}
         </div>
       </div>
 
+      {section === "dashboard" && (<>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {cards.map((c) => (
           <button
@@ -272,6 +274,11 @@ function Dashboard() {
         </div>
       </div>
 
+      </>)}
+
+      {section === "dashboard" && <AideContent embedded />}
+
+      {section === "agenda" && (<>
       {(() => {
         const nAnc = compteParJour.get(ancrage) ?? 0;
         const restantAnc = Math.max(0, LIMITE_RDV_JOUR - nAnc);
@@ -512,6 +519,7 @@ function Dashboard() {
 
 
       <ListeRendezVous rdvsMois={rdvMois} annee={annee} mois={mois} onChange={() => setReload((x) => x + 1)} />
+      </>)}
 
       {dateSel && <DialogJour dateISO={dateSel} rdvs={rdvJour} nbActifsJour={compteParJour.get(dateSel) ?? 0} onClose={() => setDateSel(null)} onChange={() => setReload((x) => x + 1)} />}
       {imprGroup && <ImpressionGroupeeDialog onClose={() => setImprGroup(false)} />}
