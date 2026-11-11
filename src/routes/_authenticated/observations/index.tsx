@@ -6,7 +6,7 @@ import { Eye, BedDouble, Download, Plus } from "lucide-react";
 import { downloadCsv } from "@/lib/csv-export";
 import { useIsSecretaire } from "@/hooks/use-role";
 import { SmartSearch } from "@/components/SmartSearch";
-import { searchAndScore, type FieldSpec } from "@/lib/smart-search";
+import { BEST_MATCH_ROW_CLASS, bestScoreIndex, searchAndScore, type FieldSpec } from "@/lib/smart-search";
 import { ListPagination } from "@/components/ListPagination";
 import { useListPagination } from "@/hooks/use-list-pagination";
 import { newestFirst } from "@/lib/list-pagination";
@@ -104,6 +104,20 @@ function List() {
     return searchAndScore(base, q, obsFields).map((s) => s.row);
   }, [items, q, statut, obsFields]);
 
+  // Ligne la plus pertinente de la recherche (score strictement le plus élevé).
+  const bestMatchId = useMemo(() => {
+    if (!q.trim()) return null;
+    const base = items.filter((r) => {
+      if (statut === "attente" && !r.pending_admission) return false;
+      if (statut === "en_cours" && (r.pending_admission || r.hospitalization_status === "cloturee")) return false;
+      if (statut === "cloturee" && r.hospitalization_status !== "cloturee") return false;
+      return true;
+    });
+    const scored = searchAndScore(base, q, obsFields);
+    const idx = bestScoreIndex(scored);
+    return idx >= 0 ? scored[idx].row.id : null;
+  }, [items, q, statut, obsFields]);
+
   const pending = useMemo(() => filtered.filter((r) => r.pending_admission), [filtered]);
   const nonPending = useMemo(() => filtered.filter((r) => !r.pending_admission), [filtered]);
   const orderedRows = useMemo(() => newestFirst(nonPending, (r) => r.date_entree), [nonPending]);
@@ -195,7 +209,7 @@ function List() {
             </thead>
             <tbody className="divide-y divide-amber-200/60 dark:divide-amber-900/40">
               {pendingPagination.rows.map((p) => (
-                <tr key={p.id} className="hover:bg-amber-100/40 dark:hover:bg-amber-950/40">
+                <tr key={p.id} className={`hover:bg-amber-100/40 dark:hover:bg-amber-950/40 ${p.id === bestMatchId ? BEST_MATCH_ROW_CLASS : ""}`}>
                   <td className="px-4 py-2 whitespace-nowrap text-xs text-muted-foreground">{formatDate(p.date_entree)}</td>
                   <td className="px-4 py-2">
                     {p.patient ? <Link to="/patients/$id" params={{ id: p.patient.id }} className="font-medium text-primary hover:underline">{p.patient.prenom} {p.patient.nom}</Link> : "—"}
@@ -253,7 +267,7 @@ function List() {
             {!loading && pagination.rows.map((r) => {
               const b = statusBadge(r);
               return (
-                <tr key={r.id} className="hover:bg-muted/30">
+                <tr key={r.id} className={`hover:bg-muted/30 ${r.id === bestMatchId ? BEST_MATCH_ROW_CLASS : ""}`}>
                   <td className="px-4 py-2 whitespace-nowrap text-xs text-muted-foreground">{formatDate(r.date_entree)}</td>
                   <td className="px-4 py-2 whitespace-nowrap text-xs text-muted-foreground">{stayExitDate(r) ? <>{formatDate(stayExitDate(r) ?? "")} {r.discharge_time?.slice(0, 5)}</> : r.hospitalization_status === "cloturee" ? "Non renseignée" : "En cours"}</td>
                   <td className="px-4 py-2 whitespace-nowrap"><StayDurationBadge stay={r} /></td>

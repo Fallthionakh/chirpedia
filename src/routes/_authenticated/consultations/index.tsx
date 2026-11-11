@@ -9,7 +9,7 @@ import { useIsSecretaire } from "@/hooks/use-role";
 import { useSoftDelete } from "@/components/DeleteReasonDialog";
 import { AttenteResultatsPanel } from "@/components/AttenteResultatsPanel";
 import { SmartSearch } from "@/components/SmartSearch";
-import { searchAndScore, type FieldSpec } from "@/lib/smart-search";
+import { BEST_MATCH_ROW_CLASS, bestScoreIndex, searchAndScore, type FieldSpec } from "@/lib/smart-search";
 import { useAuth, useRoles } from "@/hooks/use-auth";
 import { ListPagination } from "@/components/ListPagination";
 import { useListPagination } from "@/hooks/use-list-pagination";
@@ -65,6 +65,7 @@ function ConsultationsList() {
   const [fin, setFin] = useState("");
   const [motif, setMotif] = useState("");
   const [diag, setDiag] = useState("");
+  const [bestMatchId, setBestMatchId] = useState<string | null>(null);
 
   useEffect(() => {
     const cacheKey = JSON.stringify({ q, filtreStatut, filtreSup, debut, fin, motif, diag });
@@ -90,6 +91,7 @@ function ConsultationsList() {
       if (error) { if (!cancelled) { toast.error("Impossible de charger toutes les consultations"); setLoading(false); } return; }
       if (cancelled) return;
       let list = (data ?? []) as unknown as Row[];
+      let bestId: string | null = null;
       if (motif.trim()) list = searchAndScore(list, motif, [{ get: (c) => c.motif }]).map(({ row }) => row);
       if (diag.trim()) list = searchAndScore(list, diag, [{ get: (c) => c.diagnostic_principal }]).map(({ row }) => row);
       if (q.trim()) {
@@ -105,7 +107,10 @@ function ConsultationsList() {
           { get: (c) => statutLabel(c.statut), mode: "text" },
           { get: (c) => c.date_consultation ? `${c.date_consultation} ${formatDate(c.date_consultation)}` : "", mode: "text" },
         ];
-        list = searchAndScore(list, q, fields).map((s) => s.row);
+        const scored = searchAndScore(list, q, fields);
+        const bIdx = bestScoreIndex(scored);
+        bestId = bIdx >= 0 ? scored[bIdx].row.id : null;
+        list = scored.map((s) => s.row);
       }
 
 
@@ -127,6 +132,7 @@ function ConsultationsList() {
       listCache.key = cacheKey;
       listCache.items = baseEnriched;
       setItems(baseEnriched);
+      setBestMatchId(bestId);
       setLoading(false);
 
       // Enrichissement en arrière-plan (rdv suivi + hospitalisation) — ne bloque pas l'affichage
@@ -358,7 +364,7 @@ function ConsultationsList() {
             {!loading && pagination.rows.map((c) => {
               const isDeleted = !!c.deleted_at;
               return (
-              <tr key={c.id} className={`hover:bg-accent/40 ${isDeleted ? "opacity-60" : ""}`}>
+              <tr key={c.id} className={`hover:bg-accent/40 ${isDeleted ? "opacity-60" : ""} ${c.id === bestMatchId ? BEST_MATCH_ROW_CLASS : ""}`}>
                 {!isSecretaire && (
                   <td className="px-3 py-3">
                     <input

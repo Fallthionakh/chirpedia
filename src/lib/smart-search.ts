@@ -178,6 +178,21 @@ export function searchAndScore<T>(
   return scored;
 }
 
+// Index de la ligne la plus pertinente (score strictement supérieur à tous les
+// autres et > 0). Retourne -1 si la recherche est vide, sans résultat, ou en
+// cas d'égalité : on ne met en évidence que lorsqu'un gagnant net existe.
+export function bestScoreIndex<T>(scored: ScoredRow<T>[]): number {
+  if (scored.length === 0) return -1;
+  const top = scored[0].score;
+  if (top <= 0) return -1;
+  if (scored.length > 1 && scored[1].score === top) return -1;
+  return 0;
+}
+
+// Classes communes pour mettre en évidence la ligne la plus pertinente d'une
+// recherche : fond primaire doux, liseré à gauche et texte en gras.
+export const BEST_MATCH_ROW_CLASS = "bg-primary/15 font-semibold shadow-[inset_3px_0_0_0_var(--primary)]";
+
 // Retourne les segments à surligner : liste de sous-chaînes à mettre en évidence.
 export function highlightPatterns(query: string, mode: SearchMode = "auto"): string[] {
   const raw = query.trim();

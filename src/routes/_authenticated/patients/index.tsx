@@ -8,7 +8,7 @@ import { useSoftDeleteCtx } from "@/components/DeleteReasonDialog";
 import { downloadCsv } from "@/lib/csv-export";
 import { SmartSearch } from "@/components/SmartSearch";
 import { Highlight } from "@/components/Highlight";
-import { searchAndScore, type FieldSpec } from "@/lib/smart-search";
+import { BEST_MATCH_ROW_CLASS, bestScoreIndex, searchAndScore, type FieldSpec } from "@/lib/smart-search";
 import { ListPagination } from "@/components/ListPagination";
 import { useListPagination } from "@/hooks/use-list-pagination";
 import { newestFirst } from "@/lib/list-pagination";
@@ -90,6 +90,13 @@ function PatientsList() {
   const filteredPatients = useMemo(() => {
     if (!q.trim()) return patients;
     return searchAndScore(patients, q, patientFields).map((s) => s.row);
+  }, [q, patients, patientFields]);
+  // Identifiant de la ligne la plus pertinente (score strictement le plus élevé).
+  const bestMatchId = useMemo(() => {
+    if (!q.trim()) return null;
+    const scored = searchAndScore(patients, q, patientFields);
+    const idx = bestScoreIndex(scored);
+    return idx >= 0 ? scored[idx].row.id : null;
   }, [q, patients, patientFields]);
   const orderedPatients = useMemo(() => newestFirst(filteredPatients, (p) => p.date_enregistrement), [filteredPatients]);
   const pagination = useListPagination(orderedPatients, JSON.stringify([q, sexe, tranche, debut, fin]));
@@ -206,7 +213,7 @@ function PatientsList() {
               const ds = !!p.deleted_at;
               const dCls = "inline-flex h-8 w-8 items-center justify-center rounded-md hover:bg-accent hover:text-foreground disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent";
               return (
-              <tr key={p.id} className={`hover:bg-accent/40 ${ds ? "opacity-60" : ""}`}>
+              <tr key={p.id} className={`hover:bg-accent/40 ${ds ? "opacity-60" : ""} ${p.id === bestMatchId ? BEST_MATCH_ROW_CLASS : ""}`}>
                 <td className="px-4 py-3 font-mono text-xs"><Highlight text={p.numero_dossier} query={q} /></td>
                 <td className="px-4 py-3 font-mono text-xs text-muted-foreground">{p.ancien_numero_dossier ? <Highlight text={p.ancien_numero_dossier} query={q} /> : "—"}</td>
                 <td className="px-4 py-3">

@@ -9,7 +9,7 @@ import { exportHospitalisationsPdf, exportHospitalisationsXlsx } from "@/lib/hos
 import { useIsSecretaire } from "@/hooks/use-role";
 import { useSoftDelete } from "@/components/DeleteReasonDialog";
 import { SmartSearch } from "@/components/SmartSearch";
-import { searchAndScore, type FieldSpec } from "@/lib/smart-search";
+import { BEST_MATCH_ROW_CLASS, bestScoreIndex, searchAndScore, type FieldSpec } from "@/lib/smart-search";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ListPagination } from "@/components/ListPagination";
 import { useListPagination } from "@/hooks/use-list-pagination";
@@ -40,6 +40,7 @@ function List() {
   const isSecretaire = useIsSecretaire();
   const { ask: askDelete, dialog: deleteDialog } = useSoftDelete();
   const [items, setItems] = useState<Row[]>([]);
+  const [bestMatchId, setBestMatchId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState("");
   const [statut, setStatut] = useState<"tous" | "en_cours" | "cloturee">("en_cours");
@@ -133,6 +134,7 @@ function List() {
       const { data, error } = await fetchAllRows((from, to) => req.range(from, to));
       if (error) { toast.error("Impossible de charger toutes les hospitalisations"); setLoading(false); return; }
       let list = (data ?? []) as unknown as Row[];
+      let bestId: string | null = null;
       if (service.trim()) list = searchAndScore(list, service, [{ get: (h) => h.service }]).map(({ row }) => row);
       if (diag.trim()) list = searchAndScore(list, diag, [{ get: (h) => h.diagnostic_entree }]).map(({ row }) => row);
       if (q.trim()) {
@@ -161,7 +163,10 @@ function List() {
           { get: (h) => h.date_entree ? `${h.date_entree} ${formatDate(h.date_entree)}` : "", mode: "text" },
           { get: (h) => h.date_sortie ? `${h.date_sortie} ${formatDate(h.date_sortie)}` : "", mode: "text" },
         ];
-        list = searchAndScore(list, q, fields).map((s) => s.row);
+        const scored = searchAndScore(list, q, fields);
+        const bIdx = bestScoreIndex(scored);
+        bestId = bIdx >= 0 ? scored[bIdx].row.id : null;
+        list = scored.map((s) => s.row);
       }
 
       const openByPatient = new Map<string, number>();
@@ -172,6 +177,7 @@ function List() {
       });
       list = list.map((h) => ({ ...h, isDoublon: !!h.patient && !h.date_sortie && h.hospitalization_status !== "cloturee" && (openByPatient.get(h.patient.id) ?? 0) > 1 }));
       setItems(list);
+      setBestMatchId(bestId);
       setLoading(false);
     }, 200);
     return () => clearTimeout(t);
@@ -388,7 +394,7 @@ function List() {
               const b = badgeFor(h);
               const isDeleted = !!h.deleted_at;
               return (
-              <tr key={h.id} className={`hover:bg-accent/40 ${isDeleted ? "opacity-60" : ""}`}>
+              <tr key={h.id} className={`hover:bg-accent/40 ${isDeleted ? "opacity-60" : ""} ${h.id === bestMatchId ? BEST_MATCH_ROW_CLASS : ""}`}>
                 <td className="px-4 py-3 whitespace-nowrap font-mono text-xs">{h.numero_dossier_hospitalisation ?? "—"}</td>
                 <td className="px-4 py-3 whitespace-nowrap">{isDeleted ? formatDate(h.date_entree) : <Link to="/hospitalisations/$id" params={{ id: h.id }} className="text-primary hover:underline">{formatDate(h.date_entree)}</Link>}</td>
                 <td className="px-4 py-3 whitespace-nowrap">{stayExitDate(h) ? <>{formatDate(stayExitDate(h) ?? "")} <span className="text-xs text-muted-foreground">{h.discharge_time?.slice(0, 5)}</span></> : h.hospitalization_status === "cloturee" ? "Non renseignée" : <span className="text-success">En cours</span>}</td>

@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { BedDouble, Plus, Pencil, Trash2, X, Power, ArrowRightLeft, ClipboardList, AlertTriangle, Sparkles, Wrench, CalendarDays, CheckCircle2, UserPlus } from "lucide-react";
 import { PatientPicker, type PickedPatient } from "@/components/PatientPicker";
 import { SmartSearch } from "@/components/SmartSearch";
-import { searchAndScore, type FieldSpec } from "@/lib/smart-search";
+import { bestScoreIndex, searchAndScore, type FieldSpec } from "@/lib/smart-search";
 import { formatDate } from "@/lib/medical";
 import { ConsignesDialog, fetchConsigneSummaries, type ConsigneSummary } from "@/components/ConsignesDialog";
 
@@ -90,6 +90,15 @@ function LitsPage() {
     const base = beds.filter((b) => !serviceFilter || b.service === serviceFilter);
     if (!q.trim()) return base;
     return searchAndScore(base, q, bedFields).map((s) => s.row);
+  }, [beds, serviceFilter, q, bedFields]);
+
+  // Lit le plus pertinent de la recherche (score strictement le plus élevé).
+  const bestMatchId = useMemo(() => {
+    if (!q.trim()) return null;
+    const base = beds.filter((b) => !serviceFilter || b.service === serviceFilter);
+    const scored = searchAndScore(base, q, bedFields);
+    const idx = bestScoreIndex(scored);
+    return idx >= 0 ? scored[idx].row.id : null;
   }, [beds, serviceFilter, q, bedFields]);
 
   const grouped = useMemo(() => {
@@ -245,7 +254,7 @@ function LitsPage() {
                           : o
                             ? "border-destructive/30 bg-gradient-to-br from-destructive/5 to-card hover:-translate-y-0.5 hover:shadow-lg"
                             : "border-success/40 bg-gradient-to-br from-success/10 to-card hover:-translate-y-0.5 hover:shadow-lg"
-                      } ${o ? "cursor-pointer" : ""}`}
+                      } ${o ? "cursor-pointer" : ""} ${b.id === bestMatchId ? "ring-2 ring-primary ring-offset-2 ring-offset-card font-semibold" : ""}`}
                       onClick={o ? (e) => { if ((e.target as HTMLElement).closest("button")) return; setViewingHospId(o.id); } : undefined}
                       role={o ? "button" : undefined}
                       title={o ? "Voir les infos de l'hospitalisation" : undefined}
