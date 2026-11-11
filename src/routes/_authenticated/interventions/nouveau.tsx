@@ -16,7 +16,7 @@ import { Plus, Trash2, FileDown } from "lucide-react";
 import { InterventionsMultiSelect, parseInterventions, serializeInterventions } from "@/components/InterventionsMultiSelect";
 import { CRO_TEMPLATES } from "@/lib/cro-templates";
 import { useQueryClient } from "@tanstack/react-query";
-import { type CroReference } from "@/lib/cro-reference";
+import { type CroReference, normalizeCro } from "@/lib/cro-reference";
 import { downloadCroWord, downloadCroPdf } from "@/lib/cro-export";
 import { CroReferenceSuggestions } from "@/components/CroReferenceSuggestions";
 import { Button } from "@/components/ui/button";
@@ -57,6 +57,7 @@ function Page() {
   const search = Route.useSearch();
   const navigate = useNavigate();
   const editId = search.id ?? null;
+  const queryClient = useQueryClient();
   const [patient, setPatient] = useState<PickedPatient | null>(null);
   const [patientInfo, setPatientInfo] = useState<{ date_naissance: string | null; tranche_age: string | null; sexe: string | null; atcd: string } | null>(null);
   const [programmeIds, setProgrammeIds] = useState<string[] | null>(null);
@@ -175,16 +176,24 @@ function Page() {
       if (cs) src.push("consultation"); if (vpa) src.push("VPA"); if (prog) src.push("programme opératoire"); if (rdv) src.push("rendez-vous");
       setPrefillSrc(src);
       const typeAnest = vpa?.type_anesthesie || composeTypeAnesthesie(vpa?.plan_types, vpa?.plan_generale_details, vpa?.plan_locoregionale_details);
-      setTemps((all) => all.map((prev, i) => i !== 0 ? prev : ({
-        ...prev,
-        type_intervention: prev.type_intervention || prog?.type_intervention || (vpa?.intervention_prevue ?? "").split(/\s*;\s*/)[0] || rdv?.motif || "",
+      setTemps((all) => all.map((prev, i) => {
+        if (i !== 0) return prev;
+        const type = prev.type_intervention || prog?.type_intervention || (vpa?.intervention_prevue ?? "").split(/\s*;\s*/)[0] || rdv?.motif || "";
+        const refs = ((queryClient.getQueryData(croReferenceOptions.queryKey) as { rows?: CroReference[] } | undefined)?.rows ?? []);
+        const key = normalizeCro(type);
+        const refDiag = key ? refs.find((r) => r.status !== "retire" && r.diagnostic.trim() && normalizeCro(r.indication) === key)?.diagnostic ?? "" : "";
+        const filled = type ? fillEmptyCroFields(prev, croTypeDefaults(type, refs)) : prev;
+        return {
+        ...filled,
+        type_intervention: type,
         chirurgien: prev.chirurgien || prog?.chirurgien || "",
         date_operatoire: prog?.date_prevue || rdv?.date_rdv || prev.date_operatoire,
-        diagnostic_preop: prev.diagnostic_preop || prog?.diagnostic || vpa?.diagnostic_intervention || vpa?.diagnostic || cs?.diagnostic_principal || "",
+        diagnostic_preop: prev.diagnostic_preop || prog?.diagnostic || vpa?.diagnostic_intervention || vpa?.diagnostic || cs?.diagnostic_principal || refDiag || "",
         anesthesiste: prev.anesthesiste || vpa?.anesthesiste_nom || "",
         type_anesthesie: prev.type_anesthesie || typeAnest || "",
         indication: prev.indication || prog?.indication || vpa?.observations_chirurgien || cs?.conduite_a_tenir || "",
-      })));
+        };
+      }));
     })();
   }, [patient, editId, search.prog_id]);
 
@@ -195,7 +204,6 @@ function Page() {
   };
   // Un temps par type d'intervention choisi, pré-rempli avec le modèle de CRO correspondant
   const selectedTypes = temps.map((x) => x.type_intervention).filter(Boolean);
-  const queryClient = useQueryClient();
   const autoFill = (type: string) => {
     const refs = ((queryClient.getQueryData(croReferenceOptions.queryKey) as { rows?: CroReference[] } | undefined)?.rows ?? []);
     return croTypeDefaults(type, refs);
