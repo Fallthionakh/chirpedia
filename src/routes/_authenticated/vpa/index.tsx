@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { ageDisplay, formatDate } from "@/lib/medical";
 import { HeartPulse, Eye, Zap, CalendarClock, CalendarPlus, Save, X, FileSpreadsheet, FileText, Trash2, ChevronLeft, ChevronRight, BedDouble, AlertTriangle } from "lucide-react";
 import { SmartSearch } from "@/components/SmartSearch";
-import { searchAndScore, type FieldSpec } from "@/lib/smart-search";
+import { BEST_MATCH_ROW_CLASS, bestScoreIndex, searchAndScore, type FieldSpec } from "@/lib/smart-search";
 import { ListPagination } from "@/components/ListPagination";
 import { useListPagination } from "@/hooks/use-list-pagination";
 import { newestFirst } from "@/lib/list-pagination";
@@ -302,6 +302,24 @@ function VpaList() {
     if (!q.trim()) return base;
     return searchAndScore(base, q, vpaFields).map((s) => s.row);
   }, [enriched, statut, periodBounds, q, vpaFields]);
+
+  // Ligne la plus pertinente de la recherche (score strictement le plus élevé).
+  const bestMatchId = useMemo(() => {
+    if (!q.trim()) return null;
+    const base = enriched.filter((r) => {
+      if (filtreSup === "actifs" && r.deleted_at) return false;
+      if (filtreSup === "supprimes" && !r.deleted_at) return false;
+      if (statut !== "tous" && r.display !== statut) return false;
+      if (periodBounds) {
+        const ref = r.rdv_date ?? r.created_at.slice(0, 10);
+        if (ref < periodBounds.from || ref > periodBounds.to) return false;
+      }
+      return true;
+    });
+    const scored = searchAndScore(base, q, vpaFields);
+    const idx = bestScoreIndex(scored);
+    return idx >= 0 ? scored[idx].row.id : null;
+  }, [enriched, statut, periodBounds, q, vpaFields, filtreSup]);
   const orderedRows = useMemo(() => newestFirst(filtered, (r) => r.created_at), [filtered]);
   const pagination = useListPagination(orderedRows, JSON.stringify([q, statut, periode, dateFrom, dateTo, filtreSup]));
 
@@ -586,7 +604,7 @@ function VpaList() {
 
               if (statut === "validee") {
                 return (
-                  <tr key={r.id} onClick={() => !isDeleted && onRowClick(r)} className={`border-t hover:bg-muted/30 ${isDeleted ? "opacity-60" : "cursor-pointer"}`}>
+                  <tr key={r.id} onClick={() => !isDeleted && onRowClick(r)} className={`border-t hover:bg-muted/30 ${isDeleted ? "opacity-60" : "cursor-pointer"} ${r.id === bestMatchId ? BEST_MATCH_ROW_CLASS : ""}`}>
                     <td className="px-3 py-2 font-mono text-xs">{r.patient?.numero_dossier}</td>
                     <td className="px-3 py-2 font-medium">{r.patient ? `${r.patient.prenom} ${r.patient.nom}` : "—"}</td>
                     <td className="px-3 py-2">{statutCell}</td>
@@ -597,7 +615,7 @@ function VpaList() {
               }
 
               return (
-                <tr key={r.id} onClick={() => !isDeleted && onRowClick(r)} className={`border-t hover:bg-muted/30 ${isDeleted ? "opacity-60" : "cursor-pointer"}`}>
+                <tr key={r.id} onClick={() => !isDeleted && onRowClick(r)} className={`border-t hover:bg-muted/30 ${isDeleted ? "opacity-60" : "cursor-pointer"} ${r.id === bestMatchId ? BEST_MATCH_ROW_CLASS : ""}`}>
                   <td className="px-3 py-2 font-mono text-xs">{r.patient?.numero_dossier}</td>
                   <td className="px-3 py-2 font-medium">{r.patient ? `${r.patient.prenom} ${r.patient.nom}` : "—"}</td>
                   <td className="px-3 py-2">{r.patient ? ageDisplay({ date_naissance: r.patient.date_naissance }) : "—"}</td>

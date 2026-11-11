@@ -5,7 +5,7 @@ import { Archive, Download, FileSpreadsheet, FileText, BarChart3, Eye } from "lu
 import { Link } from "@tanstack/react-router";
 import { SmartSearch } from "@/components/SmartSearch";
 import { ArchiveRecordDialog, type ArchiveRecord } from "@/components/ArchiveRecordDialog";
-import { searchAndScore, type FieldSpec } from "@/lib/smart-search";
+import { BEST_MATCH_ROW_CLASS, bestScoreIndex, searchAndScore, type FieldSpec } from "@/lib/smart-search";
 import { ListPagination } from "@/components/ListPagination";
 import { useListPagination } from "@/hooks/use-list-pagination";
 import { fetchAllRows } from "@/lib/fetch-all-rows";
@@ -109,6 +109,19 @@ function ArchivesPage() {
     return base.filter((r) => ids.has(r.id));
   }, [rows, mois, q, fields]);
 
+  // Ligne la plus pertinente de la recherche (score strictement le plus élevé).
+  const bestMatchId = useMemo(() => {
+    if (!q.trim()) return null;
+    const base = rows.filter((r) => {
+      if (mois === "tous") return true;
+      if (mois === "inconnu") return !r.mois;
+      return r.mois === Number(mois);
+    });
+    const scored = searchAndScore(base, q, fields);
+    const idx = bestScoreIndex(scored);
+    return idx >= 0 ? scored[idx].row.id : null;
+  }, [rows, mois, q, fields]);
+
   const pagination = useListPagination(filtered, JSON.stringify([annee, mois, q]));
   const pageRows = pagination.rows;
 
@@ -191,7 +204,7 @@ function ArchivesPage() {
             {loading && <tr><td colSpan={10} className="px-4 py-6 text-center text-muted-foreground">Chargement…</td></tr>}
             {!loading && pageRows.length === 0 && <tr><td colSpan={10} className="px-4 py-6 text-center text-muted-foreground">Aucun enregistrement.</td></tr>}
             {!loading && pageRows.map((r) => (
-              <tr key={r.id} className="cursor-pointer hover:bg-muted/30" onClick={() => setSelected(r)}>
+              <tr key={r.id} className={`cursor-pointer hover:bg-muted/30 ${r.id === bestMatchId ? BEST_MATCH_ROW_CLASS : ""}`} onClick={() => setSelected(r)}>
                 <td className="px-3 py-2 whitespace-nowrap font-mono text-xs">{r.numero_dossier ?? "—"}</td>
                 <td className="px-3 py-2 font-medium">{[r.prenom, r.nom].filter(Boolean).join(" ") || "—"}</td>
                 <td className="px-3 py-2 text-muted-foreground">{r.adresse ?? "—"}</td>
