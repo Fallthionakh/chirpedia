@@ -49,6 +49,7 @@ const navItems: NavItem[] = [
   { to: "/interventions", label: "Interventions", icon: Scissors, perm: "interventions.read", group: "Bloc" },
   { to: "/vpa", label: "Visite pré-anesthésique", icon: HeartPulse, perm: "vpa.read", group: "Bloc" },
   { to: "/pathologies", label: "Pathologies", icon: ListTree, perm: "pathologies.read", group: "Référentiels" },
+  { to: "/referentiel-cro", label: "Référentiel CRO", icon: BookOpenCheck, perm: "operative_reports.write", group: "Référentiels" },
   { to: "/referentiel-biologique", label: "Référentiel biologique", icon: FlaskConical, perm: "biologie.manage", group: "Référentiels" },
   { to: "/rapports/consultations", label: "Rapport consultations", icon: ClipboardList, perm: "rapports.view", group: "Rapports" },
   { to: "/rapports/hospitalisations", label: "Rapport hospitalisations", icon: FileBarChart2, perm: "rapports.view", group: "Rapports" },
@@ -281,7 +282,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
         <div className="fixed inset-0 z-30 bg-foreground/40 backdrop-blur-sm lg:hidden animate-fade-in" onClick={() => setMobileOpen(false)} />
       )}
 
-      <div className="flex min-h-dvh flex-1 flex-col">
+      <div className="flex min-h-dvh min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-border bg-card/80 px-4 backdrop-blur-xl lg:px-8">
           <Button
             variant="ghost"

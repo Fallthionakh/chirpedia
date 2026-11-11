@@ -14,14 +14,18 @@ import { BackButton } from "@/components/BackButton";
 import { SHORTCUTS } from "@/components/OperativeReportDialog";
 import { Plus, Trash2, FileDown } from "lucide-react";
 import { InterventionsMultiSelect, parseInterventions, serializeInterventions } from "@/components/InterventionsMultiSelect";
-import { CRO_TEMPLATES, findCroTemplate } from "@/lib/cro-templates";
+import { CRO_TEMPLATES } from "@/lib/cro-templates";
 import { downloadCroWord, downloadCroPdf } from "@/lib/cro-export";
+import { CroReferenceSuggestions } from "@/components/CroReferenceSuggestions";
+import { Button } from "@/components/ui/button";
+import { croReferenceOptions } from "@/lib/cro-reference";
 
 const schema = z.object({ patient_id: z.string().optional(), id: z.string().optional(), prog_id: z.string().optional(), from_patient: z.coerce.number().optional() });
 
 export const Route = createFileRoute("/_authenticated/interventions/nouveau")({
   head: () => ({ meta: [{ title: "Nouvelle intervention et compte rendu — CHIRPEDIA" }, { name: "description", content: "Choisir les types d'intervention et remplir les comptes rendus opératoires par temps." }, { property: "og:title", content: "Intervention et compte rendu — CHIRPEDIA" }, { property: "og:description", content: "Saisie des interventions et des comptes rendus opératoires multi-temps." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   validateSearch: zodValidator(schema),
+  loader: ({ context }) => context.queryClient.ensureQueryData(croReferenceOptions),
   component: Page,
 });
 
@@ -65,6 +69,8 @@ function Page() {
   const [prefillSrc, setPrefillSrc] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [loadingEdit, setLoadingEdit] = useState(!!editId);
+  const [confirmedCro, setConfirmedCro] = useState(false);
+  useEffect(() => { setConfirmedCro(false); }, [temps, patient]);
 
   const goBack = (pid: string) => {
     if (search.from_patient) navigate({ to: "/patients/$id", params: { id: pid }, search: { tab: "interventions" } as never });
@@ -175,7 +181,6 @@ function Page() {
         anesthesiste: prev.anesthesiste || vpa?.anesthesiste_nom || "",
         type_anesthesie: prev.type_anesthesie || typeAnest || "",
         indication: prev.indication || prog?.indication || vpa?.observations_chirurgien || cs?.conduite_a_tenir || "",
-        exploration: prev.exploration || (cs?.examen_clinique ? `Examen clinique préopératoire : ${cs.examen_clinique}` : ""),
       })));
     })();
   }, [patient, editId, search.prog_id]);
@@ -193,14 +198,11 @@ function Page() {
       const next = types.map((type) => {
         const existing = all.find((x) => x.type_intervention === type);
         if (existing) return existing;
-        const tpl = findCroTemplate(type);
         return {
           ...emptyTemps(), date_operatoire: base.date_operatoire, chirurgien: base.chirurgien, aide_operatoire: base.aide_operatoire,
           anesthesiste: base.anesthesiste, type_anesthesie: base.type_anesthesie, diagnostic_preop: base.diagnostic_preop,
           type_intervention: type,
-          indication: tpl?.indication || type,
-          installation: tpl?.installation ?? "", abord: tpl?.abord ?? "", exploration: tpl?.exploration ?? "",
-          gestes: tpl?.gestes ?? "", spo: tpl?.spo ?? "", prelevement_anapath: !!tpl?.anapath,
+          indication: type,
         };
       });
       return next.length ? next : [{ ...base, type_intervention: "" }];
@@ -246,6 +248,7 @@ function Page() {
 
   const save = async () => {
     if (!patient) return toast.error("Sélectionnez un patient");
+    if (!confirmedCro) return toast.error("Confirmez les informations du compte rendu avant l’enregistrement.");
     const bad = temps.findIndex((x) => !x.date_operatoire);
     if (bad >= 0) { setActive(bad); return toast.error(`Date opératoire manquante (${ordinal(bad + 1)})`); }
     setSaving(true);
@@ -390,7 +393,6 @@ function Page() {
           <div className="mb-4 rounded-lg border border-primary/30 bg-primary/5 p-3">
             <span className="mb-1.5 block text-sm font-medium">Interventions réalisées (choix multiple — un temps opératoire par intervention)</span>
             <InterventionsMultiSelect value={selectedTypes} onChange={applyTypes} extraOptions={CRO_TEMPLATES.map((x) => x.nom)} />
-            <p className="mt-1.5 text-xs text-muted-foreground">Chaque intervention choisie remplit son temps avec le modèle de compte rendu correspondant ; tous les champs restent modifiables.</p>
           </div>
         )}
         {patient && !editId && prefillSrc.length > 0 && <p className="mb-3 text-xs text-muted-foreground">Pré-rempli depuis : {prefillSrc.join(", ")} (modifiable).</p>}
@@ -420,6 +422,7 @@ function Page() {
           <Input label="Anesthésiste" value={t.anesthesiste} onChange={(v) => setT({ anesthesiste: v })} />
           <Input label="Type d'anesthésie" value={t.type_anesthesie} onChange={(v) => setT({ type_anesthesie: v })} />
           <Textarea label="Indication opératoire" value={t.indication} onChange={(v) => setT({ indication: v })} className="md:col-span-2" />
+          <CroReferenceSuggestions key={`${active}-${t.diagnostic_preop}`} diagnostic={t.diagnostic_preop} exploration={t.exploration} gestes={t.gestes} onApply={setT} />
           {([["installation", "Installation"], ["abord", "Voie d'abord"], ["exploration", "Exploration peropératoire"], ["gestes", "Gestes opératoires"], ["spo", "Suites post-opératoires (SPO)"]] as const).map(([k, label], idx) => (
             <div key={k} className="md:col-span-2 rounded-lg border bg-muted/30 p-3">
               <div className="mb-2 text-sm font-semibold uppercase tracking-wide text-primary">{idx + 1}. {label}</div>
@@ -493,11 +496,12 @@ function Page() {
           </label>
           <Textarea label="Observation post-opératoire" value={t.observation_postop} onChange={(v) => setT({ observation_postop: v })} />
         </div>
-        <div className="mt-5 flex justify-end gap-2">
-          <button type="button" disabled={!patient} onClick={() => { const d = exportData(); downloadCroWord(d.p, d.t).catch(() => toast.error("Export Word impossible")); }} className="inline-flex items-center gap-2 rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent disabled:opacity-60"><FileDown className="h-4 w-4" />Word</button>
-          <button type="button" disabled={!patient} onClick={() => { const d = exportData(); downloadCroPdf(d.p, d.t); }} className="inline-flex items-center gap-2 rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent disabled:opacity-60"><FileDown className="h-4 w-4" />PDF</button>
+        <label className="mt-5 flex items-start gap-2 rounded-md border bg-secondary/40 p-3 text-sm font-semibold"><input type="checkbox" className="mt-1" checked={confirmedCro} onChange={e => setConfirmedCro(e.target.checked)} />Je confirme que les constatations, gestes et informations de tous les temps correspondent à cette intervention.</label>
+        <div className="mt-5 flex flex-wrap justify-end gap-2">
+          <Button type="button" variant="outline" disabled={!patient || !confirmedCro} onClick={() => { const d = exportData(); downloadCroWord(d.p, d.t).catch(() => toast.error("Export Word impossible")); }}><FileDown />Word</Button>
+          <Button type="button" variant="outline" disabled={!patient || !confirmedCro} onClick={() => { const d = exportData(); downloadCroPdf(d.p, d.t); }}><FileDown />PDF</Button>
           <Link to="/interventions" className="rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent">Annuler</Link>
-          <button onClick={save} disabled={saving || !patient || loadingEdit} className="inline-flex items-center gap-2 rounded-md bg-primary px-5 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60"><Save className="h-4 w-4" />{saving ? "…" : editId ? "Mettre à jour" : "Enregistrer"}</button>
+          <Button onClick={save} disabled={saving || !patient || loadingEdit || !confirmedCro}><Save />{saving ? "…" : editId ? "Mettre à jour" : "Enregistrer"}</Button>
         </div>
       </div>
     </div>
