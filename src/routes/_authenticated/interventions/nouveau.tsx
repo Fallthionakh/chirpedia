@@ -201,6 +201,7 @@ function Page() {
     return croTypeDefaults(type, refs);
   };
   const applyTypes = (types: string[]) => {
+    const addedIndex = types.findIndex(type => !selectedTypes.includes(type));
     setTemps((all) => {
       const base = all[0] ?? emptyTemps();
       const next = types.map((type) => {
@@ -216,7 +217,7 @@ function Page() {
       });
       return next.length ? next : [{ ...base, type_intervention: "" }];
     });
-    setActive(0);
+    setActive(addedIndex >= 0 ? addedIndex : 0);
   };
   const exportData = () => ({
     p: { prenom: patient?.prenom ?? "", nom: patient?.nom ?? "", numero_dossier: patient?.numero_dossier ?? "", age: patientInfo ? ageOf(patientInfo.date_naissance, patientInfo.tranche_age) : "" },
