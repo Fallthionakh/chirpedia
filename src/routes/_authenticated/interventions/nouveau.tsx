@@ -197,7 +197,7 @@ function Page() {
   const queryClient = useQueryClient();
   const autoFill = (type: string) => {
     const tpl = findCroTemplate(type);
-    const refs = ((queryClient.getQueryData(croReferenceOptions.queryKey) as { references?: CroReference[] } | undefined)?.references ?? []);
+    const refs = ((queryClient.getQueryData(croReferenceOptions.queryKey) as { rows?: CroReference[] } | undefined)?.rows ?? []);
     const n = normalizeCro(type);
     const ref = n ? [...refs].filter((r) => r.status !== "retire" && (r.exploration || r.gestes) && normalizeCro(r.indication ?? "") === n)
       .sort((a, b) => Number(b.status === "valide") - Number(a.status === "valide"))[0] : undefined;
