@@ -16,7 +16,7 @@ import { Plus, Trash2, FileDown } from "lucide-react";
 import { InterventionsMultiSelect, parseInterventions, serializeInterventions } from "@/components/InterventionsMultiSelect";
 import { CRO_TEMPLATES } from "@/lib/cro-templates";
 import { useQueryClient } from "@tanstack/react-query";
-import { type CroReference } from "@/lib/cro-reference";
+import { type CroReference, normalizeCro } from "@/lib/cro-reference";
 import { downloadCroWord, downloadCroPdf } from "@/lib/cro-export";
 import { CroReferenceSuggestions } from "@/components/CroReferenceSuggestions";
 import { Button } from "@/components/ui/button";
