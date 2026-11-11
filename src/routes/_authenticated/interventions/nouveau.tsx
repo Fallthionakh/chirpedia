@@ -14,7 +14,9 @@ import { BackButton } from "@/components/BackButton";
 import { SHORTCUTS } from "@/components/OperativeReportDialog";
 import { Plus, Trash2, FileDown } from "lucide-react";
 import { InterventionsMultiSelect, parseInterventions, serializeInterventions } from "@/components/InterventionsMultiSelect";
-import { CRO_TEMPLATES } from "@/lib/cro-templates";
+import { CRO_TEMPLATES, findCroTemplate } from "@/lib/cro-templates";
+import { useQueryClient } from "@tanstack/react-query";
+import { normalizeCro, type CroReference } from "@/lib/cro-reference";
 import { downloadCroWord, downloadCroPdf } from "@/lib/cro-export";
 import { CroReferenceSuggestions } from "@/components/CroReferenceSuggestions";
 import { Button } from "@/components/ui/button";
@@ -192,6 +194,18 @@ function Page() {
   };
   // Un temps par type d'intervention choisi, pré-rempli avec le modèle de CRO correspondant
   const selectedTypes = temps.map((x) => x.type_intervention).filter(Boolean);
+  const queryClient = useQueryClient();
+  const autoFill = (type: string) => {
+    const tpl = findCroTemplate(type);
+    const refs = ((queryClient.getQueryData(croReferenceOptions.queryKey) as { rows?: CroReference[] } | undefined)?.rows ?? []);
+    const n = normalizeCro(type);
+    const ref = n ? [...refs].filter((r) => r.status !== "retire" && (r.exploration || r.gestes) && normalizeCro(r.indication ?? "") === n)
+      .sort((a, b) => Number(b.status === "valide") - Number(a.status === "valide"))[0] : undefined;
+    return {
+      installation: tpl?.installation ?? "", abord: tpl?.abord || ref?.abord || "",
+      exploration: tpl?.exploration || ref?.exploration || "", gestes: tpl?.gestes || ref?.gestes || "", spo: tpl?.spo ?? "",
+    };
+  };
   const applyTypes = (types: string[]) => {
     setTemps((all) => {
       const base = all[0] ?? emptyTemps();
@@ -203,6 +217,7 @@ function Page() {
           anesthesiste: base.anesthesiste, type_anesthesie: base.type_anesthesie, diagnostic_preop: base.diagnostic_preop,
           type_intervention: type,
           indication: type,
+          ...Object.fromEntries(Object.entries(autoFill(type)).filter(([k]) => k in emptyTemps())),
         };
       });
       return next.length ? next : [{ ...base, type_intervention: "" }];
