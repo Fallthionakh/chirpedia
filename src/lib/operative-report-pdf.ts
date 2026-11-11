@@ -165,8 +165,8 @@ function drawOperativeReport(doc: jsPDF, report: OperativeReport, pi: CroPatient
       if (draw) {
         const sz = fs * 0.33;
         stroke(C.pri); doc.setLineWidth(0.3);
-        if (on) { fill(C.pri); doc.rect(M + 3, after - sz, sz, sz, "FD"); } else doc.rect(M + 3, after - sz, sz, sz);
-        ink(C.txt); doc.text(`${label}${on && det ? " : " + det : ""}`, M + 3 + sz + 2, after);
+        if (on) { fill(C.pri); doc.rect(M, after - sz, sz, sz, "FD"); } else doc.rect(M, after - sz, sz, sz);
+        ink(C.txt); doc.text(`${label}${on && det ? " : " + det : ""}`, M + sz + 2, after);
       }
       after += lh() + 0.8;
     };
@@ -174,7 +174,7 @@ function drawOperativeReport(doc: jsPDF, report: OperativeReport, pi: CroPatient
     chk(report.prelevement_anapath, "Pièce opératoire en anatomopathologie", report.prelevement_anapath_details);
     if (report.specimens) {
       const l = doc.splitTextToSize(`Autres : ${report.specimens}`, W - 2 * M - 3) as string[];
-      if (draw) { ink(C.txt); doc.text(l, M + 3, after, { lineHeightFactor: 1.15 }); }
+      if (draw) { ink(C.txt); doc.text(l, M, after, { lineHeightFactor: 1.15 }); }
       after += l.length * lh();
     }
     after += 1;
