@@ -138,7 +138,17 @@ function drawOperativeReport(doc: jsPDF, report: OperativeReport, pi: CroPatient
         if (draw) {
           const last = i === lines.length - 1;
           if (last) doc.text(line, M, after + n * step);
-          else doc.text(line, M, after + n * step, { align: "justify", maxWidth: width });
+          else {
+            const words = line.trim().split(/\s+/);
+            const y = after + n * step;
+            if (words.length < 2) doc.text(line, M, y);
+            else {
+              const used = words.reduce((a, w) => a + doc.getTextWidth(w), 0);
+              const gap = (width - used) / (words.length - 1);
+              let x = M;
+              words.forEach((w) => { doc.text(w, x, y); x += doc.getTextWidth(w) + gap; });
+            }
+          }
         }
         n++;
       });
