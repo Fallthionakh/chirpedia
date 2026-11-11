@@ -175,16 +175,24 @@ function Page() {
       if (cs) src.push("consultation"); if (vpa) src.push("VPA"); if (prog) src.push("programme opératoire"); if (rdv) src.push("rendez-vous");
       setPrefillSrc(src);
       const typeAnest = vpa?.type_anesthesie || composeTypeAnesthesie(vpa?.plan_types, vpa?.plan_generale_details, vpa?.plan_locoregionale_details);
-      setTemps((all) => all.map((prev, i) => i !== 0 ? prev : ({
-        ...prev,
-        type_intervention: prev.type_intervention || prog?.type_intervention || (vpa?.intervention_prevue ?? "").split(/\s*;\s*/)[0] || rdv?.motif || "",
+      setTemps((all) => all.map((prev, i) => {
+        if (i !== 0) return prev;
+        const type = prev.type_intervention || prog?.type_intervention || (vpa?.intervention_prevue ?? "").split(/\s*;\s*/)[0] || rdv?.motif || "";
+        const refs = ((queryClient.getQueryData(croReferenceOptions.queryKey) as { rows?: CroReference[] } | undefined)?.rows ?? []);
+        const key = normalizeCro(type);
+        const refDiag = key ? refs.find((r) => r.status !== "retire" && r.diagnostic.trim() && normalizeCro(r.indication) === key)?.diagnostic ?? "" : "";
+        const filled = type ? fillEmptyCroFields(prev, croTypeDefaults(type, refs)) : prev;
+        return {
+        ...filled,
+        type_intervention: type,
         chirurgien: prev.chirurgien || prog?.chirurgien || "",
         date_operatoire: prog?.date_prevue || rdv?.date_rdv || prev.date_operatoire,
-        diagnostic_preop: prev.diagnostic_preop || prog?.diagnostic || vpa?.diagnostic_intervention || vpa?.diagnostic || cs?.diagnostic_principal || "",
+        diagnostic_preop: prev.diagnostic_preop || prog?.diagnostic || vpa?.diagnostic_intervention || vpa?.diagnostic || cs?.diagnostic_principal || refDiag || "",
         anesthesiste: prev.anesthesiste || vpa?.anesthesiste_nom || "",
         type_anesthesie: prev.type_anesthesie || typeAnest || "",
         indication: prev.indication || prog?.indication || vpa?.observations_chirurgien || cs?.conduite_a_tenir || "",
-      })));
+        };
+      }));
     })();
   }, [patient, editId, search.prog_id]);
 
