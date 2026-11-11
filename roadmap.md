@@ -1,9 +1,9 @@
 ## Référentiel de comptes rendus opératoires
-- [ ] Importer les extractions historiques sans modifier les dossiers ou CRO existants
-- [ ] Ajouter correction, validation médicale, synonymes et historique des références
-- [ ] Proposer des explorations et gestes validés selon diagnostic et indications multiples
-- [ ] Exiger le choix explicite des propositions et la validation finale du chirurgien
-- [ ] Actualiser l’aide et vérifier accès, saisie, conservation des textes et exports
+- [x] Importer les extractions historiques sans modifier les dossiers ou CRO existants
+- [x] Ajouter correction, validation médicale, synonymes et historique des références
+- [x] Proposer des explorations et gestes validés selon diagnostic et indications multiples
+- [x] Exiger le choix explicite des propositions et la validation finale du chirurgien
+- [x] Actualiser l’aide et vérifier accès, saisie, conservation des textes et exports
 
 ## Types d’intervention
 - [x] Intégrer la liste fournie dans les choix multiples avec ajout des types absents
