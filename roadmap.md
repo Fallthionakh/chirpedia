@@ -1,3 +1,7 @@
+## Remplissage des champs opératoires
+- [x] Corriger les deux sélecteurs et les temps déjà présents sans écraser les textes
+- [x] Signaler un modèle absent et vérifier le parcours réel
+
 ## Référentiel de comptes rendus opératoires
 - [x] Importer les extractions historiques sans modifier les dossiers ou CRO existants
 - [x] Ajouter correction, validation médicale, synonymes et historique des références

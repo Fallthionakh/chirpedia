@@ -14,13 +14,14 @@ import { BackButton } from "@/components/BackButton";
 import { SHORTCUTS } from "@/components/OperativeReportDialog";
 import { Plus, Trash2, FileDown } from "lucide-react";
 import { InterventionsMultiSelect, parseInterventions, serializeInterventions } from "@/components/InterventionsMultiSelect";
-import { CRO_TEMPLATES, findCroTemplate } from "@/lib/cro-templates";
+import { CRO_TEMPLATES } from "@/lib/cro-templates";
 import { useQueryClient } from "@tanstack/react-query";
-import { normalizeCro, type CroReference } from "@/lib/cro-reference";
+import { type CroReference } from "@/lib/cro-reference";
 import { downloadCroWord, downloadCroPdf } from "@/lib/cro-export";
 import { CroReferenceSuggestions } from "@/components/CroReferenceSuggestions";
 import { Button } from "@/components/ui/button";
 import { croReferenceOptions } from "@/lib/cro-reference";
+import { croTypeDefaults, fillEmptyCroFields } from "@/lib/cro-type-defaults";
 
 const schema = z.object({ patient_id: z.string().optional(), id: z.string().optional(), prog_id: z.string().optional(), from_patient: z.coerce.number().optional() });
 
@@ -196,22 +197,16 @@ function Page() {
   const selectedTypes = temps.map((x) => x.type_intervention).filter(Boolean);
   const queryClient = useQueryClient();
   const autoFill = (type: string) => {
-    const tpl = findCroTemplate(type);
     const refs = ((queryClient.getQueryData(croReferenceOptions.queryKey) as { rows?: CroReference[] } | undefined)?.rows ?? []);
-    const n = normalizeCro(type);
-    const ref = n ? [...refs].filter((r) => r.status !== "retire" && (r.exploration || r.gestes) && normalizeCro(r.indication ?? "") === n)
-      .sort((a, b) => Number(b.status === "valide") - Number(a.status === "valide"))[0] : undefined;
-    return {
-      installation: tpl?.installation ?? "", abord: tpl?.abord || ref?.abord || "",
-      exploration: tpl?.exploration || ref?.exploration || "", gestes: tpl?.gestes || ref?.gestes || "", spo: tpl?.spo ?? "",
-    };
+    return croTypeDefaults(type, refs);
   };
   const applyTypes = (types: string[]) => {
+    const addedIndex = types.findIndex(type => !selectedTypes.includes(type));
     setTemps((all) => {
       const base = all[0] ?? emptyTemps();
       const next = types.map((type) => {
         const existing = all.find((x) => x.type_intervention === type);
-        if (existing) return existing;
+        if (existing) return fillEmptyCroFields(existing, autoFill(type));
         return {
           ...emptyTemps(), date_operatoire: base.date_operatoire, chirurgien: base.chirurgien, aide_operatoire: base.aide_operatoire,
           anesthesiste: base.anesthesiste, type_anesthesie: base.type_anesthesie, diagnostic_preop: base.diagnostic_preop,
@@ -222,7 +217,7 @@ function Page() {
       });
       return next.length ? next : [{ ...base, type_intervention: "" }];
     });
-    setActive(0);
+    setActive(addedIndex >= 0 ? addedIndex : 0);
   };
   const exportData = () => ({
     p: { prenom: patient?.prenom ?? "", nom: patient?.nom ?? "", numero_dossier: patient?.numero_dossier ?? "", age: patientInfo ? ageOf(patientInfo.date_naissance, patientInfo.tranche_age) : "" },
@@ -428,7 +423,10 @@ function Page() {
           <Input label="Date opératoire *" type="date" value={t.date_operatoire} onChange={(v) => setT({ date_operatoire: v })} />
           <div>
             <span className="mb-1.5 block text-sm font-medium">Type d'intervention du temps</span>
-            <InterventionsMultiSelect value={parseInterventions(t.type_intervention)} onChange={(types) => setT({ type_intervention: serializeInterventions(types) })} extraOptions={CRO_TEMPLATES.map((x) => x.nom)} />
+            <InterventionsMultiSelect value={parseInterventions(t.type_intervention)} onChange={(types) => {
+              const type = serializeInterventions(types);
+              setT({ ...fillEmptyCroFields(t, autoFill(type)), type_intervention: type });
+            }} extraOptions={CRO_TEMPLATES.map((x) => x.nom)} />
           </div>
           <PathologieCombobox label="Diagnostic préopératoire" value={t.diagnostic_preop} onChange={(v) => setT({ diagnostic_preop: v })} />
           <PathologieCombobox label="Diagnostic postopératoire" value={t.diagnostic_postop} onChange={(v) => setT({ diagnostic_postop: v })} />
@@ -446,7 +444,7 @@ function Page() {
                   <button key={s} type="button" onClick={() => { const cur = t[k].trim(); setT({ [k]: cur ? `${cur}${/[.;,]$/.test(cur) ? "" : ","} ${s}` : s } as Partial<Temps>); }} className="rounded-full border bg-card px-2.5 py-0.5 text-xs hover:bg-accent">+ {s}</button>
                 ))}
               </div>
-              <textarea value={t[k]} onChange={(e) => setT({ [k]: e.target.value } as Partial<Temps>)} rows={3} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+              <textarea aria-label={label} placeholder={t.type_intervention && (k === "exploration" || k === "gestes") ? "Modèle non trouvé, veuillez saisir directement." : undefined} value={t[k]} onChange={(e) => setT({ [k]: e.target.value } as Partial<Temps>)} rows={3} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
             </div>
           ))}
           <div className="md:col-span-2 grid gap-3 rounded-lg border-2 border-primary/30 p-3 sm:grid-cols-2">

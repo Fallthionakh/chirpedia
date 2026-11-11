@@ -1,5 +1,5 @@
 # Architecture decisions
-- CRO references live in additive, versioned, role-protected tables; choosing an intervention type pre-fills editable temps fields from service templates or matching imported references, and final confirmation before save/export keeps the surgeon responsible.
+- CRO references live in additive, versioned, role-protected tables; both type selectors share tested defaults and fill only empty clinical fields from service templates or exact imported matches; missing-model notices remain placeholders so they never become patient facts, and final confirmation remains required.
 - Intervention selectors merge the supplied catalogue with all permitted reference rows and current values using spelling-only deduplication; additions persist through existing RLS without rewriting clinical records.
 - Consigne actions store per-line completion author/time in additive JSON alongside unchanged legacy content; shared helpers interpret historic groups and optimistic timestamp checks prevent concurrent completion overwrites.
 - Reference deletion uses an in-app confirmation, live dependency checks and returned deleted IDs; linked clinical records stay protected and denied deletes cannot appear successful.
