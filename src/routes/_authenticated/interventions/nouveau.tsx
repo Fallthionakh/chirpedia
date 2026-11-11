@@ -13,14 +13,14 @@ import { PathologieCombobox } from "@/components/PathologieCombobox";
 import { BackButton } from "@/components/BackButton";
 import { SHORTCUTS } from "@/components/OperativeReportDialog";
 import { Plus, Trash2, FileDown } from "lucide-react";
-import { InterventionsMultiSelect } from "@/components/InterventionsMultiSelect";
+import { InterventionsMultiSelect, parseInterventions, serializeInterventions } from "@/components/InterventionsMultiSelect";
 import { CRO_TEMPLATES, findCroTemplate } from "@/lib/cro-templates";
 import { downloadCroWord, downloadCroPdf } from "@/lib/cro-export";
 
 const schema = z.object({ patient_id: z.string().optional(), id: z.string().optional(), prog_id: z.string().optional(), from_patient: z.coerce.number().optional() });
 
 export const Route = createFileRoute("/_authenticated/interventions/nouveau")({
-  head: () => ({ meta: [{ title: "Intervention — CHIRPED" }] }),
+  head: () => ({ meta: [{ title: "Nouvelle intervention et compte rendu — CHIRPEDIA" }, { name: "description", content: "Choisir les types d'intervention et remplir les comptes rendus opératoires par temps." }, { property: "og:title", content: "Intervention et compte rendu — CHIRPEDIA" }, { property: "og:description", content: "Saisie des interventions et des comptes rendus opératoires multi-temps." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   validateSearch: zodValidator(schema),
   component: Page,
 });
@@ -409,7 +409,10 @@ function Page() {
         </div>
         <div className="grid gap-4 md:grid-cols-2">
           <Input label="Date opératoire *" type="date" value={t.date_operatoire} onChange={(v) => setT({ date_operatoire: v })} />
-          <Input label="Type d'intervention" value={t.type_intervention} onChange={(v) => setT({ type_intervention: v })} />
+          <div>
+            <span className="mb-1.5 block text-sm font-medium">Type d'intervention du temps</span>
+            <InterventionsMultiSelect value={parseInterventions(t.type_intervention)} onChange={(types) => setT({ type_intervention: serializeInterventions(types) })} extraOptions={CRO_TEMPLATES.map((x) => x.nom)} />
+          </div>
           <PathologieCombobox label="Diagnostic préopératoire" value={t.diagnostic_preop} onChange={(v) => setT({ diagnostic_preop: v })} />
           <PathologieCombobox label="Diagnostic postopératoire" value={t.diagnostic_postop} onChange={(v) => setT({ diagnostic_postop: v })} />
           <Input label="Opérateur(s)" value={t.chirurgien} onChange={(v) => setT({ chirurgien: v })} />
