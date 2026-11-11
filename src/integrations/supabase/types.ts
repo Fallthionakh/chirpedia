@@ -3078,6 +3078,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      import_cro_references: { Args: { _rows: Json }; Returns: number }
       is_admin: { Args: { _user_id: string }; Returns: boolean }
       log_audit: {
         Args: {
