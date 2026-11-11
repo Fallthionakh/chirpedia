@@ -5,6 +5,7 @@
 - List searches read permitted datasets in bounded 1000-row pages through fetchAllRows, which snapshots each shared query builder so pages load in parallel without duplicates, and SmartSearch supplements matches with independently identified archive rows under existing archive access; historic records never masquerade as current encounters.
 - The awaiting-results panel splits consultations through a dedicated oldest-first helper; its collapsed remainder preserves the same row actions and full count.
 - Primary record lists paginate filtered results through shared list-pagination helpers and ListPagination; counts and exports retain the complete filtered data, independent of the displayed page.
+- Search result lists highlight the single best-scoring row via bestScoreIndex and BEST_MATCH_ROW_CLASS from smart-search; ties and empty queries highlight nothing.
 - VPA patient information and exam delays use shared semantic soft Badge variants to keep their presentation consistent with the application theme.
 - VPA antecedent suggestions use a shared form-only default helper; saved history and explicit patient prefill take precedence, so opening a record never writes medical defaults.
 
