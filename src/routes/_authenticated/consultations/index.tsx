@@ -65,6 +65,7 @@ function ConsultationsList() {
   const [fin, setFin] = useState("");
   const [motif, setMotif] = useState("");
   const [diag, setDiag] = useState("");
+  const [bestMatchId, setBestMatchId] = useState<string | null>(null);
 
   useEffect(() => {
     const cacheKey = JSON.stringify({ q, filtreStatut, filtreSup, debut, fin, motif, diag });
@@ -363,7 +364,7 @@ function ConsultationsList() {
             {!loading && pagination.rows.map((c) => {
               const isDeleted = !!c.deleted_at;
               return (
-              <tr key={c.id} className={`hover:bg-accent/40 ${isDeleted ? "opacity-60" : ""}`}>
+              <tr key={c.id} className={`hover:bg-accent/40 ${isDeleted ? "opacity-60" : ""} ${c.id === bestMatchId ? BEST_MATCH_ROW_CLASS : ""}`}>
                 {!isSecretaire && (
                   <td className="px-3 py-3">
                     <input
