@@ -19,7 +19,7 @@ export const Route = createFileRoute('/_authenticated/referentiel-cro')({
 const fields = [['category', 'Catégorie'], ['diagnostic', 'Diagnostic'], ['indication', 'Indication'], ['exploration', 'Exploration'], ['gestes', 'Geste opératoire'], ['abord', 'Abord']] as const;
 type Draft = Pick<CroReference, 'category' | 'diagnostic' | 'indication' | 'exploration' | 'gestes' | 'abord'>;
 const blank: Draft = { category: '', diagnostic: '', indication: '', exploration: '', gestes: '', abord: '' };
-const input = 'w-full rounded-md border bg-background px-3 py-2 text-sm';
+const input = 'min-w-0 w-full max-w-full rounded-md border bg-background px-3 py-2 text-sm';
 function ReferencePage() {
   const { data } = useSuspenseQuery(croReferenceOptions);
   const client = useQueryClient();
@@ -70,7 +70,7 @@ function ReferencePage() {
     setBusy(false); if (error) return toast.error(error.message); setAlias(''); setCanonical(''); await refresh(); toast.success('Synonyme enregistré');
   };
   if (loading) return <p>Chargement des accès…</p>;
-  return <div className="space-y-5">
+  return <div className="min-w-0 w-full max-w-full space-y-5 [&_label]:min-w-0">
     <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="flex items-center gap-2 text-2xl font-semibold uppercase"><BookOpenCheck />Référentiel CRO</h1>{manage && <Button onClick={() => startEdit('new')}><Plus />Ajouter un modèle</Button>}</div>
     <div role="note" className="rounded-md border border-primary/20 bg-primary/5 px-4 py-3 text-sm font-semibold">{data.rows.filter(r => r.status === 'a_verifier').length} références à vérifier · {data.rows.filter(r => r.status === 'valide').length} validées médicalement</div>
     <input aria-label="Rechercher dans le référentiel CRO" placeholder="Catégorie, diagnostic, indication, exploration, geste…" className={input} value={q} onChange={e => setQ(e.target.value)} />
