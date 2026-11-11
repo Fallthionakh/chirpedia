@@ -224,3 +224,16 @@
     background-clip: content-box;
   }
 }
+
+/* Adaptation smartphone / tablette */
+@media (max-width: 767px) {
+  main input, main select, main textarea { font-size: 16px; }
+  main table { min-width: 640px; }
+  main pre, main img { max-width: 100%; }
+  [role="dialog"] { max-width: calc(100vw - 1rem) !important; max-height: calc(100dvh - 1rem); overflow-y: auto; }
+  [role="tablist"] { max-width: 100%; overflow-x: auto; justify-content: flex-start; }
+  main h1 { font-size: 1.35rem; line-height: 1.2; }
+}
+@media (pointer: coarse) {
+  main button, main [role="tab"] { min-height: 2.5rem; }
+}
