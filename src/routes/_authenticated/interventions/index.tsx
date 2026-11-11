@@ -7,7 +7,7 @@ import { Plus, Scissors, CalendarPlus, Download, Eye, Pencil, X, Check, Printer,
 import { OperativeReportDialog } from "@/components/OperativeReportDialog";
 import { GroupedCroDialog } from "@/components/GroupedCroDialog";
 import { SmartSearch, matchesQuery } from "@/components/SmartSearch";
-import { searchAndScore, type FieldSpec } from "@/lib/smart-search";
+import { BEST_MATCH_ROW_CLASS, bestScoreIndex, searchAndScore, type FieldSpec } from "@/lib/smart-search";
 import { PatientPicker, type PickedPatient } from "@/components/PatientPicker";
 import { PatientForm } from "@/components/PatientForm";
 import { DiagnosticsPicker, type Pathologie } from "@/components/DiagnosticsPicker";
@@ -91,6 +91,7 @@ function List() {
   const setChirF = (v: string) => navigate({ search: (s: typeof search) => ({ ...s, chir: v }) });
   const setEvoF = (v: string) => navigate({ search: (s: typeof search) => ({ ...s, evo: v }) });
   const [items, setItems] = useState<Row[]>([]);
+  const [bestMatchId, setBestMatchId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [progDialog, setProgDialog] = useState(false);
   const [progEdit, setProgEdit] = useState<Prog | null>(null);
@@ -159,6 +160,7 @@ function List() {
       const ivKeys = new Set(baseList.filter((b) => !b.deleted_at && b.patient).map((b) => `${b.patient?.id}|${b.date_operatoire}`));
       const expFiltered = expList.filter((e) => !(e.express_statut === "realise" && e.patient && ivKeys.has(`${e.patient.id}|${e.date_operatoire}`)));
       let list = [...baseList, ...expFiltered].sort((a, b) => (a.date_operatoire < b.date_operatoire ? 1 : a.date_operatoire > b.date_operatoire ? -1 : 0));
+      let bestId: string | null = null;
       if (typeF.trim()) list = searchAndScore(list, typeF, [{ get: (i) => i.type_intervention }]).map(({ row }) => row);
       if (chirF.trim()) list = searchAndScore(list, chirF, [{ get: (i) => i.chirurgien }]).map(({ row }) => row);
       if (evoF !== "tous") list = list.filter((r) => !r.express); // évolution non applicable aux express
@@ -180,10 +182,14 @@ function List() {
           { get: (i) => evoLabel(i), mode: "text" },
           { get: (i) => i.date_operatoire ? `${i.date_operatoire} ${new Date(i.date_operatoire).toLocaleDateString("fr-FR")}` : "", mode: "text" },
         ];
-        list = searchAndScore(list, q, fields).map((s) => s.row);
+        const scored = searchAndScore(list, q, fields);
+        const bIdx = bestScoreIndex(scored);
+        bestId = bIdx >= 0 ? scored[bIdx].row.id : null;
+        list = scored.map((s) => s.row);
       }
 
       setItems(list);
+      setBestMatchId(bestId);
       setLoading(false);
     }, 200);
     return () => clearTimeout(t);
@@ -262,7 +268,7 @@ function List() {
                   const isDeleted = !!i.deleted_at;
                   const isExp = !!i.express;
                   return (
-                    <tr key={(isExp ? "e-" : "i-") + i.id} className={`hover:bg-accent/40 ${isDeleted ? "opacity-60" : ""}`}>
+                    <tr key={(isExp ? "e-" : "i-") + i.id} className={`hover:bg-accent/40 ${isDeleted ? "opacity-60" : ""} ${i.id === bestMatchId ? BEST_MATCH_ROW_CLASS : ""}`}>
                       {gi === 0 && <td rowSpan={grp.length} className="px-4 py-3 whitespace-nowrap align-top">
                         {isDeleted || isExp ? <span className="font-medium">{formatDate(i.date_operatoire)}</span> :
                           <button onClick={() => i.patient && navigate({ to: "/patients/$id", params: { id: i.patient.id }, search: { tab: "interventions", intervention_id: i.id, back: backUrl } })} className="font-medium text-primary hover:underline">{formatDate(i.date_operatoire)}</button>}
