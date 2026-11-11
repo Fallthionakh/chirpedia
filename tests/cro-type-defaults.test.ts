@@ -10,7 +10,9 @@ describe('Remplissage selon le type opératoire', () => {
   });
   it('ne confond pas le type combiné de la capture avec une indication différente', () => {
     const row = { indication: 'ABAISSEMENT + ORCHIDOPEXIE', status: 'a_verifier', exploration: 'Historique', gestes: 'Historique' } as CroReference;
-    expect(croTypeDefaults('Abaissement ± orchidopexie ± cure ± circoncision', [row]).exploration).toBe('');
+    const result = croTypeDefaults('Abaissement ± orchidopexie ± cure ± circoncision', [row]);
+    expect(result.exploration).toBe('');
+    expect(result.gestes).toBe('');
   });
   it('reprend une référence portant exactement le type choisi', () => {
     const row = { indication: 'Geste technique exact', status: 'a_verifier', exploration: 'Exploration modèle', gestes: 'Geste modèle', abord: '' } as CroReference;
