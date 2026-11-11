@@ -1,3 +1,8 @@
+## Types d’intervention
+- [x] Intégrer la liste fournie dans les choix multiples avec ajout des types absents
+- [x] Remplacer le champ libre du temps par le sélecteur partagé et mettre à jour l’aide
+- [ ] Tester la liste et vérifier les choix dans le formulaire
+
 ## Consignes et actions
 - [x] Séparer les lignes et conserver la validation individuelle avec auteur et date
 - [x] Permettre de valider toutes les actions ensemble et préserver les anciennes consignes
