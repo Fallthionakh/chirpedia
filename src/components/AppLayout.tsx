@@ -13,6 +13,7 @@ import { useAuth, useRoles } from "@/hooks/use-auth";
 import { useSessionHeartbeat } from "@/hooks/use-session-heartbeat";
 import { ROLE_LABELS, type AppRole, type Permission } from "@/lib/permissions";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { DisplayModeToggle } from "@/components/DisplayModeToggle";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -178,7 +179,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const crumbs = buildCrumbs(pathname);
   const initials = (user?.email ?? "?").slice(0, 2).toUpperCase();
 
-  const sidebarWidth = collapsed ? "w-[76px]" : "w-72";
+  const sidebarWidth = collapsed ? "w-[76px]" : "w-[min(18rem,85vw)]";
 
   return (
     <div className="flex min-h-dvh bg-background text-foreground">
@@ -283,7 +284,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
       )}
 
       <div className="flex min-h-dvh min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-border bg-card/80 px-4 backdrop-blur-xl lg:px-8">
+        <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-border bg-card/80 px-2 backdrop-blur-xl sm:px-4 lg:px-8">
           <Button
             variant="ghost"
             size="icon"
@@ -318,7 +319,8 @@ export function AppLayout({ children }: { children: ReactNode }) {
             ))}
           </nav>
 
-          <div className="ml-auto flex items-center gap-2">
+          <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
+            <DisplayModeToggle />
             <ThemeToggle />
             <div className="flex items-center gap-2.5 rounded-xl bg-accent/40 px-2 py-1.5">
               <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-brand text-[11px] font-bold text-primary-foreground shadow-soft">
@@ -341,7 +343,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
         </header>
 
 
-        <main className="flex-1 px-4 py-6 lg:px-8 lg:py-8">
+        <main className="min-w-0 flex-1 px-3 py-4 sm:px-4 sm:py-6 lg:px-8 lg:py-8">
           <div key={pathname} className="animate-fade-in">{children}</div>
         </main>
       </div>
