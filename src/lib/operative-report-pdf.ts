@@ -73,7 +73,7 @@ function drawOperativeReport(doc: jsPDF, report: OperativeReport, pi: CroPatient
   const W = doc.internal.pageSize.getWidth();
   const ph = doc.internal.pageSize.getHeight();
   const M = 12;
-  const C = { pri: [21, 94, 140] as const, soft: [232, 242, 249] as const, line: [196, 214, 228] as const, txt: [33, 37, 41] as const, mute: [108, 117, 125] as const };
+  const C = { pri: [38, 62, 84] as const, soft: [244, 246, 248] as const, line: [214, 220, 226] as const, txt: [33, 37, 41] as const, mute: [108, 117, 125] as const };
   const fill = (c: readonly number[]) => doc.setFillColor(c[0], c[1], c[2]);
   const ink = (c: readonly number[]) => doc.setTextColor(c[0], c[1], c[2]);
   const stroke = (c: readonly number[]) => doc.setDrawColor(c[0], c[1], c[2]);
@@ -117,19 +117,33 @@ function drawOperativeReport(doc: jsPDF, report: OperativeReport, pi: CroPatient
   const lh = () => fs * 0.45;
   const title = (t: string) => {
     if (draw) {
-      fill(C.pri); doc.rect(M, after - fs * 0.3, 1.2, fs * 0.42, "F");
-      ink(C.pri); doc.setFont("helvetica", "bold"); doc.setFontSize(fs);
-      doc.text(t, M + 3, after);
+      ink(C.pri); doc.setFont("helvetica", "bold"); doc.setFontSize(fs - 0.5);
+      doc.setCharSpace(0.25); doc.text(t, M, after); doc.setCharSpace(0);
+      stroke(C.line); doc.setLineWidth(0.25); doc.line(M, after + 1.4, W - M, after + 1.4);
     }
-    after += lh() + 0.8;
+    after += lh() + 2.2;
   };
   const section = (t: string, body?: string | null, always = false) => {
     if (!body && !always) return;
     title(t);
     doc.setFont("helvetica", "normal"); doc.setFontSize(fs);
-    const lines = doc.splitTextToSize(body || "—", W - 2 * M - 3) as string[];
-    if (draw) { ink(body ? C.txt : C.mute); doc.text(lines, M + 3, after, { lineHeightFactor: 1.15 }); }
-    after += lines.length * lh() + fs * 0.35;
+    const width = W - 2 * M;
+    const step = lh() * 1.15;
+    const paras = (body || "—").split(/\r?\n/);
+    if (draw) ink(body ? C.txt : C.mute);
+    let n = 0;
+    paras.forEach((para) => {
+      const lines = doc.splitTextToSize(para.trim() || " ", width) as string[];
+      lines.forEach((line, i) => {
+        if (draw) {
+          const last = i === lines.length - 1;
+          if (last) doc.text(line, M, after + n * step);
+          else doc.text(line, M, after + n * step, { align: "justify", maxWidth: width });
+        }
+        n++;
+      });
+    });
+    after += n * step + fs * 0.55;
   };
   const body = () => {
     after = start;
