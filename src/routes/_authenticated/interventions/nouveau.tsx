@@ -57,6 +57,7 @@ function Page() {
   const search = Route.useSearch();
   const navigate = useNavigate();
   const editId = search.id ?? null;
+  const queryClient = useQueryClient();
   const [patient, setPatient] = useState<PickedPatient | null>(null);
   const [patientInfo, setPatientInfo] = useState<{ date_naissance: string | null; tranche_age: string | null; sexe: string | null; atcd: string } | null>(null);
   const [programmeIds, setProgrammeIds] = useState<string[] | null>(null);
@@ -203,7 +204,6 @@ function Page() {
   };
   // Un temps par type d'intervention choisi, pré-rempli avec le modèle de CRO correspondant
   const selectedTypes = temps.map((x) => x.type_intervention).filter(Boolean);
-  const queryClient = useQueryClient();
   const autoFill = (type: string) => {
     const refs = ((queryClient.getQueryData(croReferenceOptions.queryKey) as { rows?: CroReference[] } | undefined)?.rows ?? []);
     return croTypeDefaults(type, refs);
