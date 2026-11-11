@@ -70,6 +70,7 @@ function Page() {
   const [saving, setSaving] = useState(false);
   const [loadingEdit, setLoadingEdit] = useState(!!editId);
   const [confirmedCro, setConfirmedCro] = useState(false);
+  useEffect(() => { setConfirmedCro(false); }, [temps, patient]);
 
   const goBack = (pid: string) => {
     if (search.from_patient) navigate({ to: "/patients/$id", params: { id: pid }, search: { tab: "interventions" } as never });
@@ -500,7 +501,7 @@ function Page() {
           <Button type="button" variant="outline" disabled={!patient || !confirmedCro} onClick={() => { const d = exportData(); downloadCroWord(d.p, d.t).catch(() => toast.error("Export Word impossible")); }}><FileDown />Word</Button>
           <Button type="button" variant="outline" disabled={!patient || !confirmedCro} onClick={() => { const d = exportData(); downloadCroPdf(d.p, d.t); }}><FileDown />PDF</Button>
           <Link to="/interventions" className="rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent">Annuler</Link>
-          <button onClick={save} disabled={saving || !patient || loadingEdit} className="inline-flex items-center gap-2 rounded-md bg-primary px-5 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60"><Save className="h-4 w-4" />{saving ? "…" : editId ? "Mettre à jour" : "Enregistrer"}</button>
+          <Button onClick={save} disabled={saving || !patient || loadingEdit || !confirmedCro}><Save />{saving ? "…" : editId ? "Mettre à jour" : "Enregistrer"}</Button>
         </div>
       </div>
     </div>
