@@ -49,6 +49,7 @@ const navItems: NavItem[] = [
   { to: "/interventions", label: "Interventions", icon: Scissors, perm: "interventions.read", group: "Bloc" },
   { to: "/vpa", label: "Visite pré-anesthésique", icon: HeartPulse, perm: "vpa.read", group: "Bloc" },
   { to: "/pathologies", label: "Pathologies", icon: ListTree, perm: "pathologies.read", group: "Référentiels" },
+  { to: "/referentiel-cro", label: "Référentiel CRO", icon: BookOpenCheck, perm: "operative_reports.write", group: "Référentiels" },
   { to: "/referentiel-biologique", label: "Référentiel biologique", icon: FlaskConical, perm: "biologie.manage", group: "Référentiels" },
   { to: "/rapports/consultations", label: "Rapport consultations", icon: ClipboardList, perm: "rapports.view", group: "Rapports" },
   { to: "/rapports/hospitalisations", label: "Rapport hospitalisations", icon: FileBarChart2, perm: "rapports.view", group: "Rapports" },
