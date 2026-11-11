@@ -1,3 +1,7 @@
+## Droits des référentiels médicaux
+- [ ] Autoriser les deux spécialités à modifier Pathologies et CRO ; conserver les droits biologiques existants
+- [ ] Mettre à jour l’aide et vérifier les droits
+
 ## Remplissage des champs opératoires
 - [x] Corriger les deux sélecteurs et les temps déjà présents sans écraser les textes
 - [x] Signaler un modèle absent et vérifier le parcours réel
