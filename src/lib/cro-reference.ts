@@ -30,6 +30,7 @@ export function applyCroTexts(current: string, selected: readonly string[], mode
   return mode === 'replace' || !current.trim() ? text : `${current}\n\n${text}`;
 }
 export function canValidateCro(roles: readonly string[]) { return roles.some(r => r === 'administrateur' || r === 'chirurgien'); }
+export function canEditCro(roles: readonly string[]) { return canValidateCro(roles) || roles.includes('medecin_anesthesiste'); }
 export const croReferenceOptions = queryOptions({
   queryKey: ['cro-reference-library'],
   queryFn: async () => {

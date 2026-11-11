@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Pencil, Plus, History, BookOpenCheck, Check, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
-import { croReferenceOptions, canValidateCro, normalizeCro, type CroReference } from '@/lib/cro-reference';
+import { croReferenceOptions, canEditCro, canValidateCro, normalizeCro, type CroReference } from '@/lib/cro-reference';
 import { useAuth, useRoles } from '@/hooks/use-auth';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
@@ -23,7 +23,7 @@ const input = 'min-w-0 w-full max-w-full rounded-md border bg-background px-3 py
 function ReferencePage() {
   const { data } = useSuspenseQuery(croReferenceOptions);
   const client = useQueryClient();
-  const { user } = useAuth(); const { roles, loading } = useRoles(user?.id); const manage = canValidateCro(roles);
+  const { user } = useAuth(); const { roles, loading } = useRoles(user?.id); const manage = canEditCro(roles); const canValidate = canValidateCro(roles);
   const [q, setQ] = useState(''); const [category, setCategory] = useState(''); const [diagnostic, setDiagnostic] = useState(''); const [indication, setIndication] = useState(''); const [status, setStatus] = useState('');
   const [edit, setEdit] = useState<CroReference | 'new' | null>(null); const [draft, setDraft] = useState<Draft>(blank);
   const [busy, setBusy] = useState(false); const [validate, setValidate] = useState<CroReference | null>(null);
@@ -47,6 +47,7 @@ function ReferencePage() {
     } catch (e) { toast.error(e instanceof Error ? e.message : 'Enregistrement impossible'); } finally { setBusy(false); }
   };
   const setReferenceStatus = async (r: CroReference, value: string) => {
+    if (!canValidate) return;
     setBusy(true);
     try {
       const { data: changed, error } = await supabase.from('cro_references').update({ status: value }).eq('id', r.id).eq('version', r.version).select('id');
