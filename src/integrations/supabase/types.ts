@@ -400,6 +400,183 @@ export type Database = {
           },
         ]
       }
+      cro_alias_versions: {
+        Row: {
+          actor_id: string | null
+          alias_id: string
+          changed_at: string
+          id: string
+          snapshot: Json
+        }
+        Insert: {
+          actor_id?: string | null
+          alias_id: string
+          changed_at?: string
+          id?: string
+          snapshot: Json
+        }
+        Update: {
+          actor_id?: string | null
+          alias_id?: string
+          changed_at?: string
+          id?: string
+          snapshot?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cro_alias_versions_alias_id_fkey"
+            columns: ["alias_id"]
+            isOneToOne: false
+            referencedRelation: "cro_reference_aliases"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      cro_reference_aliases: {
+        Row: {
+          alias: string
+          canonical: string
+          id: string
+          kind: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          alias: string
+          canonical: string
+          id?: string
+          kind: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          alias?: string
+          canonical?: string
+          id?: string
+          kind?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
+      cro_reference_sources: {
+        Row: {
+          imported_at: string
+          origin: string
+          original_data: Json
+          reference_id: string
+        }
+        Insert: {
+          imported_at?: string
+          origin: string
+          original_data: Json
+          reference_id: string
+        }
+        Update: {
+          imported_at?: string
+          origin?: string
+          original_data?: Json
+          reference_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cro_reference_sources_reference_id_fkey"
+            columns: ["reference_id"]
+            isOneToOne: true
+            referencedRelation: "cro_references"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      cro_reference_versions: {
+        Row: {
+          actor_id: string | null
+          changed_at: string
+          id: string
+          reference_id: string
+          snapshot: Json
+          version: number
+        }
+        Insert: {
+          actor_id?: string | null
+          changed_at?: string
+          id?: string
+          reference_id: string
+          snapshot: Json
+          version: number
+        }
+        Update: {
+          actor_id?: string | null
+          changed_at?: string
+          id?: string
+          reference_id?: string
+          snapshot?: Json
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cro_reference_versions_reference_id_fkey"
+            columns: ["reference_id"]
+            isOneToOne: false
+            referencedRelation: "cro_references"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      cro_references: {
+        Row: {
+          abord: string
+          category: string
+          created_at: string
+          diagnostic: string
+          exploration: string
+          extraction_quality: string
+          gestes: string
+          id: string
+          indication: string
+          source_key: string
+          status: string
+          updated_at: string
+          validated_at: string | null
+          validated_by: string | null
+          version: number
+        }
+        Insert: {
+          abord?: string
+          category?: string
+          created_at?: string
+          diagnostic?: string
+          exploration?: string
+          extraction_quality?: string
+          gestes?: string
+          id?: string
+          indication?: string
+          source_key: string
+          status?: string
+          updated_at?: string
+          validated_at?: string | null
+          validated_by?: string | null
+          version?: number
+        }
+        Update: {
+          abord?: string
+          category?: string
+          created_at?: string
+          diagnostic?: string
+          exploration?: string
+          extraction_quality?: string
+          gestes?: string
+          id?: string
+          indication?: string
+          source_key?: string
+          status?: string
+          updated_at?: string
+          validated_at?: string | null
+          validated_by?: string | null
+          version?: number
+        }
+        Relationships: []
+      }
       diagnostic_synonymes: {
         Row: {
           created_at: string
