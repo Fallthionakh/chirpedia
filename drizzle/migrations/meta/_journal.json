@@ -134,6 +134,13 @@
       "when": 1794409095933,
       "tag": "0018_medical_reference_edit_permissions",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1794496581834,
+      "tag": "0019_tighten_staff_rls",
+      "breakpoints": true
     }
   ]
 }
