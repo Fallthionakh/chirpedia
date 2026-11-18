@@ -1,3 +1,4 @@
+import { savedGuidedRhythmLabel } from "@/lib/guided-rhythm";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { supabase } from "@/integrations/supabase/client";
@@ -16,6 +17,7 @@ export type TreatmentRow = {
   debut_at: string;
   duree_jours: number | null;
   nombre_prises: number | null;
+  rythme_prescription?: unknown;
   frequence_valeur: number | null;
   frequence_unite: string | null;
   dosage_valeur: number | null;
@@ -38,7 +40,7 @@ export type TreatmentRow = {
 };
 
 export const TREATMENT_PDF_SELECT =
-  "id,ordonnance_id,prescription_lines,type,medicament,posologie,instructions,debut_at,duree_jours,nombre_prises,frequence_valeur,frequence_unite,dosage_valeur,dosage_unite,poids_prescription,dose_par_kg,perfusion_volume_ml,perfusion_duree_minutes,perfusion_debit_gouttes_min,perfusion_ajouts,relais_oral,relais_statut,suspended_at,suspension_reason,created_at,prescripteur_nom,forme:formes_pharmaceutiques(libelle),voie:voies_administration(libelle),acte:actes_infirmiers(libelle)";
+  "id,ordonnance_id,prescription_lines,type,medicament,posologie,instructions,debut_at,duree_jours,nombre_prises,frequence_valeur,frequence_unite,dosage_valeur,dosage_unite,poids_prescription,dose_par_kg,perfusion_volume_ml,perfusion_duree_minutes,perfusion_debit_gouttes_min,perfusion_ajouts,relais_oral,relais_statut,suspended_at,suspension_reason,created_at,prescripteur_nom,rythme_prescription,forme:formes_pharmaceutiques(libelle),voie:voies_administration(libelle),acte:actes_infirmiers(libelle)";
 
 const SELECT = TREATMENT_PDF_SELECT;
 
@@ -70,6 +72,8 @@ export function treatmentDosage(t: TreatmentRow) {
 }
 
 export function treatmentRhythm(t: TreatmentRow) {
+  const guided = savedGuidedRhythmLabel(t.rythme_prescription);
+  if (guided) return guided;
   const unit = t.frequence_unite ?? "jour";
   const frequency = t.frequence_valeur ?? 1;
   const doses = t.nombre_prises ?? 1;

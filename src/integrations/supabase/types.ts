@@ -2183,6 +2183,7 @@ export type Database = {
           relais_statut: string
           retard_unite: string
           retard_valeur: number
+          rythme_prescription: Json | null
           suspended_at: string | null
           suspended_by: string | null
           suspension_reason: string | null
@@ -2229,6 +2230,7 @@ export type Database = {
           relais_statut?: string
           retard_unite?: string
           retard_valeur?: number
+          rythme_prescription?: Json | null
           suspended_at?: string | null
           suspended_by?: string | null
           suspension_reason?: string | null
@@ -2275,6 +2277,7 @@ export type Database = {
           relais_statut?: string
           retard_unite?: string
           retard_valeur?: number
+          rythme_prescription?: Json | null
           suspended_at?: string | null
           suspended_by?: string | null
           suspension_reason?: string | null

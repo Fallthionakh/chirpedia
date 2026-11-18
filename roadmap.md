@@ -1,3 +1,8 @@
+## Posologie guidée
+- [x] Saisir prises par intervalle et durée avec unités jour, heure, minute et mois
+- [x] Conserver le rythme exact dans les ordonnances et contrôler les valeurs
+- [x] Tester les deux exemples et vérifier le formulaire
+
 ## Droits des référentiels médicaux
 - [x] Autoriser les deux spécialités à modifier Pathologies et CRO ; conserver les droits biologiques existants
 - [x] Mettre à jour l’aide, tester les permissions et vérifier les politiques appliquées

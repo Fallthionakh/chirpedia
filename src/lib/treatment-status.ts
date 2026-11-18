@@ -1,3 +1,4 @@
+import { savedGuidedRhythmLabel } from "@/lib/guided-rhythm";
 import type { InfusionAdditive, OralRelay } from "@/lib/treatment-schedule";
 
 export type Treatment = {
@@ -8,6 +9,7 @@ export type Treatment = {
   voie: { libelle: string } | null; acte: { libelle: string } | null;
   cree_par?: string | null; created_at?: string | null; debut_at?: string | null; prescripteur_nom?: string | null;
   frequence_valeur?: number | null; frequence_unite?: string | null; nombre_prises?: number | null; duree_jours?: number | null;
+  rythme_prescription?: unknown;
   dosage_valeur?: number | null; dosage_unite?: string | null; dose_par_kg?: number | null; poids_prescription?: number | null;
 };
 
@@ -23,7 +25,7 @@ export type Exec = {
 export type Status = "fait" | "a_faire" | "en_retard" | "suspendu" | "non_administree";
 
 export const TREATMENT_SELECT =
-  "id,type,medicament,posologie,instructions,retard_valeur,retard_unite,suspended_at,suspension_reason,perfusion_debit_gouttes_min,perfusion_ajouts,relais_oral,relais_statut,patient_id,consultation_id,hospitalisation_id,cree_par,prescripteur_nom,created_at,debut_at,frequence_valeur,frequence_unite,nombre_prises,duree_jours,dosage_valeur,dosage_unite,dose_par_kg,poids_prescription,forme:formes_pharmaceutiques(libelle),voie:voies_administration(libelle),acte:actes_infirmiers(libelle)";
+  "id,type,medicament,posologie,instructions,retard_valeur,retard_unite,suspended_at,suspension_reason,perfusion_debit_gouttes_min,perfusion_ajouts,relais_oral,relais_statut,patient_id,consultation_id,hospitalisation_id,cree_par,prescripteur_nom,created_at,debut_at,frequence_valeur,frequence_unite,nombre_prises,duree_jours,dosage_valeur,dosage_unite,dose_par_kg,poids_prescription,rythme_prescription,forme:formes_pharmaceutiques(libelle),voie:voies_administration(libelle),acte:actes_infirmiers(libelle)";
 
 export const EXECUTION_SELECT = `id,scheduled_at,done_at,observation,statut,motif_retard,rattrapage_de,done_by,regularise_par,regularise_le,executant_nom,traitement:traitements!inner(${TREATMENT_SELECT})`;
 
@@ -80,6 +82,8 @@ export function treatmentLabel(treatment: Treatment | null) {
 
 export function treatmentRhythmLabel(treatment: Treatment | null) {
   if (!treatment) return "—";
+  const guided = savedGuidedRhythmLabel(treatment.rythme_prescription);
+  if (guided) return guided;
   const unit = treatment.frequence_unite ?? "jour";
   const frequency = treatment.frequence_valeur ?? 1;
   const doses = treatment.nombre_prises ?? 1;

@@ -13,7 +13,6 @@ import { fetchTreatmentsByIds, generateOrdonnancePdf } from "@/lib/ordonnance-pd
 import { openPdf, printPdf, sharePdf } from "@/lib/ordonnance-sortie-pdf";
 
 import {
-  buildTreatmentSchedule,
   buildDailyTimeSchedule,
   formatTreatmentDate,
   MAX_SCHEDULE_OCCURRENCES,
@@ -21,6 +20,10 @@ import {
   type InfusionAdditive,
   type OralRelay,
 } from "@/lib/treatment-schedule";
+
+import { buildGuidedSchedule, guidedDurationDays, guidedRhythmLabel, guidedRhythmSchema, rhythmUnitSchema, type RhythmUnit } from "@/lib/guided-rhythm";
+
+const RHYTHM_UNITS = ["jour", "heure", "minute", "mois"].map((id) => ({ id, libelle: id }));
 
 type Option = { id: string; libelle: string };
 type Medicine = { id: string; nom: string; dose_min: number | null; dose_max: number | null; dose_norme: number | null; unite: string | null; prestation: string | null; prises_par_jour: number };
@@ -94,9 +97,10 @@ export function TraitementPrescriptionForm({ patientId, consultationId, hospital
   const [doseUnit, setDoseUnit] = useState("mg");
   const [dailyDoses, setDailyDoses] = useState("1");
   const [frequencyValue, setFrequencyValue] = useState("1");
-  const [frequencyUnit, setFrequencyUnit] = useState<FrequencyUnit>("jour");
+  const [frequencyUnit, setFrequencyUnit] = useState<RhythmUnit>("jour");
   const [startAt, setStartAt] = useState(nowLocal());
   const [durationDays, setDurationDays] = useState("1");
+  const [durationUnit, setDurationUnit] = useState<RhythmUnit>("jour");
   const [delayValue, setDelayValue] = useState("30");
   const [delayUnit, setDelayUnit] = useState<Unite>("minute");
   const [notes, setNotes] = useState("");
@@ -179,7 +183,8 @@ export function TraitementPrescriptionForm({ patientId, consultationId, hospital
   const selectedPreset = medicines.find((item) => item.id === medicinePreset);
   const calculatedDose = Number(weight) > 0 && Number(dosePerKg) > 0 ? Number(weight) * Number(dosePerKg) : null;
   const effectiveDose = Number(doseValue) > 0 ? Number(doseValue) : calculatedDose;
-  const schedule = useMemo(() => buildTreatmentSchedule(startAt, Number(frequencyValue), frequencyUnit, Number(dailyDoses), Number(durationDays)), [startAt, frequencyValue, frequencyUnit, dailyDoses, durationDays]);
+  const guidedRhythm = useMemo(() => ({ doses: Number(dailyDoses), interval: Number(frequencyValue), intervalUnit: frequencyUnit, duration: Number(durationDays), durationUnit }), [dailyDoses, frequencyValue, frequencyUnit, durationDays, durationUnit]);
+  const schedule = useMemo(() => buildGuidedSchedule(startAt, guidedRhythm), [startAt, guidedRhythm]);
   // Les heures déjà passées du premier jour ne sont pas planifiées (sinon la prise serait immédiatement en retard).
   const textSchedule = useMemo(() => { const now = Date.now(); return buildDailyTimeSchedule(textStartDate, Number(textDurationDays), textTimes).filter((iso) => new Date(iso).getTime() >= now - 60_000); }, [textStartDate, textDurationDays, textTimes]);
 
@@ -228,7 +233,9 @@ export function TraitementPrescriptionForm({ patientId, consultationId, hospital
 
   const validate = () => {
     if (!prescriber.trim()) throw new Error("Renseignez le nom du prescripteur");
-    if (!startAt || Number(durationDays) <= 0) throw new Error("Renseignez le début et une durée valide");
+    if (!guidedRhythmSchema.safeParse(guidedRhythm).success) throw new Error("Renseignez 1 à 24 prises, un intervalle et une durée strictement positifs avec leurs unités");
+    if (!startAt || !Number.isFinite(new Date(startAt).getTime())) throw new Error("Renseignez une date de début valide");
+    if (guidedDurationDays(startAt, guidedRhythm) > 365) throw new Error("La durée ne doit pas dépasser 365 jours");
     if (schedule.length === 0) throw new Error("La fréquence ne permet pas de créer les prises");
     if (schedule.length >= MAX_SCHEDULE_OCCURRENCES) throw new Error("Le calendrier dépasse 500 administrations. Réduisez la durée ou la fréquence.");
     if (tab === "acte" && !actId) throw new Error("Sélectionnez un acte");
@@ -257,21 +264,21 @@ export function TraitementPrescriptionForm({ patientId, consultationId, hospital
     const { data: userData } = await supabase.auth.getUser();
     const common = {
       patient_id: patientId, consultation_id: consultationId ?? null, hospitalisation_id: hospitalisationId ?? null,
-      debut_at: new Date(startAt).toISOString(), duree_jours: Number(durationDays), retard_valeur: Number(delayValue) || 30,
-      retard_unite: delayUnit, frequence_valeur: Number(frequencyValue), frequence_unite: frequencyUnit,
-      frequence_heures: frequencyUnit === "heure" ? Number(frequencyValue) : frequencyUnit === "jour" ? 24 / Number(dailyDoses) : Number(frequencyValue) / 60,
+      debut_at: new Date(startAt).toISOString(), duree_jours: Math.ceil(guidedDurationDays(startAt, guidedRhythm)), rythme_prescription: guidedRhythm, retard_valeur: Number(delayValue) || 30,
+      retard_unite: delayUnit, frequence_valeur: Number(frequencyValue), frequence_unite: frequencyUnit === "mois" ? "jour" : frequencyUnit,
+      frequence_heures: Math.max(1, Math.round((schedule.length > 1 ? (new Date(schedule[1]).getTime() - new Date(schedule[0]).getTime()) / 3600000 : 24))),
       nombre_prises: Number(dailyDoses), instructions: [instructionsTag, notes.trim()].filter(Boolean).join(" — ") || null, cree_par: userData.user?.id,
       prescripteur_nom: prescriber.trim(),
     };
     const payload = tab === "acte" ? { ...common, type: "acte", acte_id: actId }
       : tab === "perfusion" ? { ...common, type: "perfusion", medicament: infusionType.trim(), dosage_valeur: Number(infusionVolume), dosage_unite: "ml", perfusion_volume_ml: Number(infusionVolume), perfusion_duree_minutes: Number(infusionDuration), perfusion_debit_gouttes_min: Number(infusionFlow), perfusion_ajouts: additives, posologie: `${infusionVolume} ml sur ${infusionDuration} min · ${infusionFlow} gouttes/min` }
-      : { ...common, type: "medicament", medicament: medicine.trim(), forme_id: formId || null, voie_id: routeId || null, dosage_valeur: effectiveDose, dosage_unite: doseUnit, poids_prescription: weight ? Number(weight) : null, dose_par_kg: dosePerKg ? Number(dosePerKg) : null, dose_calculee: calculatedDose, posologie: `${effectiveDose} ${doseUnit} par prise · ${dailyDoses} prise(s)/jour`, relais_oral: relayEnabled ? relay : null, relais_statut: relayEnabled ? "planifie" : "aucun" };
+      : { ...common, type: "medicament", medicament: medicine.trim(), forme_id: formId || null, voie_id: routeId || null, dosage_valeur: effectiveDose, dosage_unite: doseUnit, poids_prescription: weight ? Number(weight) : null, dose_par_kg: dosePerKg ? Number(dosePerKg) : null, dose_calculee: calculatedDose, posologie: `${effectiveDose} ${doseUnit} par prise · ${guidedRhythmLabel(guidedRhythm)}`, relais_oral: relayEnabled ? relay : null, relais_statut: relayEnabled ? "planifie" : "aucun" };
     const summary = tab === "acte" ? `Acte : ${actes.find((item) => item.id === actId)?.libelle ?? "—"} · ${schedule.length} passage(s)`
       : tab === "perfusion" ? `${infusionType.trim()} · ${infusionVolume} ml / ${infusionDuration} min · ${infusionFlow} gttes/min`
-      : `${medicine.trim()} · ${effectiveDose} ${doseUnit} × ${dailyDoses}/jour · ${durationDays} j`;
+      : `${medicine.trim()} · ${effectiveDose} ${doseUnit} · ${guidedRhythmLabel(guidedRhythm)}`;
     const forme = formes.find((f) => f.id === formId)?.libelle; const voie = voies.find((v) => v.id === routeId)?.libelle;
     const startLabel = new Date(startAt).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" });
-    const rhythm = `${dailyDoses} prise(s) — fréquence ${frequencyValue} ${frequencyUnit === "jour" ? "par jour" : frequencyUnit === "heure" ? "h" : "min"} — pendant ${durationDays} jour(s), début le ${startLabel}`;
+    const rhythm = `${guidedRhythmLabel(guidedRhythm)}, début le ${startLabel}`;
     const lines = tab === "acte" ? [`Acte : ${actes.find((item) => item.id === actId)?.libelle ?? "—"}`, rhythm]
       : tab === "perfusion" ? [`${infusionType.trim()} — ${infusionVolume} ml sur ${infusionDuration} min — ${infusionFlow} gouttes/min`, ...(additives.length ? [`Ajouts : ${additives.map((a) => `${a.product} ${a.amount} ${a.unit}`).join(", ")}`] : []), rhythm]
       : [[medicine.trim(), forme, voie].filter(Boolean).join(" — "), `${effectiveDose} ${doseUnit} par prise${dosePerKg ? ` (${dosePerKg} ${selectedPreset?.unite || "mg/kg"}${weight ? ` × ${weight} kg` : ""})` : ""}`, rhythm, ...(relayEnabled ? [`Relais per os : ${relay.medicine} ${relay.dosage}, ${relay.frequencyValue} ${relay.frequencyUnit === "jour" ? "fois/jour" : relay.frequencyUnit}, ${relay.durationDays} j`] : [])];
@@ -282,7 +289,7 @@ export function TraitementPrescriptionForm({ patientId, consultationId, hospital
   const resetForm = () => {
     setTextPrescription(""); setTextDurationDays("1"); setTextTimes(["08:00"]); setCustomTime("");
     setMedicinePreset(""); setMedicine(""); setFormId(""); setRouteId(""); setDosePerKg(""); setDoseValue("");
-    setDailyDoses("1"); setFrequencyValue("1"); setFrequencyUnit("jour"); setDurationDays("1"); setNotes("");
+    setDailyDoses("1"); setFrequencyValue("1"); setFrequencyUnit("jour"); setDurationDays("1"); setDurationUnit("jour"); setNotes("");
     setRelayEnabled(false); setRelay({ medicine: "", dosage: "", frequencyValue: 1, frequencyUnit: "jour", durationDays: 1 });
     setInfusionFlow(""); setAdditives([]); setNewAdditive({ product: "", amount: "", unit: "g" }); setActId("");
   };
@@ -405,7 +412,8 @@ export function TraitementPrescriptionForm({ patientId, consultationId, hospital
       {tab === "acte" && <section className="space-y-3"><SectionTitle icon={<Stethoscope />} title="Acte infirmier" /><CreatableSelect label="Acte *" value={actId} onChange={setActId} options={actes} onCreate={(libelle) => createReference("actes_infirmiers", libelle)} placeholder="Rechercher ou ajouter un acte…" /></section>}
 
       <section className="space-y-3 border-t pt-4"><SectionTitle icon={<Clock3 />} title="Rythme et calendrier" />
-        <div className="grid gap-3 md:grid-cols-4"><TextField label="Nombre de prises" value={dailyDoses} onChange={setDailyDoses} type="number" /><TextField label="Fréquence" value={frequencyValue} onChange={setFrequencyValue} type="number" step="0.1" /><SelectField label="Unité de fréquence" value={frequencyUnit} onChange={(v) => setFrequencyUnit(v as FrequencyUnit)} options={[{ id: "jour", libelle: "par jour" }, { id: "heure", libelle: "toutes les heures" }, { id: "minute", libelle: "toutes les minutes" }]} /><TextField label="Durée (jours)" value={durationDays} onChange={setDurationDays} type="number" /></div>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5"><TextField label="Nombre de prises (fois)" value={dailyDoses} onChange={setDailyDoses} type="number" step="1" /><TextField label="Intervalle (par)" value={frequencyValue} onChange={setFrequencyValue} type="number" step="0.1" /><SelectField label="Unité de fréquence" value={frequencyUnit} onChange={(v) => { const parsed = rhythmUnitSchema.safeParse(v); if (parsed.success) setFrequencyUnit(parsed.data); }} options={RHYTHM_UNITS} /><TextField label="Durée (pendant)" value={durationDays} onChange={setDurationDays} type="number" step="0.1" /><SelectField label="Unité de durée" value={durationUnit} onChange={(v) => { const parsed = rhythmUnitSchema.safeParse(v); if (parsed.success) setDurationUnit(parsed.data); }} options={RHYTHM_UNITS} /></div>
+        {guidedRhythmSchema.safeParse(guidedRhythm).success && <p className="text-sm font-medium text-primary">{medicine || (tab === "perfusion" ? infusionType : "Posologie")} · {guidedRhythmLabel(guidedRhythm)}</p>}
         <div className="grid gap-3 md:grid-cols-2"><TextField label="Date et heure de début" value={startAt} onChange={setStartAt} type="datetime-local" /><div className="grid grid-cols-2 gap-2"><TextField label="Alerte après" value={delayValue} onChange={setDelayValue} type="number" /><SelectField label="Unité" value={delayUnit} onChange={(v) => setDelayUnit(v as Unite)} options={["minute", "heure", "jour"].map((v) => ({ id: v, libelle: v }))} /></div></div>
         <label className="block"><span className="mb-1.5 block text-sm font-medium">Instructions / observations</span><textarea value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000} rows={2} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
         <div className="rounded-md border bg-secondary/30 p-3"><div className="text-sm font-semibold">Aperçu · {schedule.length} administration{schedule.length > 1 ? "s" : ""}</div><div className="mt-2 flex flex-wrap gap-2">{schedule.slice(0, 8).map((date) => <span key={date} className="rounded-full border bg-background px-2.5 py-1 text-xs">{formatTreatmentDate(date)}</span>)}{schedule.length > 8 && <span className="px-2 py-1 text-xs text-muted-foreground">+ {schedule.length - 8} autres</span>}</div></div>
