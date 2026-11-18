@@ -95,6 +95,8 @@ export function TraitementPrescriptionForm({ patientId, consultationId, hospital
   const [dosePerKg, setDosePerKg] = useState("");
   const [doseValue, setDoseValue] = useState("");
   const [doseUnit, setDoseUnit] = useState("mg");
+  const [presentation, setPresentation] = useState("");
+  const [quantiteAchat, setQuantiteAchat] = useState("");
   const [dailyDoses, setDailyDoses] = useState("1");
   const [frequencyValue, setFrequencyValue] = useState("1");
   const [frequencyUnit, setFrequencyUnit] = useState<RhythmUnit>("jour");
@@ -272,7 +274,7 @@ export function TraitementPrescriptionForm({ patientId, consultationId, hospital
     };
     const payload = tab === "acte" ? { ...common, type: "acte", acte_id: actId }
       : tab === "perfusion" ? { ...common, type: "perfusion", medicament: infusionType.trim(), dosage_valeur: Number(infusionVolume), dosage_unite: "ml", perfusion_volume_ml: Number(infusionVolume), perfusion_duree_minutes: Number(infusionDuration), perfusion_debit_gouttes_min: Number(infusionFlow), perfusion_ajouts: additives, posologie: `${infusionVolume} ml sur ${infusionDuration} min · ${infusionFlow} gouttes/min` }
-      : { ...common, type: "medicament", medicament: medicine.trim(), forme_id: formId || null, voie_id: routeId || null, dosage_valeur: effectiveDose, dosage_unite: doseUnit, poids_prescription: weight ? Number(weight) : null, dose_par_kg: dosePerKg ? Number(dosePerKg) : null, dose_calculee: calculatedDose, posologie: `${effectiveDose} ${doseUnit} par prise · ${guidedRhythmLabel(guidedRhythm)}`, relais_oral: relayEnabled ? relay : null, relais_statut: relayEnabled ? "planifie" : "aucun" };
+      : { ...common, type: "medicament", medicament: medicine.trim(), forme_id: formId || null, voie_id: routeId || null, dosage_valeur: effectiveDose, dosage_unite: doseUnit, poids_prescription: weight ? Number(weight) : null, dose_par_kg: dosePerKg ? Number(dosePerKg) : null, dose_calculee: calculatedDose, presentation: presentation.trim() || null, quantite_achat: Number(quantiteAchat) > 0 ? Number(quantiteAchat) : null, posologie: `${effectiveDose} ${doseUnit} par prise · ${guidedRhythmLabel(guidedRhythm)}`, relais_oral: relayEnabled ? relay : null, relais_statut: relayEnabled ? "planifie" : "aucun" };
     const summary = tab === "acte" ? `Acte : ${actes.find((item) => item.id === actId)?.libelle ?? "—"} · ${schedule.length} passage(s)`
       : tab === "perfusion" ? `${infusionType.trim()} · ${infusionVolume} ml / ${infusionDuration} min · ${infusionFlow} gttes/min`
       : `${medicine.trim()} · ${effectiveDose} ${doseUnit} · ${guidedRhythmLabel(guidedRhythm)}`;
@@ -281,14 +283,14 @@ export function TraitementPrescriptionForm({ patientId, consultationId, hospital
     const rhythm = `${guidedRhythmLabel(guidedRhythm)}, début le ${startLabel}`;
     const lines = tab === "acte" ? [`Acte : ${actes.find((item) => item.id === actId)?.libelle ?? "—"}`, rhythm]
       : tab === "perfusion" ? [`${infusionType.trim()} — ${infusionVolume} ml sur ${infusionDuration} min — ${infusionFlow} gouttes/min`, ...(additives.length ? [`Ajouts : ${additives.map((a) => `${a.product} ${a.amount} ${a.unit}`).join(", ")}`] : []), rhythm]
-      : [[medicine.trim(), forme, voie].filter(Boolean).join(" — "), `${effectiveDose} ${doseUnit} par prise${dosePerKg ? ` (${dosePerKg} ${selectedPreset?.unite || "mg/kg"}${weight ? ` × ${weight} kg` : ""})` : ""}`, rhythm, ...(relayEnabled ? [`Relais per os : ${relay.medicine} ${relay.dosage}, ${relay.frequencyValue} ${relay.frequencyUnit === "jour" ? "fois/jour" : relay.frequencyUnit}, ${relay.durationDays} j`] : [])];
+      : [[medicine.trim(), forme, voie].filter(Boolean).join(" — "), `${effectiveDose} ${doseUnit} par prise${dosePerKg ? ` (${dosePerKg} ${selectedPreset?.unite || "mg/kg"}${weight ? ` × ${weight} kg` : ""})` : ""}`, rhythm, ...(presentation.trim() ? [`À acheter : ${Number(quantiteAchat) > 0 ? `${Number(quantiteAchat)} ` : ""}${presentation.trim()}${Number(quantiteAchat) > 1 && !/s$|x$/i.test(presentation.trim()) ? "s" : ""}`] : []), ...(relayEnabled ? [`Relais per os : ${relay.medicine} ${relay.dosage}, ${relay.frequencyValue} ${relay.frequencyUnit === "jour" ? "fois/jour" : relay.frequencyUnit}, ${relay.durationDays} j`] : [])];
     if (notes.trim()) lines.push(`Instructions : ${notes.trim()}`);
     return { payload: payload as Record<string, unknown>, schedule, summary, lines };
   };
 
   const resetForm = () => {
     setTextPrescription(""); setTextDurationDays("1"); setTextTimes(["08:00"]); setCustomTime("");
-    setMedicinePreset(""); setMedicine(""); setFormId(""); setRouteId(""); setDosePerKg(""); setDoseValue("");
+    setMedicinePreset(""); setMedicine(""); setFormId(""); setRouteId(""); setDosePerKg(""); setDoseValue(""); setPresentation(""); setQuantiteAchat("");
     setDailyDoses("1"); setFrequencyValue("1"); setFrequencyUnit("jour"); setDurationDays("1"); setDurationUnit("jour"); setNotes("");
     setRelayEnabled(false); setRelay({ medicine: "", dosage: "", frequencyValue: 1, frequencyUnit: "jour", durationDays: 1 });
     setInfusionFlow(""); setAdditives([]); setNewAdditive({ product: "", amount: "", unit: "g" }); setActId("");
@@ -375,7 +377,7 @@ export function TraitementPrescriptionForm({ patientId, consultationId, hospital
             <div className="grid grid-cols-2 gap-2"><TextField label={`Dose (${selectedPreset?.unite || "mg/kg"})`} value={dosePerKg} onChange={setDosePerKg} type="number" step="0.1" /><TextField label="Dose par prise" value={doseValue || (calculatedDose ? String(Math.round(calculatedDose * 100) / 100) : "")} onChange={setDoseValue} type="number" step="0.01" /></div>
             <SelectField label="Unité" value={doseUnit} onChange={setDoseUnit} options={["mg", "g", "ml", "UI", "comprimé"].map((v) => ({ id: v, libelle: v }))} />
             <div className="grid grid-cols-2 gap-2"><CreatableSelect label="Forme" value={formId} onChange={setFormId} options={formes} onCreate={(libelle) => createReference("formes_pharmaceutiques", libelle)} /><CreatableSelect label="Voie" value={routeId} onChange={setRouteId} options={voies} onCreate={(libelle) => createReference("voies_administration", libelle)} /></div>
-
+            <div className="grid grid-cols-2 gap-2"><TextField label="Présentation (conditionnement)" value={presentation} onChange={setPresentation} placeholder="boîte, flacon, ampoule…" /><TextField label="Nombre à acheter" value={quantiteAchat} onChange={setQuantiteAchat} type="number" step="1" placeholder="Ex. 3" /></div>
           </div>
           {selectedPreset && (
             <div className="rounded-md border bg-secondary/30 p-3 text-sm">

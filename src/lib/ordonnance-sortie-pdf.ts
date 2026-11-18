@@ -1,4 +1,4 @@
-import { savedGuidedRhythmLabel } from "@/lib/guided-rhythm";
+import { presentationLabel, savedGuidedRhythmLabel } from "@/lib/guided-rhythm";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { supabase } from "@/integrations/supabase/client";
@@ -17,6 +17,8 @@ export type TreatmentRow = {
   debut_at: string;
   duree_jours: number | null;
   nombre_prises: number | null;
+  presentation?: string | null;
+  quantite_achat?: number | null;
   rythme_prescription?: unknown;
   frequence_valeur: number | null;
   frequence_unite: string | null;
@@ -40,7 +42,7 @@ export type TreatmentRow = {
 };
 
 export const TREATMENT_PDF_SELECT =
-  "id,ordonnance_id,prescription_lines,type,medicament,posologie,instructions,debut_at,duree_jours,nombre_prises,frequence_valeur,frequence_unite,dosage_valeur,dosage_unite,poids_prescription,dose_par_kg,perfusion_volume_ml,perfusion_duree_minutes,perfusion_debit_gouttes_min,perfusion_ajouts,relais_oral,relais_statut,suspended_at,suspension_reason,created_at,prescripteur_nom,rythme_prescription,forme:formes_pharmaceutiques(libelle),voie:voies_administration(libelle),acte:actes_infirmiers(libelle)";
+  "id,ordonnance_id,prescription_lines,type,medicament,posologie,instructions,debut_at,duree_jours,nombre_prises,presentation,quantite_achat,frequence_valeur,frequence_unite,dosage_valeur,dosage_unite,poids_prescription,dose_par_kg,perfusion_volume_ml,perfusion_duree_minutes,perfusion_debit_gouttes_min,perfusion_ajouts,relais_oral,relais_statut,suspended_at,suspension_reason,created_at,prescripteur_nom,rythme_prescription,forme:formes_pharmaceutiques(libelle),voie:voies_administration(libelle),acte:actes_infirmiers(libelle)";
 
 const SELECT = TREATMENT_PDF_SELECT;
 
@@ -82,6 +84,29 @@ export function treatmentRhythm(t: TreatmentRow) {
     : `toutes les ${frequency} ${unit}${frequency > 1 ? "s" : ""}`;
   const duration = t.duree_jours ? ` · ${t.duree_jours} ${t.duree_jours > 1 ? "jours" : "jour"}` : "";
   return `${rhythm}${duration}`;
+}
+
+/** Ligne complète d'ordonnance : « Amoxicilline 500 mg — 1 comprimé, 3 fois par jour, 3 boîtes, pendant 3 jours ». */
+export function ordonnanceLine(t: TreatmentRow): string {
+  const dosage = treatmentDosage(t);
+  const head = [treatmentName(t), dosage !== "—" ? dosage : ""].filter(Boolean).join(" ");
+  const parts: string[] = [head];
+  const forme = t.forme?.libelle;
+  const prises = t.nombre_prises && t.nombre_prises > 0 ? t.nombre_prises : null;
+  if (prises || forme) parts.push([prises ?? "", forme ?? ""].filter(Boolean).join(" "));
+  const guided = savedGuidedRhythmLabel(t.rythme_prescription);
+  if (guided) {
+    const [freq, duree] = guided.split(" pendant ");
+    parts.push(freq);
+    const pack = presentationLabel(t.quantite_achat ?? null, t.presentation ?? null);
+    if (pack) parts.push(pack);
+    if (duree) parts.push(`pendant ${duree}`);
+  } else {
+    const pack = presentationLabel(t.quantite_achat ?? null, t.presentation ?? null);
+    parts.push(treatmentRhythm(t));
+    if (pack) parts.push(pack);
+  }
+  return parts.filter(Boolean).join(", ");
 }
 
 export function treatmentRoute(t: TreatmentRow) {

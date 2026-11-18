@@ -51,7 +51,18 @@ export function buildGuidedSchedule(start: string, input: unknown): string[] {
 
 function unitLabel(value: number, unit: RhythmUnit) { return `${value} ${unit}${value > 1 && unit !== "mois" ? "s" : ""}`; }
 export function guidedRhythmLabel(r: GuidedRhythm): string {
-  return `${r.doses} fois par ${unitLabel(r.interval, r.intervalUnit)} pendant ${unitLabel(r.duration, r.durationUnit)}`;
+  const period = r.interval === 1 ? r.intervalUnit : unitLabel(r.interval, r.intervalUnit);
+  return `${r.doses} fois par ${period} pendant ${unitLabel(r.duration, r.durationUnit)}`;
+}
+
+/** Libellé du conditionnement sur l'ordonnance : « 3 boîtes », « 1 flacon ». */
+export function presentationLabel(quantite: number | null | undefined, presentation: string | null | undefined): string | null {
+  const label = presentation?.trim();
+  if (!label) return null;
+  const count = quantite && quantite > 0 ? quantite : null;
+  if (!count) return label;
+  const plural = count > 1 && !/s$|x$/i.test(label) ? `${label}s` : label;
+  return `${count} ${plural}`;
 }
 
 export function savedGuidedRhythmLabel(value: unknown): string | null {

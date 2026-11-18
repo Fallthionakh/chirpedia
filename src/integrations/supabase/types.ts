@@ -2179,6 +2179,8 @@ export type Database = {
           posologie: string | null
           prescripteur_nom: string | null
           prescription_lines: Json | null
+          presentation: string | null
+          quantite_achat: number | null
           relais_oral: Json | null
           relais_statut: string
           retard_unite: string
@@ -2226,6 +2228,8 @@ export type Database = {
           posologie?: string | null
           prescripteur_nom?: string | null
           prescription_lines?: Json | null
+          presentation?: string | null
+          quantite_achat?: number | null
           relais_oral?: Json | null
           relais_statut?: string
           retard_unite?: string
@@ -2273,6 +2277,8 @@ export type Database = {
           posologie?: string | null
           prescripteur_nom?: string | null
           prescription_lines?: Json | null
+          presentation?: string | null
+          quantite_achat?: number | null
           relais_oral?: Json | null
           relais_statut?: string
           retard_unite?: string
