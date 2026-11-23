@@ -1,3 +1,4 @@
+import { SearchableSelect } from "@/components/SearchableSelect";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchAllRows } from "@/lib/fetch-all-rows";
@@ -139,7 +140,7 @@ export function DiagnosticsPicker({
   );
 }
 
-function AddPathologieDialog({
+export function AddPathologieDialog({
   nom,
   groupes,
   onCancel,
@@ -205,7 +206,7 @@ function AddPathologieDialog({
         <p className="mb-4 rounded-md bg-warning/10 px-3 py-2 text-xs text-foreground">Vérifiez d'abord que la pathologie n'existe pas déjà. Le côté (droit / gauche) est inutile pour les rapports : « Contusion du coude droit » et « Contusion du coude gauche » sont comptées ensemble.</p>
         <label className="mb-3 block">
           <span className="mb-1.5 block text-sm font-medium">Groupe de pathologie *</span>
-          <select
+          <SearchableSelect
             value={groupeId}
             onChange={(e) => setGroupeId(e.target.value)}
             className="w-full rounded-md border bg-background px-3 py-2 text-sm"
@@ -213,7 +214,7 @@ function AddPathologieDialog({
             <option value="">— Choisir un groupe —</option>
             {groupes.map((g) => <option key={g.id} value={g.id}>{g.nom}</option>)}
             <option value={NEW}>➕ Nouveau groupe…</option>
-          </select>
+          </SearchableSelect>
         </label>
         {groupeId === NEW && (
           <label className="mb-3 block">

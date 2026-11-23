@@ -1,3 +1,4 @@
+import { SearchableSelect } from "@/components/SearchableSelect";
 import { useEffect, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
@@ -155,12 +156,12 @@ export function RendezVousDialog({ open, onClose, patientId, patientLabel, onSav
           </label>
           <label className="block md:col-span-2">
             <span className="mb-1.5 block text-sm font-medium">Type</span>
-            <select value={f.type} onChange={(e) => setF({ ...f, type: e.target.value as typeof f.type })} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
+            <SearchableSelect value={f.type} onChange={(e) => setF({ ...f, type: e.target.value as typeof f.type })} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
               <option value="consultation">Consultation de suivi</option>
               <option value="hospitalisation">Hospitalisation</option>
               <option value="intervention">Intervention</option>
               <option value="autre">Autre</option>
-            </select>
+            </SearchableSelect>
           </label>
           {f.type === "consultation" && dayCount != null && (
             <div className={`md:col-span-2 rounded-md border p-2 text-xs ${saturated ? "border-destructive/40 bg-destructive/10 text-destructive" : "border-primary/20 bg-primary/5 text-foreground"}`}>

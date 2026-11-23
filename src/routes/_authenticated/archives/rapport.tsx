@@ -1,3 +1,4 @@
+import { SearchableSelect } from "@/components/SearchableSelect";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -227,30 +228,30 @@ function RapportArchives() {
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <select value={annee} onChange={(e) => setAnnee(e.target.value)} className="h-10 rounded-md border bg-card px-3 text-sm">
+        <SearchableSelect value={annee} onChange={(e) => setAnnee(e.target.value)} className="h-10 rounded-md border bg-card px-3 text-sm">
           <option value="toutes">Toutes les années</option>
           {years.map((y) => (
             <option key={String(y.annee ?? "inconnu")} value={String(y.annee ?? "inconnu")}>
               {y.annee ?? "Année inconnue"} ({y.count})
             </option>
           ))}
-        </select>
-        <select value={mois} onChange={(e) => setMois(e.target.value)} className="h-10 rounded-md border bg-card px-3 text-sm">
+        </SearchableSelect>
+        <SearchableSelect value={mois} onChange={(e) => setMois(e.target.value)} className="h-10 rounded-md border bg-card px-3 text-sm">
           <option value="tous">Tous les mois</option>
           {MOIS_LABELS.map((m, i) => <option key={m} value={String(i + 1)}>{m}</option>)}
           <option value="inconnu">Mois inconnu</option>
-        </select>
-        <select value={sexe} onChange={(e) => setSexe(e.target.value)} className="h-10 rounded-md border bg-card px-3 text-sm">
+        </SearchableSelect>
+        <SearchableSelect value={sexe} onChange={(e) => setSexe(e.target.value)} className="h-10 rounded-md border bg-card px-3 text-sm">
           <option value="">Tous les sexes</option>
           <option value="M">Garçon</option>
           <option value="F">Fille</option>
-        </select>
-        <select value={tranche} onChange={(e) => setTranche(e.target.value)} className="h-10 rounded-md border bg-card px-3 text-sm">
+        </SearchableSelect>
+        <SearchableSelect value={tranche} onChange={(e) => setTranche(e.target.value)} className="h-10 rounded-md border bg-card px-3 text-sm">
           <option value="">Toutes les tranches d'âge</option>
           {["0 à 28 jours", "29 jours à 35 mois", "3 à 6 ans", "7 à 11 ans", "12 à 15 ans", "Plus de 15 ans", "Inconnu"].map((t) => (
             <option key={t} value={t}>{t}</option>
           ))}
-        </select>
+        </SearchableSelect>
       </div>
 
       <RapportFiltres

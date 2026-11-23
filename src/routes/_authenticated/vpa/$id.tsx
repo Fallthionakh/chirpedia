@@ -1,3 +1,5 @@
+import { SearchableSelect } from "@/components/SearchableSelect";
+import { CreatableSelect } from "@/components/CreatableSelect";
 import { ExamensAutresFields, type ExamenAutre } from "@/components/ExamensAutresFields";
 import { LabValueInput, useLabReferences } from "@/components/LabValueInput";
 import { NfsFields } from "@/components/NfsFields";
@@ -124,10 +126,14 @@ function MotifCategorieSelect({ value, onChange, disabled }: { value: string; on
   return (
     <div className="space-y-2">
       <div className="flex gap-2">
-        <select disabled={disabled} value={value} onChange={(e) => onChange(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
-          <option value="">—</option>
-          {items.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
-        </select>
+        <div className="min-w-0 flex-1"><CreatableSelect disabled={disabled} value={value} onChange={onChange} options={items.map(m => ({ id: m.value, libelle: m.label }))} onCreate={async label => {
+          const v = slugify(label);
+          if (!v) throw new Error("Libellé invalide");
+          const { error } = await supabase.from("vpa_motif_categories").insert({ value: v, label: label.trim() });
+          if (error) throw error;
+          await load();
+          return v;
+        }} /></div>
         {!disabled && (
           <button type="button" onClick={() => setAdding((s) => !s)} className="inline-flex items-center gap-1 rounded-md border bg-card px-2 py-1 text-xs hover:bg-accent">
             <Plus className="h-3.5 w-3.5" />Ajouter
@@ -692,18 +698,18 @@ function RealisationTab({ vpa, canManage, saving, save }: { vpa: Vpa; canManage:
       <Section title="Voies aériennes">
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           <Field label="Mallampati">
-            <select disabled={dis} value={f.mallampati ?? ""} onChange={(e) => upd("mallampati", e.target.value ? Number(e.target.value) : null)} className={cls}>
+            <SearchableSelect disabled={dis} value={f.mallampati ?? ""} onChange={(e) => upd("mallampati", e.target.value ? Number(e.target.value) : null)} className={cls}>
               <option value="">—</option>
               <option value="1">I</option><option value="2">II</option><option value="3">III</option><option value="4">IV</option>
-            </select>
+            </SearchableSelect>
           </Field>
           <Field label="Ouverture buccale"><input disabled={dis} value={f.ouverture_buccale ?? ""} onChange={(e) => upd("ouverture_buccale", e.target.value)} className={cls} /></Field>
           <Field label="Mobilité cervicale"><input disabled={dis} value={f.mobilite_cervicale ?? ""} onChange={(e) => upd("mobilite_cervicale", e.target.value)} className={cls} /></Field>
           <Field label="Dentition"><input disabled={dis} value={f.dentition ?? ""} onChange={(e) => upd("dentition", e.target.value)} className={cls} /></Field>
           <Field label="Difficulté d'intubation prévisible">
-            <select disabled={dis} value={f.intubation_difficile === null || f.intubation_difficile === undefined ? "" : String(f.intubation_difficile)} onChange={(e) => upd("intubation_difficile", e.target.value === "" ? null : e.target.value === "true")} className={cls}>
+            <SearchableSelect disabled={dis} value={f.intubation_difficile === null || f.intubation_difficile === undefined ? "" : String(f.intubation_difficile)} onChange={(e) => upd("intubation_difficile", e.target.value === "" ? null : e.target.value === "true")} className={cls}>
               <option value="">—</option><option value="true">Oui</option><option value="false">Non</option>
-            </select>
+            </SearchableSelect>
           </Field>
           <Field label="Observation"><input disabled={dis} value={f.voies_aeriennes_observation ?? ""} onChange={(e) => upd("voies_aeriennes_observation", e.target.value)} className={cls} /></Field>
         </div>
@@ -712,19 +718,19 @@ function RealisationTab({ vpa, canManage, saving, save }: { vpa: Vpa; canManage:
       <Section title="Évaluation anesthésique">
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           <Field label="Classification ASA">
-            <select disabled={dis} value={f.asa ?? ""} onChange={(e) => upd("asa", e.target.value || null)} className={cls}>
+            <SearchableSelect disabled={dis} value={f.asa ?? ""} onChange={(e) => upd("asa", e.target.value || null)} className={cls}>
               <option value="">—</option><option>I</option><option>II</option><option>III</option><option>IV</option><option>V</option>
-            </select>
+            </SearchableSelect>
           </Field>
           <Field label="Risque anesthésique">
-            <select disabled={dis} value={f.risque_anesthesique ?? ""} onChange={(e) => upd("risque_anesthesique", e.target.value || null)} className={cls}>
+            <SearchableSelect disabled={dis} value={f.risque_anesthesique ?? ""} onChange={(e) => upd("risque_anesthesique", e.target.value || null)} className={cls}>
               <option value="">—</option><option value="faible">Faible</option><option value="modere">Modéré</option><option value="eleve">Élevé</option>
-            </select>
+            </SearchableSelect>
           </Field>
           <Field label="Jeûne préopératoire conforme">
-            <select disabled={dis} value={f.jeune_conforme === null || f.jeune_conforme === undefined ? "" : String(f.jeune_conforme)} onChange={(e) => upd("jeune_conforme", e.target.value === "" ? null : e.target.value === "true")} className={cls}>
+            <SearchableSelect disabled={dis} value={f.jeune_conforme === null || f.jeune_conforme === undefined ? "" : String(f.jeune_conforme)} onChange={(e) => upd("jeune_conforme", e.target.value === "" ? null : e.target.value === "true")} className={cls}>
               <option value="">—</option><option value="true">Oui</option><option value="false">Non</option>
-            </select>
+            </SearchableSelect>
           </Field>
           <Field label="Heure dernier solide"><input disabled={dis} type="time" value={f.heure_dernier_solide ?? ""} onChange={(e) => upd("heure_dernier_solide", e.target.value || null)} className={cls} /></Field>
           <Field label="Heure dernier liquide clair"><input disabled={dis} type="time" value={f.heure_dernier_liquide ?? ""} onChange={(e) => upd("heure_dernier_liquide", e.target.value || null)} className={cls} /></Field>
@@ -1238,9 +1244,9 @@ function FicheTab({ vpa, patient, canManage, saving, save, onPatientChange }: { 
           <Field label="Service"><input disabled={dis} value={f.service ?? ""} onChange={(e) => upd("service", e.target.value)} className={cls} /></Field>
           <Field label="Date d'entrée"><input disabled={dis} type="date" value={f.date_entree_hospitalisation ?? ""} onChange={(e) => upd("date_entree_hospitalisation", e.target.value)} className={cls} /></Field>
           <Field label="Urgence">
-            <select disabled={dis} value={f.urgence === null || f.urgence === undefined ? "" : String(f.urgence)} onChange={(e) => upd("urgence", e.target.value === "" ? null : e.target.value === "true")} className={cls}>
+            <SearchableSelect disabled={dis} value={f.urgence === null || f.urgence === undefined ? "" : String(f.urgence)} onChange={(e) => upd("urgence", e.target.value === "" ? null : e.target.value === "true")} className={cls}>
               <option value="">—</option><option value="true">Oui</option><option value="false">Non</option>
-            </select>
+            </SearchableSelect>
           </Field>
           <Field label="Profession"><input disabled={dis} value={f.profession ?? ""} onChange={(e) => upd("profession", e.target.value)} className={cls} /></Field>
           <Field label="Diagnostic" className="sm:col-span-2"><input disabled={dis} value={f.diagnostic ?? ""} onChange={(e) => upd("diagnostic", e.target.value)} className={cls} /></Field>
@@ -1274,9 +1280,9 @@ function FicheTab({ vpa, patient, canManage, saving, save, onPatientChange }: { 
           <Field label="Taille (cm)"><input disabled={dis} type="number" step="0.1" value={f.taille ?? ""} onChange={(e) => upd("taille", e.target.value ? Number(e.target.value) : null)} className={cls} /></Field>
           <Field label="Température (°C)"><input disabled={dis} type="number" step="0.1" value={f.temperature ?? ""} onChange={(e) => upd("temperature", e.target.value ? Number(e.target.value) : null)} className={cls} /></Field>
           <Field label="ASA">
-            <select disabled={dis} value={f.asa ?? ""} onChange={(e) => upd("asa", e.target.value || null)} className={cls}>
+            <SearchableSelect disabled={dis} value={f.asa ?? ""} onChange={(e) => upd("asa", e.target.value || null)} className={cls}>
               <option value="">—</option>{ASA_VALUES.map((v) => <option key={v} value={v}>{v}</option>)}
-            </select>
+            </SearchableSelect>
           </Field>
         </div>
         <Field label="État général">
@@ -1290,16 +1296,16 @@ function FicheTab({ vpa, patient, canManage, saving, save, onPatientChange }: { 
           <Field label="Muqueuses"><input disabled={dis} value={f.muqueuses ?? ""} onChange={(e) => upd("muqueuses", e.target.value)} className={cls} /></Field>
           <Field label="Pouls (bpm)"><input disabled={dis} type="number" value={f.pouls ?? ""} onChange={(e) => upd("pouls", e.target.value ? Number(e.target.value) : null)} className={cls} /></Field>
           <Field label="Groupe sanguin">
-            <select disabled={dis} value={f.groupe_sanguin ?? ""} onChange={(e) => upd("groupe_sanguin", e.target.value || null)} className={cls}>
+            <SearchableSelect disabled={dis} value={f.groupe_sanguin ?? ""} onChange={(e) => upd("groupe_sanguin", e.target.value || null)} className={cls}>
               <option value="">—</option>{GROUPES_SANGUINS.map((v) => <option key={v} value={v}>{v}</option>)}
-            </select>
+            </SearchableSelect>
           </Field>
           <Field label="TA systolique"><input disabled={dis} type="number" value={f.ta_systolique ?? ""} onChange={(e) => upd("ta_systolique", e.target.value ? Number(e.target.value) : null)} className={cls} /></Field>
           <Field label="TA diastolique"><input disabled={dis} type="number" value={f.ta_diastolique ?? ""} onChange={(e) => upd("ta_diastolique", e.target.value ? Number(e.target.value) : null)} className={cls} /></Field>
           <Field label="Mallampati">
-            <select disabled={dis} value={f.mallampati ?? ""} onChange={(e) => upd("mallampati", e.target.value ? Number(e.target.value) : null)} className={cls}>
+            <SearchableSelect disabled={dis} value={f.mallampati ?? ""} onChange={(e) => upd("mallampati", e.target.value ? Number(e.target.value) : null)} className={cls}>
               <option value="">—</option><option value="1">I</option><option value="2">II</option><option value="3">III</option><option value="4">IV</option>
-            </select>
+            </SearchableSelect>
           </Field>
           <Field label="Appareil respiratoire"><input disabled={dis} value={f.appareil_respiratoire ?? ""} onChange={(e) => upd("appareil_respiratoire", e.target.value)} className={cls} /></Field>
           <Field label="Appareil circulatoire"><input disabled={dis} value={f.appareil_circulatoire ?? ""} onChange={(e) => upd("appareil_circulatoire", e.target.value)} className={cls} /></Field>
@@ -1438,9 +1444,9 @@ function NeuroScoreField({ value, onChange, isChild, disabled, cls }: { value: s
   const set = (patch: Partial<typeof st>) => onChange(build({ ...st, ...patch }));
   const sel = (label: string, k: "e" | "vv" | "m", max: number) => (
     <label className="flex items-center gap-1 text-xs">{label}
-      <select disabled={disabled} value={st[k]} onChange={(e) => set({ [k]: Number(e.target.value) } as Partial<typeof st>)} className="rounded border bg-background px-1 py-1">
+      <SearchableSelect disabled={disabled} value={st[k]} onChange={(e) => set({ [k]: Number(e.target.value) } as Partial<typeof st>)} className="rounded border bg-background px-1 py-1">
         {Array.from({ length: max }, (_, i) => max - i).map((n) => <option key={n} value={n}>{n}</option>)}
-      </select></label>
+      </SearchableSelect></label>
   );
   return (
     <div className="space-y-2">
@@ -1452,9 +1458,9 @@ function NeuroScoreField({ value, onChange, isChild, disabled, cls }: { value: s
         </div>
         {st.mode === "glasgow" ? (<>{sel("E", "e", 4)}{sel("V", "vv", 5)}{sel("M", "m", 6)}<span className="text-sm font-semibold">= {st.e + st.vv + st.m}/15</span></>) : (
           <label className="flex items-center gap-1 text-xs">Score
-            <select disabled={disabled} value={st.b} onChange={(e) => set({ b: Number(e.target.value) })} className="rounded border bg-background px-1 py-1">
+            <SearchableSelect disabled={disabled} value={st.b} onChange={(e) => set({ b: Number(e.target.value) })} className="rounded border bg-background px-1 py-1">
               {[5, 4, 3, 2, 1, 0].map((n) => <option key={n} value={n}>{n}</option>)}
-            </select><span className="text-sm font-semibold">/5</span></label>
+            </SearchableSelect><span className="text-sm font-semibold">/5</span></label>
         )}
       </div>
       <input disabled={disabled} placeholder="Remarque (déficit, épilepsie…)" value={st.extra} onChange={(e) => set({ extra: e.target.value })} className={cls} />

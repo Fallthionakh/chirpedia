@@ -1,3 +1,5 @@
+import { SearchableSelect } from "@/components/SearchableSelect";
+import { CreatableSelect } from "@/components/CreatableSelect";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -226,44 +228,18 @@ function ViewerDialog({ doc, url, onClose, onDownload }: { doc: Doc; url: string
 function TypeSelector({ types, value, onChange, onTypeAdded }: {
   types: DocType[]; value: string; onChange: (id: string) => void; onTypeAdded: (t: DocType) => void;
 }) {
-  const [adding, setAdding] = useState(false);
-  const [libelle, setLibelle] = useState("");
   const [cat, setCat] = useState<Categorie>("document");
-  const addType = async () => {
-    const l = libelle.trim();
-    if (!l) return;
-    const { data, error } = await (supabase.from("patient_document_types") as any).insert({ libelle: l, categorie: cat }).select().single();
-    if (error) return toast.error("Type déjà existant ou invalide");
-    onTypeAdded(data as DocType);
-    onChange((data as DocType).id);
-    setAdding(false); setLibelle("");
-  };
-  if (adding) {
-    return (
-      <div className="space-y-2 rounded-md border bg-muted/40 p-3">
-        <input value={libelle} onChange={(e) => setLibelle(e.target.value)} placeholder="Libellé du type" className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
-        <select value={cat} onChange={(e) => setCat(e.target.value as Categorie)} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
-          <option value="imagerie">Imagerie</option>
-          <option value="laboratoire">Laboratoire</option>
-          <option value="document">Document</option>
-          <option value="image">Image</option>
-        </select>
-        <div className="flex justify-end gap-2">
-          <button onClick={() => { setAdding(false); setLibelle(""); }} className="rounded-md px-3 py-1.5 text-sm hover:bg-accent">Annuler</button>
-          <button onClick={addType} className="rounded-md bg-primary px-3 py-1.5 text-sm text-primary-foreground hover:bg-primary/90">Ajouter le type</button>
-        </div>
-      </div>
-    );
-  }
   return (
-    <div className="flex gap-2">
-      <select value={value} onChange={(e) => onChange(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
-        <option value="">— Choisir —</option>
-        {types.map((t) => <option key={t.id} value={t.id}>{t.libelle} ({CAT_META[t.categorie].label})</option>)}
-      </select>
-      <button onClick={() => setAdding(true)} className="inline-flex items-center gap-1 rounded-md border px-2 text-sm hover:bg-accent" title="Ajouter un type">
-        <Plus className="h-4 w-4" />
-      </button>
+    <div className="grid min-w-0 gap-2">
+      <label className="text-xs font-medium">Catégorie du nouveau type<SearchableSelect aria-label="Catégorie du nouveau type" value={cat} onChange={e => setCat(e.target.value as Categorie)} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
+        {Object.entries(CAT_META).map(([key, m]) => <option key={key} value={key}>{m.label}</option>)}
+      </SearchableSelect></label>
+      <CreatableSelect value={value} onChange={onChange} options={types.map(t => ({ id: t.id, libelle: t.libelle }))} placeholder="Rechercher ou ajouter un type…" onCreate={async libelle => {
+        const { data, error } = await supabase.from("patient_document_types").insert({ libelle: libelle.trim(), categorie: cat }).select("id,libelle,categorie").single();
+        if (error) throw error;
+        onTypeAdded(data as DocType);
+        return data.id;
+      }} />
     </div>
   );
 }
@@ -353,10 +329,7 @@ function AddDocumentDialog({ patientId, types, onClose, onAdded, onTypeAdded }: 
                   </div>
                   <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
                     <input value={r.titre} onChange={(e) => setRows((prev) => prev.map((x, j) => j === i ? { ...x, titre: e.target.value } : x))} placeholder="Titre" className="rounded-md border bg-background px-3 py-1.5 text-sm" />
-                    <select value={r.typeId} onChange={(e) => setRows((prev) => prev.map((x, j) => j === i ? { ...x, typeId: e.target.value } : x))} className="rounded-md border bg-background px-3 py-1.5 text-sm">
-                      <option value="">— Type —</option>
-                      {types.map((t) => <option key={t.id} value={t.id}>{t.libelle}</option>)}
-                    </select>
+                    <TypeSelector types={types} value={r.typeId} onTypeAdded={onTypeAdded} onChange={id => setRows(prev => prev.map((x, j) => j === i ? { ...x, typeId: id } : x))} />
                   </div>
                 </li>
               ))}

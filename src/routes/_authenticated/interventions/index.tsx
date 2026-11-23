@@ -1,3 +1,4 @@
+import { SearchableSelect } from "@/components/SearchableSelect";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useIsSecretaire } from "@/hooks/use-role";
@@ -252,9 +253,9 @@ function List() {
             <label className="block"><span className="mb-1 block text-xs font-medium">Type</span><input value={typeF} onChange={(e) => setTypeF(e.target.value)} placeholder="contient…" className="rounded-md border bg-background px-3 py-2 text-sm" /></label>
             <label className="block"><span className="mb-1 block text-xs font-medium">Chirurgien</span><input value={chirF} onChange={(e) => setChirF(e.target.value)} placeholder="contient…" className="rounded-md border bg-background px-3 py-2 text-sm" /></label>
             <label className="block"><span className="mb-1 block text-xs font-medium">Évolution</span>
-              <select value={evoF} onChange={(e) => setEvoF(e.target.value)} className="rounded-md border bg-background px-3 py-2 text-sm">
+              <SearchableSelect value={evoF} onChange={(e) => setEvoF(e.target.value)} className="rounded-md border bg-background px-3 py-2 text-sm">
                 <option value="tous">Toutes</option><option value="favorable">Favorable</option><option value="defavorable">Défavorable</option>
-              </select>
+              </SearchableSelect>
             </label>
             {hasF && <button onClick={resetF} className="rounded-md border px-3 py-2 text-sm hover:bg-accent">Réinitialiser</button>}
           </div>
@@ -548,9 +549,9 @@ function ProgrammeSection({ reload, focusDate, onReload, onEdit }: { reload: num
           </>
         )}
         <label className="block"><span className="mb-1 block text-xs font-medium">Statut</span>
-          <select value={statutF} onChange={(e) => setStatutF(e.target.value)} className="rounded-md border bg-background px-3 py-2 text-sm">
+          <SearchableSelect value={statutF} onChange={(e) => setStatutF(e.target.value)} className="rounded-md border bg-background px-3 py-2 text-sm">
             <option value="tous">Tous</option><option value="programme">Programmé</option><option value="reporte">Reporté</option><option value="annule">Annulé</option><option value="realise">Opéré / Réalisé</option><option value="refuse">Refusé</option>
-          </select>
+          </SearchableSelect>
         </label>
         <div className="text-xs text-muted-foreground">Période : <b>{formatDate(debut)}</b> → <b>{formatDate(fin)}</b></div>
         <div className="ml-auto flex gap-2">
@@ -948,14 +949,14 @@ function NouveauPatientInline({ onCancel, onCreated }: { onCancel: () => void; o
         <label className="block"><span className="mb-1 block text-xs">Prénom *</span><input value={prenom} onChange={(e) => setPrenom(e.target.value)} className="w-full rounded-md border bg-background px-2 py-1.5 text-sm" /></label>
         <label className="block"><span className="mb-1 block text-xs">Nom *</span><input value={nom} onChange={(e) => setNom(e.target.value)} className="w-full rounded-md border bg-background px-2 py-1.5 text-sm" /></label>
         <label className="block"><span className="mb-1 block text-xs">Sexe *</span>
-          <select value={sexe} onChange={(e) => setSexe(e.target.value as "M" | "F" | "I" | "")} className="w-full rounded-md border bg-background px-2 py-1.5 text-sm">
+          <SearchableSelect value={sexe} onChange={(e) => setSexe(e.target.value as "M" | "F" | "I" | "")} className="w-full rounded-md border bg-background px-2 py-1.5 text-sm">
             <option value="">—</option><option value="M">Masculin</option><option value="F">Féminin</option><option value="I">Indéterminé</option>
-          </select>
+          </SearchableSelect>
         </label>
         <label className="block"><span className="mb-1 block text-xs">Date de naissance</span><input type="date" value={dateNaissance} onChange={(e) => setDateNaissance(e.target.value)} className="w-full rounded-md border bg-background px-2 py-1.5 text-sm" /></label>
         {!dateNaissance && (
           <label className="block col-span-2"><span className="mb-1 block text-xs">Tranche d'âge (si date inconnue)</span>
-            <select value={trancheAge} onChange={(e) => setTrancheAge(e.target.value)} className="w-full rounded-md border bg-background px-2 py-1.5 text-sm">
+            <SearchableSelect value={trancheAge} onChange={(e) => setTrancheAge(e.target.value)} className="w-full rounded-md border bg-background px-2 py-1.5 text-sm">
               <option value="">—</option>
               <option value="0_28j">0 – 28 jours</option>
               <option value="29j_35m">29 j – 35 mois</option>
@@ -963,7 +964,7 @@ function NouveauPatientInline({ onCancel, onCreated }: { onCancel: () => void; o
               <option value="7_11a">7 – 11 ans</option>
               <option value="12_15a">12 – 15 ans</option>
               <option value="inconnu">Inconnu</option>
-            </select>
+            </SearchableSelect>
           </label>
         )}
         <label className="block"><span className="mb-1 block text-xs">Téléphone parent</span><input value={telephoneParent} onChange={(e) => setTelephoneParent(e.target.value)} className="w-full rounded-md border bg-background px-2 py-1.5 text-sm" /></label>
@@ -1082,10 +1083,10 @@ function ProgrammerExpressDialog({ initial, onClose, onSaved }: { initial: Prog 
                 <input value={numeroVpa} onChange={(e) => setNumeroVpa(e.target.value)} placeholder="ex. VPA-2026-123" className="w-full rounded-md border bg-background px-3 py-2 text-sm font-mono" />
               </label>
               <label className="block"><span className="mb-1 block text-xs font-medium">Statut *</span>
-                <select value={statut} onChange={(e) => setStatut(e.target.value as "realise" | "refuse")} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
+                <SearchableSelect value={statut} onChange={(e) => setStatut(e.target.value as "realise" | "refuse")} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
                   <option value="realise">Opéré</option>
                   <option value="refuse">Refusé</option>
-                </select>
+                </SearchableSelect>
               </label>
             </div>
             <label className="block"><span className="mb-1 block text-xs font-medium">Indication</span>

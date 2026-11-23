@@ -1,3 +1,5 @@
+import { SearchableSelect } from "@/components/SearchableSelect";
+import { SharedLabelSelect } from "@/components/SharedLabelSelect";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
@@ -247,14 +249,12 @@ export function SpecialtyPrescriptionDialog({
           {kind === "platre" && (
             <>
               <Field label="Segment concerné">
-                <select value={p.segment ?? ""} onChange={(e) => set("segment", e.target.value || null)} className={INPUT}>
+                <SearchableSelect value={p.segment ?? ""} onChange={(e) => set("segment", e.target.value || null)} className={INPUT}>
                   <option value="">—</option>{PLATRE_SEGMENTS.map((s) => <option key={s} value={s}>{s}</option>)}
-                </select>
+                </SearchableSelect>
               </Field>
               <Field label={typeLabel}>
-                <select value={p.type_prescription ?? ""} onChange={(e) => set("type_prescription", e.target.value || null)} className={INPUT}>
-                  <option value="">—</option>{typeOptions.map((s) => <option key={s} value={s}>{s}</option>)}
-                </select>
+                <SharedLabelSelect scope={p.segment === "Membre supérieur" ? "platre_upper" : "platre_lower"} value={p.type_prescription ?? ""} onChange={v => set("type_prescription", v || null)} options={typeOptions.map(v => ({ id: v, libelle: v }))} />
               </Field>
               <Field label="Ajouter un nouveau type de plâtre" full>
                 <div className="flex gap-2">
@@ -269,9 +269,7 @@ export function SpecialtyPrescriptionDialog({
                 </div>
               </Field>
               <Field label="Type d'intervention">
-                <select value={p.intervention_type ?? ""} onChange={(e) => set("intervention_type", e.target.value || null)} className={INPUT}>
-                  <option value="">—</option>{PLATRE_INTERV_TYPES.map((s) => <option key={s} value={s}>{s}</option>)}
-                </select>
+                <SharedLabelSelect scope="platre_intervention" value={p.intervention_type ?? ""} onChange={v => set("intervention_type", v || null)} options={PLATRE_INTERV_TYPES.map(v => ({ id: v, libelle: v }))} />
               </Field>
             </>
           )}
@@ -279,9 +277,7 @@ export function SpecialtyPrescriptionDialog({
           {kind === "kine" && (
             <>
               <Field label={typeLabel}>
-                <select value={p.type_prescription ?? ""} onChange={(e) => set("type_prescription", e.target.value || null)} className={INPUT}>
-                  <option value="">—</option>{typeOptions.map((s) => <option key={s} value={s}>{s}</option>)}
-                </select>
+                <SharedLabelSelect scope="kine_type" value={p.type_prescription ?? ""} onChange={v => set("type_prescription", v || null)} options={typeOptions.map(v => ({ id: v, libelle: v }))} />
               </Field>
               <Field label="Région anatomique" full>
                 <div ref={regionRef}>
@@ -324,9 +320,7 @@ export function SpecialtyPrescriptionDialog({
           {kind === "dilatation" && (
             <>
               <Field label={typeLabel}>
-                <select value={p.type_prescription ?? ""} onChange={(e) => set("type_prescription", e.target.value || null)} className={INPUT}>
-                  <option value="">—</option>{typeOptions.map((s) => <option key={s} value={s}>{s}</option>)}
-                </select>
+                <SharedLabelSelect scope="dilatation_type" value={p.type_prescription ?? ""} onChange={v => set("type_prescription", v || null)} options={typeOptions.map(v => ({ id: v, libelle: v }))} />
               </Field>
               <Field label="Site"><input value={p.site ?? ""} onChange={(e) => set("site", e.target.value)} className={INPUT} /></Field>
               <Field label="Nombre de séances"><input type="number" min={0} value={p.sessions_count ?? ""} onChange={(e) => set("sessions_count", e.target.value ? Number(e.target.value) : null)} className={INPUT} /></Field>

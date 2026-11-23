@@ -1,3 +1,4 @@
+import { SearchableSelect } from "@/components/SearchableSelect";
 import { SmartSearch, matchesQuery } from "@/components/SmartSearch";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -8,7 +9,7 @@ import { useAuth, useRoles } from "@/hooks/use-auth";
 import { listAuditLog } from "@/lib/audit.functions";
 
 export const Route = createFileRoute("/_authenticated/admin/audit")({
-  head: () => ({ meta: [{ title: "Journal d'audit — CHIRPED" }] }),
+  head: () => ({ meta: [{ title: "Journal d’audit — CHIRPEDIA" }, { name: "description", content: "Historique des actions et modifications réalisées dans CHIRPEDIA." }, { property: "og:title", content: "Journal d’audit — CHIRPEDIA" }, { property: "og:description", content: "Consulter les actions tracées et leurs auteurs." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: AuditPage,
   errorComponent: ({ error }) => (
     <div className="mx-auto max-w-lg rounded-lg border bg-card p-6 text-center">
@@ -78,10 +79,10 @@ function AuditPage() {
         <div className="flex items-end gap-2">
           <label className="text-sm">
             <span className="mb-1 block text-xs text-muted-foreground">Module</span>
-            <select value={module} onChange={(e) => setModule(e.target.value)} className="rounded-md border bg-background px-2 py-1.5 text-sm">
+            <SearchableSelect value={module} onChange={(e) => setModule(e.target.value)} className="rounded-md border bg-background px-2 py-1.5 text-sm">
               <option value="">Tous</option>
               {modules.map((m) => <option key={m} value={m}>{m}</option>)}
-            </select>
+            </SearchableSelect>
           </label>
           <button onClick={downloadCSV} className="inline-flex items-center gap-1 rounded-md border px-3 py-2 text-sm hover:bg-muted">
             <Download className="h-4 w-4" /> CSV

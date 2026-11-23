@@ -1,3 +1,4 @@
+import { SearchableSelect } from "@/components/SearchableSelect";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -57,7 +58,7 @@ export function BedPicker({ service, value, onChange, onServiceChange, excludeHo
   }
   return (
     <div className="space-y-1">
-      <select value={selectedBedId} onChange={(e) => {
+      <SearchableSelect value={selectedBedId} onChange={(e) => {
         const b = options.find((x) => x.id === e.target.value);
         onChange(b?.label ?? "");
         if (b && onServiceChange && b.service && b.service !== service) onServiceChange(b.service);
@@ -68,7 +69,7 @@ export function BedPicker({ service, value, onChange, onServiceChange, excludeHo
             {b.service ? `[${b.service}] ` : ""}{b.room ? `Ch. ${b.room} · ` : ""}Lit {b.label}
           </option>
         ))}
-      </select>
+      </SearchableSelect>
       {options.length === 0 && <p className="text-[11px] text-muted-foreground">Aucun lit disponible (tous occupés).</p>}
     </div>
   );

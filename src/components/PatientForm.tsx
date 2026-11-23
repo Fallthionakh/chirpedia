@@ -1,3 +1,5 @@
+import { SearchableSelect } from "@/components/SearchableSelect";
+import { SharedLabelSelect } from "@/components/SharedLabelSelect";
 import { useEffect, useState } from "react";
 import { useFormDraft, clearFormDraft } from "@/hooks/use-form-draft";
 import { useNavigate } from "@tanstack/react-router";
@@ -440,7 +442,7 @@ export function PatientForm({ mode = "route", onCreated, onCancel }: {
               <div className="md:col-span-2 rounded-md border border-primary/20 bg-primary/5 p-3">
                 <div className="mb-2 text-sm font-medium">Détails de la structure</div>
                 <div className="grid gap-3 md:grid-cols-3">
-                  <F label="Nom de la structure" value={form.structure_nom} onChange={(v) => set("structure_nom", v)} />
+                  <SharedLabelSelect scope="structure_name" label="Nom de la structure" value={form.structure_nom} onChange={(v) => set("structure_nom", v)} />
                   <F label="Adresse de la structure" value={form.structure_adresse} onChange={(v) => set("structure_adresse", v)} />
                   <F label="Téléphone de la structure" value={form.structure_telephone} onChange={(v) => set("structure_telephone", v)} />
                 </div>
@@ -487,9 +489,9 @@ function Select({ label, value, onChange, options }: { label: string; value: str
   return (
     <label className="block">
       <span className="mb-1.5 block text-sm font-medium">{label}</span>
-      <select value={value} onChange={(e) => onChange(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm outline-none focus:border-ring focus:ring-2 focus:ring-ring">
+      <SearchableSelect value={value} onChange={(e) => onChange(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm outline-none focus:border-ring focus:ring-2 focus:ring-ring">
         {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-      </select>
+      </SearchableSelect>
     </label>
   );
 }

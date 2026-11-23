@@ -1,3 +1,4 @@
+import { SearchableSelect } from "@/components/SearchableSelect";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { z } from "zod";
@@ -22,7 +23,7 @@ const schema = z.object({
 });
 
 export const Route = createFileRoute("/_authenticated/consultations/nouveau")({
-  head: () => ({ meta: [{ title: "Nouvelle consultation — CHIRPED" }] }),
+  head: () => ({ meta: [{ title: "Nouvelle consultation — CHIRPEDIA" }, { name: "description", content: "Saisie d’une consultation, diagnostics et orientation du patient." }, { property: "og:title", content: "Nouvelle consultation — CHIRPEDIA" }, { property: "og:description", content: "Enregistrer les observations et décisions de consultation." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   validateSearch: zodValidator(schema),
   component: Page,
 });
@@ -377,7 +378,7 @@ function Page() {
           <Textarea label="Conduite à tenir" value={f.conduite_a_tenir} onChange={(v) => setF({ ...f, conduite_a_tenir: v })} className="md:col-span-2" />
           <label className="block md:col-span-2">
             <span className="mb-1.5 block text-sm font-medium">Issue de la consultation *</span>
-            <select value={f.statut} onChange={(e) => {
+            <SearchableSelect value={f.statut} onChange={(e) => {
               const v = e.target.value as typeof f.statut;
               setPrevStatut(f.statut);
               setF({ ...f, statut: v });
@@ -396,7 +397,7 @@ function Page() {
               <option value="hospitalise">Hospitalisé</option>
               <option value="observation">Mise en Observation</option>
               <option value="arrive_decede">Arrivé décédé</option>
-            </select>
+            </SearchableSelect>
             {f.statut === "attente_resultat" && <p className="mt-1 text-xs text-muted-foreground">Aucune date à fixer : le patient apparaîtra en haut de la liste des consultations jusqu'à son retour avec ses résultats.</p>}
             {!f.statut && <p className="mt-1 text-xs font-medium text-destructive">L'issue de la consultation est obligatoire.</p>}
             {f.statut === "arrive_decede" && deces.date && deces.heure && deces.motif && (

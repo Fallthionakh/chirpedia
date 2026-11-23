@@ -1,3 +1,4 @@
+import { SearchableSelect } from "@/components/SearchableSelect";
 import { SmartSearch, matchesQuery } from "@/components/SmartSearch";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
@@ -85,6 +86,12 @@ function PathologiesPage() {
     const { error } = await supabase.from("groupes_diagnostiques").insert({ nom: newGroupe.trim() });
     if (error) return toast.error(error.message);
     setNewGroupe(""); toast.success("Groupe ajouté"); void load(true);
+  };
+  const createGroupe = async (nom: string) => {
+    const { data, error } = await supabase.from("groupes_diagnostiques").insert({ nom: nom.trim() }).select("id").single();
+    if (error) throw error;
+    await load(true);
+    return data.id;
   };
   const requestDelete = (kind: "groupe" | "pathologie", id: string, nom: string) => {
     setDeleteError("");
@@ -213,10 +220,10 @@ function PathologiesPage() {
             </div>
           )}
           <div className="mb-3 grid gap-2 md:grid-cols-[1fr_1fr_auto]">
-            <select value={newPathoGroupe} onChange={(e) => setNewPathoGroupe(e.target.value)} className={inputCls}>
+            <SearchableSelect value={newPathoGroupe} onCreate={createGroupe} onChange={(e) => setNewPathoGroupe(e.target.value)} className={inputCls}>
               <option value="">— Groupe —</option>
               {groupes.map((g) => <option key={g.id} value={g.id}>{g.nom}</option>)}
-            </select>
+            </SearchableSelect>
             <input value={newPathoNom} onChange={(e) => setNewPathoNom(e.target.value)} placeholder="Nouvelle pathologie (sans le côté)…" className={inputCls} />
             <Button onClick={addPatho}><Plus className="h-4 w-4" />Ajouter</Button>
           </div>
@@ -224,10 +231,10 @@ function PathologiesPage() {
             <div className="mb-3 flex flex-wrap items-center gap-2 rounded-md border border-primary/20 bg-primary/5 px-3 py-2 text-sm">
               <span className="font-medium">{checked.size} sélectionnée(s)</span>
               <Button size="sm" variant="ghost" onClick={() => setChecked(new Set(rows.map((p) => p.id)))}>Tout sélectionner ({rows.length})</Button>
-              <select value={bulkGroupe} onChange={(e) => setBulkGroupe(e.target.value)} className="rounded-md border bg-background px-2 py-1.5 text-sm">
+              <SearchableSelect value={bulkGroupe} onCreate={createGroupe} onChange={(e) => setBulkGroupe(e.target.value)} className="rounded-md border bg-background px-2 py-1.5 text-sm">
                 <option value="">— Déplacer vers le groupe —</option>
                 {groupes.map((g) => <option key={g.id} value={g.id}>{g.nom}</option>)}
-              </select>
+              </SearchableSelect>
               <Button size="sm" onClick={applyBulk}>Appliquer</Button>
               <Button size="sm" variant="ghost" onClick={() => setChecked(new Set())}><X className="h-4 w-4" />Annuler</Button>
             </div>
@@ -246,10 +253,10 @@ function PathologiesPage() {
                 <TableRow key={p.id} className="bg-accent/40">
                   <TableCell />
                   <TableCell>
-                    <select value={editGroupe} onChange={(e) => setEditGroupe(e.target.value)} className={inputCls}>
+                    <SearchableSelect value={editGroupe} onCreate={createGroupe} onChange={(e) => setEditGroupe(e.target.value)} className={inputCls}>
                       <option value="">— Sans groupe —</option>
                       {groupes.map((g) => <option key={g.id} value={g.id}>{g.nom}</option>)}
-                    </select>
+                    </SearchableSelect>
                   </TableCell>
                   <TableCell>
                     <input autoFocus value={editNom} onChange={(e) => setEditNom(e.target.value)} onKeyDown={(e) => e.key === "Enter" && savePatho(p)} className={inputCls} />

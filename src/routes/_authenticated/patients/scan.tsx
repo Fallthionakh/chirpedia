@@ -1,3 +1,4 @@
+import { SearchableSelect } from "@/components/SearchableSelect";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
@@ -11,6 +12,9 @@ export const Route = createFileRoute("/_authenticated/patients/scan")({
   head: () => ({ meta: [
     { title: "Numériser un dossier patient — CHIRPEDIA" },
     { name: "description", content: "Photographier un dossier papier et créer patient et consultation." },
+    { property: "og:title", content: "Numériser un dossier patient — CHIRPEDIA" },
+    { property: "og:description", content: "Extraire et vérifier les informations d’un dossier papier photographié." },
+    { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" },
   ] }),
   component: ScanPage,
 });
@@ -173,9 +177,9 @@ function ScanPage() {
                 <h2 className="font-semibold sm:col-span-2">Informations patient</h2>
                 <F label="Prénom *"><input className={inp} value={data.patient.prenom ?? ""} onChange={(e) => setP("prenom", e.target.value)} /></F>
                 <F label="Nom *"><input className={inp} value={data.patient.nom ?? ""} onChange={(e) => setP("nom", e.target.value)} /></F>
-                <F label="Sexe"><select className={inp} value={data.patient.sexe ?? ""} onChange={(e) => setP("sexe", e.target.value)}><option value="">—</option><option value="M">Masculin</option><option value="F">Féminin</option></select></F>
+                <F label="Sexe"><SearchableSelect className={inp} value={data.patient.sexe ?? ""} onChange={(e) => setP("sexe", e.target.value)}><option value="">—</option><option value="M">Masculin</option><option value="F">Féminin</option></SearchableSelect></F>
                 <F label="Date de naissance"><input type="date" className={inp} value={data.patient.date_naissance ?? ""} onChange={(e) => setP("date_naissance", e.target.value)} /></F>
-                <F label="Tranche d'âge"><select className={inp} value={data.patient.tranche_age ?? ""} onChange={(e) => setP("tranche_age", e.target.value)}><option value="">—</option><option value="0_28j">0–28 jours</option><option value="29j_35m">29 j – 35 mois</option><option value="3_6a">3–6 ans</option><option value="7_11a">7–11 ans</option><option value="12_15a">12–15 ans</option><option value="inconnu">Inconnu</option></select></F>
+                <F label="Tranche d'âge"><SearchableSelect className={inp} value={data.patient.tranche_age ?? ""} onChange={(e) => setP("tranche_age", e.target.value)}><option value="">—</option><option value="0_28j">0–28 jours</option><option value="29j_35m">29 j – 35 mois</option><option value="3_6a">3–6 ans</option><option value="7_11a">7–11 ans</option><option value="12_15a">12–15 ans</option><option value="inconnu">Inconnu</option></SearchableSelect></F>
                 <F label="Téléphone"><input className={inp} value={data.patient.telephone_parent ?? ""} onChange={(e) => setP("telephone_parent", e.target.value)} /></F>
                 <F label="Adresse"><input className={inp} value={data.patient.adresse ?? ""} onChange={(e) => setP("adresse", e.target.value)} /></F>
                 <F label="N° du dossier papier"><input className={inp} value={data.patient.numero_dossier ?? ""} onChange={(e) => setP("numero_dossier", e.target.value)} /></F>

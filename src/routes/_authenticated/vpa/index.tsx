@@ -1,3 +1,4 @@
+import { SearchableSelect } from "@/components/SearchableSelect";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -764,11 +765,11 @@ function PickerDialog({ sansRdv, existingActive, onClose, onPickExisting, onCrea
 
             <label className="block">
               <span className="mb-1 block text-xs font-medium text-muted-foreground">Niveau d'urgence</span>
-              <select value={urgence} onChange={(e) => setUrgence(e.target.value as typeof urgence)} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
+              <SearchableSelect value={urgence} onChange={(e) => setUrgence(e.target.value as typeof urgence)} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
                 <option value="programmee">Programmée</option>
                 <option value="urgente">Urgente</option>
                 <option value="tres_urgente">Très urgente</option>
-              </select>
+              </SearchableSelect>
             </label>
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="block">

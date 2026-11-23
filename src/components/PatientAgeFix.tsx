@@ -1,3 +1,4 @@
+import { SearchableSelect } from "@/components/SearchableSelect";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { AlertTriangle, Pencil } from "lucide-react";
@@ -33,8 +34,8 @@ export function PatientInfoEditor({ patient, onSaved, onClose }: { patient: P; o
   return (
     <div className="mt-2 flex flex-wrap items-end gap-2 text-xs">
       <label>Date de naissance<br /><input type="date" value={ddn} onChange={(e) => setDdn(e.target.value)} className={c} /></label>
-      <label>Tranche d'âge<br /><select value={tr} onChange={(e) => setTr(e.target.value)} className={c}><option value="">—</option>{TRANCHES_AGE.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}</select></label>
-      <label>Sexe<br /><select value={sx} onChange={(e) => setSx(e.target.value)} className={c}><option value="M">Masculin</option><option value="F">Féminin</option><option value="I">Indéterminé</option></select></label>
+      <label>Tranche d'âge<br /><SearchableSelect value={tr} onChange={(e) => setTr(e.target.value)} className={c}><option value="">—</option>{TRANCHES_AGE.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}</SearchableSelect></label>
+      <label>Sexe<br /><SearchableSelect value={sx} onChange={(e) => setSx(e.target.value)} className={c}><option value="M">Masculin</option><option value="F">Féminin</option><option value="I">Indéterminé</option></SearchableSelect></label>
       <label>Téléphone<br /><input value={tel} maxLength={30} onChange={(e) => setTel(e.target.value)} className={c} /></label>
       <label className="min-w-[200px] flex-1">Adresse<br /><input value={adr} maxLength={300} onChange={(e) => setAdr(e.target.value)} className={`${c} w-full`} /></label>
       <button type="button" disabled={busy} onClick={() => void save()} className="rounded-md bg-primary px-3 py-1.5 text-sm text-primary-foreground disabled:opacity-50">Enregistrer</button>

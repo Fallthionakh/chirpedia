@@ -1,3 +1,4 @@
+import { SearchableSelect } from "@/components/SearchableSelect";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -149,10 +150,10 @@ function LitsPage() {
           containerClassName="flex-1 min-w-[240px] space-y-1.5"
         />
 
-        <select value={serviceFilter} onChange={(e) => setServiceFilter(e.target.value)} className="rounded-md border bg-card px-3 py-2 text-sm">
+        <SearchableSelect value={serviceFilter} onChange={(e) => setServiceFilter(e.target.value)} className="rounded-md border bg-card px-3 py-2 text-sm">
           <option value="">Tous services</option>
           {services.map((s) => <option key={s} value={s}>{s}</option>)}
-        </select>
+        </SearchableSelect>
       </div>
 
       {!loading && beds.length > 0 && (() => {
@@ -443,10 +444,10 @@ function BedDialog({ bed, onClose, onSaved, services }: { bed: Bed | null; onClo
           </div>
           <label className="block">
             <span className="mb-1 block text-xs font-medium">Statut</span>
-            <select value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
+            <SearchableSelect value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
               <option value="actif">Actif</option>
               <option value="hors_service">Hors service</option>
-            </select>
+            </SearchableSelect>
           </label>
           <label className="block"><span className="mb-1 block text-xs font-medium">Notes</span><textarea value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} rows={2} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
         </div>
@@ -602,19 +603,19 @@ function TransferBedDialog({ hosp, onClose, onSaved }: { hosp: OccRow; onClose: 
           <div className="space-y-3">
             <label className="block">
               <span className="mb-1 block text-xs font-medium">Service cible *</span>
-              <select value={service} onChange={(e) => { setService(e.target.value); setLit(""); }} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
+              <SearchableSelect value={service} onChange={(e) => { setService(e.target.value); setLit(""); }} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
                 <option value="">— Choisir un service —</option>
                 {services.map((s) => <option key={s} value={s}>{s}</option>)}
-              </select>
+              </SearchableSelect>
             </label>
             <label className="block">
               <span className="mb-1 block text-xs font-medium">Lit cible *</span>
-              <select value={lit} onChange={(e) => setLit(e.target.value)} disabled={!service} className="w-full rounded-md border bg-background px-3 py-2 text-sm disabled:opacity-60">
+              <SearchableSelect value={lit} onChange={(e) => setLit(e.target.value)} disabled={!service} className="w-full rounded-md border bg-background px-3 py-2 text-sm disabled:opacity-60">
                 <option value="">— Choisir un lit disponible —</option>
                 {availableBeds.map((b) => (
                   <option key={b.id} value={b.label}>{b.room ? `Ch. ${b.room} · ` : ""}Lit {b.label}</option>
                 ))}
-              </select>
+              </SearchableSelect>
               {service && availableBeds.length === 0 && <p className="mt-1 text-[11px] text-muted-foreground">Aucun lit disponible dans ce service.</p>}
             </label>
             <label className="block">
@@ -785,10 +786,10 @@ function AdmitDialog({ bed, onClose, onSaved }: { bed: Bed; onClose: () => void;
                 </label>
                 <label className="block">
                   <span className="mb-1 block text-xs font-medium">Type de séjour</span>
-                  <select value={f.type_sejour} onChange={(e) => setF({ ...f, type_sejour: e.target.value as "hospitalisation" | "observation" })} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
+                  <SearchableSelect value={f.type_sejour} onChange={(e) => setF({ ...f, type_sejour: e.target.value as "hospitalisation" | "observation" })} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
                     <option value="hospitalisation">Hospitalisation</option>
                     <option value="observation">Mise en observation</option>
-                  </select>
+                  </SearchableSelect>
                 </label>
               </div>
               <label className="block">

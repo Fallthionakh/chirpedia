@@ -1,3 +1,4 @@
+import { SearchableSelect } from "@/components/SearchableSelect";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { z } from "zod";
@@ -26,7 +27,7 @@ const TYPES_SEJOUR: { value: TypeSejour; label: string }[] = [
 const normSejour = (v: unknown): TypeSejour => (v === "observation" || v === "express" ? v : "hospitalisation");
 
 export const Route = createFileRoute("/_authenticated/hospitalisations/nouveau")({
-  head: () => ({ meta: [{ title: "Nouvelle hospitalisation — CHIRPED" }] }),
+  head: () => ({ meta: [{ title: "Nouvelle hospitalisation — CHIRPEDIA" }, { name: "description", content: "Admission, lit et diagnostic d’hospitalisation du patient." }, { property: "og:title", content: "Nouvelle hospitalisation — CHIRPEDIA" }, { property: "og:description", content: "Enregistrer une admission et attribuer un lit disponible." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   validateSearch: zodValidator(schema),
   component: Page,
 });
@@ -222,9 +223,9 @@ function Page() {
           <Input label="N° dossier hospitalisation" value={f.numero_dossier_hospitalisation} onChange={(v) => setF({ ...f, numero_dossier_hospitalisation: v })} />
           <Input label="Date d'entrée *" type="date" value={f.date_entree} onChange={(v) => setF({ ...f, date_entree: v })} />
           <label className="block md:col-span-2"><span className="mb-1.5 block text-sm font-medium">Type de séjour *</span>
-            <select value={f.type_sejour} onChange={(e) => setF({ ...f, type_sejour: normSejour(e.target.value) })} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
+            <SearchableSelect value={f.type_sejour} onChange={(e) => setF({ ...f, type_sejour: normSejour(e.target.value) })} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
               {TYPES_SEJOUR.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
-            </select>
+            </SearchableSelect>
           </label>
           {f.type_sejour === "express" && (
             <div className="md:col-span-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-xs text-amber-700 dark:text-amber-400">

@@ -1,3 +1,8 @@
+## Choix avec suggestions et ajout
+- [x] Harmoniser la recherche à la saisie dans les listes déroulantes
+- [x] Ajouter les choix manquants dans les listes enrichissables sans modifier les statuts, scores, accès ou lits
+- [x] Actualiser l’aide et vérifier saisie, ajout, conservation et clavier
+
 ## Accélération des listes
 - [x] Mesurer les chargements et corriger les lectures répétées communes
 - [x] Accélérer les patients et préserver recherche complète, exports et droits

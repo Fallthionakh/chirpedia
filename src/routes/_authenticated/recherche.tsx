@@ -1,3 +1,4 @@
+import { SearchableSelect } from "@/components/SearchableSelect";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { memo, useEffect, useMemo, useState } from "react";
@@ -295,10 +296,10 @@ function CliniqueTab({
             <Field label="Âge max (ans)"><input type="number" min={0} className={input} value={f.ageMax} onChange={(e) => set("ageMax", e.target.value)} /></Field>
           </div>
           <Field label="Tranche d'âge">
-            <select className={input} value={f.tranche} onChange={(e) => set("tranche", e.target.value)}>
+            <SearchableSelect className={input} value={f.tranche} onChange={(e) => set("tranche", e.target.value)}>
               <option value="">Toutes</option>
               {Object.entries(TRANCHE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </select>
+            </SearchableSelect>
           </Field>
         </div>
 
@@ -481,35 +482,35 @@ function StatsTab({
     <div className="space-y-5">
       <div className={`${card} flex flex-wrap items-end gap-3`}>
         <Field label="Période">
-          <select className={input} value={preset} onChange={(e) => setPreset(e.target.value)}>
+          <SearchableSelect className={input} value={preset} onChange={(e) => setPreset(e.target.value)}>
             <option value="jour">Aujourd'hui</option>
             <option value="mois">Mois en cours</option>
             <option value="trimestre">Trimestre en cours</option>
             <option value="annee">Année en cours</option>
             <option value="perso">Année / intervalle / date</option>
-          </select>
+          </SearchableSelect>
         </Field>
         {preset === "perso" && <PeriodPicker from={from} to={to} onChange={(a, b) => { setFrom(a); setTo(b); }} />}
         <Field label="Tranche d'âge">
-          <select className={input} value={tranche} onChange={(e) => setTranche(e.target.value)}>
+          <SearchableSelect className={input} value={tranche} onChange={(e) => setTranche(e.target.value)}>
             <option value="">Toutes</option>
             {(Object.keys(TRANCHE_LABEL) as (keyof typeof TRANCHE_LABEL)[]).map((t) => (
               <option key={t} value={t}>{TRANCHE_LABEL[t]}</option>
             ))}
-          </select>
+          </SearchableSelect>
         </Field>
         <Field label="Type">
-          <select className={input} value={typeEvt} onChange={(e) => setTypeEvt(e.target.value)}>
+          <SearchableSelect className={input} value={typeEvt} onChange={(e) => setTypeEvt(e.target.value)}>
             <option value="">Tous</option>
             {ROW_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
-          </select>
+          </SearchableSelect>
         </Field>
         <Field label="Données">
-          <select className={input} value={source} onChange={(e) => setSource(e.target.value)}>
+          <SearchableSelect className={input} value={source} onChange={(e) => setSource(e.target.value)}>
             <option value="">Actuelles + archives</option>
             <option value="actuel">Actuelles</option>
             <option value="archives">Archives</option>
-          </select>
+          </SearchableSelect>
         </Field>
         <div className="min-w-[280px] flex-1">
           <Field label="Affections à monitorer">
@@ -815,10 +816,10 @@ function ReferentielTab({ onChanged }: { onChanged: () => void }) {
           <Field label="Terme ou abréviation saisi"><input className={input} value={terme} onChange={(e) => setTerme(e.target.value)} placeholder="fx" /></Field>
           <Field label="Libellé(s) normalisé(s) — séparez par ;"><input className={input} value={libelle} onChange={(e) => setLibelle(e.target.value)} placeholder="BOIS VERT ; BOIS VERRE" /></Field>
           <Field label="Groupe d'affections">
-            <select className={input} value={groupe} onChange={(e) => setGroupe(e.target.value)}>
+            <SearchableSelect className={input} value={groupe} onChange={(e) => setGroupe(e.target.value)}>
               <option value="">Aucun</option>
               {groupes.map((g) => <option key={g.id} value={g.id}>{g.nom}</option>)}
-            </select>
+            </SearchableSelect>
           </Field>
           <Field label="Note (facultatif)"><input className={input} value={note} onChange={(e) => setNote(e.target.value)} /></Field>
         </div>
@@ -885,7 +886,7 @@ function PeriodPicker({ from, to, onChange }: { from: string; to: string; onChan
   return (
     <>
       <Field label="Type de période">
-        <select className={input} value={mode} onChange={(e) => {
+        <SearchableSelect className={input} value={mode} onChange={(e) => {
           const m = e.target.value as typeof mode; setMode(m);
           if (m === "toutes") onChange("", "");
           if (m === "annee") { const y = year || String(new Date().getFullYear()); onChange(`${y}-01-01`, `${y}-12-31`); }
@@ -895,13 +896,13 @@ function PeriodPicker({ from, to, onChange }: { from: string; to: string; onChan
           <option value="annee">Année</option>
           <option value="intervalle">Intervalle de dates</option>
           <option value="date">Date précise</option>
-        </select>
+        </SearchableSelect>
       </Field>
       {mode === "annee" && (
         <Field label="Année">
-          <select className={input} value={year} onChange={(e) => onChange(`${e.target.value}-01-01`, `${e.target.value}-12-31`)}>
+          <SearchableSelect className={input} value={year} onChange={(e) => onChange(`${e.target.value}-01-01`, `${e.target.value}-12-31`)}>
             {PERIOD_YEARS.map((y) => <option key={y} value={y}>{y}</option>)}
-          </select>
+          </SearchableSelect>
         </Field>
       )}
       {mode === "date" && (

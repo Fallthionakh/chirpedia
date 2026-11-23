@@ -1,3 +1,4 @@
+import { SearchableSelect } from "@/components/SearchableSelect";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -134,18 +135,18 @@ export function ArchiveRecordDialog({
             ))}
             <label className="space-y-1 text-sm">
               <span className="text-muted-foreground">Sexe</span>
-              <select value={form.sexe ?? ""} onChange={(e) => set("sexe", e.target.value)} className="h-9 w-full rounded-md border bg-background px-2">
+              <SearchableSelect value={form.sexe ?? ""} onChange={(e) => set("sexe", e.target.value)} className="h-9 w-full rounded-md border bg-background px-2">
                 <option value="">—</option>
                 <option value="M">Garçon</option>
                 <option value="F">Fille</option>
-              </select>
+              </SearchableSelect>
             </label>
             <label className="space-y-1 text-sm">
               <span className="text-muted-foreground">Mois</span>
-              <select value={form.mois ?? ""} onChange={(e) => set("mois", e.target.value)} className="h-9 w-full rounded-md border bg-background px-2">
+              <SearchableSelect value={form.mois ?? ""} onChange={(e) => set("mois", e.target.value)} className="h-9 w-full rounded-md border bg-background px-2">
                 <option value="">—</option>
                 {MOIS_LABELS.map((m, i) => <option key={m} value={String(i + 1)}>{m}</option>)}
-              </select>
+              </SearchableSelect>
             </label>
             <label className="space-y-1 text-sm">
               <span className="text-muted-foreground">Mois (texte d'origine)</span>

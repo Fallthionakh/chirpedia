@@ -162,6 +162,20 @@
       "when": 1795006399401,
       "tag": "0022_traitements_presentation_quantite",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1795433607248,
+      "tag": "0023_shared_dropdown_labels",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1795433786669,
+      "tag": "0024_dropdown_structure_names",
+      "breakpoints": true
     }
   ]
 }

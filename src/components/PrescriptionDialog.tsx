@@ -1,3 +1,4 @@
+import { SearchableSelect } from "@/components/SearchableSelect";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
@@ -331,11 +332,11 @@ export function PrescriptionDialog({
                 </label>
                 <label className="block sm:col-span-2">
                   <span className="mb-1 block text-xs font-medium">Niveau d'urgence</span>
-                  <select value={vpaUrgence} onChange={(e) => setVpaUrgence(e.target.value as typeof vpaUrgence)} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
+                  <SearchableSelect value={vpaUrgence} onChange={(e) => setVpaUrgence(e.target.value as typeof vpaUrgence)} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
                     <option value="programmee">Programmée</option>
                     <option value="urgente">Urgente</option>
                     <option value="tres_urgente">Très urgente</option>
-                  </select>
+                  </SearchableSelect>
                 </label>
                 <div className="sm:col-span-2">
                   <span className="mb-1 block text-xs font-medium">Intervention prévue *</span>

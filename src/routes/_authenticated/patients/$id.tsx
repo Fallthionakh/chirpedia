@@ -1,3 +1,4 @@
+import { SearchableSelect } from "@/components/SearchableSelect";
 import { PrescriptionList } from "@/components/PrescriptionList";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, useCallback } from "react";
@@ -42,7 +43,7 @@ const patientSearch = z.object({
 });
 
 export const Route = createFileRoute("/_authenticated/patients/$id")({
-  head: () => ({ meta: [{ title: "Dossier patient — CHIRPED" }] }),
+  head: () => ({ meta: [{ title: "Dossier patient — CHIRPEDIA" }, { name: "description", content: "Parcours de soins, consultations, interventions et documents du patient." }, { property: "og:title", content: "Dossier patient — CHIRPEDIA" }, { property: "og:description", content: "Consulter le parcours et les informations médicales du patient." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   validateSearch: zodValidator(patientSearch),
   component: PatientDetail,
 });
@@ -385,10 +386,10 @@ function InfosTab({ patient, structureLabel, onDevenirSaved }: { patient: Patien
         <div className="grid gap-3">
           <label className="block">
             <span className="mb-1.5 block text-sm font-medium">Statut</span>
-            <select value={devenir} onChange={(e) => setDevenir(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
+            <SearchableSelect value={devenir} onChange={(e) => setDevenir(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
               <option value="">— Non renseigné —</option>
               {DEVENIRS.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
-            </select>
+            </SearchableSelect>
           </label>
           <label className="block">
             <span className="mb-1.5 block text-sm font-medium">Date</span>
@@ -456,17 +457,17 @@ function IdentityCard({ patient, onSaved }: { patient: Patient; onSaved: () => v
           <label className="block"><span className="mb-1.5 block text-sm font-medium">Prénom</span><input value={v.prenom} onChange={(e) => setV({ ...v, prenom: e.target.value })} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
           <label className="block"><span className="mb-1.5 block text-sm font-medium">Nom</span><input value={v.nom} onChange={(e) => setV({ ...v, nom: e.target.value })} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
           <label className="block"><span className="mb-1.5 block text-sm font-medium">Sexe</span>
-            <select value={v.sexe} onChange={(e) => setV({ ...v, sexe: e.target.value as "M" | "F" | "I" })} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
+            <SearchableSelect value={v.sexe} onChange={(e) => setV({ ...v, sexe: e.target.value as "M" | "F" | "I" })} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
               <option value="M">Garçon</option><option value="F">Fille</option><option value="I">Indéterminé</option>
-            </select>
+            </SearchableSelect>
           </label>
           <label className="block"><span className="mb-1.5 block text-sm font-medium">Ancien n° dossier</span><input value={v.ancien_numero_dossier} onChange={(e) => setV({ ...v, ancien_numero_dossier: e.target.value })} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
           <label className="block"><span className="mb-1.5 block text-sm font-medium">Date de naissance</span><input type="date" value={v.date_naissance} onChange={(e) => setV({ ...v, date_naissance: e.target.value, tranche_age: e.target.value ? "" : v.tranche_age })} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
           <label className="block"><span className="mb-1.5 block text-sm font-medium">Tranche d'âge (si DDN inconnue)</span>
-            <select value={v.tranche_age} onChange={(e) => setV({ ...v, tranche_age: e.target.value })} disabled={!!v.date_naissance} className="w-full rounded-md border bg-background px-3 py-2 text-sm disabled:opacity-50">
+            <SearchableSelect value={v.tranche_age} onChange={(e) => setV({ ...v, tranche_age: e.target.value })} disabled={!!v.date_naissance} className="w-full rounded-md border bg-background px-3 py-2 text-sm disabled:opacity-50">
               <option value="">—</option>
               {TRANCHES_AGE.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
-            </select>
+            </SearchableSelect>
           </label>
           <div className="md:col-span-2 flex justify-end gap-2 pt-1">
             <button onClick={() => setEditing(false)} disabled={saving} className="rounded-md border bg-card px-3 py-2 text-sm hover:bg-accent">Annuler</button>
@@ -983,10 +984,10 @@ function HospiEditDialog({ hospi, onClose }: { hospi: Hospi; onClose: (changed: 
             <Input label="Diagnostic de sortie" value={f.diagnostic_sortie} onChange={(v) => setF({ ...f, diagnostic_sortie: v })} />
             <label className="block">
               <span className="mb-1.5 block text-sm font-medium">Devenir du patient</span>
-              <select value={f.devenir} onChange={(e) => setF({ ...f, devenir: e.target.value })} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
+              <SearchableSelect value={f.devenir} onChange={(e) => setF({ ...f, devenir: e.target.value })} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
                 <option value="">—</option>
                 {DEVENIRS.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
-              </select>
+              </SearchableSelect>
             </label>
             <Input label="Commentaire devenir" value={f.devenir_commentaire} onChange={(v) => setF({ ...f, devenir_commentaire: v })} />
             <Textarea label="Observations" value={f.observations} onChange={(v) => setF({ ...f, observations: v })} className="md:col-span-2" />
@@ -1271,11 +1272,11 @@ function NouvelleInterv({ patientId, onClose }: { patientId: string; onClose: ()
         <Textarea label="Compte rendu opératoire" value={f.compte_rendu} onChange={(v) => setF({ ...f, compte_rendu: v })} className="md:col-span-2" />
         <label className="block">
           <span className="mb-1.5 block text-sm font-medium">Évolution post-opératoire</span>
-          <select value={f.evolution} onChange={(e) => setF({ ...f, evolution: e.target.value as "" | "favorable" | "defavorable" })} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
+          <SearchableSelect value={f.evolution} onChange={(e) => setF({ ...f, evolution: e.target.value as "" | "favorable" | "defavorable" })} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
             <option value="">—</option>
             <option value="favorable">Favorable</option>
             <option value="defavorable">Défavorable</option>
-          </select>
+          </SearchableSelect>
         </label>
         <Input label="Complications" value={f.complications} onChange={(v) => setF({ ...f, complications: v })} />
         <Textarea label="Observation post-opératoire" value={f.observation_postop} onChange={(v) => setF({ ...f, observation_postop: v })} className="md:col-span-2" />
@@ -1521,9 +1522,9 @@ function ExamenForm({ patientId, onClose }: { patientId: string; onClose: () => 
         <Input label="Date *" type="date" value={f.date_examen} onChange={(v) => setF({ ...f, date_examen: v })} />
         <label className="block">
           <span className="mb-1.5 block text-sm font-medium">Type *</span>
-          <select value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
+          <SearchableSelect value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
             {EXAMEN_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
-          </select>
+          </SearchableSelect>
         </label>
         <Input label="Titre *" value={f.titre} onChange={(v) => setF({ ...f, titre: v })} className="md:col-span-2" />
         <Textarea label="Description / résultat" value={f.description} onChange={(v) => setF({ ...f, description: v })} className="md:col-span-2" />
@@ -1620,12 +1621,12 @@ function SpecialtyPrescriptionsTab({ patientId, patientLabel }: { patientId: str
       </div>
 
       <div className="flex flex-wrap gap-2 rounded-md border bg-card p-3">
-        <select value={filterKind} onChange={(e) => setFilterKind(e.target.value as SpecialtyKind | "all")} className="rounded-md border bg-background px-2 py-1 text-sm">
+        <SearchableSelect value={filterKind} onChange={(e) => setFilterKind(e.target.value as SpecialtyKind | "all")} className="rounded-md border bg-background px-2 py-1 text-sm">
           <option value="all">Tous types</option>
           <option value="platre">Plâtre</option>
           <option value="kine">Kinésithérapie</option>
           <option value="dilatation">Dilatation</option>
-        </select>
+        </SearchableSelect>
         <input type="date" value={filterDate} onChange={(e) => setFilterDate(e.target.value)} className="rounded-md border bg-background px-2 py-1 text-sm" />
         <input placeholder="Médecin prescripteur" value={filterDoctor} onChange={(e) => setFilterDoctor(e.target.value)} className="rounded-md border bg-background px-2 py-1 text-sm" />
       </div>

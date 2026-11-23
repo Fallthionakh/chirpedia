@@ -1,3 +1,4 @@
+import { SearchableSelect } from "@/components/SearchableSelect";
 import { useEffect, useState } from "react";
 import { AlertTriangle } from "lucide-react";
 import { interpretLab, loadLabReferences, unitsFor, type LabReference } from "@/lib/lab-references";
@@ -29,10 +30,10 @@ export function LabValueInput({ examen, value, onChange, disabled, className, re
           {abn && <AlertTriangle className="pointer-events-none absolute right-2 top-1/2 h-4 w-4 -translate-y-1/2 text-destructive" />}
         </div>
         {onUniteChange && opts.length > 0 && (
-          <select disabled={disabled} value={current} onChange={(e) => onUniteChange(e.target.value)} aria-label={`Unité ${examen}`}
+          <SearchableSelect disabled={disabled} value={current} onChange={(e) => onUniteChange(e.target.value)} aria-label={`Unité ${examen}`}
             className="max-w-[90px] rounded-md border bg-background px-1 text-xs">
             {opts.map((u) => <option key={u} value={u}>{u}</option>)}
-          </select>
+          </SearchableSelect>
         )}
       </div>
       {abn && <p className="mt-0.5 text-[11px] text-destructive">{it.level === "critique" ? "Critique" : it.level === "bas" ? "Bas" : "Élevé"}</p>}

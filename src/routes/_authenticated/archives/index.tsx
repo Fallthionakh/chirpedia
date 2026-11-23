@@ -1,3 +1,4 @@
+import { SearchableSelect } from "@/components/SearchableSelect";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -174,12 +175,12 @@ function ArchivesPage() {
           resultsCount={q.trim() ? filtered.length : undefined}
           containerClassName="flex-1 min-w-[260px] space-y-1.5"
         />
-        <select value={mois} onChange={(e) => setMois(e.target.value)}
+        <SearchableSelect value={mois} onChange={(e) => setMois(e.target.value)}
           className="h-10 rounded-md border bg-card px-3 text-sm">
           <option value="tous">Tous les mois</option>
           {MOIS_LABELS.map((m, i) => <option key={m} value={String(i + 1)}>{m}</option>)}
           <option value="inconnu">Mois inconnu</option>
-        </select>
+        </SearchableSelect>
         <span className="inline-flex items-center gap-1 rounded-md border bg-card px-3 py-2 text-xs text-muted-foreground">
           <Download className="h-3.5 w-3.5" /> {filtered.length} enregistrement(s)
         </span>

@@ -1,3 +1,4 @@
+import { SearchableSelect } from "@/components/SearchableSelect";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -362,19 +363,19 @@ function List() {
 
       <div className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-3">
         <label className="block"><span className="mb-1 block text-xs font-medium">Statut</span>
-          <select value={statut} onChange={(e) => setStatut(e.target.value as typeof statut)} className="rounded-md border bg-background px-3 py-2 text-sm">
+          <SearchableSelect value={statut} onChange={(e) => setStatut(e.target.value as typeof statut)} className="rounded-md border bg-background px-3 py-2 text-sm">
             <option value="tous">Tous</option><option value="en_cours">En cours</option><option value="cloturee">Clôturée</option>
-          </select>
+          </SearchableSelect>
         </label>
         <label className="block"><span className="mb-1 block text-xs font-medium">Type de séjour</span>
-          <select value={typeSejour} onChange={(e) => setTypeSejour(e.target.value as typeof typeSejour)} className="rounded-md border bg-background px-3 py-2 text-sm">
+          <SearchableSelect value={typeSejour} onChange={(e) => setTypeSejour(e.target.value as typeof typeSejour)} className="rounded-md border bg-background px-3 py-2 text-sm">
             <option value="tous">Tous</option><option value="hospitalisation">Hospitalisation</option><option value="observation">Mise en observation</option><option value="express">Hospitalisation express</option>
-          </select>
+          </SearchableSelect>
         </label>
         <label className="block"><span className="mb-1 block text-xs font-medium">Motif de sortie</span>
-          <select value={motifSortie} onChange={(e) => setMotifSortie(e.target.value)} className="rounded-md border bg-background px-3 py-2 text-sm">
+          <SearchableSelect value={motifSortie} onChange={(e) => setMotifSortie(e.target.value)} className="rounded-md border bg-background px-3 py-2 text-sm">
             <option value="tous">Tous</option><option value="Exéat">Exéat</option><option value="Décès">Décès</option><option value="Référence">Référence</option><option value="Transfert">Transfert</option>
-          </select>
+          </SearchableSelect>
         </label>
         <label className="block"><span className="mb-1 block text-xs font-medium">Service</span><input value={service} onChange={(e) => setService(e.target.value)} className="rounded-md border bg-background px-3 py-2 text-sm" /></label>
         <label className="block"><span className="mb-1 block text-xs font-medium">Diag. d'entrée</span><input value={diag} onChange={(e) => setDiag(e.target.value)} className="rounded-md border bg-background px-3 py-2 text-sm" /></label>

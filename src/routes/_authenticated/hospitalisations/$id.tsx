@@ -1,3 +1,4 @@
+import { SearchableSelect } from "@/components/SearchableSelect";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -689,7 +690,7 @@ function ExeatDialog({ open, onClose, hospitalisation, onSaved, editMode }: { op
           <Field label="Heure de sortie" type="time" value={f.discharge_time} onChange={(v) => setF({ ...f, discharge_time: v })} />
           <label className="block md:col-span-2">
             <span className="mb-1.5 block text-sm font-medium">Motif de sortie</span>
-            <select
+            <SearchableSelect
               value={f.discharge_reason}
               onChange={(e) => {
                 const v = e.target.value as DischargeReason;
@@ -699,7 +700,7 @@ function ExeatDialog({ open, onClose, hospitalisation, onSaved, editMode }: { op
               className="w-full rounded-md border bg-background px-3 py-2 text-sm"
             >
               {DISCHARGE_REASONS.map((r) => <option key={r} value={r}>{r}</option>)}
-            </select>
+            </SearchableSelect>
           </label>
           {cfg && (
             <label className="block md:col-span-2">

@@ -1,3 +1,4 @@
+import { SearchableSelect } from "@/components/SearchableSelect";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -776,9 +777,9 @@ function NouveauRdv({ dateISO, nbActifsJour, onCancel, onCreated }: { dateISO: s
       <div className="grid grid-cols-2 gap-3">
         <label className="block"><span className="mb-1 block text-xs font-medium">Heure</span><input type="time" value={heure} onChange={(e) => setHeure(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
         <label className="block"><span className="mb-1 block text-xs font-medium">Type</span>
-          <select value={type} onChange={(e) => setType(e.target.value as typeof type)} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
+          <SearchableSelect value={type} onChange={(e) => setType(e.target.value as typeof type)} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
             <option value="consultation">Consultation</option><option value="hospitalisation">Hospitalisation</option><option value="intervention">Intervention</option><option value="autre">Autre</option>
-          </select>
+          </SearchableSelect>
         </label>
       </div>
       <label className="block"><span className="mb-1 block text-xs font-medium">Motif</span><input value={motif} onChange={(e) => setMotif(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
@@ -954,13 +955,13 @@ function ListeRendezVous({ rdvsMois, annee, mois, onChange }: { rdvsMois: Rdv[];
               <input type="date" value={intervalleFin} onChange={(e) => setIntervalleFin(e.target.value)} className="rounded-md border bg-background px-2 py-1" />
             </div>
           )}
-          <select value={sousMotif} onChange={(e) => setSousMotif(e.target.value as typeof sousMotif)} className="rounded-md border bg-background px-2 py-1 text-xs" title="Filtrer par motif">
+          <SearchableSelect value={sousMotif} onChange={(e) => setSousMotif(e.target.value as typeof sousMotif)} className="rounded-md border bg-background px-2 py-1 text-xs" title="Filtrer par motif">
             <option value="tous">Motif : tous</option>
             <option value="suivi">Suivi</option>
             <option value="programmation">Programmation</option>
             <option value="au_besoin">Au besoin</option>
             <option value="sans">Sans motif</option>
-          </select>
+          </SearchableSelect>
           <SmartSearch
             value={q}
             onSubmit={setQ}

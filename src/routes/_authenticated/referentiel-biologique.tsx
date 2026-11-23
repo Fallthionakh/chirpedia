@@ -1,3 +1,4 @@
+import { SearchableSelect } from "@/components/SearchableSelect";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -89,7 +90,7 @@ function Page() {
                 <td className="p-1"><input className={c} value={r.examen} onChange={(e) => upd(i, "examen", e.target.value)} /></td>
                 <td className="p-1"><input className={c} value={r.synonymes} onChange={(e) => upd(i, "synonymes", e.target.value)} /></td>
                 <td className="p-1 w-16"><input className={c} value={r.unite ?? ""} onChange={(e) => upd(i, "unite", e.target.value)} /></td>
-                <td className="p-1"><select className={c} value={r.sexe} onChange={(e) => upd(i, "sexe", e.target.value)}><option value="tous">Tous</option><option value="M">M</option><option value="F">F</option></select></td>
+                <td className="p-1"><SearchableSelect className={c} value={r.sexe} onChange={(e) => upd(i, "sexe", e.target.value)}><option value="tous">Tous</option><option value="M">M</option><option value="F">F</option></SearchableSelect></td>
                 {(["age_min_jours","age_max_jours","borne_basse","borne_haute","critique_basse","critique_haute"] as const).map((k) => (
                   <td key={k} className="p-1 w-20"><input className={c} inputMode="decimal" value={r[k] ?? ""} onChange={(e) => upd(i, k, k.startsWith("age") ? Number(e.target.value || 0) : num(e.target.value))} /></td>
                 ))}

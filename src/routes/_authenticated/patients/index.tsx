@@ -1,3 +1,4 @@
+import { SearchableSelect } from "@/components/SearchableSelect";
 import { createFileRoute, Link, useNavigate, useRouter, type SearchSchemaInput } from "@tanstack/react-router";
 import { useMemo } from "react";
 import { useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
@@ -169,15 +170,15 @@ function PatientsList() {
 
       <div className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-3">
         <label className="block"><span className="mb-1 block text-xs font-medium">Sexe</span>
-          <select value={sexe} onChange={(e) => setFilter({ sexe: e.target.value })} className="rounded-md border bg-background px-3 py-2 text-sm">
+          <SearchableSelect value={sexe} onChange={(e) => setFilter({ sexe: e.target.value })} className="rounded-md border bg-background px-3 py-2 text-sm">
             <option value="tous">Tous</option><option value="M">Garçon</option><option value="F">Fille</option><option value="I">Indéterminé</option>
-          </select>
+          </SearchableSelect>
         </label>
         <label className="block"><span className="mb-1 block text-xs font-medium">Tranche d'âge</span>
-          <select value={tranche} onChange={(e) => setFilter({ tranche: e.target.value })} className="rounded-md border bg-background px-3 py-2 text-sm">
+          <SearchableSelect value={tranche} onChange={(e) => setFilter({ tranche: e.target.value })} className="rounded-md border bg-background px-3 py-2 text-sm">
             <option value="toutes">Toutes</option>
             {TRANCHES_AGE.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
-          </select>
+          </SearchableSelect>
         </label>
         <label className="block"><span className="mb-1 block text-xs font-medium">Enregistré du</span>
           <input type="date" value={debut} onChange={(e) => setFilter({ debut: e.target.value })} className="rounded-md border bg-background px-3 py-2 text-sm" />

@@ -1,3 +1,4 @@
+import { SearchableSelect } from "@/components/SearchableSelect";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
@@ -323,23 +324,23 @@ export function ConsignesDialog({
             <div className="grid gap-3 sm:grid-cols-3">
               <label className="block">
                 <span className="mb-1 block text-xs font-medium">Type</span>
-                <select value={type} onChange={(e) => setType(e.target.value)} className="w-full rounded-lg border bg-background px-3 py-2 text-sm">
+                <SearchableSelect value={type} onChange={(e) => setType(e.target.value)} className="w-full rounded-lg border bg-background px-3 py-2 text-sm">
                   {CONSIGNE_TYPES.map((t) => (
                     <option key={t.value} value={t.value}>
                       {t.label}
                     </option>
                   ))}
-                </select>
+                </SearchableSelect>
               </label>
               <label className="block">
                 <span className="mb-1 block text-xs font-medium">Priorité</span>
-                <select value={priorite} onChange={(e) => setPriorite(e.target.value)} className="w-full rounded-lg border bg-background px-3 py-2 text-sm">
+                <SearchableSelect value={priorite} onChange={(e) => setPriorite(e.target.value)} className="w-full rounded-lg border bg-background px-3 py-2 text-sm">
                   {PRIORITES.map((p) => (
                     <option key={p.value} value={p.value}>
                       {p.label}
                     </option>
                   ))}
-                </select>
+                </SearchableSelect>
               </label>
               <label className="block">
                 <span className="mb-1 block text-xs font-medium">Échéance</span>

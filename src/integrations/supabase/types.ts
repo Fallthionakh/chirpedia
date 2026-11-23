@@ -618,6 +618,33 @@ export type Database = {
           },
         ]
       }
+      dropdown_labels: {
+        Row: {
+          created_at: string
+          created_by: string
+          id: string
+          label: string
+          normalized_label: string
+          scope: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string
+          id?: string
+          label: string
+          normalized_label: string
+          scope: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          id?: string
+          label?: string
+          normalized_label?: string
+          scope?: string
+        }
+        Relationships: []
+      }
       exam_files: {
         Row: {
           deleted_at: string | null

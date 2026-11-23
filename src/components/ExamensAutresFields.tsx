@@ -1,3 +1,4 @@
+import { SearchableSelect } from "@/components/SearchableSelect";
 import { useEffect, useMemo, useState } from "react";
 import { Plus, X } from "lucide-react";
 import { toast } from "sonner";
@@ -72,9 +73,9 @@ export function ExamensAutresFields({ value, onChange, disabled, exclude = [], i
       {!disabled && (
         <div className="flex flex-wrap items-end gap-2 rounded-md border border-dashed p-3">
           <label className="text-xs font-medium">Type
-            <select value={cat} onChange={(e) => setCat(e.target.value)} className="mt-1 block rounded-md border bg-background px-3 py-2 text-sm">
+            <SearchableSelect value={cat} onChange={(e) => setCat(e.target.value)} className="mt-1 block rounded-md border bg-background px-3 py-2 text-sm">
               <option value="laboratoire">Laboratoire</option><option value="imagerie">Imagerie</option>
-            </select>
+            </SearchableSelect>
           </label>
           <label className="min-w-[200px] flex-1 text-xs font-medium">Prestation
             <input list="examens-autres-list" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void add(); } }} placeholder="Choisir ou saisir un examen…" className="mt-1 block w-full rounded-md border bg-background px-3 py-2 text-sm" />

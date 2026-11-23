@@ -1,3 +1,4 @@
+import { SearchableSelect } from "@/components/SearchableSelect";
 import { AlertTriangle, Check, Droplet, X } from "lucide-react";
 import { NFS_GROUPS, NFS_FIELDS, nfsHighlighted, nfsUnit, nfsAuto, type NfsData, type NfsValue } from "@/lib/nfs";
 import { cn } from "@/lib/utils";
@@ -27,9 +28,9 @@ export function NfsFields({ value, onChange, disabled }: { value: NfsData; onCha
                     <div className="min-w-0 text-xs leading-tight"><span className="font-medium">{fd.abbr}</span> <span className="text-muted-foreground">{fd.label}</span>{fd.ref && <div className="text-[10px] text-muted-foreground">Réf. {fd.ref}</div>}</div>
                     <input inputMode="decimal" disabled={disabled} value={v.valeur ?? ""} onChange={(e) => set(fd.key, { valeur: e.target.value })}
                       className={cn("h-8 w-full rounded-md border bg-background px-2 text-sm", (hl || pending) && "border-destructive font-semibold text-destructive")} />
-                    <select disabled={disabled} value={nfsUnit(fd, v)} onChange={(e) => set(fd.key, { unite: e.target.value })} className="h-8 w-full rounded-md border bg-background px-1 text-xs">
+                    <SearchableSelect disabled={disabled} value={nfsUnit(fd, v)} onChange={(e) => set(fd.key, { unite: e.target.value })} className="h-8 w-full rounded-md border bg-background px-1 text-xs">
                       {fd.unites.map((u) => <option key={u} value={u}>{u}</option>)}
-                    </select>
+                    </SearchableSelect>
                     <button type="button" disabled={disabled} title={crit ? "Retirer le marquage critique" : "Marquer comme critique"} onClick={() => set(fd.key, { critique: !crit })}
                       className={cn("flex h-8 w-8 items-center justify-center rounded-md border", crit ? "border-destructive bg-destructive text-destructive-foreground" : "text-muted-foreground hover:bg-accent")}>
                       <AlertTriangle className="h-4 w-4" />          </button>

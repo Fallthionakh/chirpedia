@@ -1,3 +1,4 @@
+import { SearchableSelect } from "@/components/SearchableSelect";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { z } from "zod";
@@ -511,9 +512,9 @@ function Page() {
           </div>
           <label className="block">
             <span className="mb-1.5 block text-sm font-medium">Évolution post-opératoire</span>
-            <select value={t.evolution} onChange={(e) => setT({ evolution: e.target.value as Evo })} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
+            <SearchableSelect value={t.evolution} onChange={(e) => setT({ evolution: e.target.value as Evo })} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
               <option value="">—</option><option value="favorable">Favorable</option><option value="defavorable">Défavorable</option>
-            </select>
+            </SearchableSelect>
           </label>
           <Textarea label="Observation post-opératoire" value={t.observation_postop} onChange={(v) => setT({ observation_postop: v })} />
         </div>
