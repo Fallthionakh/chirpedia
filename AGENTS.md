@@ -20,3 +20,5 @@
 - The in-app Help guide content lives in one shared catalogue grouped like the sidebar; every functional change must update its guide in the same turn so users always read current steps.
 
 - Guided prescriptions store exact doses-per-period and duration units in additive rhythm metadata; dedicated validated scheduling and labels preserve legacy prescriptions without reinterpreting them.
+- Shared list reads count permitted rows on the first bounded page to avoid speculative empty requests, deduplicate only concurrent reads with identical credentials, and never retain results globally; shared search prepares each field once per row to preserve full multicriteria scoring with less work.
+- Patient lists prime a user-keyed 15-row preview in their client-only route loader and fetch the complete dataset in the background; URL filters, complete-only search/export, explicit refresh and error states prevent partial lists from masquerading as complete results.

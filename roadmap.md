@@ -1,3 +1,8 @@
+## Accélération des listes
+- [x] Mesurer les chargements et corriger les lectures répétées communes
+- [x] Accélérer les patients et préserver recherche complète, exports et droits
+- [x] Actualiser l’aide, tester et vérifier les parcours des listes
+
 ## Posologie guidée
 - [x] Saisir prises par intervalle et durée avec unités jour, heure, minute et mois
 - [x] Conserver le rythme exact dans les ordonnances et contrôler les valeurs

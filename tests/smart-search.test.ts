@@ -11,4 +11,17 @@ describe("multicriteria search", () => {
   it("requires every text criterion, including short ones", () => {
     expect(searchAndScore(rows, "Mame ZZ", fields)).toHaveLength(0);
   });
+  it("extracts every field once even with several criteria", () => {
+    let reads = 0;
+    const field = { get: () => { reads++; return "Mame Fall polakiurie"; } };
+    expect(searchAndScore(rows, "Fall Mame polakiurie", [field])).toHaveLength(1);
+    expect(reads).toBe(1);
+  });
+  it("keeps spelling tolerance, accents and order-independent criteria", () => {
+    const patients = [{ nom: "Isma Sow", diagnostic: "Hernie étranglée" }];
+    const fields = [{ get: (p: typeof patients[number]) => p.nom }, { get: (p: typeof patients[number]) => p.diagnostic }];
+    expect(searchAndScore(patients, "etranglee ; Isma ; hernie", fields)).toHaveLength(1);
+    expect(searchAndScore(patients, "hernie ; Isma ; etrangle", fields)).toHaveLength(1);
+    expect(searchAndScore(patients, "hernie ; autre", fields)).toHaveLength(0);
+  });
 });

@@ -1,8 +1,9 @@
 type ReadError = { message: string };
-type PageResult<T> = { data: T[] | null; error: ReadError | null };
+type PageResult<T> = { data: T[] | null; error: ReadError | null; count?: number | null };
 
 const BATCH_SIZE = 1000;
 const CONCURRENCY = 4;
+const pendingReads = new Map<string, Promise<PageResult<unknown>>>();
 
 /**
  * Query builders are mutable and shared by callers (`req.range(...)` returns the same
@@ -18,7 +19,20 @@ function snapshot<T>(page: PromiseLike<PageResult<T>>): PromiseLike<PageResult<T
 }
 
 function run<T>(page: PromiseLike<PageResult<T>>): Promise<PageResult<T>> {
-  return new Promise((resolve, reject) => page.then(resolve, reject));
+  const builder = page as unknown as { url?: unknown; headers?: unknown; signal?: unknown; method?: unknown };
+  // Share only simultaneous, authenticated browser reads. Never retain medical data
+  // after completion or share requests with different credentials / cancellation.
+  const key = typeof window !== "undefined" && builder.url instanceof URL && builder.headers instanceof Headers && builder.headers.has("Authorization") && !builder.signal && (!builder.method || builder.method === "GET")
+    ? JSON.stringify([builder.url.toString(), [...builder.headers.entries()]]) : null;
+  const existing = key ? pendingReads.get(key) : null;
+  if (existing) return existing as Promise<PageResult<T>>;
+  const promise = new Promise<PageResult<T>>((resolve, reject) => page.then(resolve, reject));
+  if (key) {
+    pendingReads.set(key, promise as Promise<PageResult<unknown>>);
+    const clear = () => { if (pendingReads.get(key) === promise) pendingReads.delete(key); };
+    void promise.then(clear, clear);
+  }
+  return promise;
 }
 
 /** Read all permitted rows in bounded pages, fetching several pages at once when safe. */
@@ -26,16 +40,24 @@ export async function fetchAllRows<T>(
   fetchPage: (from: number, to: number) => PromiseLike<PageResult<T>>,
 ) {
   const rows: T[] = [];
-  const first = await run(fetchPage(0, BATCH_SIZE - 1));
+  const original = fetchPage(0, BATCH_SIZE - 1);
+  const firstPage = snapshot(original);
+  if (firstPage) {
+    const b = firstPage as unknown as { headers: Headers };
+    const prefer = (b.headers.get("Prefer") ?? "").split(",").filter((p) => p && !p.trim().startsWith("count="));
+    b.headers.set("Prefer", [...prefer, "count=exact"].join(","));
+  }
+  const first = await run(firstPage ?? original);
   if (first.error) return { data: null, error: first.error };
   rows.push(...(first.data ?? []));
-  if ((first.data ?? []).length < BATCH_SIZE) return { data: rows, error: null };
+  if ((first.data ?? []).length < BATCH_SIZE || first.count === rows.length) return { data: rows, error: null };
 
   for (let from = BATCH_SIZE; ; from += BATCH_SIZE * CONCURRENCY) {
     const wave: Promise<PageResult<T>>[] = [];
     let parallel = true;
     for (let i = 0; i < CONCURRENCY && parallel; i++) {
       const start = from + i * BATCH_SIZE;
+      if (first.count != null && start >= first.count) break;
       const page = fetchPage(start, start + BATCH_SIZE - 1);
       const safe = snapshot(page);
       if (safe) wave.push(run(safe));
@@ -48,6 +70,7 @@ export async function fetchAllRows<T>(
       rows.push(...batch);
       if (batch.length < BATCH_SIZE) return { data: rows, error: null };
     }
+    if (first.count != null && rows.length >= first.count) return { data: rows, error: null };
     if (!parallel) from -= BATCH_SIZE * (CONCURRENCY - results.length);
   }
 }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { startTransition, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Search, X, Loader2 } from "lucide-react";
 import { ArchiveSearchResults } from "@/components/ArchiveSearchResults";
 
@@ -43,7 +43,7 @@ export function SmartSearch({
   const commit = (v: string) => {
     const trimmed = v.trim();
     if (trimmed.length > 0 && trimmed.length < minChars) return;
-    if (trimmed !== value) onSubmit(trimmed);
+    if (trimmed !== value) startTransition(() => onSubmit(trimmed));
   };
   const schedule = (v: string) => {
     if (timer.current) clearTimeout(timer.current);
@@ -52,7 +52,7 @@ export function SmartSearch({
   const clear = () => {
     if (timer.current) clearTimeout(timer.current);
     setDraft("");
-    if (value !== "") onSubmit("");
+    if (value !== "") startTransition(() => onSubmit(""));
   };
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Enter") { e.preventDefault(); if (timer.current) clearTimeout(timer.current); commit(draft); }

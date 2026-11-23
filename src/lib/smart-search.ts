@@ -78,27 +78,31 @@ export function splitQuery(raw: string): { idPart: string; textPart: string } {
 }
 
 // Score un unique token vs un champ texte (0 si aucun match).
-function scoreTextFieldOneToken(value: string, t: string): number {
-  if (!value || !t) return 0;
-  const norm = normalizeText(value);
+function scoreTextFieldOneToken(norm: string, words: string[], t: string, fuzzy: Map<string, boolean>): number {
+  if (!t) return 0;
   if (!norm) return 0;
-  const words = norm.split(" ");
   if (words.includes(t)) return 1000;
   if (words.some((w) => w.startsWith(t))) return 500;
   if (norm.includes(t)) return 250;
   if (t.length >= 4) {
     const bound = t.length >= 6 ? 2 : 1;
-    const ok = words.find((w) => Math.abs(w.length - t.length) <= bound && editDistanceBounded(w, t, bound) <= bound);
+    const ok = words.find((w) => {
+      if (Math.abs(w.length - t.length) > bound) return false;
+      const key = `${t}\u0000${w}`;
+      const cached = fuzzy.get(key);
+      if (cached !== undefined) return cached;
+      const match = editDistanceBounded(w, t, bound) <= bound;
+      if (fuzzy.size < 20_000) fuzzy.set(key, match);
+      return match;
+    });
     if (ok) return 25;
   }
   return 0;
 }
 
 // Score un champ identifiant vs saisie brute (suite exacte continue).
-function scoreIdentifierField(value: string, needle: string): number {
-  if (!value || !needle) return 0;
-  const v = normalizeIdentifier(value);
-  const n = normalizeIdentifier(needle);
+function scoreIdentifierField(v: string, n: string): number {
+  if (!v || !n) return 0;
   if (!n) return 0;
   if (v === n) return 2000;
   if (v.startsWith(n)) return 1200;
@@ -118,7 +122,6 @@ export function searchAndScore<T>(
   if (!raw) return rows.map((row) => ({ row, score: 0 }));
 
   const mode: SearchMode = opts?.mode ?? "auto";
-  const minTextChars = opts?.minTextChars ?? 2;
 
   let idPart = "";
   let textPart = "";
@@ -129,19 +132,27 @@ export function searchAndScore<T>(
   const tokens = textPart ? tokenize(textPart) : [];
   const effectiveTokens = tokens;
 
-  const textFields = fields.filter((f) => (f.mode ?? "text") === "text");
+  const idTerms = idPart.split(/[\s;]+/).filter(Boolean).map(normalizeIdentifier);
+  const fuzzy = new Map<string, boolean>();
 
   const scored: ScoredRow<T>[] = [];
   for (const row of rows) {
     let score = 0;
     let idMatched = idPart.length === 0;
+    // Extract once per field/row, not once for every search term. This keeps
+    // large multicriteria searches responsive without changing their scoring.
+    const prepared = fields.map((f) => {
+      const value = f.get(row);
+      const text = effectiveTokens.length > 0 && (f.mode ?? "text") === "text" ? normalizeText(value) : "";
+      return { weight: f.weight ?? 1, mode: f.mode ?? "text", id: idPart ? normalizeIdentifier(value) : "", text, words: text ? text.split(" ") : [] };
+    });
 
     // Identifiant : au moins un champ doit contenir la suite exacte saisie.
     if (idPart) {
-      const idTerms = idPart.split(/[\s;]+/).filter(Boolean);
-      idMatched = idTerms.every((term) => fields.some((f) => scoreIdentifierField(String(f.get(row) ?? ""), term) > 0));
-      for (const f of fields) {
-        const s = idTerms.reduce((sum, term) => sum + scoreIdentifierField(String(f.get(row) ?? ""), term), 0);
+      idMatched = idTerms.every((term) => prepared.some((f) => scoreIdentifierField(f.id, term) > 0));
+      if (!idMatched) continue;
+      for (const f of prepared) {
+        const s = idTerms.reduce((sum, term) => sum + scoreIdentifierField(f.id, term), 0);
         if (s > 0) {
           const w = f.weight ?? 1;
           const fieldMode = f.mode ?? "text";
@@ -157,8 +168,9 @@ export function searchAndScore<T>(
       let sum = 0;
       for (const t of effectiveTokens) {
         let best = 0;
-        for (const f of textFields) {
-          const s = scoreTextFieldOneToken(String(f.get(row) ?? ""), t);
+        for (const f of prepared) {
+          if (f.mode !== "text") continue;
+          const s = scoreTextFieldOneToken(f.text, f.words, t, fuzzy);
           const weighted = s * (f.weight ?? 1);
           if (weighted > best) best = weighted;
         }

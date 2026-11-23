@@ -1,64 +1,60 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
-import { Download, Eye, Pencil, Plus, Trash2 } from "lucide-react";
+import { createFileRoute, Link, useNavigate, useRouter, type SearchSchemaInput } from "@tanstack/react-router";
+import { useMemo } from "react";
+import { useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { Download, Eye, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { ageDisplay, formatDate, TRANCHES_AGE } from "@/lib/medical";
-import { useAuth, useRoles } from "@/hooks/use-auth";
+import { useRoles } from "@/hooks/use-auth";
 import { useSoftDeleteCtx } from "@/components/DeleteReasonDialog";
 import { downloadCsv } from "@/lib/csv-export";
 import { SmartSearch } from "@/components/SmartSearch";
 import { Highlight } from "@/components/Highlight";
 import { BEST_MATCH_ROW_CLASS, bestScoreIndex, searchAndScore, type FieldSpec } from "@/lib/smart-search";
 import { ListPagination } from "@/components/ListPagination";
-import { useListPagination } from "@/hooks/use-list-pagination";
-import { newestFirst } from "@/lib/list-pagination";
-import { fetchAllRows } from "@/lib/fetch-all-rows";
-import { toast } from "sonner";
+import { newestFirst, paginateRows } from "@/lib/list-pagination";
+import { patientPreviewOptions, patientCompleteOptions, patientListKey, type Patient } from "@/lib/patient-list-queries";
+import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/_authenticated/patients/")({
   head: () => ({ meta: [{ title: "Patients — CHIRPEDIA" }, { name: "description", content: "Liste des patients CHIRPEDIA et recherche de dossiers." }, { property: "og:title", content: "Patients — CHIRPEDIA" }, { property: "og:description", content: "Consultez et recherchez les dossiers patients." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
+  validateSearch: (search: Record<string, unknown> & SearchSchemaInput) => ({
+    q: typeof search["q"] === "string" ? search["q"] : "",
+    sexe: ["M", "F", "I"].includes(String(search["sexe"])) ? String(search["sexe"]) : "tous",
+    tranche: typeof search["tranche"] === "string" ? search["tranche"] : "toutes",
+    debut: typeof search["debut"] === "string" ? search["debut"] : "",
+    fin: typeof search["fin"] === "string" ? search["fin"] : "",
+    page: Math.max(1, Math.trunc(Number(search["page"])) || 1),
+  }),
+  loaderDeps: ({ search: { sexe, tranche, debut, fin } }) => ({ sexe, tranche, debut, fin }),
+  loader: async ({ context, deps }) => {
+    await context.queryClient.ensureQueryData({ ...patientPreviewOptions(context.user.id, deps), revalidateIfStale: true });
+    void context.queryClient.prefetchQuery(patientCompleteOptions(context.user.id));
+  },
+  errorComponent: PatientListError,
+  notFoundComponent: () => <p>Liste des patients introuvable.</p>,
   component: PatientsList,
 });
 
-type Patient = { id: string; numero_dossier: string; ancien_numero_dossier: string | null; prenom: string; nom: string; sexe: string; date_naissance: string | null; tranche_age: string | null; date_enregistrement: string; deleted_at?: string | null; deletion_reason?: string | null; telephone_parent?: string | null; telephone_urgence?: string | null; adresse?: string | null; personne_a_contacter?: string | null; couverture_medicale?: string | null; structure_reference?: string | null; atcd_medicaux?: string | null; atcd_chirurgicaux?: string | null; atcd_allergiques?: string | null; atcd_medicamenteux?: string | null; atcd_familiaux_malformations?: string | null; atcd_familiaux_hereditaires?: string | null; atcd_familiaux_autres?: string | null; devenir_commentaire?: string | null };
+function PatientListError() {
+  const router = useRouter();
+  return <div role="alert" className="space-y-3 text-destructive">Impossible de charger les patients. <Button variant="outline" onClick={() => { void router.invalidate(); }}>Réessayer</Button></div>;
+}
 
 function PatientsList() {
-  const [patients, setPatients] = useState<Patient[]>([]);
-  const [totalGlobal, setTotalGlobal] = useState<number | null>(null);
-  const [q, setQ] = useState("");
-  const [sexe, setSexe] = useState<"tous" | "M" | "F" | "I">("tous");
-  const [tranche, setTranche] = useState<string>("toutes");
-  const [debut, setDebut] = useState("");
-  const [fin, setFin] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [reloadKey, setReloadKey] = useState(0);
+  const { q, sexe, tranche, debut, fin, page } = Route.useSearch();
+  const { user } = Route.useRouteContext();
+  const filters = { sexe, tranche, debut, fin };
+  const { data: preview } = useSuspenseQuery(patientPreviewOptions(user.id, filters));
+  const complete = useQuery(patientCompleteOptions(user.id));
+  const patients = complete.data ?? preview.rows;
+  const loading = !complete.data && (!!q.trim() || page > 1);
+  const totalGlobal = complete.data?.length ?? (sexe === "tous" && tranche === "toutes" && !debut && !fin ? preview.count : null);
+  const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const { user } = useAuth();
-  const { isAdmin } = useRoles(user?.id);
+  const { isAdmin } = useRoles(user.id);
   const ask = useSoftDeleteCtx();
-
-  useEffect(() => {
-    (async () => {
-      const { count } = await supabase.from("patients").select("id", { count: "exact", head: true });
-      setTotalGlobal(count ?? 0);
-    })();
-  }, [reloadKey]);
-
-  useEffect(() => {
-    setLoading(true);
-    const t = setTimeout(async () => {
-      let req = supabase.from("patients").select("id,numero_dossier,ancien_numero_dossier,prenom,nom,sexe,date_naissance,tranche_age,date_enregistrement,deleted_at,deletion_reason,telephone_parent,telephone_urgence,adresse,personne_a_contacter,couverture_medicale,structure_reference,atcd_medicaux,atcd_chirurgicaux,atcd_allergiques,atcd_medicamenteux,atcd_familiaux_malformations,atcd_familiaux_hereditaires,atcd_familiaux_autres,devenir_commentaire").order("date_enregistrement", { ascending: false }).order("created_at", { ascending: false }).order("id");
-      if (sexe !== "tous") req = req.eq("sexe", sexe);
-      if (tranche !== "toutes") req = req.eq("tranche_age", tranche);
-      if (debut) req = req.gte("date_enregistrement", debut);
-      if (fin) req = req.lte("date_enregistrement", fin);
-      const { data, error } = await fetchAllRows((from, to) => req.range(from, to));
-      if (error) { toast.error("Impossible de charger tous les patients"); setLoading(false); return; }
-      setPatients((data ?? []) as Patient[]);
-      setLoading(false);
-    }, 200);
-    return () => clearTimeout(t);
-  }, [sexe, tranche, debut, fin, reloadKey]);
+  const setFilter = (patch: Partial<typeof filters> & { q?: string }) => { void navigate({ to: "/patients", search: (prev) => ({ ...prev, ...patch, page: 1 }), replace: true }); };
+  const setQ = (q: string) => setFilter({ q });
+  const refresh = () => { void queryClient.invalidateQueries({ queryKey: patientListKey(user.id) }); };
 
   const patientFields: FieldSpec<Patient>[] = useMemo(() => [
     { get: (p) => p.nom, mode: "text", weight: 3 },
@@ -87,21 +83,23 @@ function PatientsList() {
   ], []);
 
 
-  const filteredPatients = useMemo(() => {
-    if (!q.trim()) return patients;
-    return searchAndScore(patients, q, patientFields).map((s) => s.row);
-  }, [q, patients, patientFields]);
+  const matchingPatients = useMemo(() => patients.filter((p) =>
+    (sexe === "tous" || p.sexe === sexe) && (tranche === "toutes" || p.tranche_age === tranche) &&
+    (!debut || p.date_enregistrement >= debut) && (!fin || p.date_enregistrement <= fin)
+  ), [patients, sexe, tranche, debut, fin]);
+  const scored = useMemo(() => q.trim() ? searchAndScore(matchingPatients, q, patientFields) : [], [q, matchingPatients, patientFields]);
+  const filteredPatients = q.trim() ? scored.map((s) => s.row) : matchingPatients;
   // Identifiant de la ligne la plus pertinente (score strictement le plus élevé).
   const bestMatchId = useMemo(() => {
     if (!q.trim()) return null;
-    const scored = searchAndScore(patients, q, patientFields);
     const idx = bestScoreIndex(scored);
-    return idx >= 0 ? scored[idx].row.id : null;
-  }, [q, patients, patientFields]);
+    return idx >= 0 ? scored[idx]?.row.id ?? null : null;
+  }, [q, scored]);
   const orderedPatients = useMemo(() => newestFirst(filteredPatients, (p) => p.date_enregistrement), [filteredPatients]);
-  const pagination = useListPagination(orderedPatients, JSON.stringify([q, sexe, tranche, debut, fin]));
+  const pagination = { ...paginateRows(orderedPatients, page), setPage: (page: number) => { void navigate({ to: "/patients", search: (prev) => ({ ...prev, page }) }); } };
+  const resultCount = complete.data ? filteredPatients.length : q.trim() ? null : preview.count;
 
-  const resetFiltres = () => { setSexe("tous"); setTranche("toutes"); setDebut(""); setFin(""); setQ(""); };
+  const resetFiltres = () => setFilter({ sexe: "tous", tranche: "toutes", debut: "", fin: "", q: "" });
   const activeFiltersCount = (sexe !== "tous" ? 1 : 0) + (tranche !== "toutes" ? 1 : 0) + (debut ? 1 : 0) + (fin ? 1 : 0);
   const hasFiltres = activeFiltersCount > 0 || !!q.trim();
 
@@ -116,19 +114,20 @@ function PatientsList() {
             {hasFiltres ? (
               <>
                 <span className="inline-flex items-center rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-sm font-semibold text-primary">
-                  {filteredPatients.length} résultat{filteredPatients.length > 1 ? "s" : ""} · filtre actif
+                  {resultCount ?? "…"} résultat{(resultCount ?? 0) > 1 ? "s" : ""} · filtre actif
                 </span>
                 <span className="text-sm text-muted-foreground">sur {totalGlobal ?? "…"} patient{(totalGlobal ?? 0) > 1 ? "s" : ""} au total</span>
               </>
             ) : (
-              <p className="text-sm text-muted-foreground">{filteredPatients.length} patient{filteredPatients.length > 1 ? "s" : ""}.</p>
+              <p className="text-sm text-muted-foreground">{resultCount ?? "…"} patient{(resultCount ?? 0) > 1 ? "s" : ""}.</p>
             )}
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          <button
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <Button variant="outline" size="icon" title="Actualiser la liste" aria-label="Actualiser la liste" onClick={refresh} disabled={complete.isFetching}><RefreshCw className={complete.isFetching ? "animate-spin" : ""} /></Button>
+          <Button variant="outline"
             type="button"
-            disabled={filteredPatients.length === 0}
+            disabled={!complete.data || filteredPatients.length === 0}
             onClick={() => downloadCsv("patients", filteredPatients, [
               { header: "N° dossier", value: (p) => p.numero_dossier },
               { header: "Ancien n°", value: (p) => p.ancien_numero_dossier },
@@ -145,7 +144,7 @@ function PatientsList() {
             className="inline-flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm font-medium hover:bg-accent disabled:opacity-50"
           >
             <Download className="h-4 w-4" /> Exporter CSV
-          </button>
+          </Button>
           <Link to="/patients/scan" className="inline-flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm font-medium hover:bg-accent">
             📷 Numériser un dossier
           </Link>
@@ -159,9 +158,9 @@ function PatientsList() {
         value={q}
         onSubmit={setQ}
         placeholder="Rechercher : nom, prénom, n° dossier, téléphone, adresse…"
-        loading={loading}
-        resultsCount={filteredPatients.length}
-        totalCount={patients.length}
+        loading={complete.isFetching}
+        resultsCount={resultCount ?? undefined}
+        totalCount={totalGlobal ?? undefined}
         filtersActive={activeFiltersCount}
         onResetFilters={activeFiltersCount > 0 ? resetFiltres : undefined}
       />
@@ -170,26 +169,28 @@ function PatientsList() {
 
       <div className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-3">
         <label className="block"><span className="mb-1 block text-xs font-medium">Sexe</span>
-          <select value={sexe} onChange={(e) => setSexe(e.target.value as "tous" | "M" | "F" | "I")} className="rounded-md border bg-background px-3 py-2 text-sm">
+          <select value={sexe} onChange={(e) => setFilter({ sexe: e.target.value })} className="rounded-md border bg-background px-3 py-2 text-sm">
             <option value="tous">Tous</option><option value="M">Garçon</option><option value="F">Fille</option><option value="I">Indéterminé</option>
           </select>
         </label>
         <label className="block"><span className="mb-1 block text-xs font-medium">Tranche d'âge</span>
-          <select value={tranche} onChange={(e) => setTranche(e.target.value)} className="rounded-md border bg-background px-3 py-2 text-sm">
+          <select value={tranche} onChange={(e) => setFilter({ tranche: e.target.value })} className="rounded-md border bg-background px-3 py-2 text-sm">
             <option value="toutes">Toutes</option>
             {TRANCHES_AGE.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
           </select>
         </label>
         <label className="block"><span className="mb-1 block text-xs font-medium">Enregistré du</span>
-          <input type="date" value={debut} onChange={(e) => setDebut(e.target.value)} className="rounded-md border bg-background px-3 py-2 text-sm" />
+          <input type="date" value={debut} onChange={(e) => setFilter({ debut: e.target.value })} className="rounded-md border bg-background px-3 py-2 text-sm" />
         </label>
         <label className="block"><span className="mb-1 block text-xs font-medium">Au</span>
-          <input type="date" value={fin} onChange={(e) => setFin(e.target.value)} className="rounded-md border bg-background px-3 py-2 text-sm" />
+          <input type="date" value={fin} onChange={(e) => setFilter({ fin: e.target.value })} className="rounded-md border bg-background px-3 py-2 text-sm" />
         </label>
         {hasFiltres && <button onClick={resetFiltres} className="rounded-md border px-3 py-2 text-sm hover:bg-accent">Réinitialiser</button>}
       </div>
 
-      <div className="overflow-x-auto rounded-lg border border-border/70 bg-card shadow-soft">
+      {complete.isError && <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-destructive">Le chargement complet a échoué ; la recherche et l’export peuvent être incomplets. <Button variant="outline" size="sm" onClick={refresh}>Réessayer</Button></div>}
+      {complete.isFetching && <p role="status" className="text-xs text-muted-foreground">{complete.data ? "Actualisation en cours…" : "Chargement des autres patients…"}</p>}
+      <div className="min-h-96 overflow-x-auto rounded-lg border border-border/70 bg-card shadow-soft">
         <table className="w-full text-sm">
           <thead className="bg-secondary/60 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">
             <tr>
@@ -253,7 +254,7 @@ function PatientsList() {
                       <button
                         type="button"
                         disabled={ds}
-                        onClick={() => ask("patients", p.id, { label: `${p.prenom} ${p.nom} (N° ${p.numero_dossier})`, onDone: () => setReloadKey((k) => k + 1) })}
+                        onClick={() => ask("patients", p.id, { label: `${p.prenom} ${p.nom} (N° ${p.numero_dossier})`, onDone: refresh })}
                         title={ds ? "Déjà supprimé" : "Supprimer"}
                         className={`${dCls} text-destructive hover:bg-destructive/10`}
                       >
@@ -267,7 +268,8 @@ function PatientsList() {
             })}
           </tbody>
         </table>
-        {!loading && <ListPagination {...pagination} />}
+        {!loading && complete.data && <ListPagination {...pagination} />}
+        {!loading && !complete.data && <p className="px-4 py-3 text-xs text-muted-foreground">{preview.rows.length} sur {preview.count} patients</p>}
       </div>
 
     </div>

@@ -10,6 +10,8 @@ import { ListPagination } from "@/components/ListPagination";
 import { useListPagination } from "@/hooks/use-list-pagination";
 import { fetchAllRows } from "@/lib/fetch-all-rows";
 import { toast } from "sonner";
+import { useQuery } from "@tanstack/react-query";
+import { useAuth } from "@/hooks/use-auth";
 import {
   ageArchive, moisLabel, trancheArchive, exportArchivesPdf, exportArchivesXlsx,
   MOIS_LABELS, type ArchiveRow,
@@ -32,23 +34,22 @@ export const Route = createFileRoute("/_authenticated/archives/")({
 type Row = ArchiveRow & { id: string };
 
 export function useArchiveYears() {
-  const [years, setYears] = useState<{ annee: number | null; count: number }[]>([]);
-  useEffect(() => {
-    (async () => {
-      const candidates: (number | null)[] = [];
-      const now = new Date().getFullYear();
-      for (let y = 2015; y <= now + 1; y++) candidates.push(y);
-      candidates.push(null);
-      const res = await Promise.all(candidates.map(async (y) => {
-        let q = supabase.from("archives_consultations").select("id", { count: "exact", head: true });
-        q = y === null ? q.is("annee", null) : q.eq("annee", y);
-        const { count } = await q;
-        return { annee: y, count: count ?? 0 };
-      }));
-      setYears(res.filter((r) => r.count > 0).sort((a, b) => (b.annee ?? 0) - (a.annee ?? 0)));
-    })();
-  }, []);
-  return years;
+  const { user } = useAuth();
+  const { data } = useQuery({
+    queryKey: ["archive-years", user?.id],
+    enabled: !!user,
+    staleTime: 30_000,
+    refetchOnMount: true,
+    queryFn: async () => {
+      const req = supabase.from("archives_consultations").select("annee").order("id");
+      const { data, error } = await fetchAllRows((from, to) => req.range(from, to));
+      if (error) throw new Error(error.message);
+      const counts = new Map<number | null, number>();
+      for (const row of data ?? []) counts.set(row.annee, (counts.get(row.annee) ?? 0) + 1);
+      return [...counts].map(([annee, count]) => ({ annee, count })).sort((a, b) => (b.annee ?? 0) - (a.annee ?? 0));
+    },
+  });
+  return data ?? [];
 }
 
 function ArchivesPage() {
