@@ -8,6 +8,7 @@ import { PatientPicker, type PickedPatient } from "@/components/PatientPicker";
 import { SmartSearch } from "@/components/SmartSearch";
 import { bestScoreIndex, searchAndScore, type FieldSpec } from "@/lib/smart-search";
 import { formatDate } from "@/lib/medical";
+import { sortBedsByOccupancy } from "@/lib/bed-order";
 import { ConsignesDialog, fetchConsigneSummaries, type ConsigneSummary } from "@/components/ConsignesDialog";
 
 function initials(prenom: string, nom: string) {
@@ -102,11 +103,14 @@ function LitsPage() {
     return idx >= 0 ? scored[idx].row.id : null;
   }, [beds, serviceFilter, q, bedFields]);
 
+  // Lits occupés en haut, puis libres, puis hors service (ordre d'origine conservé sinon).
   const grouped = useMemo(() => {
     const m = new Map<string, Bed[]>();
     filtered.forEach((b) => { if (!m.has(b.service)) m.set(b.service, []); m.get(b.service)!.push(b); });
-    return Array.from(m.entries());
-  }, [filtered]);
+    return Array.from(m.entries()).map(
+      ([service, list]) => [service, sortBedsByOccupancy(list, (b) => occMap.has(`${b.service}::${b.label}`))] as const,
+    );
+  }, [filtered, occMap]);
 
   const stats = (list: Bed[]) => {
     const total = list.length;
