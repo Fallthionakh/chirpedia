@@ -69,3 +69,7 @@
 - [ ] Saisir constantes, ventilation, agents, perfusions, événements et bilan
 - [ ] Permettre consultation, modification, téléchargement et impression
 - [ ] Vérifier la fiche, les accès et les exports
+
+## Pilotage RH
+- [x] Base du personnel, fiche agent (mouvements, absences, retards, notation, documents)
+- [x] Calendrier de garde avec indisponibilités

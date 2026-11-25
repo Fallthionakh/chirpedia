@@ -56,7 +56,8 @@ export type Permission =
   | "rapports.view"
   | "recherche.view" | "recherche.nominatif" | "recherche.admin"
   | "archives.read" | "biologie.manage"
-  | "admin.users" | "admin.settings" | "audit.view";
+  | "admin.users" | "admin.settings" | "audit.view"
+  | "rh.manage";
 
 const ALL: Permission[] = [
   "dashboard.view",
@@ -78,6 +79,7 @@ const ALL: Permission[] = [
   "recherche.view","recherche.nominatif","recherche.admin",
   "archives.read","biologie.manage",
   "admin.users","admin.settings","audit.view",
+  "rh.manage",
 ];
 
 
@@ -102,6 +104,7 @@ export const ROLE_PERMISSIONS: Record<AppRole, Permission[]> = {
     "rapports.view",
     "archives.read","biologie.manage",
     "recherche.view","recherche.nominatif",
+    "rh.manage",
   ],
   medecin_anesthesiste: [
     "dashboard.view",

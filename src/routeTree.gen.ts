@@ -50,6 +50,8 @@ import { Route as AuthenticatedRapportsConsultationsRouteImport } from './routes
 import { Route as AuthenticatedRapportsHospitalisationsRouteImport } from './routes/_authenticated/rapports/hospitalisations'
 import { Route as AuthenticatedRapportsInterventionsRouteImport } from './routes/_authenticated/rapports/interventions'
 import { Route as AuthenticatedRapportsObservationsRouteImport } from './routes/_authenticated/rapports/observations'
+import { Route as AuthenticatedRhIndexRouteImport } from './routes/_authenticated/rh/index'
+import { Route as AuthenticatedRhIdRouteImport } from './routes/_authenticated/rh/$id'
 import { Route as AuthenticatedSuppressionsIndexRouteImport } from './routes/_authenticated/suppressions/index'
 import { Route as AuthenticatedVpaIndexRouteImport } from './routes/_authenticated/vpa/index'
 import { Route as AuthenticatedVpaIdRouteImport } from './routes/_authenticated/vpa/$id'
@@ -287,6 +289,16 @@ const AuthenticatedRapportsObservationsRoute =
     path: '/rapports/observations',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedRhIndexRoute = AuthenticatedRhIndexRouteImport.update({
+  id: '/rh/',
+  path: '/rh/',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedRhIdRoute = AuthenticatedRhIdRouteImport.update({
+  id: '/rh/$id',
+  path: '/rh/$id',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedSuppressionsIndexRoute =
   AuthenticatedSuppressionsIndexRouteImport.update({
     id: '/suppressions/',
@@ -348,6 +360,7 @@ export interface FileRoutesByFullPath {
   '/rapports/hospitalisations': typeof AuthenticatedRapportsHospitalisationsRoute
   '/rapports/interventions': typeof AuthenticatedRapportsInterventionsRoute
   '/rapports/observations': typeof AuthenticatedRapportsObservationsRoute
+  '/rh/$id': typeof AuthenticatedRhIdRoute
   '/vpa/$id': typeof AuthenticatedVpaIdRoute
   '/api/public/password-reset-request': typeof ApiPublicPasswordResetRequestRoute
   '/archives/': typeof AuthenticatedArchivesIndexRoute
@@ -359,6 +372,7 @@ export interface FileRoutesByFullPath {
   '/observations/': typeof AuthenticatedObservationsIndexRoute
   '/patients/': typeof AuthenticatedPatientsIndexRoute
   '/programme-operatoire/': typeof AuthenticatedProgrammeOperatoireIndexRoute
+  '/rh/': typeof AuthenticatedRhIndexRoute
   '/suppressions/': typeof AuthenticatedSuppressionsIndexRoute
   '/vpa/': typeof AuthenticatedVpaIndexRoute
   '/patients/$id/dossier': typeof AuthenticatedPatientsIdDossierRoute
@@ -395,6 +409,7 @@ export interface FileRoutesByTo {
   '/rapports/hospitalisations': typeof AuthenticatedRapportsHospitalisationsRoute
   '/rapports/interventions': typeof AuthenticatedRapportsInterventionsRoute
   '/rapports/observations': typeof AuthenticatedRapportsObservationsRoute
+  '/rh/$id': typeof AuthenticatedRhIdRoute
   '/vpa/$id': typeof AuthenticatedVpaIdRoute
   '/api/public/password-reset-request': typeof ApiPublicPasswordResetRequestRoute
   '/archives': typeof AuthenticatedArchivesIndexRoute
@@ -406,6 +421,7 @@ export interface FileRoutesByTo {
   '/observations': typeof AuthenticatedObservationsIndexRoute
   '/patients': typeof AuthenticatedPatientsIndexRoute
   '/programme-operatoire': typeof AuthenticatedProgrammeOperatoireIndexRoute
+  '/rh': typeof AuthenticatedRhIndexRoute
   '/suppressions': typeof AuthenticatedSuppressionsIndexRoute
   '/vpa': typeof AuthenticatedVpaIndexRoute
   '/patients/$id/dossier': typeof AuthenticatedPatientsIdDossierRoute
@@ -444,6 +460,7 @@ export interface FileRoutesById {
   '/_authenticated/rapports/hospitalisations': typeof AuthenticatedRapportsHospitalisationsRoute
   '/_authenticated/rapports/interventions': typeof AuthenticatedRapportsInterventionsRoute
   '/_authenticated/rapports/observations': typeof AuthenticatedRapportsObservationsRoute
+  '/_authenticated/rh/$id': typeof AuthenticatedRhIdRoute
   '/_authenticated/vpa/$id': typeof AuthenticatedVpaIdRoute
   '/api/public/password-reset-request': typeof ApiPublicPasswordResetRequestRoute
   '/_authenticated/archives/': typeof AuthenticatedArchivesIndexRoute
@@ -455,6 +472,7 @@ export interface FileRoutesById {
   '/_authenticated/observations/': typeof AuthenticatedObservationsIndexRoute
   '/_authenticated/patients/': typeof AuthenticatedPatientsIndexRoute
   '/_authenticated/programme-operatoire/': typeof AuthenticatedProgrammeOperatoireIndexRoute
+  '/_authenticated/rh/': typeof AuthenticatedRhIndexRoute
   '/_authenticated/suppressions/': typeof AuthenticatedSuppressionsIndexRoute
   '/_authenticated/vpa/': typeof AuthenticatedVpaIndexRoute
   '/_authenticated/patients/$id/dossier': typeof AuthenticatedPatientsIdDossierRoute
@@ -493,6 +511,7 @@ export interface FileRouteTypes {
     | '/rapports/hospitalisations'
     | '/rapports/interventions'
     | '/rapports/observations'
+    | '/rh/$id'
     | '/vpa/$id'
     | '/api/public/password-reset-request'
     | '/archives/'
@@ -504,6 +523,7 @@ export interface FileRouteTypes {
     | '/observations/'
     | '/patients/'
     | '/programme-operatoire/'
+    | '/rh/'
     | '/suppressions/'
     | '/vpa/'
     | '/patients/$id/dossier'
@@ -540,6 +560,7 @@ export interface FileRouteTypes {
     | '/rapports/hospitalisations'
     | '/rapports/interventions'
     | '/rapports/observations'
+    | '/rh/$id'
     | '/vpa/$id'
     | '/api/public/password-reset-request'
     | '/archives'
@@ -551,6 +572,7 @@ export interface FileRouteTypes {
     | '/observations'
     | '/patients'
     | '/programme-operatoire'
+    | '/rh'
     | '/suppressions'
     | '/vpa'
     | '/patients/$id/dossier'
@@ -588,6 +610,7 @@ export interface FileRouteTypes {
     | '/_authenticated/rapports/hospitalisations'
     | '/_authenticated/rapports/interventions'
     | '/_authenticated/rapports/observations'
+    | '/_authenticated/rh/$id'
     | '/_authenticated/vpa/$id'
     | '/api/public/password-reset-request'
     | '/_authenticated/archives/'
@@ -599,6 +622,7 @@ export interface FileRouteTypes {
     | '/_authenticated/observations/'
     | '/_authenticated/patients/'
     | '/_authenticated/programme-operatoire/'
+    | '/_authenticated/rh/'
     | '/_authenticated/suppressions/'
     | '/_authenticated/vpa/'
     | '/_authenticated/patients/$id/dossier'
@@ -907,6 +931,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedRapportsObservationsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/rh/': {
+      id: '/_authenticated/rh/'
+      path: '/rh'
+      fullPath: '/rh/'
+      preLoaderRoute: typeof AuthenticatedRhIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/rh/$id': {
+      id: '/_authenticated/rh/$id'
+      path: '/rh/$id'
+      fullPath: '/rh/$id'
+      preLoaderRoute: typeof AuthenticatedRhIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/suppressions/': {
       id: '/_authenticated/suppressions/'
       path: '/suppressions'
@@ -982,6 +1020,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedRapportsHospitalisationsRoute: typeof AuthenticatedRapportsHospitalisationsRoute
   AuthenticatedRapportsInterventionsRoute: typeof AuthenticatedRapportsInterventionsRoute
   AuthenticatedRapportsObservationsRoute: typeof AuthenticatedRapportsObservationsRoute
+  AuthenticatedRhIdRoute: typeof AuthenticatedRhIdRoute
   AuthenticatedVpaIdRoute: typeof AuthenticatedVpaIdRoute
   AuthenticatedArchivesIndexRoute: typeof AuthenticatedArchivesIndexRoute
   AuthenticatedConsignesIndexRoute: typeof AuthenticatedConsignesIndexRoute
@@ -992,6 +1031,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedObservationsIndexRoute: typeof AuthenticatedObservationsIndexRoute
   AuthenticatedPatientsIndexRoute: typeof AuthenticatedPatientsIndexRoute
   AuthenticatedProgrammeOperatoireIndexRoute: typeof AuthenticatedProgrammeOperatoireIndexRoute
+  AuthenticatedRhIndexRoute: typeof AuthenticatedRhIndexRoute
   AuthenticatedSuppressionsIndexRoute: typeof AuthenticatedSuppressionsIndexRoute
   AuthenticatedVpaIndexRoute: typeof AuthenticatedVpaIndexRoute
 }
@@ -1027,6 +1067,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
     AuthenticatedRapportsInterventionsRoute,
   AuthenticatedRapportsObservationsRoute:
     AuthenticatedRapportsObservationsRoute,
+  AuthenticatedRhIdRoute: AuthenticatedRhIdRoute,
   AuthenticatedVpaIdRoute: AuthenticatedVpaIdRoute,
   AuthenticatedArchivesIndexRoute: AuthenticatedArchivesIndexRoute,
   AuthenticatedConsignesIndexRoute: AuthenticatedConsignesIndexRoute,
@@ -1039,6 +1080,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedPatientsIndexRoute: AuthenticatedPatientsIndexRoute,
   AuthenticatedProgrammeOperatoireIndexRoute:
     AuthenticatedProgrammeOperatoireIndexRoute,
+  AuthenticatedRhIndexRoute: AuthenticatedRhIndexRoute,
   AuthenticatedSuppressionsIndexRoute: AuthenticatedSuppressionsIndexRoute,
   AuthenticatedVpaIndexRoute: AuthenticatedVpaIndexRoute,
 }

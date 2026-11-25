@@ -1997,6 +1997,244 @@ export type Database = {
           },
         ]
       }
+      rh_absences: {
+        Row: {
+          agent_id: string
+          created_at: string
+          created_by: string | null
+          date_debut: string
+          date_fin: string
+          duree_minutes: number | null
+          id: string
+          motif: string | null
+          type: string
+        }
+        Insert: {
+          agent_id: string
+          created_at?: string
+          created_by?: string | null
+          date_debut: string
+          date_fin: string
+          duree_minutes?: number | null
+          id?: string
+          motif?: string | null
+          type: string
+        }
+        Update: {
+          agent_id?: string
+          created_at?: string
+          created_by?: string | null
+          date_debut?: string
+          date_fin?: string
+          duree_minutes?: number | null
+          id?: string
+          motif?: string | null
+          type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rh_absences_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "rh_agents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      rh_agents: {
+        Row: {
+          actif: boolean
+          created_at: string
+          created_by: string | null
+          fonction: string
+          id: string
+          nom: string
+          poste: string
+          prenom: string
+          sexe: string | null
+          telephone: string | null
+          updated_at: string
+        }
+        Insert: {
+          actif?: boolean
+          created_at?: string
+          created_by?: string | null
+          fonction?: string
+          id?: string
+          nom: string
+          poste?: string
+          prenom: string
+          sexe?: string | null
+          telephone?: string | null
+          updated_at?: string
+        }
+        Update: {
+          actif?: boolean
+          created_at?: string
+          created_by?: string | null
+          fonction?: string
+          id?: string
+          nom?: string
+          poste?: string
+          prenom?: string
+          sexe?: string | null
+          telephone?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      rh_documents: {
+        Row: {
+          agent_id: string
+          created_at: string
+          created_by: string | null
+          id: string
+          mime_type: string | null
+          storage_path: string
+          titre: string
+        }
+        Insert: {
+          agent_id: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          mime_type?: string | null
+          storage_path: string
+          titre: string
+        }
+        Update: {
+          agent_id?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          mime_type?: string | null
+          storage_path?: string
+          titre?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rh_documents_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "rh_agents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      rh_gardes: {
+        Row: {
+          agent_id: string
+          created_at: string
+          created_by: string | null
+          creneau: string
+          date_garde: string
+          id: string
+        }
+        Insert: {
+          agent_id: string
+          created_at?: string
+          created_by?: string | null
+          creneau: string
+          date_garde: string
+          id?: string
+        }
+        Update: {
+          agent_id?: string
+          created_at?: string
+          created_by?: string | null
+          creneau?: string
+          date_garde?: string
+          id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rh_gardes_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "rh_agents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      rh_mouvements: {
+        Row: {
+          agent_id: string
+          ancien_poste: string | null
+          created_at: string
+          created_by: string | null
+          date_effet: string
+          id: string
+          motif: string | null
+          nouveau_poste: string
+        }
+        Insert: {
+          agent_id: string
+          ancien_poste?: string | null
+          created_at?: string
+          created_by?: string | null
+          date_effet?: string
+          id?: string
+          motif?: string | null
+          nouveau_poste: string
+        }
+        Update: {
+          agent_id?: string
+          ancien_poste?: string | null
+          created_at?: string
+          created_by?: string | null
+          date_effet?: string
+          id?: string
+          motif?: string | null
+          nouveau_poste?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rh_mouvements_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "rh_agents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      rh_notations: {
+        Row: {
+          agent_id: string
+          appreciation: string | null
+          created_at: string
+          created_by: string | null
+          id: string
+          note: number
+          periode: string
+        }
+        Insert: {
+          agent_id: string
+          appreciation?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          note: number
+          periode: string
+        }
+        Update: {
+          agent_id?: string
+          appreciation?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          note?: number
+          periode?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rh_notations_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "rh_agents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       specialty_prescriptions: {
         Row: {
           consultation_id: string | null
