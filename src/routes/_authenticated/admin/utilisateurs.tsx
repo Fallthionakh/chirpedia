@@ -379,6 +379,8 @@ function AdminUsersPage() {
                         onChange={(e) => setEditing({ ...editing, password: e.target.value })}
                         minLength={6}
                         placeholder="Laisser vide pour conserver"
+                        autoComplete="new-password"
+                        name="new-user-password"
                         className="w-full rounded-md border bg-background px-3 py-2 pr-10 text-sm outline-none focus:ring-2 focus:ring-ring"
                       />
                       <button type="button" onClick={() => setEditing({ ...editing, showPwd: !editing.showPwd })} className="absolute inset-y-0 right-2 flex items-center text-muted-foreground hover:text-foreground">
@@ -594,6 +596,8 @@ function PasswordField({ label, value, onChange, show, onToggle }: { label: stri
           onChange={(e) => onChange(e.target.value)}
           required
           minLength={6}
+          autoComplete="new-password"
+          name="new-user-password"
           className="w-full rounded-md border bg-background px-3 py-2 pr-10 text-sm outline-none focus:ring-2 focus:ring-ring"
         />
         <button type="button" onClick={onToggle} aria-label={show ? "Masquer" : "Afficher"} className="absolute inset-y-0 right-2 flex items-center text-muted-foreground hover:text-foreground">

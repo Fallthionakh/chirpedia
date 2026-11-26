@@ -93,8 +93,8 @@ export const createAppUser = createServerFn({ method: "POST" })
     await assertAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: created, error } = await supabaseAdmin.auth.admin.createUser({
-      email: data.email,
-      password: data.password,
+      email: data.email.trim().toLowerCase(),
+      password: data.password.trim(),
       email_confirm: true,
       user_metadata: { prenom: data.prenom, nom: data.nom },
     });
@@ -154,8 +154,8 @@ export const updateAppUser = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     const authUpdate: { email?: string; password?: string } = {};
-    if (data.email) authUpdate.email = data.email;
-    if (data.password) authUpdate.password = data.password;
+    if (data.email) authUpdate.email = data.email.trim().toLowerCase();
+    if (data.password) authUpdate.password = data.password.trim();
     if (Object.keys(authUpdate).length > 0) {
       const { error } = await supabaseAdmin.auth.admin.updateUserById(data.userId, { ...authUpdate, email_confirm: true });
       if (error) throw new Error(translateAuthError(error.message));

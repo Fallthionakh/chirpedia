@@ -88,7 +88,10 @@ function AuthPage() {
     setLoading(true);
     const normalizedEmail = email.trim().toLowerCase();
     try {
-      const { error, data: loginData } = await supabase.auth.signInWithPassword({ email: normalizedEmail, password });
+      let { error, data: loginData } = await supabase.auth.signInWithPassword({ email: normalizedEmail, password });
+      if (error && password.trim() !== password) {
+        ({ error, data: loginData } = await supabase.auth.signInWithPassword({ email: normalizedEmail, password: password.trim() }));
+      }
       if (error) throw error;
       // Attendre explicitement que la session soit reconnue avant d'ouvrir une page protégée
       if (!loginData.session) {
