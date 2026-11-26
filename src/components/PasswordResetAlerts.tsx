@@ -1,0 +1,102 @@
+import { useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { KeyRound, Copy, Wand2 } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
+import { listPasswordResetRequests, resolvePasswordResetRequest } from "@/lib/password-resets.functions";
+
+function genPassword() {
+  const chars = "ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789!@#$%";
+  const a = new Uint32Array(12);
+  crypto.getRandomValues(a);
+  return Array.from(a, (n) => chars[n % chars.length]).join("");
+}
+
+export function PasswordResetAlerts({ userId }: { userId: string | undefined }) {
+  const list = useServerFn(listPasswordResetRequests);
+  const resolve = useServerFn(resolvePasswordResetRequest);
+  const qc = useQueryClient();
+  const { data } = useQuery({
+    queryKey: ["password-reset-requests", userId],
+    queryFn: () => list(),
+    enabled: !!userId,
+    refetchInterval: 60_000,
+    retry: false,
+  });
+  const [open, setOpen] = useState<null | { id: string; email: string; nom: string | null }>(null);
+  const [pwd, setPwd] = useState("");
+  const [done, setDone] = useState<null | { email: string; pwd: string }>(null);
+  const mut = useMutation({
+    mutationFn: (v: { requestId: string; password?: string; dismiss?: boolean }) => resolve({ data: v }),
+    onSuccess: (_, v) => {
+      qc.invalidateQueries({ queryKey: ["password-reset-requests"] });
+      if (!v.dismiss && open) setDone({ email: open.email, pwd: v.password! });
+      else toast.success("Demande classée");
+      setOpen(null);
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const reqs = data?.allowed ? data.requests : [];
+  if (!reqs.length && !done) return null;
+  const message = done
+    ? `Bonjour, votre mot de passe CHIRPEDIA a été réinitialisé.\nIdentifiant : ${done.email}\nNouveau mot de passe : ${done.pwd}\nMerci de le changer après connexion.`
+    : "";
+
+  return (
+    <>
+      {reqs.length > 0 && (
+        <div className="border-b border-border bg-warning/10 px-3 py-2 sm:px-4 lg:px-8" translate="no">
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <KeyRound className="h-4 w-4 text-warning" />
+            <span className="font-semibold">Mot de passe oublié :</span>
+            {reqs.map((r) => (
+              <button key={r.id} type="button"
+                onClick={() => { setOpen(r); setPwd(genPassword()); }}
+                className="rounded-full bg-card px-3 py-1 text-xs font-semibold shadow-sm ring-1 ring-border hover:bg-accent">
+                {r.nom || r.email} · {new Date(r.created_at).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      <Dialog open={!!open} onOpenChange={(o) => !o && setOpen(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Définir un nouveau mot de passe</DialogTitle>
+            <DialogDescription>{open?.nom ? `${open.nom} — ` : ""}{open?.email}</DialogDescription>
+          </DialogHeader>
+          <label className="text-sm font-medium" htmlFor="new-pwd">Nouveau mot de passe</label>
+          <div className="flex gap-2">
+            <Input id="new-pwd" value={pwd} onChange={(e) => setPwd(e.target.value)} />
+            <Button type="button" variant="outline" onClick={() => setPwd(genPassword())}><Wand2 className="h-4 w-4" />Générer</Button>
+          </div>
+          <DialogFooter className="gap-2">
+            <Button variant="ghost" disabled={mut.isPending} onClick={() => open && mut.mutate({ requestId: open.id, dismiss: true })}>Classer sans changer</Button>
+            <Button disabled={mut.isPending || pwd.length < 8} onClick={() => open && mut.mutate({ requestId: open.id, password: pwd })}>Enregistrer</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={!!done} onOpenChange={(o) => !o && setDone(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Mot de passe changé</DialogTitle>
+            <DialogDescription>Envoyez ce message à l'agent (WhatsApp, SMS ou email).</DialogDescription>
+          </DialogHeader>
+          <pre className="whitespace-pre-wrap rounded-md bg-muted p-3 text-sm">{message}</pre>
+          <DialogFooter className="gap-2">
+            {done && (
+              <Button variant="outline" asChild>
+                <a href={`mailto:${done.email}?subject=${encodeURIComponent("Nouveau mot de passe CHIRPEDIA")}&body=${encodeURIComponent(message)}`}>Envoyer par email</a>
+              </Button>
+            )}
+            <Button onClick={() => { navigator.clipboard.writeText(message); toast.success("Message copié"); }}><Copy className="h-4 w-4" />Copier</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}

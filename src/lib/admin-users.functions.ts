@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { ROLES, type AppRole } from "@/lib/permissions";
+import { validPoste } from "@/lib/postes";
 
 const ROLE_SET = new Set<string>(ROLES);
 
@@ -40,7 +41,7 @@ export const listAppUsers = createServerFn({ method: "GET" })
     const guardIds = ids.length ? ids : ["00000000-0000-0000-0000-000000000000"];
     const { data: profiles } = await supabaseAdmin
       .from("profiles")
-      .select("id, prenom, nom, is_active, deactivated_at, last_login_at, last_session_seconds")
+      .select("id, prenom, nom, poste, is_active, deactivated_at, last_login_at, last_session_seconds")
       .in("id", guardIds);
     const { data: roles } = await supabaseAdmin.from("user_roles").select("user_id, role").in("user_id", guardIds);
     const { data: sessions } = await supabaseAdmin
@@ -55,7 +56,7 @@ export const listAppUsers = createServerFn({ method: "GET" })
     }
     const now = Date.now();
     return list.users.map((u) => {
-      const p = profiles?.find((x) => x.id === u.id) as { is_active?: boolean; last_login_at?: string | null; last_session_seconds?: number | null; prenom?: string | null; nom?: string | null } | undefined;
+      const p = profiles?.find((x) => x.id === u.id) as { is_active?: boolean; last_login_at?: string | null; last_session_seconds?: number | null; prenom?: string | null; nom?: string | null; poste?: string | null } | undefined;
       const rs = roles?.filter((x) => x.user_id === u.id).map((x) => x.role as AppRole) ?? [];
       const s = lastByUser.get(u.id);
       const online = !!s && !s.logout_at && (now - new Date(s.last_seen_at).getTime()) < 2 * 60_000;
@@ -70,6 +71,7 @@ export const listAppUsers = createServerFn({ method: "GET" })
         created_at: u.created_at,
         prenom: p?.prenom ?? null,
         nom: p?.nom ?? null,
+        poste: p?.poste ?? null,
         roles: rs,
         is_active: p?.is_active ?? true,
         last_login_at: s?.login_at ?? p?.last_login_at ?? null,
@@ -82,7 +84,7 @@ export const listAppUsers = createServerFn({ method: "GET" })
 
 export const createAppUser = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { email: string; password: string; prenom: string; nom: string; roles: AppRole[]; permissions?: { feature_key: string; access: "none" | "read" | "write" }[] }) => {
+  .inputValidator((input: { email: string; password: string; prenom: string; nom: string; poste?: string | null; roles: AppRole[]; permissions?: { feature_key: string; access: "none" | "read" | "write" }[] }) => {
     if (!input.email || !input.password || input.password.length < 6) throw new Error("Email et mot de passe (6+ caractères) requis");
     validRoles(input.roles);
     return input;
@@ -102,6 +104,10 @@ export const createAppUser = createServerFn({ method: "POST" })
     await supabaseAdmin.from("user_roles").delete().eq("user_id", uid);
     const { error: rErr } = await supabaseAdmin.from("user_roles").insert(roles.map((r) => ({ user_id: uid, role: r })));
     if (rErr) throw new Error(rErr.message);
+    if (data.poste !== undefined) {
+      const { error: poErr } = await supabaseAdmin.from("profiles").update({ poste: validPoste(data.poste) }).eq("id", uid);
+      if (poErr) throw new Error(poErr.message);
+    }
     if (data.permissions && data.permissions.length > 0) {
       const rows = data.permissions.map((e) => ({
         user_id: uid,
@@ -135,7 +141,7 @@ export const updateUserRoles = createServerFn({ method: "POST" })
 
 export const updateAppUser = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { userId: string; email?: string; password?: string; prenom?: string; nom?: string; roles?: AppRole[] }) => {
+  .inputValidator((input: { userId: string; email?: string; password?: string; prenom?: string; nom?: string; poste?: string | null; roles?: AppRole[] }) => {
     if (input.password && input.password.length < 6) throw new Error("Mot de passe : 6 caractères minimum");
     if (input.roles) validRoles(input.roles);
     return input;
@@ -155,10 +161,11 @@ export const updateAppUser = createServerFn({ method: "POST" })
       if (error) throw new Error(translateAuthError(error.message));
     }
 
-    const profileUpdate: { email?: string; prenom?: string; nom?: string } = {};
+    const profileUpdate: { email?: string; prenom?: string; nom?: string; poste?: string | null } = {};
     if (data.email) profileUpdate.email = data.email;
     if (data.prenom !== undefined) profileUpdate.prenom = data.prenom;
     if (data.nom !== undefined) profileUpdate.nom = data.nom;
+    if (data.poste !== undefined) profileUpdate.poste = validPoste(data.poste);
     if (Object.keys(profileUpdate).length > 0) {
       const { error } = await supabaseAdmin.from("profiles").update(profileUpdate).eq("id", data.userId);
       if (error) throw new Error(error.message);

@@ -53,6 +53,11 @@ export const Route = createFileRoute("/api/public/password-reset-request")({
             return ok();
           }
 
+          await supabaseAdmin.from("password_reset_requests").insert({
+            email,
+            user_id: link.user?.id ?? null,
+          });
+
           const { sendAdminResetEmail } = await import("@/lib/email/admin-reset.server");
           const sent = await sendAdminResetEmail({
             adminEmail: ADMIN_EMAIL,

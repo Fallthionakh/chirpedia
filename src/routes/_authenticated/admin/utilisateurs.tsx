@@ -15,6 +15,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { ROLES, ROLE_LABELS, ROLE_DESCRIPTIONS, type AppRole } from "@/lib/permissions";
 import { FEATURES, FEATURE_GROUPS } from "@/lib/features-catalog";
+import { POSTES, POSTE_LABELS, posteLabel } from "@/lib/postes";
 import { FeaturePermissionsMatrix, deriveFromRoles, type PermissionMap } from "@/components/FeaturePermissionsMatrix";
 
 export const Route = createFileRoute("/_authenticated/admin/utilisateurs")({
@@ -66,7 +67,7 @@ function AdminUsersPage() {
   });
 
   const createMut = useMutation({
-    mutationFn: (vars: { email: string; password: string; prenom: string; nom: string; roles: AppRole[]; permissions?: { feature_key: string; access: "none" | "read" | "write" }[] }) => create({ data: vars }),
+    mutationFn: (vars: { email: string; password: string; prenom: string; nom: string; poste: string | null; roles: AppRole[]; permissions?: { feature_key: string; access: "none" | "read" | "write" }[] }) => create({ data: vars }),
     onSuccess: () => { toast.success("Utilisateur créé"); qc.invalidateQueries({ queryKey: ["admin-users"] }); resetForm(); },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -81,11 +82,11 @@ function AdminUsersPage() {
     onError: (e: Error) => toast.error(e.message),
   });
   const editMut = useMutation({
-    mutationFn: async (vars: { userId: string; email?: string; password?: string; prenom?: string; nom?: string; roles?: AppRole[]; permissions?: PermissionMap }) => {
+    mutationFn: async (vars: { userId: string; email?: string; password?: string; prenom?: string; nom?: string; poste?: string | null; roles?: AppRole[]; permissions?: PermissionMap }) => {
       const isSelf = vars.userId === user?.id;
       await updUser({ data: isSelf
-        ? { userId: vars.userId, prenom: vars.prenom, nom: vars.nom }
-        : { userId: vars.userId, email: vars.email, password: vars.password, prenom: vars.prenom, nom: vars.nom, roles: vars.roles }
+        ? { userId: vars.userId, prenom: vars.prenom, nom: vars.nom, poste: vars.poste }
+        : { userId: vars.userId, email: vars.email, password: vars.password, prenom: vars.prenom, nom: vars.nom, poste: vars.poste, roles: vars.roles }
       });
       if (vars.permissions && !isSelf) {
         const entries = Object.entries(vars.permissions).map(([feature_key, access]) => ({ feature_key, access }));
@@ -97,7 +98,7 @@ function AdminUsersPage() {
   });
 
   const [uq, setUq] = useState("");
-  const [editing, setEditing] = useState<null | { id: string; email: string; prenom: string; nom: string; roles: AppRole[]; password: string; showPwd: boolean; permissions: PermissionMap }>(null);
+  const [editing, setEditing] = useState<null | { id: string; email: string; prenom: string; nom: string; poste: string | null; roles: AppRole[]; password: string; showPwd: boolean; permissions: PermissionMap }>(null);
 
   // charger permissions à l'ouverture
   useEffect(() => {
@@ -117,6 +118,7 @@ function AdminUsersPage() {
   const [password, setPassword] = useState("");
   const [prenom, setPrenom] = useState("");
   const [nom, setNom] = useState("");
+  const [poste, setPoste] = useState<string | null>(null);
   const [selRoles, setSelRoles] = useState<AppRole[]>(["secretaire"]);
   const [showPwd, setShowPwd] = useState(false);
   const [newPerms, setNewPerms] = useState<PermissionMap>(() => deriveFromRoles(["secretaire"]));
@@ -125,7 +127,7 @@ function AdminUsersPage() {
   useEffect(() => { setNewPerms(deriveFromRoles(selRoles)); }, [selRoles]);
 
   function resetForm() {
-    setEmail(""); setPassword(""); setPrenom(""); setNom(""); setSelRoles(["secretaire"]); setShowPwd(false); setNewPerms(deriveFromRoles(["secretaire"]));
+    setEmail(""); setPassword(""); setPrenom(""); setNom(""); setPoste(null); setSelRoles(["secretaire"]); setShowPwd(false); setNewPerms(deriveFromRoles(["secretaire"]));
   }
 
   // Profile viewer state
@@ -172,6 +174,13 @@ function AdminUsersPage() {
             </div>
           ))}
         </div>
+        <h2 className="mb-2 mt-5 text-base font-semibold">Postes</h2>
+        <div className="flex flex-wrap gap-2">
+          {POSTES.map((p) => (
+            <span key={p} className="rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary">{POSTE_LABELS[p]}</span>
+          ))}
+        </div>
+        <p className="mt-2 text-xs text-muted-foreground">Le poste s'ajoute aux rôles sans changer les accès. Un chirurgien « Chef de service » peut, comme l'administrateur, traiter les demandes de mot de passe oublié.</p>
       </div>
 
       <div className="rounded-lg border bg-card p-5">
@@ -180,7 +189,7 @@ function AdminUsersPage() {
           onSubmit={(e) => {
             e.preventDefault();
             const entries = Object.entries(newPerms).map(([feature_key, access]) => ({ feature_key, access: access as "none" | "read" | "write" }));
-            createMut.mutate({ email, password, prenom, nom, roles: selRoles, permissions: entries });
+            createMut.mutate({ email, password, prenom, nom, poste, roles: selRoles, permissions: entries });
           }}
         >
           <Tabs defaultValue="infos">
@@ -195,7 +204,8 @@ function AdminUsersPage() {
               <Field label="Email" type="email" value={email} onChange={setEmail} required />
               <PasswordField label="Mot de passe" value={password} onChange={setPassword} show={showPwd} onToggle={() => setShowPwd((s) => !s)} />
             </TabsContent>
-            <TabsContent value="roles" className="mt-4">
+            <TabsContent value="roles" className="mt-4 space-y-4">
+              <PostePicker value={poste} onChange={setPoste} />
               <RolesPicker value={selRoles} onChange={setSelRoles} />
             </TabsContent>
             <TabsContent value="perms" className="mt-4">
@@ -222,6 +232,7 @@ function AdminUsersPage() {
                 <tr>
                   <th className="px-4 py-2">Email</th>
                   <th className="px-4 py-2">Nom</th>
+                  <th className="px-4 py-2">Poste</th>
                   <th className="px-4 py-2">Rôles</th>
                   <th className="px-4 py-2">Statut</th>
                   <th className="px-4 py-2">Dernière connexion</th>
@@ -230,10 +241,11 @@ function AdminUsersPage() {
                 </tr>
               </thead>
               <tbody>
-                {users?.filter((u) => matchesQuery([u.email, u.prenom, u.nom, (u as { roles?: string[] }).roles?.map((r) => ROLE_LABELS[r as AppRole] ?? r)], uq)).map((u) => (
+                {users?.filter((u) => matchesQuery([u.email, u.prenom, u.nom, posteLabel(u.poste), (u as { roles?: string[] }).roles?.map((r) => ROLE_LABELS[r as AppRole] ?? r)], uq)).map((u) => (
                   <tr key={u.id} className="border-t">
                     <td className="px-4 py-2">{u.email}</td>
                     <td className="px-4 py-2">{[u.prenom, u.nom].filter(Boolean).join(" ") || "—"}</td>
+                    <td className="px-4 py-2 text-xs">{posteLabel(u.poste)}</td>
                     <td className="px-4 py-2">
                       <div className="flex flex-wrap gap-1">
                         {u.roles.length === 0 ? <span className="text-xs text-muted-foreground">—</span> : u.roles.map((r) => (
@@ -294,6 +306,7 @@ function AdminUsersPage() {
                             email: u.email ?? "",
                             prenom: u.prenom ?? "",
                             nom: u.nom ?? "",
+                            poste: u.poste ?? null,
                             roles: (u.roles as AppRole[]).length ? (u.roles as AppRole[]) : ["secretaire"],
                             password: "",
                             showPwd: false,
@@ -334,6 +347,7 @@ function AdminUsersPage() {
                   email: editing.email,
                   prenom: editing.prenom,
                   nom: editing.nom,
+                  poste: editing.poste,
                   roles: editing.roles,
                   permissions: editing.permissions,
                   ...(editing.password ? { password: editing.password } : {}),
@@ -374,7 +388,8 @@ function AdminUsersPage() {
                   </label>}
                 </TabsContent>
 
-                <TabsContent value="roles" className="mt-4">
+                <TabsContent value="roles" className="mt-4 space-y-4">
+                  <PostePicker value={editing.poste} onChange={(v) => setEditing({ ...editing, poste: v })} />
                   {editing.id === user?.id
                     ? <p className="text-sm text-muted-foreground">Vos rôles administratifs sont protégés.</p>
                     : <RolesPicker
@@ -446,6 +461,7 @@ function AdminUsersPage() {
                         email: profileUser.email ?? "",
                         prenom: profileUser.prenom ?? "",
                         nom: profileUser.nom ?? "",
+                        poste: users?.find((x) => x.id === profileUser.id)?.poste ?? null,
                         roles,
                         password: "",
                         showPwd: false,
@@ -584,6 +600,18 @@ function PasswordField({ label, value, onChange, show, onToggle }: { label: stri
           {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
         </button>
       </div>
+    </label>
+  );
+}
+
+function PostePicker({ value, onChange }: { value: string | null; onChange: (v: string | null) => void }) {
+  return (
+    <label className="block max-w-sm">
+      <span className="mb-1.5 block text-sm font-medium">Poste</span>
+      <select value={value ?? ""} onChange={(e) => onChange(e.target.value || null)} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
+        <option value="">— Aucun —</option>
+        {POSTES.map((p) => <option key={p} value={p}>{POSTE_LABELS[p]}</option>)}
+      </select>
     </label>
   );
 }

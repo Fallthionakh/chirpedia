@@ -1356,6 +1356,36 @@ export type Database = {
           },
         ]
       }
+      password_reset_requests: {
+        Row: {
+          created_at: string
+          email: string
+          id: string
+          resolved_at: string | null
+          resolved_by: string | null
+          status: string
+          user_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          email: string
+          id?: string
+          resolved_at?: string | null
+          resolved_by?: string | null
+          status?: string
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          id?: string
+          resolved_at?: string | null
+          resolved_by?: string | null
+          status?: string
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       pathologies: {
         Row: {
           created_at: string
@@ -1792,6 +1822,7 @@ export type Database = {
           last_login_at: string | null
           last_session_seconds: number | null
           nom: string | null
+          poste: string | null
           prenom: string | null
           updated_at: string
         }
@@ -1804,6 +1835,7 @@ export type Database = {
           last_login_at?: string | null
           last_session_seconds?: number | null
           nom?: string | null
+          poste?: string | null
           prenom?: string | null
           updated_at?: string
         }
@@ -1816,6 +1848,7 @@ export type Database = {
           last_login_at?: string | null
           last_session_seconds?: number | null
           nom?: string | null
+          poste?: string | null
           prenom?: string | null
           updated_at?: string
         }
@@ -3338,6 +3371,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      can_manage_password_resets: {
+        Args: { _user_id: string }
+        Returns: boolean
+      }
       has_any_role: {
         Args: {
           _roles: Database["public"]["Enums"]["app_role"][]
