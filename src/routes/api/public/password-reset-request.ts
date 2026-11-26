@@ -58,19 +58,14 @@ export const Route = createFileRoute("/api/public/password-reset-request")({
             user_id: link.user?.id ?? null,
           });
 
-          const { sendAdminResetEmail } = await import("@/lib/email/admin-reset.server");
-          const sent = await sendAdminResetEmail({
-            adminEmail: ADMIN_EMAIL,
-            accountEmail: email,
-            resetLink: link.properties.action_link,
-            requestedAt: new Date().toISOString(),
-            origin,
-          });
+          // La demande apparaît dans le bandeau des gestionnaires (administrateur / chef de service).
+          // Aucun envoi d'e-mail : l'infrastructure e-mail n'est pas configurée.
+          const sent = false;
 
           await supabaseAdmin.from("audit_log").insert({
             action: "password_reset_request",
             table_name: "auth",
-            details: { email, sent, admin: ADMIN_EMAIL },
+            details: { email, sent, channel: "in_app", admin: ADMIN_EMAIL },
           });
         } catch (e) {
           console.error("[password-reset-request]", e);

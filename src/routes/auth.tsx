@@ -24,7 +24,7 @@ export const Route = createFileRoute("/auth")({
 });
 
 const CONFIRM_MESSAGE =
-  "Un mail de réinitialisation de mot de passe a été envoyé à l'administrateur pour toute information veuillez vous rapprocher de Dr DANIEL. Merci";
+  "Votre demande de réinitialisation a été transmise à l'administrateur dans l'application. Pour toute information, veuillez vous rapprocher de Dr DANIEL. Merci";
 
 function AuthPage() {
   const navigate = useNavigate();
