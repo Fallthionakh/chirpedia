@@ -3514,6 +3514,36 @@ export type Database = {
           tranche_age: string
         }[]
       }
+      rh_account_choices: {
+        Args: never
+        Returns: {
+          id: string
+          nom: string
+          prenom: string
+        }[]
+      }
+      rh_calendar_roster: {
+        Args: never
+        Returns: {
+          actif: boolean
+          id: string
+          nom: string
+          prenom: string
+        }[]
+      }
+      rh_calendar_unavailability: {
+        Args: never
+        Returns: {
+          agent_id: string
+          date_debut: string
+          date_fin: string
+          type: string
+        }[]
+      }
+      rh_is_staff: { Args: never; Returns: boolean }
+      rh_manage_agents: { Args: never; Returns: boolean }
+      rh_manage_calendar: { Args: never; Returns: boolean }
+      rh_read_agent: { Args: { _agent: string }; Returns: boolean }
       staff_names: {
         Args: { _ids: string[] }
         Returns: {

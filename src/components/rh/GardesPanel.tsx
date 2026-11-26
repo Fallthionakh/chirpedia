@@ -25,7 +25,7 @@ type ArchiveRow = { id: string; mois: string; libelle: string; created_at: strin
 const ABS_BADGE: Record<string, "softWarning" | "softInfo" | "softDanger" | "softNeutral"> = { conge: "softInfo", permission: "softWarning", absence: "softDanger", retard: "softNeutral" };
 const STATUT_BADGE: Record<string, "softNeutral" | "softSuccess" | "softDanger"> = { programmee: "softNeutral", effectuee: "softSuccess", absent: "softDanger" };
 
-export function GardesPanel({ agents, absences }: { agents: Agent[]; absences: Absence[] }) {
+export function GardesPanel({ agents, absences, canEdit = false, canEditAgents = false }: { agents: Agent[]; absences: Absence[]; canEdit?: boolean; canEditAgents?: boolean }) {
   const qc = useQueryClient();
   const now = new Date();
   const [ym, setYm] = useState({ y: now.getFullYear(), m: now.getMonth() });
@@ -37,7 +37,7 @@ export function GardesPanel({ agents, absences }: { agents: Agent[]; absences: A
   const actifs = agents.filter((a) => a.actif).sort((a, b) => (name.get(a.id) ?? "").localeCompare(name.get(b.id) ?? ""));
 
   const gardesQuery = useQuery({ queryKey: ["rh-gardes", ym], queryFn: async () => {
-    const { data, error } = await supabase.from("rh_gardes").select("*").gte("date_garde", days[0]!).lte("date_garde", days[days.length - 1]!).order("date_garde");
+    const { data, error } = await supabase.from("rh_gardes").select("*").gte("date_garde", (days[0] ?? "")).lte("date_garde", (days[days.length - 1] ?? "")).order("date_garde");
     if (error) throw error; return data as Garde[];
   } });
   const gardes = gardesQuery.data ?? [];
@@ -73,6 +73,7 @@ export function GardesPanel({ agents, absences }: { agents: Agent[]; absences: A
   const [joursOpen, setJoursOpen] = useState(false);
 
   const add = async (date: string, creneau: string, agentId: string) => {
+    if (!canEdit) return;
     const off = unavailableOn(date, absences).get(agentId);
     if (off) return toast.error(`${name.get(agentId)} est indisponible (${ABSENCE_LABELS[off]})`);
     const { error } = await supabase.from("rh_gardes").insert({ agent_id: agentId, date_garde: date, creneau });
@@ -80,6 +81,7 @@ export function GardesPanel({ agents, absences }: { agents: Agent[]; absences: A
     refresh();
   };
   const move = async (g: Garde, date: string, creneau: string) => {
+    if (!canEdit) return;
     if (g.date_garde === date && g.creneau === creneau) return;
     const off = unavailableOn(date, absences).get(g.agent_id);
     if (off) return toast.error(`${name.get(g.agent_id)} est indisponible (${ABSENCE_LABELS[off]})`);
@@ -88,17 +90,20 @@ export function GardesPanel({ agents, absences }: { agents: Agent[]; absences: A
     refresh();
   };
   const remove = async (g: Garde) => {
+    if (!canEdit) return;
     if (!confirm(`Retirer ${name.get(g.agent_id)} du ${dayLabel(g.date_garde)} (${g.creneau}) ?`)) return;
     const { error } = await supabase.from("rh_gardes").delete().eq("id", g.id);
     if (error) return toast.error(error.message); refresh();
   };
   const setStatut = async (g: Garde, statut: string, motif: string | null = null) => {
+    if (!canEdit) return;
     const { error } = await supabase.from("rh_gardes").update({ statut, motif }).eq("id", g.id);
     if (error) return toast.error(error.message); refresh();
   };
 
   const onDrop = (date: string, creneau: string) => (e: DragEvent) => {
     e.preventDefault();
+    if (!canEdit) return;
     const gid = e.dataTransfer.getData("garde"); const aid = e.dataTransfer.getData("agent");
     if (gid) { const g = gardes.find((x) => x.id === gid); if (g) void move(g, date, creneau); }
     else if (aid) void add(date, creneau, aid);
@@ -106,7 +111,8 @@ export function GardesPanel({ agents, absences }: { agents: Agent[]; absences: A
 
   const snapshot = () => ({ gardes: gardes.map(({ id: _id, ...r }) => r), names: Object.fromEntries(gardes.map((g) => [g.agent_id, name.get(g.agent_id) ?? ""])) });
   const archive = async (libelle: string) => {
-    const { error } = await supabase.from("rh_garde_archives").insert({ mois: days[0]!.slice(0, 7), libelle, snapshot: snapshot() });
+    if (!canEdit) return;
+    const { error } = await supabase.from("rh_garde_archives").insert({ mois: (days[0] ?? "").slice(0, 7), libelle, snapshot: snapshot() });
     if (error) toast.error(error.message); else { toast.success("Version archivée"); qc.invalidateQueries({ queryKey: ["rh-garde-archives"] }); }
   };
 
@@ -118,20 +124,20 @@ export function GardesPanel({ agents, absences }: { agents: Agent[]; absences: A
     try {
       await downloadGardeCalendarPdf({
         monthName,
-        monthKey: days[0]!.slice(0, 7),
+        monthKey: (days[0] ?? "").slice(0, 7),
         days,
         gardes,
         names: Object.fromEntries(name),
         specialDays: speciaux,
       });
-      void archive("Téléchargement PDF");
+      if (canEdit) void archive("Téléchargement PDF");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Le PDF n'a pas pu être créé");
     }
   };
 
   const mGardes = gardes;
-  const total = gardeStats(mGardes, days[0]!, days[days.length - 1]!);
+  const total = gardeStats(mGardes, (days[0] ?? ""), (days[days.length - 1] ?? ""));
 
   return (
     <div className="space-y-4">
@@ -145,8 +151,8 @@ export function GardesPanel({ agents, absences }: { agents: Agent[]; absences: A
           ))}
         </div>
         <div className="ml-auto flex flex-wrap gap-2">
-          <Button variant="outline" size="sm" onClick={() => setJoursOpen(true)}><Flag className="h-4 w-4" /> Fériés & grèves</Button>
-          <Button variant="outline" size="sm" onClick={() => archive("Version manuelle")}><Archive className="h-4 w-4" /> Archiver</Button>
+          {canEdit && <Button variant="outline" size="sm" onClick={() => setJoursOpen(true)}><Flag className="h-4 w-4" /> Fériés & grèves</Button>}
+          {canEdit && <Button variant="outline" size="sm" onClick={() => archive("Version manuelle")}><Archive className="h-4 w-4" /> Archiver</Button>}
           <Button variant="outline" size="sm" onClick={() => setArchivesOpen(true)}><Eye className="h-4 w-4" /> Versions</Button>
           <Button size="sm" onClick={downloadPdf}><Download className="h-4 w-4" /> PDF</Button>
         </div>
@@ -156,11 +162,11 @@ export function GardesPanel({ agents, absences }: { agents: Agent[]; absences: A
         {actifs.map((a) => {
           const s = total.get(a.id);
           return (
-            <span key={a.id} draggable onDragStart={(e) => e.dataTransfer.setData("agent", a.id)} style={colorOf(a.id)} title="Glissez sur un créneau pour affecter"
+            <span key={a.id} draggable={canEdit} onDragStart={(e) => e.dataTransfer.setData("agent", a.id)} style={colorOf(a.id)} title={canEdit ? "Glissez sur un créneau pour affecter" : "Gardes de cet agent"}
               className="group flex cursor-grab items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold shadow-sm">
               {name.get(a.id)}
               <span className="rounded-full bg-background/70 px-1.5 font-normal">{s?.gardes ?? 0} g · {s?.permanences ?? 0} p{s?.nonEffectuees ? ` · ${s.nonEffectuees} abs` : ""}</span>
-              <button onClick={() => setRenameFor(a)} aria-label={`Modifier le nom de ${name.get(a.id)}`} className="opacity-60 hover:opacity-100"><Pencil className="h-3 w-3" /></button>
+              {canEditAgents && <button onClick={() => setRenameFor(a)} aria-label={`Modifier le nom de ${name.get(a.id)}`} className="opacity-60 hover:opacity-100"><Pencil className="h-3 w-3" /></button>}
             </span>
           );
         })}
@@ -182,7 +188,7 @@ export function GardesPanel({ agents, absences }: { agents: Agent[]; absences: A
                   return (
                     <div key={c} onDragOver={(e) => e.preventDefault()} onDrop={onDrop(d, c)} className="mb-1.5 rounded-xl border border-dashed p-1.5 transition hover:border-primary/50">
                       <div className="mb-1 flex items-center justify-between"><span className="font-medium text-muted-foreground">{c}</span>
-                        <Popover><PopoverTrigger asChild><button aria-label={`Ajouter au ${dayLabel(d)} ${c}`} className="rounded-full p-0.5 hover:bg-muted"><Plus className="h-3 w-3" /></button></PopoverTrigger>
+                        {canEdit && <Popover><PopoverTrigger asChild><button aria-label={`Ajouter au ${dayLabel(d)} ${c}`} className="rounded-full p-0.5 hover:bg-muted"><Plus className="h-3 w-3" /></button></PopoverTrigger>
                           <PopoverContent className="max-h-80 w-64 overflow-auto">
                             <p className="mb-2 text-sm font-semibold">{dayLabel(d)} — {c}</p>
                             {actifs.map((a) => { const on = assigned.some((g) => g.agent_id === a.id); const why = off.get(a.id); return (
@@ -191,20 +197,20 @@ export function GardesPanel({ agents, absences }: { agents: Agent[]; absences: A
                                 <span className="h-2.5 w-2.5 rounded-full" style={colorOf(a.id)} /><span className="flex-1">{name.get(a.id)}</span>
                                 {why && <Badge variant={ABS_BADGE[why]}>{ABSENCE_LABELS[why]}</Badge>}
                               </label>); })}
-                          </PopoverContent></Popover>
+                          </PopoverContent></Popover>}
                       </div>
                       <div className="flex flex-wrap gap-1">
                         {assigned.map((g) => (
                           <Popover key={g.id}><PopoverTrigger asChild>
-                            <span role="button" tabIndex={0} draggable onDragStart={(e) => e.dataTransfer.setData("garde", g.id)} style={colorOf(g.agent_id)}
+                            <span role="button" tabIndex={0} draggable={canEdit} onDragStart={(e) => e.dataTransfer.setData("garde", g.id)} style={colorOf(g.agent_id)}
                               className={`cursor-grab rounded-full px-2 py-0.5 font-semibold ${g.statut === "absent" ? "line-through opacity-60" : ""}`}>
                               {g.statut === "effectuee" && "✓ "}{name.get(g.agent_id)}
                             </span>
                           </PopoverTrigger>
-                            <GardeMenu g={g} label={name.get(g.agent_id) ?? ""} onEdit={() => setEditFor(g)} onAbsent={() => setAbsentFor(g)} onDone={() => setStatut(g, "effectuee")} onReset={() => setStatut(g, "programmee")} onRemove={() => remove(g)} />
+                            <GardeMenu canEdit={canEdit} g={g} label={name.get(g.agent_id) ?? ""} onEdit={() => setEditFor(g)} onAbsent={() => setAbsentFor(g)} onDone={() => setStatut(g, "effectuee")} onReset={() => setStatut(g, "programmee")} onRemove={() => remove(g)} />
                           </Popover>
                         ))}
-                        {!assigned.length && <span className="text-muted-foreground">Glissez un nom ici</span>}
+                        {!assigned.length && <span className="text-muted-foreground">{canEdit ? "Glissez un nom ici" : "—"}</span>}
                       </div>
                     </div>
                   );
@@ -228,12 +234,12 @@ export function GardesPanel({ agents, absences }: { agents: Agent[]; absences: A
                   <td className="p-2">{CRENEAU_HEURES[g.creneau]} h</td>
                   <td className="p-2"><Badge variant={STATUT_BADGE[g.statut]}>{STATUT_GARDE_LABELS[g.statut]}</Badge></td>
                   <td className="p-2 text-muted-foreground">{g.motif}</td>
-                  <td className="p-2"><div className="flex justify-end gap-1">
+                  <td className="p-2">{canEdit && <div className="flex justify-end gap-1">
                     <Button size="icon" variant="ghost" aria-label="Marquer effectuée" onClick={() => setStatut(g, "effectuee")}><Check className="h-4 w-4" /></Button>
                     <Button size="icon" variant="ghost" aria-label="Marquer absent" onClick={() => setAbsentFor(g)}><UserX className="h-4 w-4" /></Button>
                     <Button size="icon" variant="ghost" aria-label="Modifier" onClick={() => setEditFor(g)}><Pencil className="h-4 w-4" /></Button>
                     <Button size="icon" variant="ghost" aria-label="Supprimer" onClick={() => remove(g)}><Trash2 className="h-4 w-4" /></Button>
-                  </div></td>
+                  </div>}</td>
                 </tr>
               ))}
               {!gardes.length && <tr><td colSpan={7} className="p-4 text-center text-muted-foreground">Aucune garde ce mois-ci.</td></tr>}
@@ -246,30 +252,30 @@ export function GardesPanel({ agents, absences }: { agents: Agent[]; absences: A
 
       <AbsentDialog g={absentFor} onClose={() => setAbsentFor(null)} onSave={async (m) => { if (absentFor) await setStatut(absentFor, "absent", m); setAbsentFor(null); }} />
       <EditDialog g={editFor} agents={actifs} name={name} onClose={() => setEditFor(null)} onSave={async (v) => {
-        if (!editFor) return;
+        if (!canEdit || !editFor) return;
         const { error } = await supabase.from("rh_gardes").update(v).eq("id", editFor.id);
         if (error) return toast.error(error.code === "23505" ? "Agent déjà sur ce créneau" : error.message);
         setEditFor(null); refresh();
       }} />
-      <RenameDialog a={renameFor} onClose={() => setRenameFor(null)} onSaved={() => { setRenameFor(null); qc.invalidateQueries({ queryKey: ["rh-agents"] }); }} />
-      <ArchivesDialog open={archivesOpen} onClose={() => setArchivesOpen(false)} mois={days[0]!.slice(0, 7)} currentSnapshot={snapshot} onRestored={refresh} />
-      <JoursDialog open={joursOpen} onClose={() => setJoursOpen(false)} year={ym.y} speciaux={speciaux} />
+      {canEditAgents && <RenameDialog a={renameFor} onClose={() => setRenameFor(null)} onSaved={() => { setRenameFor(null); qc.invalidateQueries({ queryKey: ["rh-agents"] }); qc.invalidateQueries({ queryKey: ["rh-calendar-roster"] }); }} />}
+      <ArchivesDialog canEdit={canEdit} open={archivesOpen} onClose={() => setArchivesOpen(false)} mois={(days[0] ?? "").slice(0, 7)} currentSnapshot={snapshot} onRestored={refresh} />
+      {canEdit && <JoursDialog open={joursOpen} onClose={() => setJoursOpen(false)} year={ym.y} speciaux={speciaux} />}
     </div>
   );
 }
 
-function GardeMenu({ g, label, onEdit, onAbsent, onDone, onReset, onRemove }: { g: Garde; label: string; onEdit: () => void; onAbsent: () => void; onDone: () => void; onReset: () => void; onRemove: () => void }) {
+function GardeMenu({ canEdit, g, label, onEdit, onAbsent, onDone, onReset, onRemove }: { canEdit: boolean; g: Garde; label: string; onEdit: () => void; onAbsent: () => void; onDone: () => void; onReset: () => void; onRemove: () => void }) {
   return (
     <PopoverContent className="w-56 p-2">
       <p className="px-2 pb-1 text-sm font-semibold">{label}</p>
       <p className="px-2 pb-2 text-xs text-muted-foreground">{dayLabel(g.date_garde)} · {g.creneau} · {STATUT_GARDE_LABELS[g.statut]}{g.motif ? ` — ${g.motif}` : ""}</p>
-      <div className="grid gap-1">
+      {canEdit && <div className="grid gap-1">
         <Button size="sm" variant="ghost" className="justify-start" onClick={onDone}><Check className="h-4 w-4" /> Marquer effectuée</Button>
         <Button size="sm" variant="ghost" className="justify-start" onClick={onAbsent}><UserX className="h-4 w-4" /> Marquer absent…</Button>
         {g.statut !== "programmee" && <Button size="sm" variant="ghost" className="justify-start" onClick={onReset}><RotateCcw className="h-4 w-4" /> Remettre programmée</Button>}
         <Button size="sm" variant="ghost" className="justify-start" onClick={onEdit}><Pencil className="h-4 w-4" /> Modifier / remplacer</Button>
         <Button size="sm" variant="ghost" className="justify-start text-destructive" onClick={onRemove}><Trash2 className="h-4 w-4" /> Retirer</Button>
-      </div>
+      </div>}
     </PopoverContent>
   );
 }
@@ -361,7 +367,7 @@ function Reporting({ agents, name, colorOf }: { agents: Agent[]; name: Map<strin
   );
 }
 
-function ArchivesDialog({ open, onClose, mois, currentSnapshot, onRestored }: { open: boolean; onClose: () => void; mois: string; currentSnapshot: () => unknown; onRestored: () => void }) {
+function ArchivesDialog({ canEdit, open, onClose, mois, currentSnapshot, onRestored }: { canEdit: boolean; open: boolean; onClose: () => void; mois: string; currentSnapshot: () => unknown; onRestored: () => void }) {
   const qc = useQueryClient();
   const [seen, setSeen] = useState<ArchiveRow | null>(null);
   const { data: rows = [] } = useQuery({ enabled: open, queryKey: ["rh-garde-archives", mois], queryFn: async () => {
@@ -369,9 +375,10 @@ function ArchivesDialog({ open, onClose, mois, currentSnapshot, onRestored }: { 
     if (error) throw error; return data as unknown as ArchiveRow[];
   } });
   const restore = async (r: ArchiveRow) => {
+    if (!canEdit) return;
     if (!confirm("Remplacer le calendrier actuel du mois par cette version ? La version actuelle sera archivée avant.")) return;
     await supabase.from("rh_garde_archives").insert({ mois, libelle: "Avant restauration", snapshot: currentSnapshot() as never });
-    const [y, m] = mois.split("-").map(Number); const last = new Date(Date.UTC(y!, m!, 0)).getUTCDate();
+    const [y, m] = mois.split("-").map(Number); const last = new Date(Date.UTC(y ?? 0, m ?? 1, 0)).getUTCDate();
     const del = await supabase.from("rh_gardes").delete().gte("date_garde", `${mois}-01`).lte("date_garde", `${mois}-${last}`);
     if (del.error) return toast.error(del.error.message);
     if (r.snapshot.gardes.length) { const ins = await supabase.from("rh_gardes").insert(r.snapshot.gardes); if (ins.error) return toast.error(ins.error.message); }
@@ -393,7 +400,7 @@ function ArchivesDialog({ open, onClose, mois, currentSnapshot, onRestored }: { 
             <div key={r.id} className="flex items-center gap-2 p-2 text-sm">
               <span className="flex-1">{new Date(r.created_at).toLocaleString("fr-FR")} · <span className="text-muted-foreground">{r.libelle}</span> · {r.snapshot.gardes.length} gardes</span>
               <Button size="sm" variant="ghost" onClick={() => setSeen(r)}><Eye className="h-4 w-4" /> Voir</Button>
-              <Button size="sm" variant="outline" onClick={() => restore(r)}><RotateCcw className="h-4 w-4" /> Restaurer</Button>
+              {canEdit && <Button size="sm" variant="outline" onClick={() => restore(r)}><RotateCcw className="h-4 w-4" /> Restaurer</Button>}
             </div>
           ))}
           {!rows.length && <p className="p-3 text-sm text-muted-foreground">Aucune version pour ce mois. Cliquez sur « Archiver » pour en créer une.</p>}

@@ -15,6 +15,7 @@ import { useSessionHeartbeat } from "@/hooks/use-session-heartbeat";
 import { ROLE_LABELS, type AppRole, type Permission } from "@/lib/permissions";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { DisplayModeToggle } from "@/components/DisplayModeToggle";
+import { useRhAccess } from "@/hooks/use-rh-access";
 import { PasswordResetAlerts } from "@/components/PasswordResetAlerts";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -90,6 +91,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const { roles, can } = useRoles(user?.id);
+  const { canRead: canReadRh } = useRhAccess();
   const { endSession } = useSessionHeartbeat(user?.id);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [signOutOpen, setSignOutOpen] = useState(false);
@@ -150,7 +152,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
     }
   };
 
-  const visible = navItems.filter((i) => can(i.perm));
+  const visible = navItems.filter((i) => i.to === "/rh" ? canReadRh : can(i.perm));
   const homeTo = visible[0]?.to ?? "/dashboard";
   // Profils sans tableau de bord (ex. SSI) : rediriger vers leur première page autorisée
   useEffect(() => {

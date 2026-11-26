@@ -218,6 +218,13 @@
       "when": 1795732057904,
       "tag": "0030_permission_templates_and_rh_link",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1795734341465,
+      "tag": "0031_rh_poste_access",
+      "breakpoints": true
     }
   ]
 }

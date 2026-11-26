@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { UserPlus, Eye } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { useAuth, useRoles } from "@/hooks/use-auth";
+import { useRhAccess } from "@/hooks/use-rh-access";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -25,31 +25,32 @@ export type Absence = { id: string; agent_id: string; type: string; date_debut: 
 export const ABS_BADGE: Record<string, "softWarning" | "softInfo" | "softDanger" | "softNeutral"> = { conge: "softInfo", permission: "softWarning", absence: "softDanger", retard: "softNeutral" };
 
 export function useAgents() {
-  return useQuery({ queryKey: ["rh-agents"], queryFn: async () => {
+  const { userId } = useRhAccess();
+  return useQuery({ queryKey: ["rh-agents", userId], enabled: !!userId, queryFn: async () => {
     const { data, error } = await supabase.from("rh_agents").select("*").order("nom").order("prenom");
     if (error) throw error; return data as Agent[];
   } });
 }
 export function useAbsences() {
-  return useQuery({ queryKey: ["rh-absences"], queryFn: async () => {
+  const { userId } = useRhAccess();
+  return useQuery({ queryKey: ["rh-absences", userId], enabled: !!userId, queryFn: async () => {
     const { data, error } = await supabase.from("rh_absences").select("*").order("date_debut", { ascending: false });
     if (error) throw error; return data as Absence[];
   } });
 }
 
 function RhPage() {
-  const { user } = useAuth();
-  const { can, loading } = useRoles(user?.id);
+  const { canRead, canManageAgents, loading } = useRhAccess();
   if (loading) return null;
-  if (!can("rh.manage")) return <p className="p-6 text-sm text-muted-foreground">Accès réservé aux administrateurs et chirurgiens.</p>;
+  if (!canRead) return <p className="p-6 text-sm text-muted-foreground">Accès RH indisponible pour ce compte.</p>;
   return (
     <div className="space-y-4 p-4 md:p-6">
       <div><h1 className="text-2xl font-semibold">PILOTAGE RH</h1><p className="text-sm text-muted-foreground">Personnel, absences et gardes du service.</p></div>
       <Tabs defaultValue="personnel">
-        <TabsList><TabsTrigger value="personnel">Personnel</TabsTrigger><TabsTrigger value="gardes">Calendrier de garde</TabsTrigger><TabsTrigger value="absences">Absences et congés</TabsTrigger></TabsList>
+        <TabsList><TabsTrigger value="personnel">{canManageAgents ? "Personnel" : "Ma fiche"}</TabsTrigger><TabsTrigger value="gardes">Calendrier de garde</TabsTrigger>{canManageAgents && <TabsTrigger value="absences">Absences et congés</TabsTrigger>}</TabsList>
         <TabsContent value="personnel"><Personnel /></TabsContent>
         <TabsContent value="gardes"><Gardes /></TabsContent>
-        <TabsContent value="absences"><Absences /></TabsContent>
+        {canManageAgents && <TabsContent value="absences"><Absences /></TabsContent>}
       </Tabs>
     </div>
   );
@@ -58,6 +59,7 @@ function RhPage() {
 const today = () => new Date().toISOString().slice(0, 10);
 
 function Personnel() {
+  const { canManageAgents } = useRhAccess();
   const qc = useQueryClient();
   const { data: agents = [] } = useAgents();
   const { data: absences = [] } = useAbsences();
@@ -67,6 +69,7 @@ function Personnel() {
   const off = unavailableOn(today(), absences);
   const list = agents.filter((a) => `${a.prenom} ${a.nom} ${a.fonction} ${a.poste}`.toLowerCase().includes(q.toLowerCase()));
   const save = async () => {
+    if (!canManageAgents) return;
     if (!f.prenom.trim()) return toast.error("Prénom obligatoire");
     const { data, error } = await supabase.from("rh_agents").insert({ ...f, sexe: f.sexe || null, telephone: f.telephone || null }).select("id").single();
     if (error) return toast.error(error.message);
@@ -76,7 +79,7 @@ function Personnel() {
   };
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap gap-2"><Input placeholder="Rechercher un agent, une fonction, un poste…" value={q} onChange={(e) => setQ(e.target.value)} className="max-w-sm" /><Button onClick={() => setOpen(true)}><UserPlus className="h-4 w-4" /> Nouvel agent</Button></div>
+      <div className="flex flex-wrap gap-2"><Input placeholder="Rechercher un agent, une fonction, un poste…" value={q} onChange={(e) => setQ(e.target.value)} className="max-w-sm" />{canManageAgents && <Button onClick={() => setOpen(true)}><UserPlus className="h-4 w-4" /> Nouvel agent</Button>}</div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {list.map((a) => (
           <Link key={a.id} to="/rh/$id" params={{ id: a.id }} className="rounded-xl border bg-card p-4 transition hover:border-primary/40 hover:shadow-sm">
@@ -87,7 +90,7 @@ function Personnel() {
             <p className="mt-2 text-sm">Poste : <span className="font-medium">{a.poste || "—"}</span></p>
           </Link>
         ))}
-        {!list.length && <p className="text-sm text-muted-foreground">Aucun agent. Ajoutez le personnel du service.</p>}
+        {!list.length && <p className="text-sm text-muted-foreground">Aucune fiche accessible. Le chef de service doit lier votre fiche à votre compte.</p>}
       </div>
       <Dialog open={open} onOpenChange={setOpen}><DialogContent><DialogHeader><DialogTitle>Nouvel agent</DialogTitle></DialogHeader>
         <div className="grid grid-cols-2 gap-3">
@@ -103,14 +106,24 @@ function Personnel() {
 }
 
 function Gardes() {
-  const { data: agents = [] } = useAgents();
-  const { data: absences = [] } = useAbsences();
-  return <GardesPanel agents={agents} absences={absences} />;
+  const { userId, canManageCalendar, canManageAgents } = useRhAccess();
+  const roster = useQuery({ queryKey: ["rh-calendar-roster", userId], enabled: !!userId, queryFn: async () => {
+    const { data, error } = await supabase.rpc("rh_calendar_roster");
+    if (error) throw error; return data;
+  } });
+  const unavailable = useQuery({ queryKey: ["rh-calendar-unavailability", userId], enabled: !!userId && canManageCalendar, queryFn: async () => {
+    const { data, error } = await supabase.rpc("rh_calendar_unavailability");
+    if (error) throw error; return data;
+  } });
+  if (roster.error || unavailable.error) return <p className="text-destructive">Le calendrier ne peut pas être chargé. Réessayez.</p>;
+  return <GardesPanel agents={roster.data ?? []} absences={unavailable.data ?? []} canEdit={canManageCalendar} canEditAgents={canManageAgents} />;
 }
 
 export function AbsenceForm({ agents, fixedAgent, onDone }: { agents: Agent[]; fixedAgent?: string; onDone: () => void }) {
+  const { canManageAgents } = useRhAccess();
   const [f, setF] = useState({ agent_id: fixedAgent ?? "", type: "absence", date_debut: today(), date_fin: today(), duree_minutes: "", motif: "" });
   const save = async () => {
+    if (!canManageAgents) return;
     if (!f.agent_id) return toast.error("Choisissez un agent");
     if (f.date_fin < f.date_debut) return toast.error("La date de fin précède la date de début");
     const { error } = await supabase.from("rh_absences").insert({ ...f, date_fin: f.type === "retard" ? f.date_debut : f.date_fin, duree_minutes: f.duree_minutes ? Number(f.duree_minutes) : null, motif: f.motif || null });

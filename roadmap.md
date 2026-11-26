@@ -73,3 +73,10 @@
 ## Pilotage RH
 - [x] Base du personnel, fiche agent (mouvements, absences, retards, notation, documents)
 - [x] Calendrier de garde avec indisponibilités
+
+## Droits RH par poste
+- [x] Restreindre fiches, documents et écritures selon le poste et le compte lié
+- [x] Réserver les modifications de garde au major et surveillant, conserver lecture et téléchargement
+- [x] Actualiser l’aide, tester les règles et vérifier lecture seule / téléchargement en session réelle
+- [ ] Attribuer chef, major et surveillant et vérifier leurs écritures — comptes attendus de l’utilisateur
+- [ ] Vérifier la consultation d’une fiche personnelle liée — session de cet agent non disponible

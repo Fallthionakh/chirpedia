@@ -25,3 +25,5 @@
 - Dropdowns reuse a portaled searchable control with native select change events and preserved values; creation is opt-in through each reference's existing access rules, while closed clinical vocabularies and foreign keys never accept arbitrary labels.
 - Shared free-text dropdown labels use an allowlisted, staff-protected additive catalogue separate from clinical records; duplicate normalized labels reuse the existing entry and selection never implies medical validation.
 - Poste and RH fonction permission templates live in an admin-editable table and only add access on top of role defaults (highest access wins), so applying a template never silently removes rights; RH agent records link optionally to one user account.
+
+- RH access is independently enforced by protected account-poste checks and owner-linked RLS; limited roster and availability RPCs feed the shared calendar without exposing private personnel records, so general roles and templates cannot bypass RH boundaries.
