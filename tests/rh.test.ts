@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { unavailableOn, monthDays, dayLabel, countDays } from "@/lib/rh";
+import { unavailableOn, monthDays, dayLabel, countDays, preferredGardeMonth } from "@/lib/rh";
 
 describe("rh", () => {
   const abs = [
@@ -18,6 +18,10 @@ describe("rh", () => {
   it("décembre 2026 : 31 jours, mardi 1", () => {
     expect(monthDays(2026, 11)).toHaveLength(31);
     expect(dayLabel("2026-12-01")).toBe("MARDI 1");
+  });
+  it("ouvre décembre quand novembre est vide et conserve un mois déjà rempli", () => {
+    expect(preferredGardeMonth({ y: 2026, m: 10 }, 0, "2026-12-31")).toEqual({ y: 2026, m: 11 });
+    expect(preferredGardeMonth({ y: 2026, m: 10 }, 3, "2026-12-31")).toEqual({ y: 2026, m: 10 });
   });
   it("durée inclusive", () => expect(countDays({ date_debut: "2026-12-01", date_fin: "2026-12-10" })).toBe(10));
 });

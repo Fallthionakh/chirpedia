@@ -1,4 +1,4 @@
-import { useMemo, useState, type DragEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Archive, CalendarDays, ChevronLeft, ChevronRight, Download, Flag, List, Pencil, Plus, Trash2, UserX, Check, RotateCcw, Eye } from "lucide-react";
@@ -12,7 +12,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   ABSENCE_LABELS, CRENEAUX, CRENEAU_HEURES, STATUT_GARDE_LABELS, agentColorIndex, agentDisplayName, dayLabel, gardeStats, monthDays,
-  periodRange, senegalHolidays, unavailableOn, type Periode,
+  periodRange, preferredGardeMonth, senegalHolidays, unavailableOn, type Periode,
 } from "@/lib/rh";
 import { downloadGardeCalendarPdf } from "@/lib/rh-garde-pdf";
 
@@ -36,10 +36,28 @@ export function GardesPanel({ agents, absences }: { agents: Agent[]; absences: A
   const colorOf = (id: string) => ({ background: `var(--agent-${agentColorIndex(ids, id)})`, color: "var(--agent-ink)" });
   const actifs = agents.filter((a) => a.actif).sort((a, b) => (name.get(a.id) ?? "").localeCompare(name.get(b.id) ?? ""));
 
-  const { data: gardes = [] } = useQuery({ queryKey: ["rh-gardes", ym], queryFn: async () => {
+  const gardesQuery = useQuery({ queryKey: ["rh-gardes", ym], queryFn: async () => {
     const { data, error } = await supabase.from("rh_gardes").select("*").gte("date_garde", days[0]!).lte("date_garde", days[days.length - 1]!).order("date_garde");
     if (error) throw error; return data as Garde[];
   } });
+  const gardes = gardesQuery.data ?? [];
+  const latestGardeQuery = useQuery({ queryKey: ["rh-garde-latest-month"], queryFn: async () => {
+    const { data, error } = await supabase.from("rh_gardes").select("date_garde").order("date_garde", { ascending: false }).limit(1).maybeSingle();
+    if (error) throw error; return data;
+  } });
+  const latestGarde = latestGardeQuery.data;
+  const autoOpenedMonth = useRef(false);
+  useEffect(() => {
+    if (autoOpenedMonth.current || gardesQuery.isPending) return;
+    if (gardes.length > 0) {
+      autoOpenedMonth.current = true;
+      return;
+    }
+    if (latestGardeQuery.isPending) return;
+    const preferred = preferredGardeMonth(ym, 0, latestGarde?.date_garde);
+    autoOpenedMonth.current = true;
+    if (preferred.y !== ym.y || preferred.m !== ym.m) setYm(preferred);
+  }, [gardes.length, gardesQuery.isPending, latestGarde?.date_garde, latestGardeQuery.isPending, ym]);
   const { data: speciaux = [] } = useQuery({ queryKey: ["rh-jours-speciaux"], queryFn: async () => {
     const { data, error } = await supabase.from("rh_jours_speciaux").select("*").order("date_jour");
     if (error) throw error; return data as JourSpecial[];
@@ -93,6 +111,10 @@ export function GardesPanel({ agents, absences }: { agents: Agent[]; absences: A
   };
 
   const downloadPdf = async () => {
+    if (!gardes.length) {
+      toast.error(`Aucune garde en ${monthName}. Ouvrez le mois du planning avant l'export.`);
+      return;
+    }
     try {
       await downloadGardeCalendarPdf({
         monthName,

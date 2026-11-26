@@ -19,6 +19,18 @@ export function monthDays(year: number, month0: number): string[] {
   return Array.from({ length: n }, (_, i) => `${year}-${String(month0 + 1).padStart(2, "0")}-${String(i + 1).padStart(2, "0")}`);
 }
 
+/** À l'ouverture, un mois courant vide cède la place au dernier mois qui contient un planning. */
+export function preferredGardeMonth(
+  current: { y: number; m: number },
+  currentGardeCount: number,
+  latestGardeDate?: string,
+): { y: number; m: number } {
+  if (currentGardeCount > 0 || !latestGardeDate) return current;
+  const [y, m] = latestGardeDate.split("-").map(Number);
+  if (!y || !m || m < 1 || m > 12) return current;
+  return { y, m: m - 1 };
+}
+
 const JOURS = ["DIMANCHE", "LUNDI", "MARDI", "MERCREDI", "JEUDI", "VENDREDI", "SAMEDI"];
 export function dayLabel(date: string): string {
   const d = new Date(`${date}T00:00:00Z`);
