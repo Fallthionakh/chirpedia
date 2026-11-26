@@ -15,7 +15,7 @@ function genPassword() {
   return Array.from(a, (n) => chars[n % chars.length]).join("");
 }
 
-export function PasswordResetAlerts({ userId }: { userId: string | undefined }) {
+export function PasswordResetAlerts({ userId, variant = "banner" }: { userId: string | undefined; variant?: "banner" | "card" }) {
   const list = useServerFn(listPasswordResetRequests);
   const resolve = useServerFn(resolvePasswordResetRequest);
   const qc = useQueryClient();
@@ -49,10 +49,10 @@ export function PasswordResetAlerts({ userId }: { userId: string | undefined }) 
   return (
     <>
       {reqs.length > 0 && (
-        <div className="border-b border-border bg-warning/10 px-3 py-2 sm:px-4 lg:px-8" translate="no">
+        <div className={variant === "card" ? "mb-4 rounded-xl border border-warning/30 bg-warning/10 px-4 py-3" : "border-b border-border bg-warning/10 px-3 py-2 sm:px-4 lg:px-8"} translate="no">
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <KeyRound className="h-4 w-4 text-warning" />
-            <span className="font-semibold">Mot de passe oublié :</span>
+            <span className="font-semibold">Mot de passe oublié{variant === "card" ? ` (${reqs.length})` : ""} :</span>
             {reqs.map((r) => (
               <button key={r.id} type="button"
                 onClick={() => { setOpen(r); setPwd(genPassword()); }}
