@@ -8,6 +8,16 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { listPasswordResetRequests, resolvePasswordResetRequest } from "@/lib/password-resets.functions";
 
+export function elapsedSince(iso: string, now = Date.now()) {
+  const m = Math.max(0, Math.floor((now - new Date(iso).getTime()) / 60000));
+  if (m < 1) return "à l'instant";
+  if (m < 60) return `il y a ${m} min`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `il y a ${h} h ${String(m % 60).padStart(2, "0")}`;
+  const d = Math.floor(h / 24);
+  return `il y a ${d} j ${h % 24} h`;
+}
+
 function genPassword() {
   const chars = "ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789!@#$%";
   const a = new Uint32Array(12);
@@ -57,7 +67,7 @@ export function PasswordResetAlerts({ userId, variant = "banner" }: { userId: st
               <button key={r.id} type="button"
                 onClick={() => { setOpen(r); setPwd(genPassword()); }}
                 className="rounded-full bg-card px-3 py-1 text-xs font-semibold shadow-sm ring-1 ring-border hover:bg-accent">
-                {r.nom || r.email} · {new Date(r.created_at).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })}
+                {r.nom || r.email} · {new Date(r.created_at).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })} · <span className="text-warning">{elapsedSince(r.created_at)}</span>
               </button>
             ))}
           </div>
