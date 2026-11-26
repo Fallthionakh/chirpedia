@@ -211,6 +211,13 @@
       "when": 1795687004927,
       "tag": "0029_rh_gardes_suivi",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1795732057904,
+      "tag": "0030_permission_templates_and_rh_link",
+      "breakpoints": true
     }
   ]
 }

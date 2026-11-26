@@ -19,7 +19,7 @@ export const Route = createFileRoute("/_authenticated/rh/")({
   component: RhPage,
 });
 
-export type Agent = { id: string; prenom: string; nom: string; sexe: string | null; fonction: string; poste: string; telephone: string | null; actif: boolean };
+export type Agent = { id: string; prenom: string; nom: string; sexe: string | null; fonction: string; poste: string; telephone: string | null; actif: boolean; user_id?: string | null };
 export type Absence = { id: string; agent_id: string; type: string; date_debut: string; date_fin: string; duree_minutes: number | null; motif: string | null };
 
 export const ABS_BADGE: Record<string, "softWarning" | "softInfo" | "softDanger" | "softNeutral"> = { conge: "softInfo", permission: "softWarning", absence: "softDanger", retard: "softNeutral" };

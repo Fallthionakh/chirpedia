@@ -1711,6 +1711,33 @@ export type Database = {
         }
         Relationships: []
       }
+      permission_templates: {
+        Row: {
+          id: string
+          kind: string
+          permissions: Json
+          template_key: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          id?: string
+          kind: string
+          permissions?: Json
+          template_key: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          id?: string
+          kind?: string
+          permissions?: Json
+          template_key?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       prescriptions: {
         Row: {
           anesthesiste_vpa: string | null
@@ -2087,6 +2114,7 @@ export type Database = {
           sexe: string | null
           telephone: string | null
           updated_at: string
+          user_id: string | null
         }
         Insert: {
           actif?: boolean
@@ -2100,6 +2128,7 @@ export type Database = {
           sexe?: string | null
           telephone?: string | null
           updated_at?: string
+          user_id?: string | null
         }
         Update: {
           actif?: boolean
@@ -2113,6 +2142,7 @@ export type Database = {
           sexe?: string | null
           telephone?: string | null
           updated_at?: string
+          user_id?: string | null
         }
         Relationships: []
       }

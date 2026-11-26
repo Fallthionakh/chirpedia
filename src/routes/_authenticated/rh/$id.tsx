@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { ABSENCE_LABELS, countDays, type AbsenceType } from "@/lib/rh";
+import { RhAccountLink } from "@/components/RhAccountLink";
 import { AbsenceForm, ABS_BADGE, useAbsences, useAgents } from "./index";
 
 export const Route = createFileRoute("/_authenticated/rh/$id")({
@@ -26,7 +27,7 @@ function AgentPage() {
   const { id } = Route.useParams();
   const qc = useQueryClient();
   const { user } = useAuth();
-  const { can, loading } = useRoles(user?.id);
+  const { can, loading, isAdmin } = useRoles(user?.id);
   const { data: agents = [] } = useAgents();
   const { data: allAbs = [] } = useAbsences();
   const agent = agents.find((a) => a.id === id);
@@ -101,6 +102,7 @@ function AgentPage() {
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
+        <Section title="Compte utilisateur et permissions"><RhAccountLink agent={agent} isAdmin={isAdmin} selfId={user?.id} /></Section>
         <Section title="Mouvements (changements de poste)">
           <div className="grid gap-2 sm:grid-cols-4">
             <Input placeholder="Nouveau poste" value={mv.poste} onChange={(e) => setMv({ ...mv, poste: e.target.value })} />

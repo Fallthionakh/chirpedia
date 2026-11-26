@@ -17,6 +17,9 @@ import { ROLES, ROLE_LABELS, ROLE_DESCRIPTIONS, type AppRole } from "@/lib/permi
 import { FEATURES, FEATURE_GROUPS } from "@/lib/features-catalog";
 import { POSTES, POSTE_LABELS, posteLabel } from "@/lib/postes";
 import { FeaturePermissionsMatrix, deriveFromRoles, type PermissionMap } from "@/components/FeaturePermissionsMatrix";
+import { usePermissionTemplates } from "@/hooks/use-permission-templates";
+import { applyTemplates } from "@/lib/permission-templates";
+import { Link } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/_authenticated/admin/utilisateurs")({
   head: () => ({ meta: [{ title: "Utilisateurs — CHIRPED" }] }),
@@ -51,6 +54,7 @@ function AdminUsersPage() {
   const listPerms = useServerFn(listFeaturePermissions);
   const savePerms = useServerFn(setFeaturePermissions);
   const qc = useQueryClient();
+  const templates = usePermissionTemplates();
 
   const { data: users, isLoading } = useQuery({
     queryKey: ["admin-users"],
@@ -124,7 +128,8 @@ function AdminUsersPage() {
   const [newPerms, setNewPerms] = useState<PermissionMap>(() => deriveFromRoles(["secretaire"]));
 
   // Re-derive permissions when roles change during creation
-  useEffect(() => { setNewPerms(deriveFromRoles(selRoles)); }, [selRoles]);
+  // Rôles + modèle du poste (le modèle ajoute des accès, sans en retirer)
+  useEffect(() => { setNewPerms(applyTemplates(deriveFromRoles(selRoles), templates.get("poste", poste))); }, [selRoles, poste, templates.data]);
 
   function resetForm() {
     setEmail(""); setPassword(""); setPrenom(""); setNom(""); setPoste(null); setSelRoles(["secretaire"]); setShowPwd(false); setNewPerms(deriveFromRoles(["secretaire"]));
@@ -161,6 +166,7 @@ function AdminUsersPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold">Gestion des utilisateurs</h1>
+        <Link to="/admin/modeles-permissions" className="mt-1 inline-block rounded-md bg-primary/10 px-3 py-1 text-sm font-bold text-primary">Modèles de permissions par poste et fonction</Link>
         <p className="text-sm text-muted-foreground">Créer, modifier, activer/désactiver et attribuer des rôles ou permissions fines aux comptes.</p>
       </div>
 
@@ -206,6 +212,7 @@ function AdminUsersPage() {
             </TabsContent>
             <TabsContent value="roles" className="mt-4 space-y-4">
               <PostePicker value={poste} onChange={setPoste} />
+              {poste && <p className="text-xs text-muted-foreground">{templates.get("poste", poste) ? "Les permissions du modèle de ce poste sont ajoutées (onglet Permissions)." : "Aucun modèle de permissions pour ce poste."} <Link to="/admin/modeles-permissions" className="font-semibold text-primary">Gérer les modèles</Link></p>}
               <RolesPicker value={selRoles} onChange={setSelRoles} />
             </TabsContent>
             <TabsContent value="perms" className="mt-4">
@@ -391,7 +398,7 @@ function AdminUsersPage() {
                 </TabsContent>
 
                 <TabsContent value="roles" className="mt-4 space-y-4">
-                  <PostePicker value={editing.poste} onChange={(v) => setEditing({ ...editing, poste: v })} />
+                  <PostePicker value={editing.poste} onChange={(v) => setEditing({ ...editing, poste: v, permissions: applyTemplates(editing.permissions, templates.get("poste", v)) })} />
                   {editing.id === user?.id
                     ? <p className="text-sm text-muted-foreground">Vos rôles administratifs sont protégés.</p>
                     : <RolesPicker
