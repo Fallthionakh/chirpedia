@@ -10,6 +10,8 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { FEATURES, FEATURE_GROUPS, type FeatureAccess } from "@/lib/features-catalog";
 import { POSTES, POSTE_LABELS } from "@/lib/postes";
+import { ROLES, ROLE_LABELS, type AppRole } from "@/lib/permissions";
+import { deriveFromRoles } from "@/components/FeaturePermissionsMatrix";
 import { fonctionKey, parseTemplate, type TemplateKind, type TemplateMap } from "@/lib/permission-templates";
 
 const TITLE = "Modèles de permissions — CHIRPEDIA";
@@ -32,6 +34,7 @@ function TemplatesPage() {
   const [dirty, setDirty] = useState<Set<string>>(new Set());
   const [newFonction, setNewFonction] = useState("");
   const [extra, setExtra] = useState<Col[]>([]);
+  const [search, setSearch] = useState("");
   const allowed = can("rh.manage") || isAdmin;
 
   const { data: rows = [] } = useQuery({
@@ -72,6 +75,25 @@ function TemplatesPage() {
     setDraft((d) => ({ ...d, [id(col)]: Object.fromEntries(FEATURES.map((f) => [f.key, v])) }));
     setDirty((s) => new Set(s).add(id(col)));
   };
+  const replaceColumn = (col: string, map: TemplateMap) => {
+    if (!isAdmin) return;
+    setDraft((d) => ({ ...d, [id(col)]: { ...map } }));
+    setDirty((s) => new Set(s).add(id(col)));
+  };
+  const setGroup = (col: string, group: string, v: FeatureAccess) => {
+    if (!isAdmin) return;
+    const keys = FEATURES.filter((f) => f.group === group).map((f) => f.key);
+    setDraft((d) => ({ ...d, [id(col)]: { ...(d[id(col)] ?? {}), ...Object.fromEntries(keys.map((k) => [k, v])) } }));
+    setDirty((s) => new Set(s).add(id(col)));
+  };
+  const onQuick = (col: string, value: string) => {
+    if (!value) return;
+    const [t, k] = value.split("|");
+    if (t === "all") setColumn(col, k as FeatureAccess);
+    else if (t === "role") replaceColumn(col, deriveFromRoles([k as AppRole]));
+    else if (t === "copy") replaceColumn(col, draft[id(k!)] ?? {});
+  };
+  const visible = (f: { label: string; group: string }) => !search.trim() || `${f.label} ${f.group}`.toLowerCase().includes(search.trim().toLowerCase());
   const save = async () => {
     const payload = [...dirty].map((k) => { const [kd, ...rest] = k.split(":"); return { kind: kd!, template_key: rest.join(":"), permissions: draft[k] ?? {}, updated_by: user?.id ?? null, updated_at: new Date().toISOString() }; });
     if (!payload.length) return toast.info("Aucune modification");
@@ -102,6 +124,10 @@ function TemplatesPage() {
           <div className="flex gap-2"><Input value={newFonction} onChange={(e) => setNewFonction(e.target.value)} placeholder="Ajouter une fonction…" className="h-8 w-56" onKeyDown={(e) => e.key === "Enter" && addFonction()} /><Button size="sm" variant="outline" onClick={addFonction}><Plus className="h-4 w-4" /></Button></div>
         )}
       </div>
+      <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+        <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Filtrer les fonctionnalités…" className="h-8 w-64" />
+        <span>Astuce : « Réglage rapide » en tête de colonne part d'un rôle ou copie une autre colonne ; les boutons ∅ / L / É d'une rubrique règlent tout le groupe.</span>
+      </div>
       {cols.length === 0 ? <p className="text-sm text-muted-foreground">Aucune fonction : renseignez-les dans les fiches RH ou ajoutez-en une.</p> : (
         <div className="max-h-[70vh] overflow-auto rounded-xl border bg-card">
           <table className="w-full text-xs">
@@ -111,15 +137,29 @@ function TemplatesPage() {
                 {cols.map((c) => (
                   <th key={c.key} className="min-w-28 px-2 py-2 text-center">
                     <div className="font-semibold">{c.label}</div>
-                    {isAdmin && <select aria-label={`Tout régler pour ${c.label}`} className="mt-1 w-full rounded border bg-background px-1 py-0.5 font-normal" value="" onChange={(e) => e.target.value && setColumn(c.key, e.target.value as FeatureAccess)}><option value="">Tout…</option>{(["none", "read", "write"] as const).map((a) => <option key={a} value={a}>{ACCESS_LABEL[a]}</option>)}</select>}
+                    {isAdmin && <select aria-label={`Réglage rapide pour ${c.label}`} className="mt-1 w-full rounded border bg-background px-1 py-0.5 font-normal" value="" onChange={(e) => onQuick(c.key, e.target.value)}>
+                      <option value="">Réglage rapide…</option>
+                      <optgroup label="Tout mettre à">{(["none", "read", "write"] as const).map((a) => <option key={a} value={`all|${a}`}>{ACCESS_LABEL[a]}</option>)}</optgroup>
+                      <optgroup label="Partir du rôle">{ROLES.map((r) => <option key={r} value={`role|${r}`}>{ROLE_LABELS[r]}</option>)}</optgroup>
+                      <optgroup label="Copier la colonne">{cols.filter((o) => o.key !== c.key).map((o) => <option key={o.key} value={`copy|${o.key}`}>{o.label}</option>)}</optgroup>
+                    </select>}
                   </th>
                 ))}
               </tr>
             </thead>
             <tbody>
-              {FEATURE_GROUPS.map((g) => [
-                <tr key={g}><td colSpan={cols.length + 1} className="bg-muted/50 px-3 py-1 font-semibold uppercase text-muted-foreground">{g}</td></tr>,
-                ...FEATURES.filter((f) => f.group === g).map((f) => (
+              {FEATURE_GROUPS.filter((g) => FEATURES.some((f) => f.group === g && visible(f))).map((g) => [
+                <tr key={g} className="bg-muted/50">
+                  <td className="sticky left-0 bg-muted px-3 py-1 font-semibold uppercase text-muted-foreground">{g}</td>
+                  {cols.map((c) => (
+                    <td key={c.key} className="px-1 py-1 text-center">
+                      {isAdmin && <div className="flex justify-center gap-0.5">{(["none", "read", "write"] as const).map((a) => (
+                        <button key={a} type="button" title={`${g} : tout en ${ACCESS_LABEL[a]} pour ${c.label}`} onClick={() => setGroup(c.key, g, a)} className={`rounded px-1.5 py-0.5 text-[10px] ${CELL_CLASS[a]} border`}>{a === "none" ? "∅" : a === "read" ? "L" : "É"}</button>
+                      ))}</div>}
+                    </td>
+                  ))}
+                </tr>,
+                ...FEATURES.filter((f) => f.group === g && visible(f)).map((f) => (
                   <tr key={f.key} className="border-t">
                     <td className="sticky left-0 bg-card px-3 py-1.5">{f.label}</td>
                     {cols.map((c) => {
