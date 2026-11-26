@@ -117,7 +117,15 @@ function Gardes() {
     if (error) throw error; return data as Garde[];
   } });
   const actifs = agents.filter((a) => a.actif);
-  const name = useMemo(() => new Map(agents.map((a) => [a.id, a.prenom.toUpperCase()])), [agents]);
+  const name = useMemo(() => {
+    const count = new Map<string, number>();
+    agents.forEach((a) => count.set(a.prenom.toUpperCase(), (count.get(a.prenom.toUpperCase()) ?? 0) + 1));
+    return new Map(agents.map((a) => {
+      const p = a.prenom.toUpperCase();
+      const n = a.nom && a.nom !== "—" ? a.nom.toUpperCase() : "";
+      return [a.id, (count.get(p) ?? 0) > 1 && n ? `${p} ${n}` : p];
+    }));
+  }, [agents]);
   const monthName = new Date(ym.y, ym.m, 1).toLocaleDateString("fr-FR", { month: "long", year: "numeric" }).toUpperCase();
   const shift = (d: number) => setYm(({ y, m }) => { const t = new Date(y, m + d, 1); return { y: t.getFullYear(), m: t.getMonth() }; });
   const toggle = async (date: string, creneau: string, agentId: string, on: boolean) => {
