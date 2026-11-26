@@ -21,3 +21,28 @@ describe("rh", () => {
   });
   it("durée inclusive", () => expect(countDays({ date_debut: "2026-12-01", date_fin: "2026-12-10" })).toBe(10));
 });
+
+import { agentDisplayName, senegalHolidays, periodRange, gardeStats } from "@/lib/rh";
+describe("gardes", () => {
+  it("nom tel qu'écrit", () => {
+    expect(agentDisplayName({ prenom: "Ndeye", nom: "Bouya" })).toBe("NDEYE BOUYA");
+    expect(agentDisplayName({ prenom: "Codou", nom: "" })).toBe("CODOU");
+  });
+  it("fériés 2026 incluent Noël et Lundi de Pâques", () => {
+    const h = senegalHolidays(2026).map((x) => x.date);
+    expect(h).toContain("2026-12-25");
+    expect(h).toContain("2026-04-06");
+  });
+  it("semaine du lundi au dimanche", () => {
+    expect(periodRange("semaine", "2026-12-03")).toEqual(["2026-11-30", "2026-12-06"]);
+  });
+  it("8H/16H = 8 h, 16H/8H = 16 h, absent non compté", () => {
+    const s = gardeStats([
+      { agent_id: "a", date_garde: "2026-12-01", creneau: "8H/16H" },
+      { agent_id: "a", date_garde: "2026-12-02", creneau: "16H/8H" },
+      { agent_id: "a", date_garde: "2026-12-03", creneau: "16H/8H", statut: "absent" },
+    ], "2026-12-01", "2026-12-31").get("a")!;
+    expect(s.heures).toBe(24); expect(s.gardes).toBe(3); expect(s.nonEffectuees).toBe(1);
+    expect(s.permanences).toBe(2); expect(s.permanencesNonEffectuees).toBe(1);
+  });
+});

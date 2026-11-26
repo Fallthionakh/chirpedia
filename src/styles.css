@@ -237,3 +237,11 @@
 @media (pointer: coarse) {
   main button, main [role="tab"] { min-height: 2.5rem; }
 }
+
+:root {
+  --agent-0: oklch(0.9 0.06 20); --agent-1: oklch(0.9 0.06 60); --agent-2: oklch(0.92 0.07 95);
+  --agent-3: oklch(0.9 0.07 140); --agent-4: oklch(0.9 0.06 175); --agent-5: oklch(0.9 0.05 210);
+  --agent-6: oklch(0.88 0.05 250); --agent-7: oklch(0.88 0.06 290); --agent-8: oklch(0.9 0.06 330);
+  --agent-9: oklch(0.86 0.04 40); --agent-10: oklch(0.86 0.05 120); --agent-11: oklch(0.86 0.04 230);
+  --agent-ink: oklch(0.25 0.02 260);
+}

@@ -2154,6 +2154,33 @@ export type Database = {
           },
         ]
       }
+      rh_garde_archives: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          libelle: string
+          mois: string
+          snapshot: Json
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          libelle?: string
+          mois: string
+          snapshot: Json
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          libelle?: string
+          mois?: string
+          snapshot?: Json
+        }
+        Relationships: []
+      }
       rh_gardes: {
         Row: {
           agent_id: string
@@ -2162,6 +2189,8 @@ export type Database = {
           creneau: string
           date_garde: string
           id: string
+          motif: string | null
+          statut: string
         }
         Insert: {
           agent_id: string
@@ -2170,6 +2199,8 @@ export type Database = {
           creneau: string
           date_garde: string
           id?: string
+          motif?: string | null
+          statut?: string
         }
         Update: {
           agent_id?: string
@@ -2178,6 +2209,8 @@ export type Database = {
           creneau?: string
           date_garde?: string
           id?: string
+          motif?: string | null
+          statut?: string
         }
         Relationships: [
           {
@@ -2188,6 +2221,33 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      rh_jours_speciaux: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          date_jour: string
+          id: string
+          libelle: string
+          type: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          date_jour: string
+          id?: string
+          libelle?: string
+          type: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          date_jour?: string
+          id?: string
+          libelle?: string
+          type?: string
+        }
+        Relationships: []
       }
       rh_mouvements: {
         Row: {

@@ -1,0 +1,11 @@
+ALTER TABLE public.rh_gardes ADD COLUMN statut text NOT NULL DEFAULT 'programmee' CHECK (statut IN ('programmee','effectuee','absent')), ADD COLUMN motif text;
+CREATE TABLE public.rh_jours_speciaux (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), date_jour date NOT NULL, type text NOT NULL CHECK (type IN ('ferie','greve')), libelle text NOT NULL DEFAULT '', created_by uuid DEFAULT auth.uid(), created_at timestamptz NOT NULL DEFAULT now(), UNIQUE (date_jour, type));
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.rh_jours_speciaux TO authenticated;
+GRANT ALL ON public.rh_jours_speciaux TO service_role;
+ALTER TABLE public.rh_jours_speciaux ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "RH gestionnaires" ON public.rh_jours_speciaux TO authenticated USING (public.has_any_role(auth.uid(), ARRAY['administrateur','chirurgien']::public.app_role[])) WITH CHECK (public.has_any_role(auth.uid(), ARRAY['administrateur','chirurgien']::public.app_role[]));
+CREATE TABLE public.rh_garde_archives (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), mois text NOT NULL, libelle text NOT NULL DEFAULT '', snapshot jsonb NOT NULL, created_by uuid DEFAULT auth.uid(), created_at timestamptz NOT NULL DEFAULT now());
+GRANT SELECT, INSERT, DELETE ON public.rh_garde_archives TO authenticated;
+GRANT ALL ON public.rh_garde_archives TO service_role;
+ALTER TABLE public.rh_garde_archives ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "RH gestionnaires" ON public.rh_garde_archives TO authenticated USING (public.has_any_role(auth.uid(), ARRAY['administrateur','chirurgien']::public.app_role[])) WITH CHECK (public.has_any_role(auth.uid(), ARRAY['administrateur','chirurgien']::public.app_role[]));
