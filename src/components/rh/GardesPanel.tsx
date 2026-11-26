@@ -14,6 +14,7 @@ import {
   ABSENCE_LABELS, CRENEAUX, CRENEAU_HEURES, STATUT_GARDE_LABELS, agentColorIndex, agentDisplayName, dayLabel, gardeStats, monthDays,
   periodRange, senegalHolidays, unavailableOn, type Periode,
 } from "@/lib/rh";
+import { downloadGardeCalendarPdf } from "@/lib/rh-garde-pdf";
 
 type Agent = { id: string; prenom: string; nom: string; actif: boolean };
 type Absence = { agent_id: string; type: string; date_debut: string; date_fin: string };
@@ -92,20 +93,19 @@ export function GardesPanel({ agents, absences }: { agents: Agent[]; absences: A
   };
 
   const downloadPdf = async () => {
-    const { jsPDF } = await import("jspdf"); const autoTable = (await import("jspdf-autotable")).default;
-    const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
-    doc.setFont("helvetica", "bold"); doc.setFontSize(13);
-    doc.text(`GARDE CHIRURGIE PÉDIATRIQUE ${monthName}`, 105, 14, { align: "center" });
-    const cell = (d: string, c: string) => gardes.filter((g) => g.date_garde === d && g.creneau === c).map((g) => `${name.get(g.agent_id)}${g.statut === "absent" ? " (absent)" : ""}`).join("\n");
-    autoTable(doc, {
-      startY: 20, head: [["Jour", "8H/16H", "16H/8H", "Observation"]], theme: "grid",
-      styles: { fontSize: 7.5, cellPadding: 1.4, textColor: 30, lineColor: 190 }, headStyles: { fillColor: 240, textColor: 30 },
-      body: days.map((d) => [dayLabel(d), cell(d, "8H/16H"), cell(d, "16H/8H"), speciaux.filter((s) => s.date_jour === d).map((s) => `${s.type === "ferie" ? "Férié" : "Grève"} ${s.libelle}`).join(", ")]),
-    });
-    const y = ((doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? 260) + 12;
-    doc.setFontSize(9); doc.text("LE SURVEILLANT DE SERVICE", 15, y); doc.text("LE CHEF DE SERVICE", 85, y); doc.text("LE CSSI", 165, y);
-    doc.save(`garde-${days[0]!.slice(0, 7)}.pdf`);
-    void archive("Téléchargement PDF");
+    try {
+      await downloadGardeCalendarPdf({
+        monthName,
+        monthKey: days[0]!.slice(0, 7),
+        days,
+        gardes,
+        names: Object.fromEntries(name),
+        specialDays: speciaux,
+      });
+      void archive("Téléchargement PDF");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Le PDF n'a pas pu être créé");
+    }
   };
 
   const mGardes = gardes;
