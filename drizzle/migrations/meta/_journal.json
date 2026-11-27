@@ -232,6 +232,13 @@
       "when": 1795772571440,
       "tag": "0032_postes_and_roles",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1795791077363,
+      "tag": "0033_password_reset_proposals",
+      "breakpoints": true
     }
   ]
 }

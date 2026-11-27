@@ -36,14 +36,15 @@ export function PasswordResetAlerts({ userId, variant = "banner" }: { userId: st
     refetchInterval: 60_000,
     retry: false,
   });
-  const [open, setOpen] = useState<null | { id: string; email: string; nom: string | null }>(null);
+  const [open, setOpen] = useState<null | { id: string; email: string; nom: string | null; proposed: boolean }>(null);
   const [pwd, setPwd] = useState("");
   const [done, setDone] = useState<null | { email: string; pwd: string }>(null);
   const mut = useMutation({
-    mutationFn: (v: { requestId: string; password?: string; dismiss?: boolean }) => resolve({ data: v }),
+    mutationFn: (v: { requestId: string; password?: string; dismiss?: boolean; approve?: boolean }) => resolve({ data: v }),
     onSuccess: (_, v) => {
       qc.invalidateQueries({ queryKey: ["password-reset-requests"] });
-      if (!v.dismiss && open) setDone({ email: open.email, pwd: v.password! });
+      if (v.approve) toast.success("Mot de passe de l'agent activé : l'ancien est supprimé.");
+      else if (!v.dismiss && open) setDone({ email: open.email, pwd: v.password! });
       else toast.success("Demande classée");
       setOpen(null);
     },
@@ -79,7 +80,14 @@ export function PasswordResetAlerts({ userId, variant = "banner" }: { userId: st
             <DialogTitle>Définir un nouveau mot de passe</DialogTitle>
             <DialogDescription>{open?.nom ? `${open.nom} — ` : ""}{open?.email}</DialogDescription>
           </DialogHeader>
-          <label className="text-sm font-medium" htmlFor="new-pwd">Nouveau mot de passe</label>
+          {open?.proposed && (
+            <div className="rounded-md bg-success/10 p-3 text-sm">
+              <p className="font-medium">L'agent a choisi son propre mot de passe.</p>
+              <p className="text-muted-foreground">Approuvez pour l'activer (vous ne le voyez pas), ou définissez-en un autre ci-dessous.</p>
+              <Button className="mt-2" disabled={mut.isPending} onClick={() => open && mut.mutate({ requestId: open.id, approve: true })}>Approuver son mot de passe</Button>
+            </div>
+          )}
+          <label className="text-sm font-medium" htmlFor="new-pwd">Ou nouveau mot de passe</label>
           <div className="flex gap-2">
             <Input id="new-pwd" value={pwd} onChange={(e) => setPwd(e.target.value)} />
             <Button type="button" variant="outline" onClick={() => setPwd(genPassword())}><Wand2 className="h-4 w-4" />Générer</Button>

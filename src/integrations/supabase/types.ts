@@ -1361,6 +1361,7 @@ export type Database = {
           created_at: string
           email: string
           id: string
+          proposed_secret: string | null
           resolved_at: string | null
           resolved_by: string | null
           status: string
@@ -1370,6 +1371,7 @@ export type Database = {
           created_at?: string
           email: string
           id?: string
+          proposed_secret?: string | null
           resolved_at?: string | null
           resolved_by?: string | null
           status?: string
@@ -1379,6 +1381,7 @@ export type Database = {
           created_at?: string
           email?: string
           id?: string
+          proposed_secret?: string | null
           resolved_at?: string | null
           resolved_by?: string | null
           status?: string

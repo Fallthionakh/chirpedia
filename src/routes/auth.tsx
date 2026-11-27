@@ -24,7 +24,7 @@ export const Route = createFileRoute("/auth")({
 });
 
 const CONFIRM_MESSAGE =
-  "Votre demande de réinitialisation a été transmise à l'administrateur dans l'application. Pour toute information, veuillez vous rapprocher de Dr DANIEL. Merci";
+  "Votre nouveau mot de passe a été transmis à l'administrateur. Il sera actif dès son approbation ; l'ancien sera alors supprimé. Pour toute information, veuillez vous rapprocher de Dr DANIEL. Merci";
 
 function AuthPage() {
   const navigate = useNavigate();
@@ -36,22 +36,28 @@ function AuthPage() {
   const [forgotOpen, setForgotOpen] = useState(false);
   const [forgotEmail, setForgotEmail] = useState("");
   const [forgotSending, setForgotSending] = useState(false);
+  const [newPwd, setNewPwd] = useState("");
+  const [newPwd2, setNewPwd2] = useState("");
+  const [showNew, setShowNew] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
 
   const submitForgot = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (newPwd.length < 8) { toast.error("Le mot de passe doit contenir au moins 8 caractères."); return; }
+    if (newPwd !== newPwd2) { toast.error("Les deux mots de passe ne correspondent pas."); return; }
     setForgotSending(true);
     try {
       await fetch("/api/public/password-reset-request", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ email: forgotEmail.trim() }),
+        body: JSON.stringify({ email: forgotEmail.trim(), password: newPwd }),
       });
     } catch {
       /* message identique quoi qu'il arrive */
     } finally {
       setForgotSending(false);
       setForgotOpen(false);
+      setNewPwd(""); setNewPwd2("");
       setConfirmOpen(true);
     }
   };
@@ -172,20 +178,42 @@ function AuthPage() {
       <Dialog open={forgotOpen} onOpenChange={setForgotOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Mot de passe oublié</DialogTitle>
+            <DialogTitle>Créer un nouveau mot de passe</DialogTitle>
             <DialogDescription>
-              Indiquez l'adresse e-mail de votre compte. Une demande de réinitialisation sera
-              envoyée à l'administrateur.
+              Indiquez l'adresse e-mail fournie à la création de votre compte, puis votre nouveau mot de passe.
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={submitForgot} className="space-y-4">
             <Field label="Email du compte" type="email" value={forgotEmail} onChange={setForgotEmail} required />
+            <label className="block">
+              <span className="mb-1.5 block text-sm font-medium text-foreground">Nouveau mot de passe</span>
+              <div className="relative">
+                <input type={showNew ? "text" : "password"} value={newPwd} onChange={(e) => setNewPwd(e.target.value)} required minLength={8} autoComplete="new-password" autoCapitalize="none"
+                  className="w-full rounded-md border bg-background px-3 py-2 pr-10 text-sm outline-none ring-ring focus:border-ring focus:ring-2" />
+                <button type="button" onClick={() => setShowNew((v) => !v)} aria-label={showNew ? "Masquer le mot de passe" : "Afficher le mot de passe"} className="absolute inset-y-0 right-2 flex items-center text-muted-foreground">
+                  {showNew ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+            </label>
+            <label className="block">
+              <span className="mb-1.5 block text-sm font-medium text-foreground">Confirmer le mot de passe</span>
+              <input type={showNew ? "text" : "password"} value={newPwd2} onChange={(e) => setNewPwd2(e.target.value)} required minLength={8} autoComplete="new-password" autoCapitalize="none"
+                className="w-full rounded-md border bg-background px-3 py-2 text-sm outline-none ring-ring focus:border-ring focus:ring-2" />
+              {newPwd2 && (
+                <span className={`mt-1 block text-xs font-medium ${newPwd === newPwd2 ? "text-success" : "text-destructive"}`}>
+                  {newPwd === newPwd2 ? "Les mots de passe correspondent" : "Les mots de passe ne correspondent pas"}
+                </span>
+              )}
+            </label>
+            <p className="rounded-md bg-warning/10 px-3 py-2 text-xs font-medium text-foreground">
+              Veuillez noter et garder ce mot de passe : il est personnel et strictement confidentiel. La création du nouveau mot de passe supprimera l'ancien. L'administrateur garde toujours la possibilité d'activer ou de désactiver le compte et d'y apporter des modifications.
+            </p>
             <button
               type="submit"
               disabled={forgotSending}
               className="w-full rounded-md bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground transition hover:bg-primary/90 disabled:opacity-60"
             >
-              {forgotSending ? "Envoi…" : "Envoyer la demande"}
+              {forgotSending ? "Envoi…" : "Créer le mot de passe"}
             </button>
           </form>
         </DialogContent>

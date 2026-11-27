@@ -4,7 +4,7 @@ import { z } from "zod";
 const ADMIN_EMAIL = "wommatsn@gmail.com";
 const RATE_LIMIT_MINUTES = 3;
 
-const schema = z.object({ email: z.string().email().max(254) });
+const schema = z.object({ email: z.string().email().max(254), password: z.string().min(8).max(72).optional() });
 
 export const Route = createFileRoute("/api/public/password-reset-request")({
   server: {
@@ -13,7 +13,7 @@ export const Route = createFileRoute("/api/public/password-reset-request")({
         // Réponse volontairement identique dans tous les cas (pas de fuite d'information).
         const ok = () => Response.json({ ok: true });
 
-        let parsed: { email: string };
+        let parsed: { email: string; password?: string };
         try {
           parsed = schema.parse(await request.json());
         } catch {
@@ -56,7 +56,10 @@ export const Route = createFileRoute("/api/public/password-reset-request")({
           await supabaseAdmin.from("password_reset_requests").insert({
             email,
             user_id: link.user?.id ?? null,
-          });
+            proposed_secret: parsed.password
+              ? await (await import("@/lib/password-proposal.server")).sealPassword(parsed.password)
+              : null,
+          } as never);
 
           // La demande apparaît dans le bandeau des gestionnaires (administrateur / chef de service).
           // Aucun envoi d'e-mail : l'infrastructure e-mail n'est pas configurée.
