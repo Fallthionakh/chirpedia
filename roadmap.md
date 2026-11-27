@@ -1,7 +1,8 @@
 ## Récupération de l’accès administrateur
 - [x] Vérifier le compte, ses droits et la demande de nouveau mot de passe
 - [x] Ajouter une récupération par e-mail indépendante de l’approbation
-- [ ] Vérifier l’envoi et l’accès administrateur ; finalisation du nouveau mot de passe par le titulaire
+- [x] Vérifier l’envoi du lien (accepté) et l’accès administrateur avec une session sécurisée
+- [ ] Finaliser le nouveau mot de passe et vérifier la connexion ordinaire — le titulaire doit ouvrir le lien reçu par e-mail ; le test de récupération sur compte temporaire n’est pas autorisé
 
 ## Présentation du nouveau mot de passe
 - [x] Soigner et justifier le texte, retirer la mention administrative et limiter les suggestions masquant les champs
