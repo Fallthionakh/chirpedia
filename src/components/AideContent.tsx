@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import {
   ChevronDown, Lightbulb, Star, HelpCircle, LayoutDashboard, Stethoscope, Scissors, ListTree, FileBarChart2, Archive, ShieldCheck,
   Users, Camera, FolderOpen, ClipboardList, FlaskConical, Pill, BedDouble, Eye, Syringe, HeartPulse, CalendarClock, FileDown, Pencil,
-  Activity, BarChart3, Search, History, Trash2, Hourglass, type LucideIcon,
+  Activity, BarChart3, Search, History, Trash2, Hourglass, UserRound, CalendarDays, FileUp, KeyRound, Mail, SlidersHorizontal, type LucideIcon,
 } from "lucide-react";
 import { SmartSearch, matchesQuery } from "@/components/SmartSearch";
 import { HELP_GUIDES, HELP_GROUPS, HELP_TOP10, type HelpGroup, type HelpGuide } from "@/lib/help-guides";
@@ -19,6 +19,9 @@ const GUIDE_ICONS: Record<string, LucideIcon> = {
   "interventions-soins": Scissors, programme: CalendarClock, "nouvelle-intervention": Scissors, "telecharger-cro": FileDown,
   "modifier-cro": Pencil, "surveillance-anesth": Activity, vpa: HeartPulse, "vpa-biologie": FlaskConical,
   pathologies: ListTree, "referentiel-bio": FlaskConical, archives: Archive, utilisateurs: ShieldCheck, audit: History, corbeille: Trash2,
+  "pilotage-rh": Users, "fiche-rh": UserRound, "calendrier-garde": CalendarDays, "versions-garde": History,
+  "referentiel-cro": ClipboardList, "importer-modele-cro": FileUp, "postes-roles": ShieldCheck,
+  "modeles-permissions": SlidersHorizontal, "recuperer-mot-de-passe": Mail, "demande-mot-de-passe": KeyRound,
 };
 
 function GuideCard({ guide, open, onToggle }: { guide: HelpGuide; open: boolean; onToggle: () => void }) {

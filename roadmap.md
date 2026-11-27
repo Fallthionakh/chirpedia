@@ -1,3 +1,8 @@
+## Actualisation de l’aide
+- [x] Comparer les guides aux fonctionnalités récentes
+- [x] Ajouter des guides dédiés aux postes, permissions, RH, imports CRO et récupération du mot de passe
+- [x] Vérifier la recherche, l’ouverture des huit nouveaux guides, leurs liens et la lecture sur smartphone
+
 ## Récupération de l’accès administrateur
 - [x] Vérifier le compte, ses droits et la demande de nouveau mot de passe
 - [x] Ajouter une récupération par e-mail indépendante de l’approbation
