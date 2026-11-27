@@ -1,7 +1,8 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { Stethoscope, Eye, EyeOff } from "lucide-react";
+import { Stethoscope, Eye, EyeOff, LockKeyhole } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
@@ -16,7 +17,14 @@ import {
 
 
 export const Route = createFileRoute("/auth")({
-  head: () => ({ meta: [{ title: "Connexion — CHIRPED" }] }),
+  head: () => ({ meta: [
+    { title: "Connexion — CHIRPED" },
+    { name: "description", content: "Connectez-vous à votre espace soignant CHIRPED ou demandez un nouveau mot de passe." },
+    { property: "og:title", content: "Connexion — CHIRPED" },
+    { property: "og:description", content: "Accès à votre espace soignant et demande de renouvellement du mot de passe." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   validateSearch: (s: Record<string, unknown>): { next?: string } => ({
     next: typeof s.next === "string" && s.next.startsWith("/") && !s.next.startsWith("//") ? s.next : undefined,
   }),
@@ -176,23 +184,23 @@ function AuthPage() {
       </div>
 
       <Dialog open={forgotOpen} onOpenChange={setForgotOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Créer un nouveau mot de passe</DialogTitle>
-            <DialogDescription>
-              Indiquez l'adresse e-mail fournie à la création de votre compte, puis votre nouveau mot de passe.
+        <DialogContent className="max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-y-auto rounded-lg sm:max-w-md" onOpenAutoFocus={(event) => event.preventDefault()}>
+          <DialogHeader className="gap-2 text-left">
+            <DialogTitle className="pr-6 leading-snug">Créer un nouveau mot de passe</DialogTitle>
+            <DialogDescription className="text-justify leading-relaxed">
+              Saisissez l’adresse e-mail utilisée lors de la création de votre compte, puis choisissez et confirmez votre nouveau mot de passe.
             </DialogDescription>
           </DialogHeader>
-          <form onSubmit={submitForgot} className="space-y-4">
-            <Field label="Email du compte" type="email" value={forgotEmail} onChange={setForgotEmail} required />
+          <form onSubmit={submitForgot} autoComplete="off" className="space-y-4">
+            <Field label="Adresse e-mail du compte" type="email" value={forgotEmail} onChange={setForgotEmail} autoComplete="off" required />
             <label className="block">
               <span className="mb-1.5 block text-sm font-medium text-foreground">Nouveau mot de passe</span>
               <div className="relative">
                 <input type={showNew ? "text" : "password"} value={newPwd} onChange={(e) => setNewPwd(e.target.value)} required minLength={8} autoComplete="new-password" autoCapitalize="none"
                   className="w-full rounded-md border bg-background px-3 py-2 pr-10 text-sm outline-none ring-ring focus:border-ring focus:ring-2" />
-                <button type="button" onClick={() => setShowNew((v) => !v)} aria-label={showNew ? "Masquer le mot de passe" : "Afficher le mot de passe"} className="absolute inset-y-0 right-2 flex items-center text-muted-foreground">
+                <Button variant="ghost" size="icon" type="button" onClick={() => setShowNew((v) => !v)} aria-label={showNew ? "Masquer le mot de passe" : "Afficher le mot de passe"} className="absolute right-1 top-0.5 text-muted-foreground">
                   {showNew ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
+                </Button>
               </div>
             </label>
             <label className="block">
@@ -205,16 +213,21 @@ function AuthPage() {
                 </span>
               )}
             </label>
-            <p className="rounded-md bg-warning/10 px-3 py-2 text-xs font-medium text-foreground">
-              Veuillez noter et garder ce mot de passe : il est personnel et strictement confidentiel. La création du nouveau mot de passe supprimera l'ancien. L'administrateur garde toujours la possibilité d'activer ou de désactiver le compte et d'y apporter des modifications.
-            </p>
-            <button
+            <div className="rounded-md border border-border bg-muted/50 p-4 text-sm leading-relaxed">
+              <div className="mb-2 flex items-center gap-2 font-semibold text-foreground">
+                <LockKeyhole className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+                Votre mot de passe est confidentiel
+              </div>
+              <p className="text-justify text-foreground">Veuillez noter et conserver ce mot de passe dans un endroit sûr. Il est personnel et strictement confidentiel : ne le communiquez à personne.</p>
+              <p className="mt-2 text-justify text-muted-foreground">Après approbation de votre demande, ce nouveau mot de passe remplacera l’ancien.</p>
+            </div>
+            <Button
               type="submit"
               disabled={forgotSending}
-              className="w-full rounded-md bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground transition hover:bg-primary/90 disabled:opacity-60"
+              className="h-11 w-full"
             >
               {forgotSending ? "Envoi…" : "Créer le mot de passe"}
-            </button>
+            </Button>
           </form>
         </DialogContent>
       </Dialog>
@@ -223,7 +236,7 @@ function AuthPage() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Demande envoyée</AlertDialogTitle>
-            <AlertDialogDescription>{CONFIRM_MESSAGE}</AlertDialogDescription>
+            <AlertDialogDescription className="text-justify leading-relaxed">{CONFIRM_MESSAGE}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogAction onClick={() => setConfirmOpen(false)}>OK</AlertDialogAction>
@@ -235,7 +248,7 @@ function AuthPage() {
 }
 
 
-function Field({ label, value, onChange, type = "text", required, minLength }: { label: string; value: string; onChange: (v: string) => void; type?: string; required?: boolean; minLength?: number }) {
+function Field({ label, value, onChange, type = "text", required, minLength, autoComplete }: { label: string; value: string; onChange: (v: string) => void; type?: string; required?: boolean; minLength?: number; autoComplete?: string }) {
   return (
     <label className="block">
       <span className="mb-1.5 block text-sm font-medium text-foreground">{label}</span>
@@ -245,6 +258,9 @@ function Field({ label, value, onChange, type = "text", required, minLength }: {
         onChange={(e) => onChange(e.target.value)}
         required={required}
         minLength={minLength}
+        autoComplete={autoComplete}
+        autoCapitalize="none"
+        spellCheck={false}
         className="w-full rounded-md border bg-background px-3 py-2 text-sm outline-none ring-ring focus:border-ring focus:ring-2"
       />
     </label>

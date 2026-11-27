@@ -1,3 +1,7 @@
+## Présentation du nouveau mot de passe
+- [x] Soigner et justifier le texte, retirer la mention administrative et limiter les suggestions masquant les champs
+- [x] Vérifier le formulaire sur ordinateur et smartphone
+
 ## Choix avec suggestions et ajout
 - [x] Harmoniser la recherche à la saisie dans les listes déroulantes
 - [x] Ajouter les choix manquants dans les listes enrichissables sans modifier les statuts, scores, accès ou lits
