@@ -398,7 +398,7 @@ function ArchivesDialog({ canEdit, open, onClose, mois, currentSnapshot, onResto
         <div className="max-h-[60vh] divide-y overflow-auto rounded-xl border">
           {rows.map((r) => (
             <div key={r.id} className="flex items-center gap-2 p-2 text-sm">
-              <span className="flex-1">{new Date(r.created_at).toLocaleString("fr-FR")} · <span className="text-muted-foreground">{r.libelle}</span> · {r.snapshot.gardes.length} gardes</span>
+              <span className="flex-1">{new Date(r.created_at).toLocaleString("fr-FR")} · <span className="text-muted-foreground">{r.libelle}</span> · <span translate="no" className="notranslate">{r.snapshot.gardes.length} créneau{r.snapshot.gardes.length > 1 ? "x" : ""} de garde</span></span>
               <Button size="sm" variant="ghost" onClick={() => setSeen(r)}><Eye className="h-4 w-4" /> Voir</Button>
               {canEdit && <Button size="sm" variant="outline" onClick={() => restore(r)}><RotateCcw className="h-4 w-4" /> Restaurer</Button>}
             </div>
