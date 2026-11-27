@@ -95,6 +95,11 @@
 - [x] Base du personnel, fiche agent (mouvements, absences, retards, notation, documents)
 - [x] Calendrier de garde avec indisponibilités
 
+## Calendrier de décembre 2026 et PDF
+- [x] Replacer Adja du créneau JOUR vers NUIT le mercredi 2 décembre selon la feuille papier
+- [x] Moderniser le PDF mensuel et préserver toutes les affectations, mentions et signatures
+- [x] Actualiser le guide, tester la nuit du 2 décembre et contrôler visuellement le PDF
+
 ## Droits RH par poste
 - [x] Restreindre fiches, documents et écritures selon le poste et le compte lié
 - [x] Réserver les modifications de garde au major et surveillant, conserver lecture et téléchargement

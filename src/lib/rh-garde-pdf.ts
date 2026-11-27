@@ -16,6 +16,14 @@ export type JourSpecialPdf = {
 
 export const GARDE_WEEKDAYS = ["LUNDI", "MARDI", "MERCREDI", "JEUDI", "VENDREDI", "SAMEDI", "DIMANCHE"];
 
+const INK: [number, number, number] = [28, 48, 56];
+const TEAL: [number, number, number] = [25, 111, 116];
+const NAVY: [number, number, number] = [25, 65, 78];
+const GRID: [number, number, number] = [197, 211, 216];
+const NIGHT: [number, number, number] = [239, 246, 248];
+const WEEKEND: [number, number, number] = [248, 250, 251];
+const WEEKEND_NIGHT: [number, number, number] = [233, 242, 245];
+
 /** Groupes du lundi au dimanche ; les cases hors du mois restent vides. */
 export function buildCalendarWeeks(days: string[]): (string | null)[][] {
   if (!days.length) return [];
@@ -55,13 +63,11 @@ export function buildGardePdfBody(
     week.map((date) => date ? [
       String(Number(date.slice(8, 10))),
       ...specialLabels(date, specialDays),
-      "JOUR",
-      "8H/16H",
+      "JOUR · 8H/16H",
       ...assignedNames(date, "8H/16H", gardes, names),
     ].join("\n") : ""),
     week.map((date) => date ? [
-      "NUIT",
-      "16H/8H",
+      "NUIT · 16H/8H",
       ...assignedNames(date, "16H/8H", gardes, names),
     ].join("\n") : ""),
   ]);
@@ -69,26 +75,55 @@ export function buildGardePdfBody(
 
 function drawHospitalHeader(doc: jsPDF, monthName: string) {
   const center = 105;
-  doc.setTextColor(25, 25, 25);
+  doc.setFillColor(...TEAL);
+  doc.roundedRect(7, 6, 196, 1.4, 0.7, 0.7, "F");
+
+  doc.setTextColor(...NAVY);
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(10);
-  doc.text("RÉPUBLIQUE DU SÉNÉGAL", center, 9, { align: "center" });
+  doc.setFontSize(9.5);
+  doc.text("RÉPUBLIQUE DU SÉNÉGAL", center, 11, { align: "center" });
   doc.setFont("helvetica", "italic");
-  doc.setFontSize(7);
-  doc.text("Un Peuple - Un But - Une Foi", center, 13.5, { align: "center" });
+  doc.setFontSize(6.8);
+  doc.setTextColor(...TEAL);
+  doc.text("Un Peuple · Un But · Une Foi", center, 15, { align: "center" });
+
   doc.setFont("helvetica", "normal");
-  doc.setFontSize(7.5);
-  doc.text("Ministère de la Santé et de l'Hygiène Publique", center, 18, { align: "center" });
+  doc.setFontSize(7);
+  doc.setTextColor(...INK);
+  doc.text("Ministère de la Santé et de l'Hygiène Publique", center, 19, { align: "center" });
   doc.setFont("helvetica", "bold");
-  doc.text("HOPITAL REGIONAL EL HADJI AMADOU SAKHIR NIEBE DE TAMBACOUNDA", center, 22.5, { align: "center" });
-  doc.setFontSize(9);
-  doc.text("SERVICE DE CHIRURGIE PÉDIATRIQUE", center, 28, { align: "center" });
-  doc.setLineWidth(0.25);
-  doc.line(72, 31.5, 138, 31.5);
-  doc.setFontSize(11.5);
-  doc.text(`CALENDRIER DE GARDE DES INFIRMIERS ${monthName}`, center, 38, { align: "center" });
+  doc.setFontSize(7.4);
+  doc.text("HÔPITAL RÉGIONAL EL HADJI AMADOU SAKHIR NIEBE DE TAMBACOUNDA", center, 23, { align: "center" });
+  doc.setFontSize(8.2);
+  doc.setTextColor(...TEAL);
+  doc.text("SERVICE DE CHIRURGIE PÉDIATRIQUE", center, 27.5, { align: "center" });
+
+  doc.setDrawColor(...GRID);
   doc.setLineWidth(0.2);
-  doc.line(7, 42, 203, 42);
+  doc.line(7, 30.5, 203, 30.5);
+  doc.setTextColor(...NAVY);
+  doc.setFontSize(11);
+  doc.text("CALENDRIER DE GARDE DES INFIRMIERS", center, 36, { align: "center" });
+
+  const monthWidth = Math.min(76, Math.max(42, doc.getTextWidth(monthName) + 12));
+  doc.setFillColor(231, 243, 244);
+  doc.roundedRect(center - monthWidth / 2, 39, monthWidth, 6.5, 3.25, 3.25, "F");
+  doc.setFontSize(7.5);
+  doc.setTextColor(...TEAL);
+  doc.text(monthName, center, 43.4, { align: "center" });
+}
+
+function drawFooter(doc: jsPDF, page: number, pageCount: number) {
+  doc.setDrawColor(...GRID);
+  doc.setLineWidth(0.15);
+  doc.line(7, 288.5, 203, 288.5);
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(6.2);
+  doc.setTextColor(92, 110, 117);
+  doc.text("CHIRPEDIA · Nuit : de 16 h à 8 h le lendemain", 7, 293);
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(...NAVY);
+  doc.text(`PAGE ${page} / ${pageCount}`, 203, 293, { align: "right" });
 }
 
 export async function downloadGardeCalendarPdf({
@@ -116,50 +151,73 @@ export async function downloadGardeCalendarPdf({
   });
 
   autoTable(doc, {
-    startY: 46,
+    startY: 49,
     head: [GARDE_WEEKDAYS],
     body: buildGardePdfBody(days, gardes, names, specialDays),
     theme: "grid",
-    margin: { top: 46, right: 7, bottom: 20, left: 7 },
+    margin: { top: 49, right: 7, bottom: 22, left: 7 },
     tableWidth: 196,
+    rowPageBreak: "avoid",
     styles: {
       font: "helvetica",
-      fontSize: 6.2,
-      textColor: [25, 25, 25],
-      lineColor: [45, 45, 45],
-      lineWidth: 0.15,
-      cellPadding: 1.1,
+      fontSize: 6.4,
+      textColor: INK,
+      lineColor: GRID,
+      lineWidth: 0.12,
+      cellPadding: 1.25,
       valign: "top",
       overflow: "linebreak",
     },
     headStyles: {
-      fillColor: [235, 235, 235],
-      textColor: [20, 20, 20],
+      fillColor: NAVY,
+      textColor: [255, 255, 255],
       fontSize: 7.2,
       fontStyle: "bold",
       halign: "center",
       valign: "middle",
-      minCellHeight: 7,
+      minCellHeight: 7.5,
+      cellPadding: 1,
     },
     columnStyles: Object.fromEntries(GARDE_WEEKDAYS.map((_, index) => [index, { cellWidth: 28 }])),
     didParseCell: (data) => {
-      if (data.section === "body" && data.row.index % 2 === 1) {
-        data.cell.styles.fillColor = [250, 250, 250];
+      if (data.section === "head" && data.column.index >= 5) {
+        data.cell.styles.fillColor = [32, 79, 91];
       }
+      if (data.section !== "body") return;
+      const isNight = data.row.index % 2 === 1;
+      const isWeekend = data.column.index >= 5;
+      data.cell.styles.fillColor = isNight
+        ? (isWeekend ? WEEKEND_NIGHT : NIGHT)
+        : (isWeekend ? WEEKEND : [255, 255, 255]);
     },
     didDrawPage: () => drawHospitalHeader(doc, monthName),
   });
 
-  let signatureY = ((doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? 255) + 11;
-  if (signatureY > 280) {
+  let signatureY = ((doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? 255) + 12;
+  if (signatureY > 270) {
     doc.addPage();
     drawHospitalHeader(doc, monthName);
-    signatureY = 54;
+    signatureY = 58;
   }
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(7.2);
-  doc.text("LE SURVEILLANT DE SERVICE", 35, signatureY, { align: "center" });
-  doc.text("LE CHEF DE SERVICE", 105, signatureY, { align: "center" });
-  doc.text("LE CSSI", 175, signatureY, { align: "center" });
+  doc.setFontSize(7);
+  doc.setTextColor(...NAVY);
+  const signatures = [
+    { label: "LE SURVEILLANT DE SERVICE", center: 42 },
+    { label: "LE CHEF DE SERVICE", center: 105 },
+    { label: "LE CSSI", center: 168 },
+  ];
+  for (const signature of signatures) {
+    doc.text(signature.label, signature.center, signatureY, { align: "center" });
+    doc.setDrawColor(...GRID);
+    doc.setLineWidth(0.2);
+    doc.line(signature.center - 23, signatureY + 13, signature.center + 23, signatureY + 13);
+  }
+
+  const pageCount = doc.getNumberOfPages();
+  for (let page = 1; page <= pageCount; page += 1) {
+    doc.setPage(page);
+    drawFooter(doc, page, pageCount);
+  }
   doc.save(`calendrier-garde-${monthKey}.pdf`);
 }

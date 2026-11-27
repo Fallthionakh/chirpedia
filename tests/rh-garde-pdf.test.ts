@@ -21,9 +21,22 @@ describe("export du calendrier de garde", () => {
       [{ date_jour: "2026-12-01", type: "greve", libelle: "Mouvement social" }],
     );
     expect(body).toHaveLength(2);
-    expect(body[0]?.[1]).toBe("1\nGrève : Mouvement social\nJOUR\n8H/16H\nCODOU");
-    expect(body[1]?.[1]).toBe("NUIT\n16H/8H\nBINTA (ABSENT)");
+    expect(body[0]?.[1]).toBe("1\nGrève : Mouvement social\nJOUR · 8H/16H\nCODOU");
+    expect(body[1]?.[1]).toBe("NUIT · 16H/8H\nBINTA (ABSENT)");
     expect(body[0]?.[0]).toBe("");
     expect(body[1]?.[0]).toBe("");
+  });
+
+  it("place Adja dans la nuit du mercredi 2 décembre 2026 et non dans la journée", () => {
+    const body = buildGardePdfBody(
+      ["2026-12-02"],
+      [
+        { agent_id: "adja", date_garde: "2026-12-02", creneau: "16H/8H", statut: "programmee" },
+        { agent_id: "codou", date_garde: "2026-12-02", creneau: "8H/16H", statut: "programmee" },
+      ],
+      { adja: "ADJA", codou: "CODOU" },
+    );
+    expect(body[0]?.[2]).toBe("2\nJOUR · 8H/16H\nCODOU");
+    expect(body[1]?.[2]).toBe("NUIT · 16H/8H\nADJA");
   });
 });
