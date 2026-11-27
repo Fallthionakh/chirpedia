@@ -13,6 +13,10 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ROLES, ROLE_LABELS, type AppRole } from "@/lib/permissions";
 import { posteCode, type PosteRow } from "@/lib/postes";
+import { FEATURES, FEATURE_GROUPS, type FeatureAccess } from "@/lib/features-catalog";
+import { parseTemplate, type TemplateMap } from "@/lib/permission-templates";
+import { deriveFromRoles } from "@/components/FeaturePermissionsMatrix";
+const ACCESS: [FeatureAccess, string][] = [["none", "Aucun"], ["read", "Lecture"], ["write", "Éditeur"]];
 
 const TITLE = "Postes et rôles — CHIRPEDIA";
 const DESC = "Créer les postes du service et définir les rôles, permissions et responsabilités RH qu'ils confèrent.";
@@ -21,8 +25,8 @@ export const Route = createFileRoute("/_authenticated/admin/postes")({
   component: PostesPage,
 });
 
-type Draft = Pick<PosteRow, "libelle" | "description" | "roles" | "gere_fiches_rh" | "gere_calendrier" | "gere_mots_de_passe" | "actif"> & { id?: string };
-const EMPTY: Draft = { libelle: "", description: "", roles: [], gere_fiches_rh: false, gere_calendrier: false, gere_mots_de_passe: false, actif: true };
+type Draft = Pick<PosteRow, "libelle" | "description" | "roles" | "gere_fiches_rh" | "gere_calendrier" | "gere_mots_de_passe" | "actif"> & { id?: string; perms: TemplateMap };
+const EMPTY: Draft = { libelle: "", description: "", roles: [], gere_fiches_rh: false, gere_calendrier: false, gere_mots_de_passe: false, actif: true, perms: {} };
 const FLAGS = [
   ["gere_fiches_rh", "Gère les fiches RH (voir, créer, modifier)"],
   ["gere_calendrier", "Gère le calendrier de garde"],
@@ -45,7 +49,7 @@ function PostesPage() {
     const libelle = edit.libelle.trim();
     if (!libelle) return toast.error("Nom du poste requis");
     setSaving(true);
-    const row = { libelle, description: edit.description?.trim() || null, roles: edit.roles as AppRole[], gere_fiches_rh: edit.gere_fiches_rh, gere_calendrier: edit.gere_calendrier, gere_mots_de_passe: edit.gere_mots_de_passe, actif: edit.actif };
+    const row = { libelle, description: edit.description?.trim() || null, roles: edit.roles as AppRole[], gere_fiches_rh: edit.gere_fiches_rh, gere_calendrier: edit.gere_calendrier, gere_mots_de_passe: edit.gere_mots_de_passe, actif: edit.actif, permissions: edit.perms };
     const { error } = edit.id
       ? await supabase.from("postes").update(row).eq("id", edit.id)
       : await supabase.from("postes").insert({ ...row, code: posteCode(libelle) || `poste_${Date.now()}` });
@@ -55,7 +59,13 @@ function PostesPage() {
     setEdit(null);
     qc.invalidateQueries({ queryKey: ["postes"] }); qc.invalidateQueries({ queryKey: ["staff-roles"] }); qc.invalidateQueries({ queryKey: ["rh-access"] });
   };
-  const toggleRole = (r: AppRole) => edit && setEdit({ ...edit, roles: edit.roles.includes(r) ? edit.roles.filter((x) => x !== r) : [...edit.roles, r] });
+  const toggleRole = (r: AppRole) => {
+    if (!edit) return;
+    const roles = edit.roles.includes(r) ? edit.roles.filter((x) => x !== r) : [...edit.roles, r];
+    // Les fonctionnalités jamais réglées suivent les rôles cochés ; les choix manuels sont conservés.
+    setEdit({ ...edit, roles, perms: Object.keys(edit.perms).length ? edit.perms : (deriveFromRoles(roles as AppRole[]) as TemplateMap) });
+  };
+  const setPerm = (keys: string[], v: FeatureAccess) => edit && setEdit({ ...edit, perms: { ...edit.perms, ...Object.fromEntries(keys.map((k) => [k, v])) } });
 
   return (
     <div className="space-y-4">
@@ -73,7 +83,7 @@ function PostesPage() {
       {isLoading ? <p className="text-sm text-muted-foreground">Chargement…</p> : (
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {postes.map((p) => (
-            <button key={p.id} type="button" onClick={() => setEdit({ ...p, roles: [...p.roles] })} className={`rounded-xl border bg-card p-4 text-left transition hover:border-primary ${p.actif ? "" : "opacity-60"}`}>
+            <button key={p.id} type="button" onClick={() => setEdit({ ...p, roles: [...p.roles], perms: parseTemplate(p.permissions) })} className={`rounded-xl border bg-card p-4 text-left transition hover:border-primary ${p.actif ? "" : "opacity-60"}`}>
               <div className="flex items-center justify-between gap-2">
                 <span className="flex items-center gap-2 font-semibold"><Briefcase className="h-4 w-4 text-primary" />{p.libelle}</span>
                 {!p.actif && <Badge variant="softNeutral">Désactivé</Badge>}
@@ -92,7 +102,7 @@ function PostesPage() {
       )}
 
       <Dialog open={!!edit} onOpenChange={(o) => !o && setEdit(null)}>
-        <DialogContent className="max-w-xl">
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader><DialogTitle>{edit?.id ? "Modifier le poste" : "Nouveau poste"}</DialogTitle></DialogHeader>
           {edit && (
             <div className="space-y-4 text-sm">
@@ -109,7 +119,34 @@ function PostesPage() {
                 {FLAGS.map(([k, l]) => <label key={k} className="flex items-center gap-2 py-0.5"><Checkbox checked={edit[k]} onCheckedChange={(v) => setEdit({ ...edit, [k]: !!v })} />{l}</label>)}
               </div>
               <label className="flex items-center gap-2"><Checkbox checked={edit.actif} onCheckedChange={(v) => setEdit({ ...edit, actif: !!v })} />Poste actif (désactivé : ne confère plus aucun accès)</label>
-              <p className="text-xs text-muted-foreground">Les permissions fines (Aucun / Lecture / Éditeur) se règlent dans « Permissions par poste ».</p>
+              <div>
+                <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-medium">Fonctionnalités assignées (menu de gauche)</span>
+                  <Button type="button" size="sm" variant="outline" onClick={() => setEdit({ ...edit, perms: deriveFromRoles(edit.roles as AppRole[]) as TemplateMap })}>Partir des rôles cochés</Button>
+                </div>
+                <div className="max-h-72 space-y-2 overflow-y-auto rounded-lg border p-2">
+                  {FEATURE_GROUPS.map((g) => {
+                    const feats = FEATURES.filter((f) => f.group === g);
+                    return (
+                      <div key={g}>
+                        <div className="flex items-center justify-between rounded-md bg-accent/60 px-2 py-1">
+                          <span className="text-xs font-semibold uppercase">{g}</span>
+                          <span className="flex gap-1">{ACCESS.map(([v, l]) => <button key={v} type="button" className="rounded px-1.5 text-[11px] text-muted-foreground hover:bg-background" onClick={() => setPerm(feats.map((f) => f.key), v)}>Tout {l}</button>)}</span>
+                        </div>
+                        {feats.map((f) => (
+                          <div key={f.key} className="flex items-center justify-between gap-2 px-2 py-0.5">
+                            <span>{f.label}</span>
+                            <span className="flex overflow-hidden rounded-md border">{ACCESS.map(([v, l]) => (
+                              <button key={v} type="button" aria-label={`${f.label} : ${l}`} onClick={() => setPerm([f.key], v)} className={`px-2 py-0.5 text-xs ${(edit.perms[f.key] ?? "none") === v ? "bg-primary text-primary-foreground" : "hover:bg-accent"}`}>{l}</button>
+                            ))}</span>
+                          </div>
+                        ))}
+                      </div>
+                    );
+                  })}
+                </div>
+                <p className="mt-1 text-xs text-muted-foreground">Ces accès s'ajoutent à ceux des rôles cochés ; l'accès le plus élevé l'emporte.</p>
+              </div>
             </div>
           )}
           <DialogFooter><Button variant="outline" onClick={() => setEdit(null)}>Annuler</Button><Button onClick={save} disabled={saving}><Save className="h-4 w-4" /> Enregistrer</Button></DialogFooter>
