@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { FEATURES, FEATURE_GROUPS, type FeatureAccess } from "@/lib/features-catalog";
-import { POSTES, POSTE_LABELS } from "@/lib/postes";
+import { usePostes } from "@/hooks/use-postes";
 import { ROLES, ROLE_LABELS, type AppRole } from "@/lib/permissions";
 import { deriveFromRoles } from "@/components/FeaturePermissionsMatrix";
 import { fonctionKey, parseTemplate, type TemplateKind, type TemplateMap } from "@/lib/permission-templates";
@@ -41,6 +41,7 @@ function TemplatesPage() {
     queryKey: ["permission-templates"], enabled: allowed,
     queryFn: async () => { const { data, error } = await supabase.from("permission_templates").select("kind, template_key, permissions"); if (error) throw error; return data; },
   });
+  const { data: postes = [] } = usePostes(allowed);
   const { data: fonctions = [] } = useQuery({
     queryKey: ["rh-fonctions"], enabled: allowed,
     queryFn: async () => { const { data, error } = await supabase.from("rh_agents").select("fonction"); if (error) throw error; return data.map((d) => d.fonction).filter(Boolean) as string[]; },
@@ -48,18 +49,19 @@ function TemplatesPage() {
 
   useEffect(() => {
     const m: Record<string, TemplateMap> = {};
-    for (const r of rows) m[`${r.kind}:${r.template_key}`] = parseTemplate(r.permissions);
+    for (const r of rows) if (r.kind === "fonction") m[`fonction:${r.template_key}`] = parseTemplate(r.permissions);
+    for (const p of postes) m[`poste:${p.code}`] = parseTemplate(p.permissions);
     setDraft(m); setDirty(new Set());
-  }, [rows]);
+  }, [rows, postes]);
 
   const cols: Col[] = useMemo(() => {
-    if (kind === "poste") return POSTES.map((p) => ({ key: p, label: POSTE_LABELS[p] }));
+    if (kind === "poste") return postes.filter((p) => p.actif).map((p) => ({ key: p.code, label: p.libelle }));
     const map = new Map<string, string>();
     for (const f of fonctions) map.set(fonctionKey(f), f);
     for (const r of rows) if (r.kind === "fonction" && !map.has(r.template_key)) map.set(r.template_key, r.template_key);
     for (const c of extra) map.set(c.key, c.label);
     return [...map.entries()].map(([key, label]) => ({ key, label })).sort((a, b) => a.label.localeCompare(b.label, "fr"));
-  }, [kind, fonctions, rows, extra]);
+  }, [kind, fonctions, rows, extra, postes]);
 
   if (loading) return null;
   if (!allowed) return <p className="p-6 text-sm text-muted-foreground">Accès réservé aux administrateurs et chirurgiens.</p>;
@@ -95,11 +97,18 @@ function TemplatesPage() {
   };
   const visible = (f: { label: string; group: string }) => !search.trim() || `${f.label} ${f.group}`.toLowerCase().includes(search.trim().toLowerCase());
   const save = async () => {
-    const payload = [...dirty].map((k) => { const [kd, ...rest] = k.split(":"); return { kind: kd!, template_key: rest.join(":"), permissions: draft[k] ?? {}, updated_by: user?.id ?? null, updated_at: new Date().toISOString() }; });
-    if (!payload.length) return toast.info("Aucune modification");
-    const { error } = await supabase.from("permission_templates").upsert(payload, { onConflict: "kind,template_key" });
-    if (error) return toast.error(error.message);
-    toast.success("Modèles enregistrés"); qc.invalidateQueries({ queryKey: ["permission-templates"] });
+    if (!dirty.size) return toast.info("Aucune modification");
+    const keys = [...dirty];
+    const payload = keys.filter((k) => k.startsWith("fonction:")).map((k) => ({ kind: "fonction", template_key: k.slice(9), permissions: draft[k] ?? {}, updated_by: user?.id ?? null, updated_at: new Date().toISOString() }));
+    if (payload.length) {
+      const { error } = await supabase.from("permission_templates").upsert(payload, { onConflict: "kind,template_key" });
+      if (error) return toast.error(error.message);
+    }
+    for (const k of keys.filter((x) => x.startsWith("poste:"))) {
+      const { error } = await supabase.from("postes").update({ permissions: draft[k] ?? {} }).eq("code", k.slice(6));
+      if (error) return toast.error(error.message);
+    }
+    toast.success("Permissions enregistrées"); qc.invalidateQueries({ queryKey: ["permission-templates"] }); qc.invalidateQueries({ queryKey: ["postes"] });
   };
   const addFonction = () => {
     const label = newFonction.trim(); if (!label) return;

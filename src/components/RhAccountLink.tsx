@@ -11,7 +11,6 @@ import { listAppUsers, listFeaturePermissions, setFeaturePermissions } from "@/l
 import { deriveFromRoles } from "@/components/FeaturePermissionsMatrix";
 import { usePermissionTemplates } from "@/hooks/use-permission-templates";
 import { applyTemplates } from "@/lib/permission-templates";
-import { posteLabel } from "@/lib/postes";
 import type { AppRole } from "@/lib/permissions";
 
 type Agent = { id: string; fonction: string; user_id?: string | null };
@@ -40,8 +39,8 @@ export function RhAccountLink({ agent, isAdmin, canLink = false, selfId }: { age
   const apply = async () => {
     if (!linked) return;
     if (linked.id === selfId) return toast.error("Vous ne pouvez pas modifier vos propres permissions.");
-    const tF = templates.get("fonction", agent.fonction), tP = templates.get("poste", linked.poste);
-    if (!tF && !tP) return toast.error("Aucun modèle pour cette fonction ni ce poste.");
+    const tF = templates.get("fonction", agent.fonction), tP = templates.forPostes(linked.postes ?? []);
+    if (!tF && !Object.keys(tP).length) return toast.error("Aucun modèle pour cette fonction ni ce poste.");
     setBusy(true);
     try {
       const base = deriveFromRoles((linked.roles ?? []) as AppRole[]);
@@ -61,12 +60,12 @@ export function RhAccountLink({ agent, isAdmin, canLink = false, selfId }: { age
       </SearchableSelect>
       {isAdmin && linked && (
         <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="softInfo">Poste du compte : {posteLabel(linked.poste)}</Badge>
+          <Badge variant="softInfo">Postes du compte : {(linked.postes ?? []).map((c: string) => templates.postes.find((p) => p.code === c)?.libelle ?? c).join(", ") || "—"}</Badge>
           <Badge variant="softNeutral">Fonction : {agent.fonction || "—"}</Badge>
           <Button size="sm" variant="outline" disabled={busy} onClick={apply}>Appliquer le modèle de permissions</Button>
         </div>
       )}
-      {isAdmin && <Link to="/admin/modeles-permissions" className="text-xs font-semibold text-primary">Gérer les modèles par poste et fonction</Link>}
+      {isAdmin && <Link to="/admin/postes" className="text-xs font-semibold text-primary">Gérer les postes et rôles</Link>}
     </div>
   );
 }

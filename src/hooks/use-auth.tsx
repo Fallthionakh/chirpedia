@@ -33,6 +33,13 @@ export function useRoles(userId: string | undefined) {
     refetchOnMount: true,
     queryFn: async () => {
       if (!userId) return [];
+      // Utilisateur courant : rôles directs + rôles conférés par ses postes.
+      const { data: s } = await supabase.auth.getSession();
+      if (s.session?.user.id === userId) {
+        const { data, error } = await supabase.rpc("my_effective_roles");
+        if (error) throw error;
+        return ((data ?? []) as unknown as string[]).map((r) => (typeof r === "string" ? r : (r as { my_effective_roles: string }).my_effective_roles));
+      }
       const { data, error } = await supabase.from("user_roles").select("role").eq("user_id", userId);
       if (error) throw error;
       return data.map((r) => r.role as string);

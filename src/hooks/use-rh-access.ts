@@ -10,13 +10,14 @@ export function useRhAccess() {
     enabled: !!user,
     staleTime: 0,
     queryFn: async () => {
-      const [profile, staff] = await Promise.all([
-        supabase.from("profiles").select("poste").eq("id", user?.id ?? "").single(),
+      const uid = user?.id ?? "";
+      const [fiches, calendrier, staff] = await Promise.all([
+        supabase.rpc("user_poste_flag", { _user_id: uid, _flag: "fiches" }),
+        supabase.rpc("user_poste_flag", { _user_id: uid, _flag: "calendrier" }),
         supabase.rpc("rh_is_staff"),
       ]);
-      if (profile.error) throw profile.error;
-      if (staff.error) throw staff.error;
-      return rhAccess(profile.data.poste, staff.data);
+      for (const r of [fiches, calendrier, staff]) if (r.error) throw r.error;
+      return rhAccess({ fiches: !!fiches.data, calendrier: !!calendrier.data }, !!staff.data);
     },
   });
   return { ...rhAccess(null, false), ...query.data, userId: user?.id, loading: authLoading || (!!user && query.isPending), error: query.error };

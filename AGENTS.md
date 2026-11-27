@@ -26,4 +26,4 @@
 - Shared free-text dropdown labels use an allowlisted, staff-protected additive catalogue separate from clinical records; duplicate normalized labels reuse the existing entry and selection never implies medical validation.
 - Poste and RH fonction permission templates live in an admin-editable table and only add access on top of role defaults (highest access wins), so applying a template never silently removes rights; RH agent records link optionally to one user account.
 
-- RH access is independently enforced by protected account-poste checks and owner-linked RLS; limited roster and availability RPCs feed the shared calendar without exposing private personnel records, so general roles and templates cannot bypass RH boundaries.
+- Access derives from configurable postes (table postes, many per account via user_postes): has_role/has_any_role union direct user_roles with active poste roles and RH/password duties come from poste flags, so rights follow the post rather than the person and RLS needs no per-table change.

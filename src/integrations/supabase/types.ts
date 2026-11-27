@@ -1738,6 +1738,54 @@ export type Database = {
         }
         Relationships: []
       }
+      postes: {
+        Row: {
+          actif: boolean
+          code: string
+          created_at: string
+          description: string | null
+          gere_calendrier: boolean
+          gere_fiches_rh: boolean
+          gere_mots_de_passe: boolean
+          id: string
+          libelle: string
+          ordre: number
+          permissions: Json
+          roles: Database["public"]["Enums"]["app_role"][]
+          updated_at: string
+        }
+        Insert: {
+          actif?: boolean
+          code: string
+          created_at?: string
+          description?: string | null
+          gere_calendrier?: boolean
+          gere_fiches_rh?: boolean
+          gere_mots_de_passe?: boolean
+          id?: string
+          libelle: string
+          ordre?: number
+          permissions?: Json
+          roles?: Database["public"]["Enums"]["app_role"][]
+          updated_at?: string
+        }
+        Update: {
+          actif?: boolean
+          code?: string
+          created_at?: string
+          description?: string | null
+          gere_calendrier?: boolean
+          gere_fiches_rh?: boolean
+          gere_mots_de_passe?: boolean
+          id?: string
+          libelle?: string
+          ordre?: number
+          permissions?: Json
+          roles?: Database["public"]["Enums"]["app_role"][]
+          updated_at?: string
+        }
+        Relationships: []
+      }
       prescriptions: {
         Row: {
           anesthesiste_vpa: string | null
@@ -2782,6 +2830,39 @@ export type Database = {
         }
         Relationships: []
       }
+      user_postes: {
+        Row: {
+          created_at: string
+          poste_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          poste_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          poste_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_postes_poste_id_fkey"
+            columns: ["poste_id"]
+            isOneToOne: false
+            referencedRelation: "postes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "user_postes_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_roles: {
         Row: {
           created_at: string
@@ -3498,6 +3579,10 @@ export type Database = {
           survivant: string
         }[]
       }
+      my_effective_roles: {
+        Args: never
+        Returns: Database["public"]["Enums"]["app_role"][]
+      }
       rapport_consultations: {
         Args: { _from: string; _to: string }
         Returns: {
@@ -3554,6 +3639,10 @@ export type Database = {
       }
       user_has_care_relation: {
         Args: { _patient: string; _user: string }
+        Returns: boolean
+      }
+      user_poste_flag: {
+        Args: { _flag: string; _user_id: string }
         Returns: boolean
       }
     }

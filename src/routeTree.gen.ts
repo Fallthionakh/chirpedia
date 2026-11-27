@@ -28,6 +28,7 @@ import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.
 import { Route as Char91DotmcpChar93InvokeToolToolRouteImport } from './routes/[.mcp]/invoke-tool/$tool'
 import { Route as AuthenticatedAdminAuditRouteImport } from './routes/_authenticated/admin/audit'
 import { Route as AuthenticatedAdminModelesPermissionsRouteImport } from './routes/_authenticated/admin/modeles-permissions'
+import { Route as AuthenticatedAdminPostesRouteImport } from './routes/_authenticated/admin/postes'
 import { Route as AuthenticatedAdminUtilisateursRouteImport } from './routes/_authenticated/admin/utilisateurs'
 import { Route as AuthenticatedArchivesIndexRouteImport } from './routes/_authenticated/archives/index'
 import { Route as AuthenticatedArchivesRapportRouteImport } from './routes/_authenticated/archives/rapport'
@@ -158,6 +159,12 @@ const AuthenticatedAdminModelesPermissionsRoute =
   AuthenticatedAdminModelesPermissionsRouteImport.update({
     id: '/admin/modeles-permissions',
     path: '/admin/modeles-permissions',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedAdminPostesRoute =
+  AuthenticatedAdminPostesRouteImport.update({
+    id: '/admin/postes',
+    path: '/admin/postes',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedAdminUtilisateursRoute =
@@ -354,6 +361,7 @@ export interface FileRoutesByFullPath {
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/admin/audit': typeof AuthenticatedAdminAuditRoute
   '/admin/modeles-permissions': typeof AuthenticatedAdminModelesPermissionsRoute
+  '/admin/postes': typeof AuthenticatedAdminPostesRoute
   '/admin/utilisateurs': typeof AuthenticatedAdminUtilisateursRoute
   '/archives/rapport': typeof AuthenticatedArchivesRapportRoute
   '/consultations/$id': typeof AuthenticatedConsultationsIdRoute
@@ -404,6 +412,7 @@ export interface FileRoutesByTo {
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/admin/audit': typeof AuthenticatedAdminAuditRoute
   '/admin/modeles-permissions': typeof AuthenticatedAdminModelesPermissionsRoute
+  '/admin/postes': typeof AuthenticatedAdminPostesRoute
   '/admin/utilisateurs': typeof AuthenticatedAdminUtilisateursRoute
   '/archives/rapport': typeof AuthenticatedArchivesRapportRoute
   '/consultations/$id': typeof AuthenticatedConsultationsIdRoute
@@ -456,6 +465,7 @@ export interface FileRoutesById {
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/_authenticated/admin/audit': typeof AuthenticatedAdminAuditRoute
   '/_authenticated/admin/modeles-permissions': typeof AuthenticatedAdminModelesPermissionsRoute
+  '/_authenticated/admin/postes': typeof AuthenticatedAdminPostesRoute
   '/_authenticated/admin/utilisateurs': typeof AuthenticatedAdminUtilisateursRoute
   '/_authenticated/archives/rapport': typeof AuthenticatedArchivesRapportRoute
   '/_authenticated/consultations/$id': typeof AuthenticatedConsultationsIdRoute
@@ -508,6 +518,7 @@ export interface FileRouteTypes {
     | '/.mcp/invoke-tool/$tool'
     | '/admin/audit'
     | '/admin/modeles-permissions'
+    | '/admin/postes'
     | '/admin/utilisateurs'
     | '/archives/rapport'
     | '/consultations/$id'
@@ -558,6 +569,7 @@ export interface FileRouteTypes {
     | '/.mcp/invoke-tool/$tool'
     | '/admin/audit'
     | '/admin/modeles-permissions'
+    | '/admin/postes'
     | '/admin/utilisateurs'
     | '/archives/rapport'
     | '/consultations/$id'
@@ -609,6 +621,7 @@ export interface FileRouteTypes {
     | '/.mcp/invoke-tool/$tool'
     | '/_authenticated/admin/audit'
     | '/_authenticated/admin/modeles-permissions'
+    | '/_authenticated/admin/postes'
     | '/_authenticated/admin/utilisateurs'
     | '/_authenticated/archives/rapport'
     | '/_authenticated/consultations/$id'
@@ -788,6 +801,13 @@ declare module '@tanstack/react-router' {
       path: '/admin/modeles-permissions'
       fullPath: '/admin/modeles-permissions'
       preLoaderRoute: typeof AuthenticatedAdminModelesPermissionsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/admin/postes': {
+      id: '/_authenticated/admin/postes'
+      path: '/admin/postes'
+      fullPath: '/admin/postes'
+      preLoaderRoute: typeof AuthenticatedAdminPostesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/admin/utilisateurs': {
@@ -1027,6 +1047,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedReferentielCroRoute: typeof AuthenticatedReferentielCroRoute
   AuthenticatedAdminAuditRoute: typeof AuthenticatedAdminAuditRoute
   AuthenticatedAdminModelesPermissionsRoute: typeof AuthenticatedAdminModelesPermissionsRoute
+  AuthenticatedAdminPostesRoute: typeof AuthenticatedAdminPostesRoute
   AuthenticatedAdminUtilisateursRoute: typeof AuthenticatedAdminUtilisateursRoute
   AuthenticatedArchivesRapportRoute: typeof AuthenticatedArchivesRapportRoute
   AuthenticatedConsultationsIdRoute: typeof AuthenticatedConsultationsIdRoute
@@ -1069,6 +1090,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminAuditRoute: AuthenticatedAdminAuditRoute,
   AuthenticatedAdminModelesPermissionsRoute:
     AuthenticatedAdminModelesPermissionsRoute,
+  AuthenticatedAdminPostesRoute: AuthenticatedAdminPostesRoute,
   AuthenticatedAdminUtilisateursRoute: AuthenticatedAdminUtilisateursRoute,
   AuthenticatedArchivesRapportRoute: AuthenticatedArchivesRapportRoute,
   AuthenticatedConsultationsIdRoute: AuthenticatedConsultationsIdRoute,

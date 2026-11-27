@@ -63,6 +63,7 @@ const navItems: NavItem[] = [
   { to: "/archives", label: "Registre des archives", icon: Archive, perm: "archives.read", group: "Archives" },
   { to: "/archives/rapport", label: "Rapport archives", icon: FileBarChart2, perm: "archives.read", group: "Archives" },
   { to: "/admin/utilisateurs", label: "Utilisateurs", icon: ShieldCheck, perm: "admin.users", group: "Administration" },
+  { to: "/admin/postes", label: "Postes et rôles", icon: ShieldCheck, perm: "admin.users", group: "Administration" },
   { to: "/admin/modeles-permissions", label: "Modèles de permissions", icon: ShieldCheck, perm: "admin.users", group: "Administration" },
   { to: "/admin/audit", label: "Journal d'audit", icon: History, perm: "audit.view", group: "Administration" },
   { to: "/suppressions", label: "Corbeille", icon: Trash2, perm: "audit.view", group: "Administration" },

@@ -1,9 +1,9 @@
-/** RH rights depend on a protected account poste, never on permission templates. */
-export function rhAccess(poste: string | null | undefined, staff: boolean) {
+/** RH rights come from the responsibilities of the account's postes, never from the person or permission templates. */
+export function rhAccess(flags: { fiches: boolean; calendrier: boolean } | null | undefined, staff: boolean) {
   return {
     canRead: staff,
-    canManageAgents: staff && poste === "chef_de_service",
-    canManageCalendar: staff && (poste === "major_de_service" || poste === "surveillant_de_service"),
+    canManageAgents: staff && !!flags?.fiches,
+    canManageCalendar: staff && !!flags?.calendrier,
   };
 }
 
