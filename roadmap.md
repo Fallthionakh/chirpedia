@@ -1,3 +1,8 @@
+## Présentation du guide utilisateur
+- [x] Renommer la rubrique dans le menu, les pages et les guides
+- [x] Moderniser la navigation, la recherche et la lecture des étapes
+- [x] Vérifier avec un compte temporaire le tableau de bord, les rubriques, la recherche et le guide sur ordinateur, tablette et smartphone
+
 ## Actualisation de l’aide
 - [x] Comparer les guides aux fonctionnalités récentes
 - [x] Ajouter des guides dédiés aux postes, permissions, RH, imports CRO et récupération du mot de passe

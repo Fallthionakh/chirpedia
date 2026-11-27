@@ -3,9 +3,9 @@ import { AideContent } from "@/components/AideContent";
 export const Route = createFileRoute("/_authenticated/aide")({
   head: () => ({
     meta: [
-      { title: "Aide — CHIRPEDIA" },
-      { name: "description", content: "Centre d'aide CHIRPEDIA : recherchez une fonctionnalité et suivez les étapes." },
-      { property: "og:title", content: "Aide — CHIRPEDIA" },
+      { title: "Guide utilisateur — CHIRPEDIA" },
+      { name: "description", content: "Guide utilisateur CHIRPEDIA : patients, soins, bloc, RH et administration, étape par étape." },
+      { property: "og:title", content: "Guide utilisateur — CHIRPEDIA" },
       { property: "og:description", content: "Guides d'utilisation des fonctionnalités de CHIRPEDIA." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

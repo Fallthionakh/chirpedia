@@ -3,7 +3,7 @@ import {
   LayoutDashboard, Users, Stethoscope, BedDouble, Scissors, ListTree, FlaskConical, LogOut,
   Menu, X, FileBarChart2, ClipboardList, ShieldCheck, CalendarClock, History,
   HeartPulse, ChevronRight, ChevronLeft, ChevronDown, Trash2, Eye, Archive, BarChart3,
-  Activity, BookOpenCheck, BriefcaseMedical, Settings2, HelpCircle, CalendarDays,
+  Activity, BookOpenCheck, BriefcaseMedical, Settings2, CalendarDays,
   UserCog,
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
@@ -42,7 +42,7 @@ const navItems: NavItem[] = [
   { to: "/agenda", label: "Agenda", icon: CalendarDays, perm: "dashboard.view", group: "Pilotage" },
   { to: "/recherche", label: "Recherche et statistiques", icon: BarChart3, perm: "recherche.view", group: "Pilotage" },
   { to: "/rh", label: "Pilotage RH", icon: UserCog, perm: "rh.manage", group: "Pilotage" },
-  { to: "/aide", label: "Aide", icon: HelpCircle, perm: "dashboard.view", group: "Pilotage" },
+  { to: "/aide", label: "Guide utilisateur", icon: BookOpenCheck, perm: "dashboard.view", group: "Pilotage" },
   { to: "/patients", label: "Patients", icon: Users, perm: "patients.read", group: "Soins" },
   { to: "/consultations", label: "Consultations", icon: Stethoscope, perm: "consultations.read", group: "Soins" },
   { to: "/hospitalisations", label: "Hospitalisations", icon: BedDouble, perm: "hospitalisations.read", group: "Soins" },
