@@ -1,4 +1,5 @@
 # Architecture decisions
+- Password recovery offers a Cloud Auth email link independently of staff approval; the reset page requires a recovery callback and validated user, so locked-out administrators can recover without exposing or bypassing credentials.
 - CRO references live in additive, versioned, role-protected tables; both type selectors share tested defaults and fill only empty clinical fields from service templates or exact imported matches; missing-model notices remain placeholders so they never become patient facts, and final confirmation remains required.
 - Reference editing and CRO medical validation use separate capabilities mirrored by RLS; expanding editing never implicitly grants deletion or validation.
 - Intervention selectors merge the supplied catalogue with all permitted reference rows and current values using spelling-only deduplication; additions persist through existing RLS without rewriting clinical records.

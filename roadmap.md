@@ -1,3 +1,8 @@
+## Récupération de l’accès administrateur
+- [x] Vérifier le compte, ses droits et la demande de nouveau mot de passe
+- [x] Ajouter une récupération par e-mail indépendante de l’approbation
+- [ ] Vérifier l’envoi et l’accès administrateur ; finalisation du nouveau mot de passe par le titulaire
+
 ## Présentation du nouveau mot de passe
 - [x] Soigner et justifier le texte, retirer la mention administrative et limiter les suggestions masquant les champs
 - [x] Vérifier le formulaire sur ordinateur et smartphone

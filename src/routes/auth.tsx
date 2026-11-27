@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { Stethoscope, Eye, EyeOff, LockKeyhole } from "lucide-react";
+import { Stethoscope, Eye, EyeOff, LockKeyhole, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -48,6 +48,28 @@ function AuthPage() {
   const [newPwd2, setNewPwd2] = useState("");
   const [showNew, setShowNew] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [recoverySending, setRecoverySending] = useState(false);
+  const [recoverySent, setRecoverySent] = useState(false);
+
+  const sendRecoveryEmail = async () => {
+    const address = forgotEmail.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) {
+      toast.error("Saisissez l’adresse e-mail de votre compte.");
+      return;
+    }
+    setRecoverySending(true);
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(address, {
+        redirectTo: `${window.location.origin}/reset-password`,
+      });
+      if (error) throw error;
+      setRecoverySent(true);
+    } catch {
+      toast.error("Le lien n’a pas pu être envoyé. Réessayez dans quelques minutes.");
+    } finally {
+      setRecoverySending(false);
+    }
+  };
 
   const submitForgot = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -165,6 +187,7 @@ function AuthPage() {
                 type="button"
                 onClick={() => {
                   setForgotEmail(email);
+                  setRecoverySent(false);
                   setForgotOpen(true);
                 }}
                 className="text-sm font-medium text-primary hover:underline"
@@ -191,7 +214,17 @@ function AuthPage() {
               Saisissez l’adresse e-mail utilisée lors de la création de votre compte, puis choisissez et confirmez votre nouveau mot de passe.
             </DialogDescription>
           </DialogHeader>
+          <div className="space-y-3 border-b pb-4">
+            <p className="text-justify text-sm leading-relaxed text-muted-foreground">Vous ne pouvez plus vous connecter, même en tant qu’administrateur ? Recevez un lien personnel par e-mail pour choisir un nouveau mot de passe sans attendre une approbation.</p>
+            <Field label="Adresse e-mail pour le lien" type="email" value={forgotEmail} onChange={setForgotEmail} autoComplete="off" />
+            <Button type="button" variant="outline" className="h-auto min-h-11 w-full whitespace-normal" disabled={recoverySending || forgotSending} onClick={sendRecoveryEmail}>
+              <Mail className="mr-2 h-4 w-4 shrink-0" />
+              {recoverySending ? "Envoi du lien…" : "Recevoir un lien de réinitialisation"}
+            </Button>
+            {recoverySent && <p role="status" className="text-justify text-sm leading-relaxed text-success">Si cette adresse correspond à un compte, un lien de réinitialisation vous sera envoyé. Consultez votre boîte de réception et les courriers indésirables.</p>}
+          </div>
           <form onSubmit={submitForgot} autoComplete="off" className="space-y-4">
+            <p className="text-sm font-medium">Ou soumettre un mot de passe à approbation</p>
             <Field label="Adresse e-mail du compte" type="email" value={forgotEmail} onChange={setForgotEmail} autoComplete="off" required />
             <label className="block">
               <span className="mb-1.5 block text-sm font-medium text-foreground">Nouveau mot de passe</span>

@@ -3,6 +3,9 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Stethoscope, Eye, EyeOff } from "lucide-react";
 import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { useQueryClient } from "@tanstack/react-query";
+import { isPasswordRecoveryHash } from "@/lib/password-recovery";
 
 export const Route = createFileRoute("/reset-password")({
   head: () => ({
@@ -27,6 +30,7 @@ export const Route = createFileRoute("/reset-password")({
 
 function ResetPasswordPage() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [ready, setReady] = useState(false);
   const [hasSession, setHasSession] = useState(false);
   const [password, setPassword] = useState("");
@@ -36,16 +40,18 @@ function ResetPasswordPage() {
 
   useEffect(() => {
     let cancelled = false;
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => {
+    let recovery = isPasswordRecoveryHash(window.location.hash);
+    const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
       if (cancelled) return;
-      if (s) {
+      if (event === "PASSWORD_RECOVERY") recovery = true;
+      if (s && recovery) {
         setHasSession(true);
         setReady(true);
       }
     });
-    supabase.auth.getSession().then(({ data }) => {
+    supabase.auth.getUser().then(({ data }) => {
       if (cancelled) return;
-      setHasSession(!!data.session);
+      setHasSession(recovery && !!data.user);
       setReady(true);
     });
     return () => {
@@ -56,6 +62,7 @@ function ResetPasswordPage() {
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!hasSession) return;
     if (password.length < 8) {
       toast.error("Le mot de passe doit contenir au moins 8 caractères.");
       return;
@@ -69,6 +76,8 @@ function ResetPasswordPage() {
       const { error } = await supabase.auth.updateUser({ password });
       if (error) throw error;
       toast.success("Mot de passe mis à jour. Vous pouvez vous connecter.");
+      await queryClient.cancelQueries();
+      queryClient.clear();
       await supabase.auth.signOut();
       navigate({ to: "/auth", replace: true });
     } catch (err: unknown) {
@@ -99,8 +108,8 @@ function ResetPasswordPage() {
           ) : !hasSession ? (
             <div className="mt-3 space-y-4">
               <p className="text-sm text-muted-foreground">
-                Ce lien de réinitialisation est invalide ou expiré. Rapprochez-vous de
-                l'administrateur (Dr DANIEL) pour recevoir un nouveau lien.
+                Ce lien de réinitialisation est invalide ou expiré. Retournez à la connexion,
+                puis choisissez « Mot de passe oublié ? » et « Recevoir un lien de réinitialisation ».
               </p>
               <Link
                 to="/auth"
@@ -149,13 +158,13 @@ function ResetPasswordPage() {
                 />
               </label>
 
-              <button
+              <Button
                 type="submit"
                 disabled={loading}
                 className="w-full rounded-md bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground transition hover:bg-primary/90 disabled:opacity-60"
               >
                 {loading ? "Enregistrement…" : "Enregistrer le mot de passe"}
-              </button>
+              </Button>
             </form>
           )}
         </div>
