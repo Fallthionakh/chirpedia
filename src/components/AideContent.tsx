@@ -32,6 +32,8 @@ const GROUP_TONES: Record<HelpGroup, string> = {
   Administration: "bg-nav-administration/10 text-nav-administration",
 };
 
+const ESSENTIELS = "Les essentiels";
+
 function GuideCard({ guide, open, onToggle }: { guide: HelpGuide; open: boolean; onToggle: () => void }) {
   const Icon = GUIDE_ICONS[guide.id] ?? GROUP_ICONS[guide.group];
   return (
@@ -67,16 +69,22 @@ function GuideCard({ guide, open, onToggle }: { guide: HelpGuide; open: boolean;
   );
 }
 
+type GuideSection = { title: string; items: HelpGuide[] };
+
+function SectionIcon({ title }: { title: string }) {
+  const Icon = title === ESSENTIELS ? Star : GROUP_ICONS[title as HelpGroup] ?? BookOpenCheck;
+  return <Icon className={`h-4 w-4 shrink-0 ${title === ESSENTIELS ? "text-primary" : "text-muted-foreground"}`} />;
+}
+
 export function AideContent({ embedded = false }: { embedded?: boolean }) {
   const [q, setQ] = useState("");
   const [openPath, setOpenPath] = useState<string | null>(null);
-  const [group, setGroup] = useState<HelpGroup | null>(null);
   const top = useMemo(() => HELP_TOP10.map(id => HELP_GUIDES.find(g => g.id === id)).filter((g): g is HelpGuide => Boolean(g)), []);
   const searching = q.trim().length > 0;
-  const guides = useMemo(() => searching
-    ? HELP_GUIDES.filter(g => matchesQuery([g.title, g.intro, g.steps.join(" ")], q))
-    : group ? HELP_GUIDES.filter(g => g.group === group) : top, [searching, q, group, top]);
-  const chooseGroup = (next: HelpGroup | null) => { setGroup(next); setQ(""); setOpenPath(null); };
+  const sections = useMemo<GuideSection[]>(() => searching
+    ? [{ title: "Résultats de recherche", items: HELP_GUIDES.filter(g => matchesQuery([g.title, g.intro, g.steps.join(" ")], q)) }]
+    : [{ title: ESSENTIELS, items: top }, ...HELP_GROUPS.map(gr => ({ title: gr, items: HELP_GUIDES.filter(g => g.group === gr) }))],
+    [searching, q, top]);
 
   return (
     <section aria-label="Guide utilisateur" className={embedded ? "space-y-7 border-t pt-8" : "mx-auto max-w-6xl space-y-7"}>
@@ -91,39 +99,27 @@ export function AideContent({ embedded = false }: { embedded?: boolean }) {
         <span className="self-center text-xs text-muted-foreground">{HELP_GUIDES.length} guides · {HELP_GROUPS.length} rubriques</span>
       </header>
       <SmartSearch value={q} onSubmit={setQ} placeholder="Rechercher : ordonnance, garde, mot de passe…"
-        resultsCount={searching ? guides.length : undefined} includeArchives={false}
+        resultsCount={searching ? sections[0]?.items.length : undefined} includeArchives={false}
         className="h-12 w-full rounded-lg border bg-card pl-10 pr-10 text-sm shadow-soft outline-none focus:border-primary focus:ring-2 focus:ring-ring/20" />
-      <div className="grid items-start gap-6 lg:grid-cols-[200px_minmax(0,1fr)] lg:gap-8">
-        <nav aria-label="Rubriques du guide" className="flex flex-wrap gap-2 lg:flex-col lg:gap-1 lg:border-r lg:pr-5">
-          <Button variant="ghost" aria-pressed={!group && !searching} onClick={() => chooseGroup(null)}
-            className={`h-auto min-h-10 justify-start rounded-lg px-3 py-2 text-sm lg:w-full ${!group && !searching ? "bg-accent text-accent-foreground" : "text-muted-foreground"}`}>
-            <Star /><span>Les essentiels</span><span className="ml-auto text-xs">{top.length}</span>
-          </Button>
-          {HELP_GROUPS.map(gr => {
-            const Icon = GROUP_ICONS[gr];
-            const active = group === gr && !searching;
-            return <Button key={gr} variant="ghost" aria-pressed={active} onClick={() => chooseGroup(gr)}
-              className={`h-auto min-h-10 justify-start rounded-lg px-3 py-2 text-sm lg:w-full ${active ? "bg-accent text-accent-foreground" : "text-muted-foreground"}`}>
-              <Icon /><span>{gr}</span><span className="ml-auto text-xs opacity-70">{HELP_GUIDES.filter(g => g.group === gr).length}</span>
-            </Button>;
-          })}
-        </nav>
-        <div className="min-w-0 space-y-4">
-          <div className="flex items-center justify-between gap-3 border-b pb-3">
-            <h2 className="text-base font-semibold">{searching ? "Résultats de recherche" : group ?? "Les essentiels"}</h2>
-            <span className="shrink-0 text-xs text-muted-foreground">{guides.length} guide{guides.length > 1 ? "s" : ""}</span>
-          </div>
-          {guides.length === 0 ? (
-            <div className="py-12 text-center">
-              <Search className="mx-auto mb-3 h-7 w-7 text-muted-foreground" />
-              <p className="font-medium">Aucun guide trouvé</p>
-              <p className="mt-2 text-sm text-muted-foreground">Essayez « prescription », « rendez-vous » ou « garde ».</p>
-              <Button variant="link" onClick={() => chooseGroup(null)} className="mt-3">Revenir aux essentiels</Button>
+      <div className="min-w-0 space-y-8">
+        {sections.map(s => (
+          <section key={s.title} aria-label={s.title} className="space-y-4">
+            <div className="flex items-center justify-between gap-3 border-b pb-3">
+              <h2 className="flex min-w-0 items-center gap-2 text-base font-semibold"><SectionIcon title={s.title} /><span className="truncate">{s.title}</span></h2>
+              <span className="shrink-0 text-xs text-muted-foreground">{s.items.length} guide{s.items.length > 1 ? "s" : ""}</span>
             </div>
-          ) : <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            {guides.map(g => <GuideCard key={g.id} guide={g} open={openPath === g.id} onToggle={() => setOpenPath(openPath === g.id ? null : g.id)} />)}
-          </div>}
-        </div>
+            {s.items.length === 0 ? (
+              <div className="py-12 text-center">
+                <Search className="mx-auto mb-3 h-7 w-7 text-muted-foreground" />
+                <p className="font-medium">Aucun guide trouvé</p>
+                <p className="mt-2 text-sm text-muted-foreground">Essayez « prescription », « rendez-vous » ou « garde ».</p>
+                <Button variant="link" onClick={() => setQ("")} className="mt-3">Effacer la recherche</Button>
+              </div>
+            ) : <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              {s.items.map(g => <GuideCard key={g.id} guide={g} open={openPath === g.id} onToggle={() => setOpenPath(openPath === g.id ? null : g.id)} />)}
+            </div>}
+          </section>
+        ))}
       </div>
     </section>
   );
