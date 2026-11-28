@@ -1,3 +1,7 @@
+## Bannières de récupération du mot de passe
+- [x] Clôturer les anciennes demandes après un remplacement réussi, dans tous les parcours
+- [x] Clôturer la demande existante après accès retrouvé ; cinq tests passent et tableau de bord sans bannière vérifié en session réelle
+
 ## Présentation du guide utilisateur
 - [x] Renommer la rubrique dans le menu, les pages et les guides
 - [x] Moderniser la navigation, la recherche et la lecture des étapes

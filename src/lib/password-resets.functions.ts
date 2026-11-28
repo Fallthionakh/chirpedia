@@ -51,6 +51,8 @@ export const resolvePasswordResetRequest = createServerFn({ method: "POST" })
       .from("password_reset_requests").select("id, user_id, email, status").eq("id", data.requestId).maybeSingle();
     if (error) throw new Error(error.message);
     if (!req) throw new Error("Demande introuvable");
+    if (req.status !== "en_attente") throw new Error("Cette demande a déjà été traitée. Actualisez la page.");
+    const cutoff = new Date().toISOString();
     if (!data.dismiss) {
       if (!req.user_id) throw new Error("Compte introuvable pour cette adresse");
       if (req.user_id === context.userId) throw new Error("Utilisez votre propre profil pour changer votre mot de passe");
@@ -62,11 +64,14 @@ export const resolvePasswordResetRequest = createServerFn({ method: "POST" })
         if (!sealed) throw new Error("Aucun mot de passe proposé par l'agent");
         password = await (await import("./password-proposal.server")).openPassword(sealed);
       }
-      const { error: uErr } = await supabaseAdmin.auth.admin.updateUserById(req.user_id, { password: password! });
+      if (!password) throw new Error("Mot de passe requis");
+      const { error: uErr } = await supabaseAdmin.auth.admin.updateUserById(req.user_id, { password });
       if (uErr) {
         const m = uErr.message.toLowerCase();
         throw new Error(m.includes("weak") || m.includes("pwned") ? "Mot de passe trop faible ou compromis, choisissez-en un autre." : uErr.message);
       }
+      const { completePasswordResetRequests } = await import("./password-reset-completion.server");
+      await completePasswordResetRequests(supabaseAdmin, req.user_id, context.userId, cutoff);
     }
     const { error: rErr } = await context.supabase.from("password_reset_requests")
       .update({ status: "traitee", resolved_at: new Date().toISOString(), resolved_by: context.userId }).eq("id", req.id);
@@ -76,5 +81,22 @@ export const resolvePasswordResetRequest = createServerFn({ method: "POST" })
       await supabaseAdmin.from("password_reset_requests").update({ proposed_secret: null } as never).eq("id", req.id);
     }
     await context.supabase.rpc("log_audit", { _action: data.dismiss ? "dismiss_password_reset" : data.approve ? "approve_user_password" : "admin_set_password", _module: "users", _row_id: req.user_id ?? undefined, _details: { email: req.email } });
+    return { ok: true };
+  });
+
+/** The validated session may replace only its own password, never another user's. */
+export const replaceOwnPassword = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { password: string }) => {
+    if (input.password.length < 8) throw new Error("Mot de passe : 8 caractères minimum");
+    return input;
+  })
+  .handler(async ({ context, data }) => {
+    const cutoff = new Date().toISOString();
+    const { error } = await context.supabase.auth.updateUser({ password: data.password });
+    if (error) throw new Error(error.message);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { completePasswordResetRequests } = await import("./password-reset-completion.server");
+    await completePasswordResetRequests(supabaseAdmin, context.userId, context.userId, cutoff);
     return { ok: true };
   });

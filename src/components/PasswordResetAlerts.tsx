@@ -42,9 +42,10 @@ export function PasswordResetAlerts({ userId, variant = "banner" }: { userId: st
   const mut = useMutation({
     mutationFn: (v: { requestId: string; password?: string; dismiss?: boolean; approve?: boolean }) => resolve({ data: v }),
     onSuccess: (_, v) => {
+      qc.setQueriesData<{ allowed: boolean; requests: { id: string }[] }>({ queryKey: ["password-reset-requests"] }, (cached) => cached ? { ...cached, requests: cached.requests.filter((r) => r.id !== v.requestId) } : cached);
       qc.invalidateQueries({ queryKey: ["password-reset-requests"] });
       if (v.approve) toast.success("Mot de passe de l'agent activé : l'ancien est supprimé.");
-      else if (!v.dismiss && open) setDone({ email: open.email, pwd: v.password! });
+      else if (!v.dismiss && open && v.password) setDone({ email: open.email, pwd: v.password });
       else toast.success("Demande classée");
       setOpen(null);
     },

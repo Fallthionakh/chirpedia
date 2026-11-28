@@ -6,6 +6,8 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useQueryClient } from "@tanstack/react-query";
 import { isPasswordRecoveryHash } from "@/lib/password-recovery";
+import { useServerFn } from "@tanstack/react-start";
+import { replaceOwnPassword } from "@/lib/password-resets.functions";
 
 export const Route = createFileRoute("/reset-password")({
   head: () => ({
@@ -31,6 +33,7 @@ export const Route = createFileRoute("/reset-password")({
 function ResetPasswordPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const replacePassword = useServerFn(replaceOwnPassword);
   const [ready, setReady] = useState(false);
   const [hasSession, setHasSession] = useState(false);
   const [password, setPassword] = useState("");
@@ -73,8 +76,7 @@ function ResetPasswordPage() {
     }
     setLoading(true);
     try {
-      const { error } = await supabase.auth.updateUser({ password });
-      if (error) throw error;
+      await replacePassword({ data: { password } });
       toast.success("Mot de passe mis à jour. Vous pouvez vous connecter.");
       await queryClient.cancelQueries();
       queryClient.clear();

@@ -174,8 +174,13 @@ export const updateAppUser = createServerFn({ method: "POST" })
     if (data.email) authUpdate.email = data.email.trim().toLowerCase();
     if (data.password) authUpdate.password = data.password.trim();
     if (Object.keys(authUpdate).length > 0) {
+      const cutoff = new Date().toISOString();
       const { error } = await supabaseAdmin.auth.admin.updateUserById(data.userId, { ...authUpdate, email_confirm: true });
       if (error) throw new Error(translateAuthError(error.message));
+      if (authUpdate.password) {
+        const { completePasswordResetRequests } = await import("./password-reset-completion.server");
+        await completePasswordResetRequests(supabaseAdmin, data.userId, context.userId, cutoff);
+      }
     }
 
     const profileUpdate: { email?: string; prenom?: string; nom?: string } = {};
