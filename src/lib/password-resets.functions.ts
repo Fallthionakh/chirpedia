@@ -93,9 +93,11 @@ export const replaceOwnPassword = createServerFn({ method: "POST" })
   })
   .handler(async ({ context, data }) => {
     const cutoff = new Date().toISOString();
-    const { error } = await context.supabase.auth.updateUser({ password: data.password });
-    if (error) throw new Error(error.message);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    // The middleware client carries only a bearer header, not a session, so updateUser would fail.
+    // Update by the token-validated user id; the caller can only ever change their own password.
+    const { error } = await supabaseAdmin.auth.admin.updateUserById(context.userId, { password: data.password });
+    if (error) throw new Error(error.message);
     const { completePasswordResetRequests } = await import("./password-reset-completion.server");
     await completePasswordResetRequests(supabaseAdmin, context.userId, context.userId, cutoff);
     return { ok: true };
