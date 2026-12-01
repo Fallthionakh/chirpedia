@@ -49,6 +49,7 @@ const interventionsSearch = z.object({
   vpaId: fallback(z.string(), "").default(""),
   diagnostic: fallback(z.string(), "").default(""),
   indication: fallback(z.string(), "").default(""),
+  editProgId: fallback(z.string(), "").default(""),
 });
 
 export const Route = createFileRoute("/_authenticated/interventions/")({
@@ -122,6 +123,16 @@ function List() {
       setProgPrefill({ patientId: search.patientId, diagnostic: search.diagnostic, indication: search.indication });
       setProgDialog(true);
       navigate({ search: (s: typeof search) => ({ ...s, openProgrammer: 0, patientId: "", vpaId: "", diagnostic: "", indication: "" }), replace: true });
+    }
+    if (search.editProgId) {
+      const id = search.editProgId;
+      navigate({ search: (s: typeof search) => ({ ...s, editProgId: "" }), replace: true });
+      void (async () => {
+        const { data, error } = await supabase.from("programmation_interventions").select("id,patient_id,date_prevue,heure_prevue,type_intervention,chirurgien,salle,statut,commentaire,numero_vpa,numero_vpa_texte,date_vpa,responsable_vpa,note,diagnostic,indication,express,deleted_at,deletion_reason,patient:patients(id,prenom,nom,numero_dossier,ancien_numero_dossier,date_naissance,tranche_age)").eq("id", id).maybeSingle();
+        if (error || !data) { toast.error("Programmation introuvable"); return; }
+        const p = data as unknown as Prog;
+        if (p.express) { setExpressEdit(p); setExpressDialog(true); } else { setProgEdit(p); setProgDialog(true); }
+      })();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

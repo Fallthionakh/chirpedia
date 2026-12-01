@@ -1798,12 +1798,14 @@ function ProgrammeTab({ patientId, onChange }: { patientId: string; onChange: ()
   const [rows, setRows] = useState<ProgRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [vpaSummary, setVpaSummary] = useState<VpaRow | null>(null);
+  const [voirProg, setVoirProg] = useState<ProgRow | null>(null);
   const load = useCallback(async () => {
     setLoading(true);
     const { data } = await supabase
       .from("programmation_interventions")
-      .select("id,date_prevue,heure_prevue,type_intervention,chirurgien,salle,statut,numero_vpa,numero_vpa_texte,date_vpa,responsable_vpa,diagnostic,commentaire")
+      .select("id,date_prevue,heure_prevue,type_intervention,chirurgien,salle,statut,numero_vpa,numero_vpa_texte,date_vpa,responsable_vpa,diagnostic,indication,commentaire")
       .eq("patient_id", patientId)
+      .is("deleted_at", null)
       .order("date_prevue", { ascending: false });
     let list = (data ?? []) as ProgRow[];
     try {
@@ -1853,7 +1855,7 @@ function ProgrammeTab({ patientId, onChange }: { patientId: string; onChange: ()
               <th className="px-3 py-2">Intervention</th>
               <th className="px-3 py-2">Chirurgien</th>
               <th className="px-3 py-2">Salle</th>
-              <th className="px-3 py-2">N° programme</th>
+              <th className="px-3 py-2">N° VPA</th>
               <th className="px-3 py-2">Statut</th>
               <th className="px-3 py-2 text-right">Actions</th>
             </tr>
@@ -1871,7 +1873,9 @@ function ProgrammeTab({ patientId, onChange }: { patientId: string; onChange: ()
                 <td className="px-3 py-2">{r.statut}</td>
                 <td className="px-3 py-2">
                   <div className="flex justify-end gap-1">
-                    <button onClick={openVpa} title="Résumé VPA" className="rounded p-1 hover:bg-accent"><Eye className="h-4 w-4" /></button>
+                    <button onClick={() => setVoirProg(r)} title="Voir le programme" className="rounded p-1 hover:bg-accent"><Eye className="h-4 w-4" /></button>
+                    {r.statut !== "realise" && r.statut !== "annule" && <Link to="/interventions" search={{ tab: "programme", q: "", debut: "", fin: "", statut: "tous", type: "", chir: "", evo: "tous", openProgrammer: 0, patientId: "", vpaId: "", diagnostic: "", indication: "", editProgId: r.id } as never} title="Modifier le programme" className="rounded p-1 hover:bg-accent"><Pencil className="h-4 w-4" /></Link>}
+                    <button onClick={openVpa} title="Résumé VPA" className="rounded p-1 text-xs font-medium hover:bg-accent">VPA</button>
                     <button onClick={() => supprimer(r.id)} title="Supprimer" className="rounded p-1 hover:bg-accent text-destructive"><Trash2 className="h-4 w-4" /></button>
                   </div>
                 </td>
@@ -1880,6 +1884,24 @@ function ProgrammeTab({ patientId, onChange }: { patientId: string; onChange: ()
           </tbody>
         </table>
       </div>
+      {voirProg && (
+        <Dialog open onOpenChange={(o) => !o && setVoirProg(null)}>
+          <DialogContent className="max-w-lg">
+            <DialogHeader><DialogTitle>Programme opératoire</DialogTitle></DialogHeader>
+            <div className="space-y-1.5 text-sm">
+              <div><b>Date :</b> {formatDate(voirProg.date_prevue)}{voirProg.heure_prevue ? ` ${voirProg.heure_prevue.slice(0, 5)}` : ""}</div>
+              <div><b>Diagnostic :</b> {voirProg.diagnostic ?? "—"}</div>
+              <div><b>Indication :</b> {voirProg.indication ?? "—"}</div>
+              <div><b>Intervention :</b> {voirProg.type_intervention ?? "—"}</div>
+              <div><b>Chirurgien :</b> {voirProg.chirurgien ?? "—"}</div>
+              <div><b>Salle :</b> {voirProg.salle ?? "—"}</div>
+              <div><b>N° VPA :</b> {voirProg.numero_vpa_texte || (voirProg.numero_vpa != null ? voirProg.numero_vpa : "—")}{voirProg.date_vpa ? ` · ${formatDate(voirProg.date_vpa)}` : ""}{voirProg.responsable_vpa ? ` · ${voirProg.responsable_vpa}` : ""}</div>
+              <div><b>Commentaire :</b> {voirProg.commentaire ?? "—"}</div>
+              <div><b>Statut :</b> {voirProg.statut}</div>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
       {vpaSummary && (
         <Dialog open onOpenChange={(o) => !o && setVpaSummary(null)}>
           <DialogContent className="max-w-2xl">
