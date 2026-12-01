@@ -1,6 +1,8 @@
 import { PathologieCombobox } from "@/components/PathologieCombobox";
 import { SharedLabelSelect } from "@/components/SharedLabelSelect";
 const CHIRURGIENS = ["Dr DANIEL", "Dr GAKVANI", "Dr VANESSA", "Dr FATOU TRAORE"];
+import { AttenteProgrammationSection } from "@/components/AttenteProgrammationSection";
+import { markWaitingProgrammed } from "@/lib/attente-programmation";
 import { SearchableSelect } from "@/components/SearchableSelect";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -30,7 +32,7 @@ import { newestFirst } from "@/lib/list-pagination";
 import { fetchAllRows } from "@/lib/fetch-all-rows";
 
 const interventionsSearch = z.object({
-  tab: fallback(z.enum(["programme", "anesthesie", "realisees"]), "programme").default("programme"),
+  tab: fallback(z.enum(["programme", "attente", "anesthesie", "realisees"]), "programme").default("programme"),
   q: fallback(z.string(), "").default(""),
   debut: fallback(z.string(), "").default(""),
   fin: fallback(z.string(), "").default(""),
@@ -80,14 +82,14 @@ function List() {
   const search = Route.useSearch();
   const navigate = useNavigate({ from: "/interventions/" });
   const isSecretaire = useIsSecretaire();
-  const tab = isSecretaire ? "programme" : search.tab;
+  const tab = isSecretaire ? (search.tab === "attente" ? "attente" : "programme") : search.tab;
   const q = search.q;
   const debut = search.debut;
   const fin = search.fin;
   const typeF = search.type;
   const chirF = search.chir;
   const evoF = search.evo;
-  const setTab = (t: "programme" | "anesthesie" | "realisees") => navigate({ search: (s: typeof search) => ({ ...s, tab: t }) });
+  const setTab = (t: "programme" | "attente" | "anesthesie" | "realisees") => navigate({ search: (s: typeof search) => ({ ...s, tab: t }) });
   const setQ = (v: string) => navigate({ search: (s: typeof search) => ({ ...s, q: v }) });
   const setDebut = (v: string) => navigate({ search: (s: typeof search) => ({ ...s, debut: v }) });
   const setFin = (v: string) => navigate({ search: (s: typeof search) => ({ ...s, fin: v }) });
@@ -251,15 +253,15 @@ function List() {
         </div>
       </div>
 
-      {!isSecretaire && (
+      {(
         <div className="flex flex-wrap gap-1 border-b" role="tablist" aria-label="Interventions">
-          {(["programme", "anesthesie", "realisees"] as const).map(t => <Button key={t} role="tab" aria-selected={tab === t} variant="ghost" onClick={() => setTab(t)} className={`h-auto whitespace-normal rounded-none border-b-2 px-4 py-2 text-sm font-medium ${tab === t ? "border-primary text-primary" : "border-transparent text-muted-foreground"}`}>{t === "programme" ? "Programme opératoire" : t === "anesthesie" ? "Surveillance anesthésique" : "Interventions réalisées"}</Button>)}
+          {((isSecretaire ? ["programme", "attente"] : ["programme", "attente", "anesthesie", "realisees"]) as ("programme" | "attente" | "anesthesie" | "realisees")[]).map(t => <Button key={t} role="tab" aria-selected={tab === t} variant="ghost" onClick={() => setTab(t)} className={`h-auto whitespace-normal rounded-none border-b-2 px-4 py-2 text-sm font-medium ${tab === t ? "border-primary text-primary" : "border-transparent text-muted-foreground"}`}>{t === "programme" ? "Programme opératoire" : t === "attente" ? "Attente de programmation" : t === "anesthesie" ? "Surveillance anesthésique" : "Interventions réalisées"}</Button>)}
         </div>
       )}
 
       {tab === "programme" ? (
         <ProgrammeSection reload={reload} focusDate={focusDate} onReload={() => setReload((x) => x + 1)} onEdit={(p) => { if (p.express) { setExpressEdit(p); setExpressDialog(true); } else { setProgEdit(p); setProgDialog(true); } }} />
-      ) : tab === "anesthesie" ? <AnestheticMonitoringSection /> : (
+      ) : tab === "attente" ? <AttenteProgrammationSection canWrite onProgrammer={(r) => { setProgEdit(null); setProgPrefill({ patientId: r.patient_id, diagnostic: r.diagnostic ?? undefined, indication: r.indication ?? undefined }); setProgDialog(true); }} /> : tab === "anesthesie" ? <AnestheticMonitoringSection /> : (
         <>
           <SmartSearch
             value={q}
@@ -868,6 +870,7 @@ function ProgrammerDialog({ initial, prefill, onClose, onSaved }: { initial: Pro
     else {
       const { data: u } = await supabase.auth.getUser();
       ({ error } = await supabase.from("programmation_interventions").insert({ ...payload, created_by: u.user?.id }));
+      if (!error && payload.patient_id) await markWaitingProgrammed(payload.patient_id);
     }
     setSaving(false);
     if (error) return toast.error(error.message);
@@ -1088,6 +1091,7 @@ function ProgrammerExpressDialog({ initial, onClose, onSaved }: { initial: Prog 
       ({ error } = await supabase.from("programmation_interventions").update(payload).eq("id", initial.id));
     } else {
       ({ error } = await supabase.from("programmation_interventions").insert({ ...payload, created_by: u.user?.id }));
+      if (!error && payload.patient_id) await markWaitingProgrammed(payload.patient_id);
     }
     setSaving(false);
     if (error) return toast.error(error.message);

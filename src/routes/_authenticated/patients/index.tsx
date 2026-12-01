@@ -1,6 +1,8 @@
 import { SearchableSelect } from "@/components/SearchableSelect";
 import { createFileRoute, Link, useNavigate, useRouter, type SearchSchemaInput } from "@tanstack/react-router";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
+import { toast } from "sonner";
+import { addToWaitingList } from "@/lib/attente-programmation";
 import { useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { Download, Eye, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { ageDisplay, formatDate, TRANCHES_AGE } from "@/lib/medical";
@@ -98,6 +100,7 @@ function PatientsList() {
   }, [q, scored]);
   const orderedPatients = useMemo(() => newestFirst(filteredPatients, (p) => p.date_enregistrement), [filteredPatients]);
   const pagination = { ...paginateRows(orderedPatients, page), setPage: (page: number) => { void navigate({ to: "/patients", search: (prev) => ({ ...prev, page }) }); } };
+  const [sel, setSel] = useState<Set<string>>(new Set());
   const resultCount = complete.data ? filteredPatients.length : q.trim() ? null : preview.count;
 
   const resetFiltres = () => setFilter({ sexe: "tous", tranche: "toutes", debut: "", fin: "", q: "" });
@@ -155,6 +158,18 @@ function PatientsList() {
         </div>
       </div>
 
+      {sel.size > 0 && (
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-sm">
+          <span className="font-medium">{sel.size} patient(s) sélectionné(s)</span>
+          <Button size="sm" onClick={async () => {
+            const res = await addToWaitingList(Array.from(sel));
+            if (res.error) return toast.error(res.error);
+            toast.success(`${res.added} ajouté(s) à l'attente de programmation${res.skipped ? ` · ${res.skipped} déjà en attente` : ""}`);
+            setSel(new Set());
+          }}>Mettre en attente de programmation</Button>
+          <Button size="sm" variant="ghost" onClick={() => setSel(new Set())}>Désélectionner</Button>
+        </div>
+      )}
       <SmartSearch
         value={q}
         onSubmit={setQ}
@@ -195,6 +210,7 @@ function PatientsList() {
         <table className="w-full text-sm">
           <thead className="bg-secondary/60 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">
             <tr>
+              <th className="w-8 px-3 py-3"><input type="checkbox" aria-label="Tout sélectionner sur la page" checked={pagination.rows.length > 0 && pagination.rows.every((p) => p.deleted_at || sel.has(p.id))} onChange={(e) => setSel((cur) => { const n = new Set(cur); for (const p of pagination.rows) if (!p.deleted_at) { if (e.target.checked) n.add(p.id); else n.delete(p.id); } return n; })} /></th>
               <th className="px-4 py-3">N° dossier</th>
               <th className="px-4 py-3">Ancien n°</th>
               <th className="px-4 py-3">Patient</th>
@@ -205,9 +221,9 @@ function PatientsList() {
             </tr>
           </thead>
           <tbody className="divide-y">
-            {loading && <tr><td colSpan={7} className="p-8 text-center text-muted-foreground">Chargement…</td></tr>}
+            {loading && <tr><td colSpan={8} className="p-8 text-center text-muted-foreground">Chargement…</td></tr>}
             {!loading && filteredPatients.length === 0 && (
-              <tr><td colSpan={7} className="p-8 text-center text-muted-foreground">
+              <tr><td colSpan={8} className="p-8 text-center text-muted-foreground">
                 {q.trim() ? "Aucun résultat correspondant à votre recherche." : "Aucun patient trouvé."}
               </td></tr>
             )}
@@ -216,6 +232,7 @@ function PatientsList() {
               const dCls = "inline-flex h-8 w-8 items-center justify-center rounded-md hover:bg-accent hover:text-foreground disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent";
               return (
               <tr key={p.id} className={`hover:bg-accent/40 ${ds ? "opacity-60" : ""} ${p.id === bestMatchId ? BEST_MATCH_ROW_CLASS : ""}`}>
+                <td className="px-3 py-3"><input type="checkbox" aria-label={`Sélectionner ${p.prenom} ${p.nom}`} disabled={ds} checked={sel.has(p.id)} onChange={() => setSel((cur) => { const n = new Set(cur); if (n.has(p.id)) n.delete(p.id); else n.add(p.id); return n; })} /></td>
                 <td className="px-4 py-3 font-mono text-xs"><Highlight text={p.numero_dossier} query={q} /></td>
                 <td className="px-4 py-3 font-mono text-xs text-muted-foreground">{p.ancien_numero_dossier ? <Highlight text={p.ancien_numero_dossier} query={q} /> : "—"}</td>
                 <td className="px-4 py-3">

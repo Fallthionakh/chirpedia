@@ -33,7 +33,7 @@ async function applyStatus(source: MonitoringSource, report: MonitoringRow | und
     if (error) throw error; row = data;
   } else {
     if (status === "a_creer") return null;
-    const { data, error } = await supabase.from("anesthetic_monitoring").insert({ patient_id: source.patientId, programmation_id: source.kind === "programme" ? source.id : null, intervention_id: source.kind === "intervention" ? source.id : null, status, data: emptyMonitoring() as unknown as Json, created_by: userId, updated_by: userId }).select().single();
+    const { data, error } = await supabase.from("anesthetic_monitoring").insert({ patient_id: source.patientId, programmation_id: source.kind === "programme" ? source.id : null, intervention_id: source.kind === "intervention" ? source.id : null, status, data: emptyMonitoring() as unknown as NonNullable<Json>, created_by: userId, updated_by: userId }).select().single();
     if (error) throw error; row = data;
   }
   if (status === "terminee" && source.kind === "programme") {
@@ -140,7 +140,7 @@ function MonitoringEditor({ source, report, userId, canWrite, onBack, onSaved }:
     }
     setSaving(true);
     try {
-      const payload = { patient_id: source.patientId, programmation_id: source.kind === "programme" ? source.id : null, intervention_id: source.kind === "intervention" ? source.id : null, status, data: data as unknown as Json, updated_by: userId };
+      const payload = { patient_id: source.patientId, programmation_id: source.kind === "programme" ? source.id : null, intervention_id: source.kind === "intervention" ? source.id : null, status, data: data as unknown as NonNullable<Json>, updated_by: userId };
       const result = savedReport ? await supabase.from("anesthetic_monitoring").update(payload).eq("id", savedReport.id).eq("updated_at", savedReport.updated_at).select().maybeSingle() : await supabase.from("anesthetic_monitoring").insert({ ...payload, created_by: userId }).select().single();
       if (result.error) throw result.error;
       if (!result.data) throw new Error("Cette fiche a été modifiée ailleurs. Rouvrez-la avant de réessayer.");

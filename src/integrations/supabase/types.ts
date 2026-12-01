@@ -159,6 +159,61 @@ export type Database = {
         }
         Relationships: []
       }
+      attente_programmation: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          diagnostic: string | null
+          id: string
+          indication: string | null
+          note: string | null
+          patient_id: string
+          programmation_id: string | null
+          statut: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          diagnostic?: string | null
+          id?: string
+          indication?: string | null
+          note?: string | null
+          patient_id: string
+          programmation_id?: string | null
+          statut?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          diagnostic?: string | null
+          id?: string
+          indication?: string | null
+          note?: string | null
+          patient_id?: string
+          programmation_id?: string | null
+          statut?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "attente_programmation_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "attente_programmation_programmation_id_fkey"
+            columns: ["programmation_id"]
+            isOneToOne: false
+            referencedRelation: "programmation_interventions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       audit_log: {
         Row: {
           action: string
