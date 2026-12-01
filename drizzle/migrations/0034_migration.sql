@@ -1,0 +1,2 @@
+ALTER TABLE public.dropdown_labels DROP CONSTRAINT IF EXISTS dropdown_labels_scope_check;
+ALTER TABLE public.dropdown_labels ADD CONSTRAINT dropdown_labels_scope_check CHECK (scope = ANY (ARRAY['structure_name','prescription_presentation','infusion_solution','infusion_product','platre_upper','platre_lower','kine_type','dilatation_type','platre_intervention','chirurgien']));

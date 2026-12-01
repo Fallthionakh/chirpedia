@@ -1,3 +1,6 @@
+import { PathologieCombobox } from "@/components/PathologieCombobox";
+import { SharedLabelSelect } from "@/components/SharedLabelSelect";
+const CHIRURGIENS = ["Dr DANIEL", "Dr GAKVANI", "Dr VANESSA", "Dr FATOU TRAORE"];
 import { SearchableSelect } from "@/components/SearchableSelect";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -764,13 +767,17 @@ function ProgrammerDialog({ initial, prefill, onClose, onSaved }: { initial: Pro
       const { data } = await (supabase.from("vpa_requests") as any)
         .select("id,numero_vpa,date_validation_vpa,diagnostic,intervention_prevue,observations_chirurgien,anesthesiste_nom,date_realisation_vpa,rdv_date,created_at")
         .eq("patient_id", patient.id)
-        .eq("decision", "validee")
         .is("deleted_at", null)
-        .order("date_validation_vpa", { ascending: false, nullsFirst: false })
+        .order("numero_vpa", { ascending: false, nullsFirst: false })
         .order("created_at", { ascending: false })
         .limit(1)
         .maybeSingle();
       if (cancelled) return;
+      if (!data?.diagnostic && !prefill?.diagnostic) {
+        const { data: cs } = await supabase.from("consultations").select("diagnostic_principal").eq("patient_id", patient.id).is("deleted_at", null).not("diagnostic_principal", "is", null).order("date_consultation", { ascending: false }).limit(1).maybeSingle();
+        const d = cs?.diagnostic_principal?.trim();
+        if (!cancelled && d) { setDiagnostic((current) => current.trim() ? current : d); setPrefilled((p) => ({ ...p, diagnostic: true })); }
+      }
       const marks = { numero: false, date: false, responsable: false, diagnostic: false, indication: false };
       let diagSet = prefill?.diagnostic ?? "";
       if (diagSet) marks.diagnostic = true;
@@ -883,11 +890,10 @@ function ProgrammerDialog({ initial, prefill, onClose, onSaved }: { initial: Pro
               onCreated={(p) => { setPatient(p); setAddPatientMode(false); }}
             />
           )}
-          <label className="block">
-            <span className="mb-1 block text-xs font-medium">Diagnostic</span>
-            <textarea value={diagnostic} onChange={(e) => { setDiagnostic(e.target.value); setPrefilled((p) => ({ ...p, diagnostic: false })); }} rows={2} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
-            {prefilled.diagnostic && <span className="mt-1 block text-xs text-muted-foreground">Pré-rempli depuis la VPA validée</span>}
-          </label>
+          <div>
+            <PathologieCombobox label="Diagnostic" value={diagnostic} onChange={(v) => { setDiagnostic(v); setPrefilled((p) => ({ ...p, diagnostic: false })); }} placeholder="Choisir dans la liste ou ajouter un diagnostic…" />
+            {prefilled.diagnostic && <span className="mt-1 block text-xs text-muted-foreground">Pré-rempli depuis le dossier du patient</span>}
+          </div>
           <label className="block">
             <span className="mb-1 block text-xs font-medium">Indication opératoire</span>
             <textarea value={indication} onChange={(e) => { setIndication(e.target.value); setPrefilled((p) => ({ ...p, indication: false })); }} rows={2} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
@@ -928,7 +934,7 @@ function ProgrammerDialog({ initial, prefill, onClose, onSaved }: { initial: Pro
             </div>
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <label className="block"><span className="mb-1 block text-xs font-medium">Chirurgien</span><input value={chirurgien} onChange={(e) => setChirurgien(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
+            <div><span className="mb-1 block text-xs font-medium">Chirurgien</span><SharedLabelSelect scope="chirurgien" value={chirurgien} onChange={setChirurgien} options={CHIRURGIENS.map((c) => ({ id: c, libelle: c }))} /></div>
             <label className="block"><span className="mb-1 block text-xs font-medium">Salle</span><input value={salle} onChange={(e) => setSalle(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
           </div>
           <div className="rounded-md border bg-secondary/30 p-3">
