@@ -30,6 +30,8 @@ import { ListPagination } from "@/components/ListPagination";
 import { useListPagination } from "@/hooks/use-list-pagination";
 import { newestFirst } from "@/lib/list-pagination";
 import { fetchAllRows } from "@/lib/fetch-all-rows";
+import { loadVpaNumbers } from "@/lib/load-vpa-numbers";
+import { resolveVpaNumber } from "@/lib/vpa-number";
 
 const interventionsSearch = z.object({
   tab: fallback(z.enum(["programme", "attente", "anesthesie", "realisees"]), "programme").default("programme"),
@@ -151,21 +153,6 @@ function List() {
       const [{ data, error }, { data: dataExp, error: errorExp }] = await Promise.all([fetchAllRows((from, to) => req.range(from, to)), fetchAllRows((from, to) => reqExp.range(from, to))]);
       if (error || errorExp) { toast.error("Impossible de charger toutes les interventions"); setLoading(false); return; }
       const baseList = (data ?? []) as unknown as Row[];
-      const { data: linkedVpas } = await fetchAllRows((from, to) => supabase
-        .from("programmation_interventions")
-        .select("intervention_id,patient_id,date_prevue,numero_vpa,numero_vpa_texte,date_vpa,created_at")
-        .not("intervention_id", "is", null)
-        .order("created_at", { ascending: false })
-        .order("id")
-        .range(from, to));
-      const vpaByIntervention = new Map<string, { numero_vpa: number | null; numero_vpa_texte: string | null; date_vpa: string | null }>();
-      for (const vpa of (linkedVpas ?? []) as Array<{ intervention_id: string | null; numero_vpa: number | null; numero_vpa_texte: string | null; date_vpa: string | null }>) {
-        if (vpa.intervention_id && !vpaByIntervention.has(vpa.intervention_id)) vpaByIntervention.set(vpa.intervention_id, vpa);
-      }
-      for (const row of baseList) {
-        const vpa = vpaByIntervention.get(row.id);
-        if (vpa) Object.assign(row, { numero_vpa: vpa.numero_vpa, numero_vpa_texte: vpa.numero_vpa_texte, date_vpa: vpa.date_vpa });
-      }
       const expList: Row[] = ((dataExp ?? []) as unknown as Array<{ id: string; date_prevue: string; diagnostic: string | null; indication: string | null; statut: string; commentaire: string | null; numero_vpa: number | null; numero_vpa_texte: string | null; date_vpa: string | null; deleted_at: string | null; deletion_reason: string | null; patient: Row["patient"] }>).map((e) => ({
         id: e.id,
         date_operatoire: e.date_prevue,
@@ -184,6 +171,12 @@ function List() {
       const ivKeys = new Set(baseList.filter((b) => !b.deleted_at && b.patient).map((b) => `${b.patient?.id}|${b.date_operatoire}`));
       const expFiltered = expList.filter((e) => !(e.express_statut === "realise" && e.patient && ivKeys.has(`${e.patient.id}|${e.date_operatoire}`)));
       let list = [...baseList, ...expFiltered].sort((a, b) => (a.date_operatoire < b.date_operatoire ? 1 : a.date_operatoire > b.date_operatoire ? -1 : 0));
+      try {
+        const numbers = await loadVpaNumbers(list.flatMap((row) => row.patient ? [row.patient.id] : []));
+        list = list.map((row) => row.patient ? { ...row, ...resolveVpaNumber(row, row.patient.id, row.date_operatoire, row.express ? null : row.id, numbers.programmes, numbers.vpas) } : row);
+      } catch {
+        toast.error("Impossible de récupérer les numéros de VPA ; veuillez actualiser la liste");
+      }
       let bestId: string | null = null;
       if (typeF.trim()) list = searchAndScore(list, typeF, [{ get: (i) => i.type_intervention }]).map(({ row }) => row);
       if (chirF.trim()) list = searchAndScore(list, chirF, [{ get: (i) => i.chirurgien }]).map(({ row }) => row);
@@ -434,7 +427,13 @@ function ProgrammeSection({ reload, focusDate, onReload, onEdit }: { reload: num
       const { data, error } = await fetchAllRows((from, to) => req.range(from, to));
       if (error) { toast.error("Impossible de charger tout le programme opératoire"); return; }
       const list = (data ?? []) as unknown as Prog[];
-      setRows(list);
+      try {
+        const numbers = await loadVpaNumbers(list.map((row) => row.patient_id));
+        setRows(list.map((row) => ({ ...row, ...resolveVpaNumber(row, row.patient_id, row.date_prevue, null, numbers.programmes, numbers.vpas) })));
+      } catch {
+        setRows(list);
+        toast.error("Impossible de récupérer les numéros de VPA ; veuillez actualiser la liste");
+      }
       setSelected(new Set());
       // Alerte produits sanguins (depuis VPA validée)
       const pids = Array.from(new Set(list.map((r) => r.patient_id))).filter(Boolean);
@@ -638,7 +637,7 @@ function ProgrammeSection({ reload, focusDate, onReload, onEdit }: { reload: num
                   {(() => { const ind = r.indication?.trim() || vpaFallback.get(r.patient_id)?.indication || ""; return <td className="px-3 py-3 max-w-[180px] whitespace-normal" title={ind}><span className="line-clamp-2">{ind || "—"}</span></td>; })()}
                   <td className="px-3 py-3">{r.type_intervention === "À définir" ? <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-xs font-medium text-amber-700">À définir</span> : r.type_intervention}</td>
                   <td className="px-3 py-3 text-muted-foreground">{r.salle ?? "—"}</td>
-                  <td className="px-3 py-3 text-xs">{r.numero_vpa_texte ? <span className="font-mono">{r.numero_vpa_texte}</span> : (r.numero_vpa != null ? <span>N°{r.numero_vpa}{r.date_vpa && <span className="text-muted-foreground"> · {formatDate(r.date_vpa)}</span>}</span> : (vpaFallback.get(r.patient_id)?.numero_vpa != null ? <span>N°{vpaFallback.get(r.patient_id)!.numero_vpa}{vpaFallback.get(r.patient_id)!.date && <span className="text-muted-foreground"> · {formatDate(vpaFallback.get(r.patient_id)!.date!)}</span>}</span> : "—"))}</td>
+                  <td className="px-3 py-3 whitespace-nowrap text-xs">{r.numero_vpa_texte ? <span className="font-mono">{r.numero_vpa_texte}</span> : r.numero_vpa != null ? <span>N°{r.numero_vpa}{r.date_vpa && <span className="text-muted-foreground"> · {formatDate(r.date_vpa)}</span>}</span> : "—"}</td>
                   <td className="px-3 py-3 text-muted-foreground">{r.chirurgien ?? "—"}</td>
                   <td className="px-3 py-3 max-w-[180px] whitespace-normal" title={r.commentaire ?? ""}><span className="line-clamp-2">{r.commentaire?.trim() || "—"}</span></td>
                   <td className="px-3 py-3">{isDeleted ? <span className="rounded-full bg-rose-500/15 px-2 py-0.5 text-xs font-medium text-rose-700" title={r.deletion_reason ?? ""}>Supprimé</span> : <StatutBadge s={st} />}</td>

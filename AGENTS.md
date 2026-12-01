@@ -30,3 +30,4 @@
 
 - Access derives from configurable postes (table postes, many per account via user_postes): has_role/has_any_role union direct user_roles with active poste roles and RH/password duties come from poste flags, so rights follow the post rather than the person and RLS needs no per-table change.
 - The surgical waiting list (attente_programmation) allows one active entry per patient via a partial unique index; any programmation save closes it, so duplicates and stale entries cannot appear.
+- VPA number displays resolve saved programme values, explicitly linked or same-day programmes, then the patient's latest preceding numbered VPA including its free number; bounded permitted reads preserve clinical records and avoid borrowing future encounters.
