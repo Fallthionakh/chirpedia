@@ -1,3 +1,10 @@
+## Programme opératoire et identité patient
+- [ ] Reproduire et corriger l’erreur après sélection d’un patient suggéré
+- [ ] Limiter les alertes de doublons aux correspondances exactes nom, prénom, âge ou téléphone
+- [ ] Afficher les informations patient déjà enregistrées et préremplir les données utiles du programme
+- [ ] Afficher le numéro VPA dans la liste des interventions réalisées
+- [ ] Actualiser le guide, tester les règles et vérifier le parcours complet
+
 ## Bannières de récupération du mot de passe
 - [x] Clôturer les anciennes demandes après un remplacement réussi, dans tous les parcours
 - [x] Clôturer la demande existante après accès retrouvé ; cinq tests passent et tableau de bord sans bannière vérifié en session réelle

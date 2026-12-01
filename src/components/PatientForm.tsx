@@ -8,8 +8,9 @@ import { toast } from "sonner";
 import { AlertTriangle, Save, Stethoscope, BedDouble, FolderOpen, ClipboardList } from "lucide-react";
 import { STRUCTURES_REFERENCE, TRANCHES_AGE, typeFromTranche, trancheFromAgeUnit, sexeLabel, calculerAge, trancheLabel } from "@/lib/medical";
 import type { PickedPatient } from "@/components/PatientPicker";
+import { exactIdentityMatches } from "@/lib/patient-identity";
 
-type PatientRow = { id: string; prenom: string; nom: string; numero_dossier: string; ancien_numero_dossier: string | null; sexe: string | null; date_naissance: string | null; tranche_age: string | null; telephone_parent: string | null };
+type PatientRow = { id: string; prenom: string; nom: string; numero_dossier: string; ancien_numero_dossier: string | null; sexe: string | null; date_naissance: string | null; tranche_age: string | null; telephone_parent: string | null; telephone_urgence?: string | null };
 type Visit = { kind: "consultation" | "hospitalisation" | "vpa"; date: string; statut: string };
 type Match = PatientRow & { visit: Visit | null };
 type Doublon = { id: string; prenom: string; nom: string; numero_dossier: string; personne_a_contacter: string | null; telephone_parent: string | null };
@@ -113,7 +114,7 @@ export function PatientForm({ mode = "route", onCreated, onCancel }: {
       const like = `%${term}%`;
       const { data: pats } = await supabase
         .from("patients")
-        .select("id,prenom,nom,numero_dossier,ancien_numero_dossier,sexe,date_naissance,tranche_age,telephone_parent")
+        .select("id,prenom,nom,numero_dossier,ancien_numero_dossier,sexe,date_naissance,tranche_age,telephone_parent,telephone_urgence")
         .or(`numero_dossier.ilike.${like},ancien_numero_dossier.ilike.${like}`)
         .limit(10);
       const enriched = await enrichWithVisits((pats ?? []) as PatientRow[]);
@@ -122,44 +123,68 @@ export function PatientForm({ mode = "route", onCreated, onCancel }: {
     return () => { cancelled = true; clearTimeout(t); };
   }, [form.ancien_numero_dossier]);
 
-  // Doublons par téléphone (parent OU urgence)
+  // Doublons par téléphone : numéro complet identique, jamais une simple partie du numéro.
   useEffect(() => {
-    const p = form.telephone_parent.replace(/\s+/g, "").trim();
-    const u = form.telephone_urgence.replace(/\s+/g, "").trim();
-    const term = p.length >= 4 ? p : u.length >= 4 ? u : "";
-    if (!term) { setPhoneMatches([]); return; }
+    const p = form.telephone_parent.trim();
+    const u = form.telephone_urgence.trim();
+    if (p.replace(/\D/g, "").length < 4 && u.replace(/\D/g, "").length < 4) { setPhoneMatches([]); return; }
     let cancelled = false;
     const t = setTimeout(async () => {
-      const like = `%${term}%`;
+      const terms = [p, u].filter((value) => value.replace(/\D/g, "").length >= 4);
+      const filters = terms.flatMap((value) => {
+        const digits = value.replace(/\D/g, "");
+        const pattern = `%${digits.split("").join("%")}%`;
+        return [`telephone_parent.ilike.${pattern}`, `telephone_urgence.ilike.${pattern}`];
+      });
       const { data: pats } = await supabase
         .from("patients")
-        .select("id,prenom,nom,numero_dossier,ancien_numero_dossier,sexe,date_naissance,tranche_age,telephone_parent")
-        .or(`telephone_parent.ilike.${like},telephone_urgence.ilike.${like}`)
-        .limit(10);
-      const enriched = await enrichWithVisits((pats ?? []) as PatientRow[]);
+        .select("id,prenom,nom,numero_dossier,ancien_numero_dossier,sexe,date_naissance,tranche_age,telephone_parent,telephone_urgence")
+        .or(filters.join(","))
+        .limit(50);
+      const exact = ((pats ?? []) as PatientRow[]).filter((row) =>
+        exactIdentityMatches(row, { telephones: terms }).includes("telephone"),
+      ).slice(0, 10);
+      const enriched = await enrichWithVisits(exact);
       if (!cancelled) setPhoneMatches(enriched);
     }, 300);
     return () => { cancelled = true; clearTimeout(t); };
   }, [form.telephone_parent, form.telephone_urgence]);
 
-  // Doublons par Nom + Prénom
+  // Doublons par nom, prénom ou âge : seule une correspondance exacte déclenche la suggestion.
   useEffect(() => {
     const prenom = form.prenom.trim();
     const nom = form.nom.trim();
-    if (prenom.length < 2 || nom.length < 2) { setNameMatches([]); return; }
+    const exactAgeMois = ageMode === "num" && !ageInconnu && (ageAns || ageMois)
+      ? (Number(ageAns) || 0) * 12 + (Number(ageMois) || 0)
+      : null;
+    const requestedTranche = ageMode === "ddn" ? "" : ageMode === "tranche" ? form.tranche_age : (trancheCalculee ?? "");
+    const hasAge = !!form.date_naissance || exactAgeMois != null || !!requestedTranche;
+    if (prenom.length < 2 && nom.length < 2 && !hasAge) { setNameMatches([]); return; }
     let cancelled = false;
     const t = setTimeout(async () => {
+      const filters: string[] = [];
+      if (prenom.length >= 2) filters.push(`prenom.ilike.${prenom.replace(/[%(),]/g, " ").trim()}`);
+      if (nom.length >= 2) filters.push(`nom.ilike.${nom.replace(/[%(),]/g, " ").trim()}`);
+      if (form.date_naissance) filters.push(`date_naissance.eq.${form.date_naissance}`);
+      if (requestedTranche) filters.push(`tranche_age.eq.${requestedTranche}`);
+      if (!filters.length) { setNameMatches([]); return; }
       const { data: pats } = await supabase
         .from("patients")
-        .select("id,prenom,nom,numero_dossier,ancien_numero_dossier,sexe,date_naissance,tranche_age,telephone_parent")
-        .ilike("prenom", `%${prenom}%`)
-        .ilike("nom", `%${nom}%`)
-        .limit(10);
-      const enriched = await enrichWithVisits((pats ?? []) as PatientRow[]);
+        .select("id,prenom,nom,numero_dossier,ancien_numero_dossier,sexe,date_naissance,tranche_age,telephone_parent,telephone_urgence")
+        .or(filters.join(","))
+        .limit(50);
+      const exact = ((pats ?? []) as PatientRow[]).filter((row) => exactIdentityMatches(row, {
+        prenom: prenom.length >= 2 ? prenom : "",
+        nom: nom.length >= 2 ? nom : "",
+        dateNaissance: form.date_naissance,
+        ageMois: exactAgeMois,
+        trancheAge: requestedTranche,
+      }).length > 0).slice(0, 10);
+      const enriched = await enrichWithVisits(exact);
       if (!cancelled) setNameMatches(enriched);
     }, 350);
     return () => { cancelled = true; clearTimeout(t); };
-  }, [form.prenom, form.nom]);
+  }, [form.prenom, form.nom, form.date_naissance, form.tranche_age, ageMode, ageAns, ageMois, ageInconnu, trancheCalculee]);
 
   // Doublons dans le registre des archives (base historique)
   useEffect(() => {
@@ -260,7 +285,7 @@ export function PatientForm({ mode = "route", onCreated, onCancel }: {
         sexe: data.sexe, date_naissance: data.date_naissance, tranche_age: data.tranche_age,
       });
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Erreur lors de l'enregistrement");
+      toast.error(patientSaveError(err));
     } finally {
       setSaving(false);
     }
@@ -370,8 +395,8 @@ export function PatientForm({ mode = "route", onCreated, onCancel }: {
       )}
 
       {matches.length > 0 && renderMatchList(matches, "Patient(s) trouvé(s) avec un numéro similaire.", "primary")}
-      {nameMatches.length > 0 && renderMatchList(nameMatches, "Patient(s) trouvé(s) avec un nom / prénom similaire.", "primary")}
-      {phoneMatches.length > 0 && renderMatchList(phoneMatches, "Patient(s) trouvé(s) avec un téléphone similaire.", "warning")}
+      {nameMatches.length > 0 && renderMatchList(nameMatches, "Patient(s) avec un nom, un prénom ou un âge strictement identique.", "primary")}
+      {phoneMatches.length > 0 && renderMatchList(phoneMatches, "Patient(s) avec un téléphone strictement identique.", "warning")}
 
       <form onSubmit={onSubmit} className="space-y-6">
         <Section title="Informations administratives">
@@ -464,6 +489,22 @@ export function PatientForm({ mode = "route", onCreated, onCancel }: {
       </form>
     </div>
   );
+}
+
+function patientSaveError(error: unknown): string {
+  const message = typeof error === "object" && error !== null && "message" in error && typeof error.message === "string"
+    ? error.message
+    : error instanceof Error ? error.message : "";
+  if (/row-level security|permission denied|42501/i.test(message)) {
+    return "Enregistrement refusé : votre compte n’a pas l’autorisation de créer ce patient. Contactez un administrateur.";
+  }
+  if (/patients_age_present_check/i.test(message)) {
+    return "Enregistrement impossible : renseignez la date de naissance, l’âge ou la tranche d’âge.";
+  }
+  if (/patients_numero_dossier_key|duplicate key/i.test(message)) {
+    return "Enregistrement impossible : ce numéro de dossier existe déjà. Choisissez le patient suggéré ou utilisez un autre numéro.";
+  }
+  return message ? `Enregistrement impossible : ${message}` : "Enregistrement impossible. Vérifiez les informations saisies et votre connexion, puis réessayez.";
 }
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {

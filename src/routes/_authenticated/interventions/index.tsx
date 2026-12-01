@@ -9,7 +9,7 @@ import { OperativeReportDialog } from "@/components/OperativeReportDialog";
 import { GroupedCroDialog } from "@/components/GroupedCroDialog";
 import { SmartSearch, matchesQuery } from "@/components/SmartSearch";
 import { BEST_MATCH_ROW_CLASS, bestScoreIndex, searchAndScore, type FieldSpec } from "@/lib/smart-search";
-import { PatientPicker, type PickedPatient } from "@/components/PatientPicker";
+import { PatientPicker, PATIENT_PICKER_COLUMNS, type PickedPatient } from "@/components/PatientPicker";
 import { PatientForm } from "@/components/PatientForm";
 import { DiagnosticsPicker, type Pathologie } from "@/components/DiagnosticsPicker";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
@@ -61,7 +61,7 @@ function buildBackUrl(search: Record<string, unknown>) {
   return `/interventions${qs ? `?${qs}` : ""}`;
 }
 
-type Row = { id: string; date_operatoire: string; type_intervention: string | null; chirurgien: string | null; evolution: string | null; deleted_at: string | null; deletion_reason: string | null; patient: { id: string; prenom: string; nom: string; numero_dossier: string; ancien_numero_dossier: string | null; telephone_parent: string | null } | null; express?: boolean; express_statut?: string | null; temps_numero?: number | null; temps_groupe_id?: string | null };
+type Row = { id: string; date_operatoire: string; type_intervention: string | null; chirurgien: string | null; evolution: string | null; deleted_at: string | null; deletion_reason: string | null; patient: { id: string; prenom: string; nom: string; numero_dossier: string; ancien_numero_dossier: string | null; telephone_parent: string | null } | null; express?: boolean; express_statut?: string | null; temps_numero?: number | null; temps_groupe_id?: string | null; numero_vpa?: number | null; numero_vpa_texte?: string | null; date_vpa?: string | null };
 
 type Prog = {
   id: string; patient_id: string; date_prevue: string; heure_prevue: string | null;
@@ -133,7 +133,7 @@ function List() {
 
       // Programmations Express marquées "opéré"/"refusé" (Express n'écrit pas dans interventions).
       let reqExp = supabase.from("programmation_interventions")
-        .select("id,date_prevue,diagnostic,indication,statut,commentaire,deleted_at,deletion_reason,patient:patients!inner(id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent)")
+        .select("id,date_prevue,diagnostic,indication,statut,commentaire,numero_vpa,numero_vpa_texte,date_vpa,deleted_at,deletion_reason,patient:patients!inner(id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent)")
         .eq("express", true)
         .in("statut", ["realise", "refuse"])
         .order("date_prevue", { ascending: false })
@@ -146,7 +146,22 @@ function List() {
       const [{ data, error }, { data: dataExp, error: errorExp }] = await Promise.all([fetchAllRows((from, to) => req.range(from, to)), fetchAllRows((from, to) => reqExp.range(from, to))]);
       if (error || errorExp) { toast.error("Impossible de charger toutes les interventions"); setLoading(false); return; }
       const baseList = (data ?? []) as unknown as Row[];
-      const expList: Row[] = ((dataExp ?? []) as unknown as Array<{ id: string; date_prevue: string; diagnostic: string | null; indication: string | null; statut: string; commentaire: string | null; deleted_at: string | null; deletion_reason: string | null; patient: Row["patient"] }>).map((e) => ({
+      const { data: linkedVpas } = await fetchAllRows((from, to) => supabase
+        .from("programmation_interventions")
+        .select("intervention_id,patient_id,date_prevue,numero_vpa,numero_vpa_texte,date_vpa,created_at")
+        .not("intervention_id", "is", null)
+        .order("created_at", { ascending: false })
+        .order("id")
+        .range(from, to));
+      const vpaByIntervention = new Map<string, { numero_vpa: number | null; numero_vpa_texte: string | null; date_vpa: string | null }>();
+      for (const vpa of (linkedVpas ?? []) as Array<{ intervention_id: string | null; numero_vpa: number | null; numero_vpa_texte: string | null; date_vpa: string | null }>) {
+        if (vpa.intervention_id && !vpaByIntervention.has(vpa.intervention_id)) vpaByIntervention.set(vpa.intervention_id, vpa);
+      }
+      for (const row of baseList) {
+        const vpa = vpaByIntervention.get(row.id);
+        if (vpa) Object.assign(row, { numero_vpa: vpa.numero_vpa, numero_vpa_texte: vpa.numero_vpa_texte, date_vpa: vpa.date_vpa });
+      }
+      const expList: Row[] = ((dataExp ?? []) as unknown as Array<{ id: string; date_prevue: string; diagnostic: string | null; indication: string | null; statut: string; commentaire: string | null; numero_vpa: number | null; numero_vpa_texte: string | null; date_vpa: string | null; deleted_at: string | null; deletion_reason: string | null; patient: Row["patient"] }>).map((e) => ({
         id: e.id,
         date_operatoire: e.date_prevue,
         type_intervention: e.diagnostic || e.indication || "Express",
@@ -157,6 +172,9 @@ function List() {
         patient: e.patient,
         express: true,
         express_statut: e.statut,
+        numero_vpa: e.numero_vpa,
+        numero_vpa_texte: e.numero_vpa_texte,
+        date_vpa: e.date_vpa,
       }));
       const ivKeys = new Set(baseList.filter((b) => !b.deleted_at && b.patient).map((b) => `${b.patient?.id}|${b.date_operatoire}`));
       const expFiltered = expList.filter((e) => !(e.express_statut === "realise" && e.patient && ivKeys.has(`${e.patient.id}|${e.date_operatoire}`)));
@@ -180,6 +198,7 @@ function List() {
           { get: (i) => i.patient?.telephone_parent, mode: "identifier", weight: 2 },
           { get: (i) => i.type_intervention, mode: "text", weight: 2 },
           { get: (i) => i.chirurgien, mode: "text" },
+          { get: (i) => i.numero_vpa_texte || i.numero_vpa, mode: "identifier", weight: 2 },
           { get: (i) => evoLabel(i), mode: "text" },
           { get: (i) => i.date_operatoire ? `${i.date_operatoire} ${new Date(i.date_operatoire).toLocaleDateString("fr-FR")}` : "", mode: "text" },
         ];
@@ -261,10 +280,10 @@ function List() {
           </div>
           <div className="overflow-x-auto rounded-lg border border-border/70 bg-card shadow-soft">
             <table className="w-full text-sm">
-              <thead className="bg-secondary/60 text-left text-xs uppercase text-muted-foreground"><tr><th className="px-4 py-3">Date</th><th className="px-4 py-3">Patient</th><th className="px-4 py-3">Temps</th><th className="px-4 py-3">Type</th><th className="px-4 py-3">Chirurgien</th><th className="px-4 py-3">Évolution</th><th className="px-4 py-3 text-right">Actions</th></tr></thead>
+              <thead className="bg-secondary/60 text-left text-xs uppercase text-muted-foreground"><tr><th className="px-4 py-3">Date</th><th className="px-4 py-3">Patient</th><th className="px-4 py-3">Temps</th><th className="px-4 py-3">N° VPA</th><th className="px-4 py-3">Type</th><th className="px-4 py-3">Chirurgien</th><th className="px-4 py-3">Évolution</th><th className="px-4 py-3 text-right">Actions</th></tr></thead>
               <tbody className="divide-y">
-                {loading && <tr><td colSpan={7} className="p-8 text-center text-muted-foreground">Chargement…</td></tr>}
-                {!loading && items.length === 0 && <tr><td colSpan={7} className="p-10 text-center text-muted-foreground"><Scissors className="mx-auto mb-2 h-6 w-6" />Aucune intervention.</td></tr>}
+                {loading && <tr><td colSpan={8} className="p-8 text-center text-muted-foreground">Chargement…</td></tr>}
+                {!loading && items.length === 0 && <tr><td colSpan={8} className="p-10 text-center text-muted-foreground"><Scissors className="mx-auto mb-2 h-6 w-6" />Aucune intervention.</td></tr>}
                 {!loading && pagination.rows.flatMap((grp) => grp.map((i, gi) => {
                   const isDeleted = !!i.deleted_at;
                   const isExp = !!i.express;
@@ -276,6 +295,7 @@ function List() {
                       </td>}
                       {gi === 0 && <td rowSpan={grp.length} className="px-4 py-3 align-top">{i.patient ? (<><div className="flex items-center gap-1.5"><span className="font-medium">{i.patient.prenom} {i.patient.nom}</span>{isExp && <span title="Programmation Express" className="inline-flex items-center rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-700"><Zap className="h-3 w-3" /></span>}</div><div className="text-xs font-mono text-muted-foreground">{i.patient.numero_dossier}{i.patient.ancien_numero_dossier && <span className="ml-2">· ancien : {i.patient.ancien_numero_dossier}</span>}</div>{grp.length > 1 && !isDeleted && !isSecretaire && <button onClick={() => setGroupCro({ ids: grp.map((g) => g.id), patientId: i.patient!.id })} className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary hover:bg-primary/20"><FileText className="h-3 w-3" />CRO des {grp.length} temps</button>}</>) : "—"}</td>}
                       <td className="px-4 py-3 whitespace-nowrap">{(() => { const tn = (i as { temps_numero?: number | null }).temps_numero; return isExp || !tn ? "—" : <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">{tn === 1 ? "1er" : `${tn}ème`} temps</span>; })()}</td>
+                      <td className="px-4 py-3 whitespace-nowrap text-xs">{i.numero_vpa_texte ? <span className="font-mono">{i.numero_vpa_texte}</span> : i.numero_vpa != null ? <span>N°{i.numero_vpa}{i.date_vpa && <span className="text-muted-foreground"> · {formatDate(i.date_vpa)}</span>}</span> : "—"}</td>
                       <td className="px-4 py-3">{i.type_intervention ?? "—"}</td>
                       <td className="px-4 py-3 text-muted-foreground">{i.chirurgien ?? "—"}</td>
                       <td className="px-4 py-3">
@@ -678,6 +698,7 @@ function ProgrammerDialog({ initial, prefill, onClose, onSaved }: { initial: Pro
   const [heure, setHeure] = useState(initial?.heure_prevue?.slice(0, 5) ?? "");
   const [type, setType] = useState(initial?.type_intervention ?? "");
   const [diagnostic, setDiagnostic] = useState(initial?.diagnostic ?? prefill?.diagnostic ?? "");
+  const [indication, setIndication] = useState(initial?.indication ?? prefill?.indication ?? "");
   const [chirurgien, setChirurgien] = useState(initial?.chirurgien ?? "");
   const [salle, setSalle] = useState(initial?.salle ?? "");
   const [commentaire, setCommentaire] = useState(initial?.commentaire ?? "");
@@ -688,7 +709,7 @@ function ProgrammerDialog({ initial, prefill, onClose, onSaved }: { initial: Pro
   const [typeOpen, setTypeOpen] = useState(false);
   const [typeQ, setTypeQ] = useState("");
   const [saving, setSaving] = useState(false);
-  const [prefilled, setPrefilled] = useState({ numero: false, date: false, responsable: false, diagnostic: false });
+  const [prefilled, setPrefilled] = useState({ numero: false, date: false, responsable: false, diagnostic: false, indication: false });
   const typeRef = useRef<HTMLDivElement>(null);
 
   const splitTypes = (s: string) => s.split(/\s*[,;]\s*/).map((x) => x.trim()).filter(Boolean);
@@ -704,49 +725,57 @@ function ProgrammerDialog({ initial, prefill, onClose, onSaved }: { initial: Pro
     (async () => {
       const loadPatientId = initial?.patient_id ?? prefill?.patientId;
       if (loadPatientId) {
-        const { data: p } = await supabase.from("patients").select("id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent,sexe,date_naissance,tranche_age").eq("id", loadPatientId).maybeSingle();
+        const { data: p } = await supabase.from("patients").select(PATIENT_PICKER_COLUMNS).eq("id", loadPatientId).maybeSingle();
         if (p) setPatient(p as PickedPatient);
       }
     })();
   }, [initial, prefill]);
 
-  // Auto-remplissage depuis la VPA validée la plus récente lorsqu'un patient est choisi
+  // Auto-remplissage depuis la VPA validée la plus récente lorsqu'un patient est choisi.
   useEffect(() => {
     if (initial) return;
-    // Réinitialiser les champs dépendants du patient à chaque changement
-    setDiagnostic("");
+    let cancelled = false;
+    setDiagnostic(prefill?.diagnostic ?? "");
+    setIndication(prefill?.indication ?? "");
     setType("");
     setNumeroVpa("");
     setDateVpa("");
     setResponsableVpa("");
-    setPrefilled({ numero: false, date: false, responsable: false, diagnostic: false });
-    if (!patient) return;
+    setPrefilled({ numero: false, date: false, responsable: false, diagnostic: false, indication: false });
+    if (!patient) return () => { cancelled = true; };
     (async () => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { data } = await (supabase.from("vpa_requests") as any)
-        .select("id,numero_vpa,date_validation_vpa,diagnostic,intervention_prevue,anesthesiste_nom,date_realisation_vpa,rdv_date,created_at")
+        .select("id,numero_vpa,date_validation_vpa,diagnostic,intervention_prevue,observations_chirurgien,anesthesiste_nom,date_realisation_vpa,rdv_date,created_at")
         .eq("patient_id", patient.id)
         .eq("decision", "validee")
+        .is("deleted_at", null)
         .order("date_validation_vpa", { ascending: false, nullsFirst: false })
         .order("created_at", { ascending: false })
         .limit(1)
         .maybeSingle();
-      const marks = { numero: false, date: false, responsable: false, diagnostic: false };
-      let diagSet = "";
+      if (cancelled) return;
+      const marks = { numero: false, date: false, responsable: false, diagnostic: false, indication: false };
+      let diagSet = prefill?.diagnostic ?? "";
+      if (diagSet) marks.diagnostic = true;
       if (data) {
         const diag = data.diagnostic ?? "";
-        if (diag) { setDiagnostic(diag); diagSet = diag; marks.diagnostic = true; }
+        if (diag) { setDiagnostic((current) => current.trim() ? current : diag); diagSet = diag; marks.diagnostic = true; }
+        const indicationVpa = String(data.observations_chirurgien ?? "").trim() || prefill?.indication || "";
+        if (indicationVpa) { setIndication((current) => current.trim() ? current : indicationVpa); marks.indication = true; }
         const interv = splitTypes(String(data.intervention_prevue ?? ""));
-        if (interv.length) setType(interv.join(", "));
+        if (interv.length) setType((current) => current.trim() ? current : interv.join(", "));
         const resp = data.anesthesiste_nom ?? "";
-        if (resp) { setResponsableVpa(resp); marks.responsable = true; }
+        if (resp) { setResponsableVpa((current) => current.trim() ? current : resp); marks.responsable = true; }
         const dvpa = data.date_validation_vpa || data.date_realisation_vpa || data.rdv_date || "";
-        if (dvpa) { setDateVpa(dvpa); marks.date = true; }
+        if (dvpa) { setDateVpa((current) => current.trim() ? current : dvpa); marks.date = true; }
         const num = data.numero_vpa != null ? String(data.numero_vpa) : "";
-        if (num) { setNumeroVpa(num); marks.numero = true; }
+        if (num) { setNumeroVpa((current) => current.trim() ? current : num); marks.numero = true; }
+      } else if (prefill?.indication) {
+        marks.indication = true;
       }
 
-      // Fallback : dernière consultation si diagnostic toujours vide
+      // Fallback : dernière consultation si diagnostic toujours vide.
       if (!diagSet) {
         const { data: lastC } = await supabase
           .from("consultations")
@@ -757,13 +786,16 @@ function ProgrammerDialog({ initial, prefill, onClose, onSaved }: { initial: Pro
           .order("date_consultation", { ascending: false })
           .limit(1)
           .maybeSingle();
+        if (cancelled) return;
         if (lastC?.diagnostic_principal) {
-          setDiagnostic(lastC.diagnostic_principal || "");
+          setDiagnostic((current) => current.trim() ? current : (lastC.diagnostic_principal || ""));
+          marks.diagnostic = true;
         }
       }
-      setPrefilled(marks);
+      if (!cancelled) setPrefilled(marks);
     })();
-  }, [patient, initial]);
+    return () => { cancelled = true; };
+  }, [patient, initial, prefill]);
 
 
   useEffect(() => {
@@ -803,6 +835,7 @@ function ProgrammerDialog({ initial, prefill, onClose, onSaved }: { initial: Pro
       type_intervention: selectedTypes.join(", "), chirurgien: chirurgien || null, salle: salle || null,
       commentaire: commentaire || null,
       diagnostic: diagnostic.trim() || null,
+      indication: indication.trim() || null,
       numero_vpa: numeroVpa.trim() ? Number(numeroVpa) : null,
       date_vpa: dateVpa || null,
       responsable_vpa: responsableVpa.trim() || null,
@@ -838,6 +871,11 @@ function ProgrammerDialog({ initial, prefill, onClose, onSaved }: { initial: Pro
             <span className="mb-1 block text-xs font-medium">Diagnostic</span>
             <textarea value={diagnostic} onChange={(e) => { setDiagnostic(e.target.value); setPrefilled((p) => ({ ...p, diagnostic: false })); }} rows={2} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
             {prefilled.diagnostic && <span className="mt-1 block text-xs text-muted-foreground">Pré-rempli depuis la VPA validée</span>}
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-xs font-medium">Indication opératoire</span>
+            <textarea value={indication} onChange={(e) => { setIndication(e.target.value); setPrefilled((p) => ({ ...p, indication: false })); }} rows={2} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+            {prefilled.indication && <span className="mt-1 block text-xs text-muted-foreground">Pré-remplie depuis les informations déjà enregistrées</span>}
           </label>
           <div className="grid grid-cols-2 gap-3">
             <label className="block"><span className="mb-1 block text-xs font-medium">Date *</span><input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
@@ -994,7 +1032,7 @@ function ProgrammerExpressDialog({ initial, onClose, onSaved }: { initial: Prog 
     if (!initial) return;
     (async () => {
       if (initial.patient_id) {
-        const { data } = await supabase.from("patients").select("id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent,sexe,date_naissance,tranche_age").eq("id", initial.patient_id).maybeSingle();
+        const { data } = await supabase.from("patients").select(PATIENT_PICKER_COLUMNS).eq("id", initial.patient_id).maybeSingle();
         if (data) setPatient(data as unknown as PickedPatient);
       }
     })();

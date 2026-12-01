@@ -6,7 +6,14 @@ import { searchAndScore } from "@/lib/smart-search";
 import { fetchAllRows } from "@/lib/fetch-all-rows";
 import { toast } from "sonner";
 
-export type PickedPatient = { id: string; prenom: string; nom: string; numero_dossier: string; ancien_numero_dossier: string | null; telephone_parent: string | null; sexe?: string | null; date_naissance?: string | null; tranche_age?: string | null };
+export type PickedPatient = {
+  id: string; prenom: string; nom: string; numero_dossier: string; ancien_numero_dossier: string | null;
+  telephone_parent: string | null; sexe?: string | null; date_naissance?: string | null; tranche_age?: string | null;
+  adresse?: string | null; personne_a_contacter?: string | null; telephone_urgence?: string | null;
+  couverture_medicale?: string | null; atcd_allergiques?: string | null;
+};
+
+export const PATIENT_PICKER_COLUMNS = "id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent,telephone_urgence,sexe,date_naissance,tranche_age,adresse,personne_a_contacter,couverture_medicale,atcd_allergiques";
 
 function patientMeta(p: PickedPatient): string {
   const parts: string[] = [];
@@ -33,7 +40,7 @@ export function PatientPicker({ value, onChange, label = "Patient *", excludeIds
     if (includeIds && includeIds.length === 0) { setItems([]); return; }
     (async () => {
       const term = submitted.trim();
-      const cols = "id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent,telephone_urgence,sexe,date_naissance,tranche_age";
+      const cols = PATIENT_PICKER_COLUMNS;
       let req = supabase.from("patients").select(cols).order("date_enregistrement", { ascending: false }).order("id");
       if (includeIds && includeIds.length) req = req.in("id", includeIds);
       const { data, error } = term ? await fetchAllRows((from, to) => req.range(from, to)) : await req.limit(50);
@@ -109,6 +116,15 @@ export function PatientPicker({ value, onChange, label = "Patient *", excludeIds
             <div className="font-medium">{value.prenom} {value.nom}</div>
             <div className="text-xs font-mono text-muted-foreground">{value.numero_dossier}{value.ancien_numero_dossier ? ` · ancien ${value.ancien_numero_dossier}` : ""}</div>
             {patientMeta(value) && <div className="text-xs text-muted-foreground">{patientMeta(value)}</div>}
+            {(value.adresse || value.personne_a_contacter || value.telephone_urgence || value.couverture_medicale || value.atcd_allergiques) && (
+              <div className="mt-1.5 space-y-0.5 border-t pt-1.5 text-xs text-muted-foreground">
+                {value.adresse && <div><span className="font-medium text-foreground">Adresse :</span> {value.adresse}</div>}
+                {value.personne_a_contacter && <div><span className="font-medium text-foreground">Contact :</span> {value.personne_a_contacter}</div>}
+                {value.telephone_urgence && <div><span className="font-medium text-foreground">Téléphone urgence :</span> {value.telephone_urgence}</div>}
+                {value.couverture_medicale && <div><span className="font-medium text-foreground">Couverture :</span> {value.couverture_medicale}</div>}
+                {value.atcd_allergiques && <div className="text-destructive"><span className="font-medium">Allergies :</span> {value.atcd_allergiques}</div>}
+              </div>
+            )}
           </div>
           <button type="button" onClick={() => onChange(null)} className="rounded p-1 hover:bg-accent"><X className="h-4 w-4" /></button>
         </div>
