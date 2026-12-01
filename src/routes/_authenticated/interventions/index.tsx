@@ -795,8 +795,6 @@ function ProgrammerDialog({ initial, prefill, onClose, onSaved }: { initial: Pro
         if (resp) { setResponsableVpa((current) => current.trim() ? current : resp); marks.responsable = true; }
         const dvpa = data.date_validation_vpa || data.date_realisation_vpa || data.rdv_date || "";
         if (dvpa) { setDateVpa((current) => current.trim() ? current : dvpa); marks.date = true; }
-        const num = data.numero_vpa_libre?.trim() || (data.numero_vpa != null ? String(data.numero_vpa) : "");
-        if (num) { setNumeroVpa((current) => current.trim() ? current : num); marks.numero = true; }
       } else if (prefill?.indication) {
         marks.indication = true;
       }

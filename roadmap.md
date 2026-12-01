@@ -1,3 +1,7 @@
+## Dernier numéro VPA entre interfaces
+- [x] Unifier les sources programme, VPA et prescriptions sans restriction de date opératoire
+- [x] Vérifier la reprise du dernier numéro et actualiser le guide ; 13 tests passent, numéros réels visibles en programme et interventions
+
 ## Programmation : sélection et VPA
 - [x] Limiter les suggestions aux patients consultés sans programme actif ; exclusion vérifiée à l’écran
 - [x] Préremplir et conserver les numéros VPA libres ou automatiques ; enregistrement et relecture sur dossier de test vérifiés, programme technique retiré
