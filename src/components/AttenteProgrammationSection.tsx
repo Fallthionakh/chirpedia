@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { CalendarPlus, Trash2, UserPlus } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { PatientPicker, type PickedPatient } from "@/components/PatientPicker";
+import { NouveauPatientInline } from "@/components/NouveauPatientInline";
 import { PathologieCombobox } from "@/components/PathologieCombobox";
 import { SmartSearch } from "@/components/SmartSearch";
 import { ListPagination } from "@/components/ListPagination";
@@ -20,6 +21,7 @@ export function AttenteProgrammationSection({ canWrite, onProgrammer }: { canWri
   const [diagnostic, setDiagnostic] = useState("");
   const [indication, setIndication] = useState("");
   const [note, setNote] = useState("");
+  const [newPatient, setNewPatient] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -66,7 +68,14 @@ export function AttenteProgrammationSection({ canWrite, onProgrammer }: { canWri
       </div>
       {adding && (
         <div className="space-y-3 rounded-lg border bg-card p-4">
-          <PatientPicker value={patient} onChange={setPatient} excludeIds={waitingIds} />
+          {newPatient ? (
+            <NouveauPatientInline onCancel={() => setNewPatient(false)} onCreated={(p) => { setPatient(p); setNewPatient(false); }} />
+          ) : (
+            <>
+              <PatientPicker value={patient} onChange={setPatient} excludeIds={waitingIds} />
+              {!patient && <button type="button" onClick={() => setNewPatient(true)} className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary hover:bg-primary/20"><UserPlus className="h-3.5 w-3.5" />Patient absent ? Créer un nouveau patient</button>}
+            </>
+          )}
           <p className="text-xs text-muted-foreground">Les patients déjà en attente ne sont pas proposés : un patient ne peut figurer qu'une fois dans la liste.</p>
           <PathologieCombobox label="Diagnostic" value={diagnostic} onChange={setDiagnostic} />
           <label className="block"><span className="mb-1 block text-xs font-medium">Indication opératoire</span><textarea value={indication} onChange={(e) => setIndication(e.target.value)} rows={2} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
