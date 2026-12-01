@@ -440,12 +440,28 @@ function ProgrammeSection({ reload, focusDate, onReload, onEdit }: { reload: num
           .in("patient_id", pids)
           .eq("besoin_produits_sanguins", true);
         setBloodSet(new Set((vpas ?? []).map((v: { patient_id: string }) => v.patient_id)));
+        // Repli d'affichage : numéro et indication de la dernière VPA validée si la ligne n'en a pas.
+        const { data: lastVpas } = await supabase
+          .from("vpa_requests")
+          .select("patient_id,numero_vpa,date_validation_vpa,observations_chirurgien,created_at")
+          .in("patient_id", pids)
+          .eq("decision", "validee")
+          .is("deleted_at", null)
+          .order("date_validation_vpa", { ascending: false, nullsFirst: false })
+          .order("created_at", { ascending: false });
+        const m = new Map<string, { numero_vpa: number | null; date: string | null; indication: string | null }>();
+        for (const v of (lastVpas ?? []) as { patient_id: string; numero_vpa: number | null; date_validation_vpa: string | null; observations_chirurgien: string | null }[]) {
+          if (!m.has(v.patient_id)) m.set(v.patient_id, { numero_vpa: v.numero_vpa, date: v.date_validation_vpa, indication: v.observations_chirurgien?.trim() || null });
+        }
+        setVpaFallback(m);
       } else {
         setBloodSet(new Set());
+        setVpaFallback(new Map());
       }
     })();
   }, [debut, fin, statutF, filtreSup, reload, progQ]);
   const pagination = useListPagination(rows, JSON.stringify([debut, fin, statutF, filtreSup, progQ]));
+  const [vpaFallback, setVpaFallback] = useState<Map<string, { numero_vpa: number | null; date: string | null; indication: string | null }>>(new Map());
 
   const annuler = async (p: Prog) => {
     const motif = window.prompt("Motif d'annulation :", p.commentaire ?? "");
@@ -614,12 +630,12 @@ function ProgrammeSection({ reload, focusDate, onReload, onEdit }: { reload: num
                   <td className="px-3 py-3 whitespace-nowrap">{ageDisplay(r.patient)}</td>
                   <td className="px-3 py-3 font-mono text-xs">{r.patient?.numero_dossier ?? "—"}</td>
                   <td className="px-3 py-3 max-w-[180px] truncate" title={r.diagnostic ?? ""}>{r.diagnostic ?? "—"}</td>
-                  <td className="px-3 py-3 max-w-[180px] truncate" title={r.indication ?? ""}>{r.indication ?? "—"}</td>
+                  {(() => { const ind = r.indication?.trim() || vpaFallback.get(r.patient_id)?.indication || ""; return <td className="px-3 py-3 max-w-[180px] whitespace-normal" title={ind}><span className="line-clamp-2">{ind || "—"}</span></td>; })()}
                   <td className="px-3 py-3">{r.type_intervention === "À définir" ? <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-xs font-medium text-amber-700">À définir</span> : r.type_intervention}</td>
                   <td className="px-3 py-3 text-muted-foreground">{r.salle ?? "—"}</td>
-                  <td className="px-3 py-3 text-xs">{r.numero_vpa_texte ? <span className="font-mono">{r.numero_vpa_texte}</span> : (r.numero_vpa != null ? <span>N°{r.numero_vpa}{r.date_vpa && <span className="text-muted-foreground"> · {formatDate(r.date_vpa)}</span>}</span> : "—")}</td>
+                  <td className="px-3 py-3 text-xs">{r.numero_vpa_texte ? <span className="font-mono">{r.numero_vpa_texte}</span> : (r.numero_vpa != null ? <span>N°{r.numero_vpa}{r.date_vpa && <span className="text-muted-foreground"> · {formatDate(r.date_vpa)}</span>}</span> : (vpaFallback.get(r.patient_id)?.numero_vpa != null ? <span>N°{vpaFallback.get(r.patient_id)!.numero_vpa}{vpaFallback.get(r.patient_id)!.date && <span className="text-muted-foreground"> · {formatDate(vpaFallback.get(r.patient_id)!.date!)}</span>}</span> : "—"))}</td>
                   <td className="px-3 py-3 text-muted-foreground">{r.chirurgien ?? "—"}</td>
-                  <td className="px-3 py-3 max-w-[160px] truncate" title={r.commentaire ?? ""}>{r.commentaire ?? "—"}</td>
+                  <td className="px-3 py-3 max-w-[180px] whitespace-normal" title={r.commentaire ?? ""}><span className="line-clamp-2">{r.commentaire?.trim() || "—"}</span></td>
                   <td className="px-3 py-3">{isDeleted ? <span className="rounded-full bg-rose-500/15 px-2 py-0.5 text-xs font-medium text-rose-700" title={r.deletion_reason ?? ""}>Supprimé</span> : <StatutBadge s={st} />}</td>
                   <td className="px-3 py-3">
                     <div className="flex justify-end gap-1">
