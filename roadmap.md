@@ -1,3 +1,8 @@
+## Programmation : sélection et VPA
+- [x] Limiter les suggestions aux patients consultés sans programme actif ; exclusion vérifiée à l’écran
+- [x] Préremplir et conserver les numéros VPA libres ou automatiques ; enregistrement et relecture sur dossier de test vérifiés, programme technique retiré
+- [x] Ajouter le choix enrichissable du responsable VPA, actualiser le guide et vérifier le formulaire ; 13 tests passent
+
 ## Programme opératoire et identité patient
 - [ ] Reproduire et corriger l’erreur après sélection d’un patient suggéré
 - [ ] Limiter les alertes de doublons aux correspondances exactes nom, prénom, âge ou téléphone

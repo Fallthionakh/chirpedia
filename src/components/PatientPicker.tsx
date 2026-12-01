@@ -5,6 +5,7 @@ import { sexeLabel, calculerAge, trancheLabel } from "@/lib/medical";
 import { searchAndScore } from "@/lib/smart-search";
 import { fetchAllRows } from "@/lib/fetch-all-rows";
 import { toast } from "sonner";
+import { programmingPatientIds } from "@/lib/programming-patients";
 
 export type PickedPatient = {
   id: string; prenom: string; nom: string; numero_dossier: string; ancien_numero_dossier: string | null;
@@ -25,7 +26,7 @@ function patientMeta(p: PickedPatient): string {
   return parts.join(" · ");
 }
 
-export function PatientPicker({ value, onChange, label = "Patient *", excludeIds, includeIds, showHospitalisationInfo = false, priorityIds }: { priorityIds?: string[]; value: PickedPatient | null; onChange: (p: PickedPatient | null) => void; label?: string; excludeIds?: string[]; includeIds?: string[]; showHospitalisationInfo?: boolean }) {
+export function PatientPicker({ value, onChange, label = "Patient *", excludeIds, includeIds, showHospitalisationInfo = false, priorityIds, programmingOnly = false }: { programmingOnly?: boolean; priorityIds?: string[]; value: PickedPatient | null; onChange: (p: PickedPatient | null) => void; label?: string; excludeIds?: string[]; includeIds?: string[]; showHospitalisationInfo?: boolean }) {
   const [q, setQ] = useState("");
   const [submitted, setSubmitted] = useState("");
   const [items, setItems] = useState<PickedPatient[]>([]);
@@ -38,14 +39,28 @@ export function PatientPicker({ value, onChange, label = "Patient *", excludeIds
   useEffect(() => {
     if (value) return;
     if (includeIds && includeIds.length === 0) { setItems([]); return; }
+    let cancelled = false;
     (async () => {
       const term = submitted.trim();
+      let eligible: Set<string> | null = null;
+      if (programmingOnly) {
+        const [consultations, programmes] = await Promise.all([
+          fetchAllRows((from, to) => supabase.from("consultations").select("patient_id").is("deleted_at", null).order("id").range(from, to)),
+          fetchAllRows((from, to) => supabase.from("programmation_interventions").select("patient_id,statut").is("deleted_at", null).in("statut", ["programme", "reporte"]).order("id").range(from, to)),
+        ]);
+        if (cancelled) return;
+        if (consultations.error || programmes.error) { setItems([]); toast.error("Impossible de vérifier les patients à programmer"); return; }
+        eligible = programmingPatientIds(consultations.data ?? [], programmes.data ?? []);
+        if (!eligible.size) { setItems([]); return; }
+      }
       const cols = PATIENT_PICKER_COLUMNS;
-      let req = supabase.from("patients").select(cols).order("date_enregistrement", { ascending: false }).order("id");
+      let req = supabase.from("patients").select(cols).is("deleted_at", null).order("date_enregistrement", { ascending: false }).order("id");
       if (includeIds && includeIds.length) req = req.in("id", includeIds);
-      const { data, error } = term ? await fetchAllRows((from, to) => req.range(from, to)) : await req.limit(50);
+      const { data, error } = term || programmingOnly ? await fetchAllRows((from, to) => req.range(from, to)) : await req.limit(50);
+      if (cancelled) return;
       if (error) { toast.error("Impossible de rechercher les patients"); return; }
       let list = (data ?? []) as (PickedPatient & { telephone_urgence?: string | null })[];
+      if (eligible) list = list.filter(p => eligible.has(p.id));
       if (excludeIds && excludeIds.length) list = list.filter((p) => !excludeIds.includes(p.id));
       if (term) {
         const scored = searchAndScore(list, term, [
@@ -96,9 +111,10 @@ export function PatientPicker({ value, onChange, label = "Patient *", excludeIds
         list = [...list.filter((p) => pr.has(p.id)), ...list.filter((p) => !pr.has(p.id))];
         setPrioSet(pr);
       }
-      setItems(list);
+      if (!cancelled) setItems(list);
     })();
-  }, [submitted, value, excludeIds, includeIds, showHospitalisationInfo, priorityIds]);
+    return () => { cancelled = true; };
+  }, [submitted, value, excludeIds, includeIds, showHospitalisationInfo, priorityIds, programmingOnly]);
 
 
   useEffect(() => {

@@ -1,6 +1,7 @@
 import { PathologieCombobox } from "@/components/PathologieCombobox";
 import { SharedLabelSelect } from "@/components/SharedLabelSelect";
 const CHIRURGIENS = ["Dr DANIEL", "Dr GAKVANI", "Dr VANESSA", "Dr FATOU TRAORE"];
+const RESPONSABLES_VPA = ["Dr Thérése", "Dr cecille", "Dr diakhaté"];
 import { AttenteProgrammationSection } from "@/components/AttenteProgrammationSection";
 import { markWaitingProgrammed } from "@/lib/attente-programmation";
 import { SearchableSelect } from "@/components/SearchableSelect";
@@ -32,6 +33,7 @@ import { newestFirst } from "@/lib/list-pagination";
 import { fetchAllRows } from "@/lib/fetch-all-rows";
 import { loadVpaNumbers } from "@/lib/load-vpa-numbers";
 import { resolveVpaNumber } from "@/lib/vpa-number";
+import { programmeVpaFields } from "@/lib/programme-vpa";
 
 const interventionsSearch = z.object({
   tab: fallback(z.enum(["programme", "attente", "anesthesie", "realisees"]), "programme").default("programme"),
@@ -722,7 +724,7 @@ function ProgrammerDialog({ initial, prefill, onClose, onSaved }: { initial: Pro
   const [chirurgien, setChirurgien] = useState(initial?.chirurgien ?? "");
   const [salle, setSalle] = useState(initial?.salle ?? "");
   const [commentaire, setCommentaire] = useState(initial?.commentaire ?? "");
-  const [numeroVpa, setNumeroVpa] = useState<string>(initial?.numero_vpa != null ? String(initial.numero_vpa) : "");
+  const [numeroVpa, setNumeroVpa] = useState<string>(initial?.numero_vpa_texte?.trim() || (initial?.numero_vpa != null ? String(initial.numero_vpa) : ""));
   const [dateVpa, setDateVpa] = useState(initial?.date_vpa ?? "");
   const [responsableVpa, setResponsableVpa] = useState(initial?.responsable_vpa ?? "");
   const [types, setTypes] = useState<string[]>([]);
@@ -766,7 +768,7 @@ function ProgrammerDialog({ initial, prefill, onClose, onSaved }: { initial: Pro
     (async () => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { data } = await (supabase.from("vpa_requests") as any)
-        .select("id,numero_vpa,date_validation_vpa,diagnostic,intervention_prevue,observations_chirurgien,anesthesiste_nom,date_realisation_vpa,rdv_date,created_at")
+        .select("id,numero_vpa,numero_vpa_libre,date_validation_vpa,diagnostic,intervention_prevue,observations_chirurgien,anesthesiste_nom,date_realisation_vpa,rdv_date,created_at")
         .eq("patient_id", patient.id)
         .is("deleted_at", null)
         .order("numero_vpa", { ascending: false, nullsFirst: false })
@@ -793,7 +795,7 @@ function ProgrammerDialog({ initial, prefill, onClose, onSaved }: { initial: Pro
         if (resp) { setResponsableVpa((current) => current.trim() ? current : resp); marks.responsable = true; }
         const dvpa = data.date_validation_vpa || data.date_realisation_vpa || data.rdv_date || "";
         if (dvpa) { setDateVpa((current) => current.trim() ? current : dvpa); marks.date = true; }
-        const num = data.numero_vpa != null ? String(data.numero_vpa) : "";
+        const num = data.numero_vpa_libre?.trim() || (data.numero_vpa != null ? String(data.numero_vpa) : "");
         if (num) { setNumeroVpa((current) => current.trim() ? current : num); marks.numero = true; }
       } else if (prefill?.indication) {
         marks.indication = true;
@@ -815,6 +817,14 @@ function ProgrammerDialog({ initial, prefill, onClose, onSaved }: { initial: Pro
           setDiagnostic((current) => current.trim() ? current : (lastC.diagnostic_principal || ""));
           marks.diagnostic = true;
         }
+      }
+      try {
+        const numbers = await loadVpaNumbers([patient.id]);
+        const resolved = resolveVpaNumber({}, patient.id, date, null, numbers.programmes, numbers.vpas);
+        const num = resolved.numero_vpa_texte || (resolved.numero_vpa != null ? String(resolved.numero_vpa) : "");
+        if (!cancelled && num) { setNumeroVpa(current => current.trim() ? current : num); marks.numero = true; }
+      } catch {
+        if (!cancelled) toast.error("Impossible de récupérer le numéro VPA du patient");
       }
       if (!cancelled) setPrefilled(marks);
     })();
@@ -860,7 +870,7 @@ function ProgrammerDialog({ initial, prefill, onClose, onSaved }: { initial: Pro
       commentaire: commentaire || null,
       diagnostic: diagnostic.trim() || null,
       indication: indication.trim() || null,
-      numero_vpa: numeroVpa.trim() ? Number(numeroVpa) : null,
+      ...programmeVpaFields(numeroVpa),
       date_vpa: dateVpa || null,
       responsable_vpa: responsableVpa.trim() || null,
     };
@@ -883,8 +893,7 @@ function ProgrammerDialog({ initial, prefill, onClose, onSaved }: { initial: Pro
         <div className="space-y-3">
           {!addPatientMode ? (
             <>
-              <PatientPicker value={patient} onChange={setPatient} />
-              {!initial && <p className="text-xs text-muted-foreground">Tous les patients sont disponibles, y compris ceux ayant une VPA en attente de décision.</p>}
+              <PatientPicker value={patient} onChange={setPatient} programmingOnly={!initial} />
             </>
           ) : (
             <NouveauPatientInline
@@ -941,10 +950,10 @@ function ProgrammerDialog({ initial, prefill, onClose, onSaved }: { initial: Pro
           </div>
           <div className="rounded-md border bg-secondary/30 p-3">
             <div className="mb-2 text-xs font-semibold uppercase text-muted-foreground">Visite pré-anesthésique (VPA)</div>
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <label className="block">
                 <span className="mb-1 block text-xs font-medium">N° VPA</span>
-                <input type="number" min={0} value={numeroVpa} onChange={(e) => { setNumeroVpa(e.target.value); setPrefilled((p) => ({ ...p, numero: false })); }} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+                <input aria-label="N° VPA" value={numeroVpa} onChange={(e) => { setNumeroVpa(e.target.value); setPrefilled((p) => ({ ...p, numero: false })); }} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
                 {prefilled.numero && <span className="mt-1 block text-[10px] text-muted-foreground">Pré-rempli</span>}
               </label>
               <label className="block">
@@ -952,11 +961,10 @@ function ProgrammerDialog({ initial, prefill, onClose, onSaved }: { initial: Pro
                 <input type="date" value={dateVpa} onChange={(e) => { setDateVpa(e.target.value); setPrefilled((p) => ({ ...p, date: false })); }} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
                 {prefilled.date && <span className="mt-1 block text-[10px] text-muted-foreground">Pré-rempli</span>}
               </label>
-              <label className="block">
-                <span className="mb-1 block text-xs font-medium">Responsable VPA</span>
-                <input value={responsableVpa} onChange={(e) => { setResponsableVpa(e.target.value); setPrefilled((p) => ({ ...p, responsable: false })); }} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+              <div className="block">
+                <SharedLabelSelect scope="responsable_vpa" label="Responsable VPA" value={responsableVpa} onChange={(v) => { setResponsableVpa(v); setPrefilled((p) => ({ ...p, responsable: false })); }} options={RESPONSABLES_VPA.map(c => ({ id: c, libelle: c }))} />
                 {prefilled.responsable && <span className="mt-1 block text-[10px] text-muted-foreground">Pré-rempli</span>}
-              </label>
+              </div>
             </div>
           </div>
 

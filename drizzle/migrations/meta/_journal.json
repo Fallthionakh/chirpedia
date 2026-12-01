@@ -253,6 +253,13 @@
       "when": 1796133748809,
       "tag": "0035_migration",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1796135623434,
+      "tag": "0036_allow_vpa_responsible_labels",
+      "breakpoints": true
     }
   ]
 }
