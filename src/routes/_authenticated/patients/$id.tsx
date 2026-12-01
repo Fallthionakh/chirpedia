@@ -1,4 +1,6 @@
 import { SearchableSelect } from "@/components/SearchableSelect";
+import { loadVpaNumbers } from "@/lib/load-vpa-numbers";
+import { resolveVpaNumber } from "@/lib/vpa-number";
 import { PrescriptionList } from "@/components/PrescriptionList";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, useCallback } from "react";
@@ -1800,10 +1802,15 @@ function ProgrammeTab({ patientId, onChange }: { patientId: string; onChange: ()
     setLoading(true);
     const { data } = await supabase
       .from("programmation_interventions")
-      .select("id,date_prevue,heure_prevue,type_intervention,chirurgien,salle,statut,numero_vpa,date_vpa,responsable_vpa,diagnostic,commentaire")
+      .select("id,date_prevue,heure_prevue,type_intervention,chirurgien,salle,statut,numero_vpa,numero_vpa_texte,date_vpa,responsable_vpa,diagnostic,commentaire")
       .eq("patient_id", patientId)
       .order("date_prevue", { ascending: false });
-    setRows((data ?? []) as ProgRow[]);
+    let list = (data ?? []) as ProgRow[];
+    try {
+      const numbers = await loadVpaNumbers([patientId]);
+      list = list.map((row: ProgRow) => ({ ...row, ...resolveVpaNumber(row, patientId, row.date_prevue, null, numbers.programmes, numbers.vpas) }));
+    } catch { /* conserve les numéros propres à chaque ligne */ }
+    setRows(list);
     setLoading(false);
   }, [patientId]);
   useEffect(() => { load(); }, [load]);
@@ -1860,7 +1867,7 @@ function ProgrammeTab({ patientId, onChange }: { patientId: string; onChange: ()
                 <td className="px-3 py-2">{r.type_intervention}</td>
                 <td className="px-3 py-2 text-muted-foreground">{r.chirurgien ?? "—"}</td>
                 <td className="px-3 py-2 text-muted-foreground">{r.salle ?? "—"}</td>
-                <td className="px-3 py-2 font-mono text-xs">{r.numero_vpa != null ? `N°${r.numero_vpa}` : "—"}</td>
+                <td className="px-3 py-2 font-mono text-xs">{r.numero_vpa_texte || (r.numero_vpa != null ? `N°${r.numero_vpa}` : "—")}</td>
                 <td className="px-3 py-2">{r.statut}</td>
                 <td className="px-3 py-2">
                   <div className="flex justify-end gap-1">

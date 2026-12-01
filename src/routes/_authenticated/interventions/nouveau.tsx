@@ -1,4 +1,6 @@
 import { SearchableSelect } from "@/components/SearchableSelect";
+import { loadVpaNumbers } from "@/lib/load-vpa-numbers";
+import { resolveVpaNumber } from "@/lib/vpa-number";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { z } from "zod";
@@ -33,7 +35,7 @@ export const Route = createFileRoute("/_authenticated/interventions/nouveau")({
   component: Page,
 });
 
-type VpaInfo = { id: string; numero_vpa: number | null; date_realisation_vpa: string | null; date_validation_vpa: string | null; anesthesiste_nom: string | null };
+type VpaInfo = { id: string; numero_vpa: number | null; numero_affiche?: string | null; date_realisation_vpa: string | null; date_validation_vpa: string | null; anesthesiste_nom: string | null };
 
 type Evo = "" | "favorable" | "defavorable";
 type Temps = {
@@ -172,7 +174,13 @@ function Page() {
         supabase.from("rendez_vous").select("motif,sous_motif,date_rdv").eq("patient_id", patient.id).eq("type", "intervention").is("deleted_at", null)
           .order("date_rdv", { ascending: false }).limit(1).maybeSingle(),
       ]);
-      setVpaInfo(vpa?.id ? { id: vpa.id, numero_vpa: vpa.numero_vpa ?? null, date_realisation_vpa: vpa.date_realisation_vpa ?? null, date_validation_vpa: vpa.date_validation_vpa ?? null, anesthesiste_nom: vpa.anesthesiste_nom ?? null } : null);
+      let numeroAffiche: string | null = null;
+      try {
+        const numbers = await loadVpaNumbers([patient.id]);
+        const resolved = resolveVpaNumber({}, patient.id, "", null, numbers.programmes, numbers.vpas);
+        numeroAffiche = resolved.numero_vpa_texte || (resolved.numero_vpa != null ? String(resolved.numero_vpa) : null);
+      } catch { /* repli sur le numéro de la VPA */ }
+      setVpaInfo(vpa?.id ? { id: vpa.id, numero_affiche: numeroAffiche, numero_vpa: vpa.numero_vpa ?? null, date_realisation_vpa: vpa.date_realisation_vpa ?? null, date_validation_vpa: vpa.date_validation_vpa ?? null, anesthesiste_nom: vpa.anesthesiste_nom ?? null } : null);
       const src: string[] = [];
       if (cs) src.push("consultation"); if (vpa) src.push("VPA"); if (prog) src.push("programme opératoire"); if (rdv) src.push("rendez-vous");
       setPrefillSrc(src);
@@ -389,7 +397,7 @@ function Page() {
                 onClick={() => navigate({ to: "/vpa/$id", params: { id: vpaInfo.id }, search: { from: "intervention-nouveau", patientId: patient.id } })}
                 className="font-mono text-primary hover:underline"
               >
-                N° VPA {vpaInfo.numero_vpa ?? "—"}
+                N° VPA {vpaInfo.numero_affiche || vpaInfo.numero_vpa || "—"}
               </button>
               <span className="text-muted-foreground">·</span>
               <span>Date : {fmt(vpaInfo.date_realisation_vpa ?? vpaInfo.date_validation_vpa)}</span>

@@ -684,9 +684,9 @@ function ProgrammeSection({ reload, focusDate, onReload, onEdit }: { reload: num
               <div><b>Chirurgien :</b> {voir.chirurgien ?? "—"}</div>
               <div><b>Salle :</b> {voir.salle ?? "—"}</div>
               <div><b>Statut :</b> <StatutBadge s={computeStatut(voir)} /></div>
-              {(voir.numero_vpa != null || voir.date_vpa || voir.responsable_vpa) && (
+              {(voir.numero_vpa != null || voir.numero_vpa_texte || voir.date_vpa || voir.responsable_vpa) && (
                 <div className="rounded-md bg-secondary/40 p-2">
-                  <b>VPA :</b> N° {voir.numero_vpa ?? "—"} · {voir.date_vpa ? formatDate(voir.date_vpa) : "—"} · {voir.responsable_vpa ?? "—"}
+                  <b>VPA :</b> N° {voir.numero_vpa_texte || voir.numero_vpa || "—"} · {voir.date_vpa ? formatDate(voir.date_vpa) : "—"} · {voir.responsable_vpa ?? "—"}
                 </div>
               )}
               {voir.commentaire && <div><b>Commentaire :</b> {voir.commentaire}</div>}
