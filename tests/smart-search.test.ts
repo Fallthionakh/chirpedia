@@ -25,3 +25,17 @@ describe("multicriteria search", () => {
     expect(searchAndScore(patients, "hernie ; autre", fields)).toHaveLength(0);
   });
 });
+describe("ordre des critères saisis", () => {
+  const people = [
+    { id: "inverse", prenom: "Fall", nom: "Ibrahima" },
+    { id: "ordre", prenom: "Ibrahima", nom: "Fall" },
+  ];
+  const f = [{ get: (r: typeof people[number]) => r.prenom }, { get: (r: typeof people[number]) => r.nom }];
+  it("classe en premier la ligne qui respecte l'ordre saisi", () => {
+    expect(searchAndScore(people, "Ibrahima Fall", f)[0]?.row.id).toBe("ordre");
+    expect(searchAndScore(people, "Fall Ibrahima", f)[0]?.row.id).toBe("inverse");
+  });
+  it("garde les deux résultats quel que soit l'ordre", () => {
+    expect(searchAndScore(people, "Fall Ibrahima", f)).toHaveLength(2);
+  });
+});

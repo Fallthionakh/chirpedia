@@ -1,6 +1,7 @@
 import { SearchableSelect } from "@/components/SearchableSelect";
 import { loadVpaNumbers } from "@/lib/load-vpa-numbers";
-import { resolveVpaNumber } from "@/lib/vpa-number";
+import { fetchAllRows } from "@/lib/fetch-all-rows";
+import { hasVpaNumber, resolveVpaNumber } from "@/lib/vpa-number";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { z } from "zod";
@@ -129,9 +130,16 @@ function Page() {
   useEffect(() => {
     if (editId) return;
     (async () => {
-      const { data } = await supabase.from("programmation_interventions").select("patient_id").in("statut", ["programme", "reporte"]).is("deleted_at", null).limit(1000);
+      // Seuls les patients programmés (programme actif) disposant d'un N° VPA peuvent être opérés.
+      const { data, error } = await fetchAllRows((from, to) => supabase.from("programmation_interventions").select("patient_id").in("statut", ["programme", "reporte"]).is("deleted_at", null).order("id").range(from, to));
+      if (error) { toast.error("Impossible de charger les patients programmés"); setProgrammeIds([]); return; }
       const ids = Array.from(new Set(((data ?? []) as { patient_id: string }[]).map((r) => r.patient_id)));
-      setProgrammeIds(ids);
+      try {
+        const numbers = await loadVpaNumbers(ids);
+        setProgrammeIds(ids.filter((id) => hasVpaNumber(resolveVpaNumber({}, id, "", null, numbers.programmes, numbers.vpas))));
+      } catch {
+        toast.error("Impossible de vérifier les numéros de VPA"); setProgrammeIds([]);
+      }
     })();
   }, [editId]);
 
@@ -275,6 +283,7 @@ function Page() {
 
   const save = async () => {
     if (!patient) return toast.error("Sélectionnez un patient");
+    if (!editId && !search.prog_id && programmeIds && !programmeIds.includes(patient.id)) return toast.error("Ce patient doit être programmé et disposer d'un N° VPA avant l'intervention.");
     if (!confirmedCro) return toast.error("Confirmez les informations du compte rendu avant l’enregistrement.");
     const bad = temps.findIndex((x) => !x.date_operatoire);
     if (bad >= 0) { setActive(bad); return toast.error(`Date opératoire manquante (${ordinal(bad + 1)})`); }
@@ -380,8 +389,11 @@ function Page() {
           </div>
         ) : (
           <>
-            <p className="mb-2 text-xs text-muted-foreground">Tous les patients sont recherchables ; ceux du programme opératoire apparaissent en premier.</p>
-            <PatientPicker value={patient} onChange={setPatient} priorityIds={programmeIds ?? []} />
+            <p className="mb-2 text-xs text-muted-foreground">Seuls les patients programmés disposant d'un N° VPA sont proposés.</p>
+            {programmeIds === null ? <p className="text-sm text-muted-foreground">Chargement des patients programmés…</p> : programmeIds.length === 0 && !patient ? (
+              <p className="rounded-md bg-warning/15 px-3 py-2 text-sm">Aucun patient programmé avec N° VPA. Programmez d'abord le patient et renseignez son N° VPA dans Bloc → Programmés.</p>
+            ) : <PatientPicker value={patient} onChange={setPatient} includeIds={programmeIds} />}
+            {patient && programmeIds && !search.prog_id && !programmeIds.includes(patient.id) && <p className="mt-2 rounded-md bg-warning/15 px-3 py-2 text-sm">Ce patient ne peut pas être opéré : il doit être programmé et disposer d'un N° VPA.</p>}
           </>
         )}
       </div>

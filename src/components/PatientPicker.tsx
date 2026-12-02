@@ -44,13 +44,15 @@ export function PatientPicker({ value, onChange, label = "Patient *", excludeIds
       const term = submitted.trim();
       let eligible: Set<string> | null = null;
       if (programmingOnly) {
-        const [consultations, programmes] = await Promise.all([
+        const [consultations, programmes, hospitalisations, attente] = await Promise.all([
           fetchAllRows((from, to) => supabase.from("consultations").select("patient_id").is("deleted_at", null).order("id").range(from, to)),
           fetchAllRows((from, to) => supabase.from("programmation_interventions").select("patient_id,statut").is("deleted_at", null).in("statut", ["programme", "reporte"]).order("id").range(from, to)),
+          fetchAllRows((from, to) => supabase.from("hospitalisations").select("patient_id").is("deleted_at", null).order("id").range(from, to)),
+          fetchAllRows((from, to) => supabase.from("attente_programmation").select("patient_id").eq("statut", "en_attente").order("id").range(from, to)),
         ]);
         if (cancelled) return;
-        if (consultations.error || programmes.error) { setItems([]); toast.error("Impossible de vérifier les patients à programmer"); return; }
-        eligible = programmingPatientIds(consultations.data ?? [], programmes.data ?? []);
+        if (consultations.error || programmes.error || hospitalisations.error || attente.error) { setItems([]); toast.error("Impossible de vérifier les patients à programmer"); return; }
+        eligible = programmingPatientIds(consultations.data ?? [], programmes.data ?? [], [...(hospitalisations.data ?? []), ...(attente.data ?? [])]);
         if (!eligible.size) { setItems([]); return; }
       }
       const cols = PATIENT_PICKER_COLUMNS;

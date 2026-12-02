@@ -126,3 +126,12 @@
 - [x] Actualiser l’aide, tester les règles et vérifier lecture seule / téléchargement en session réelle
 - [ ] Attribuer chef, major et surveillant et vérifier leurs écritures — comptes attendus de l’utilisateur
 - [ ] Vérifier la consultation d’une fiche personnelle liée — session de cet agent non disponible
+
+## Circuit du bloc et VPA
+- [x] Schéma du circuit en haut des listes du bloc, onglets À programmer / Programmés / Au bloc / Opérés
+- [x] Retirer le module Express (création), garder l'historique lisible
+- [x] Intervention réservée aux patients programmés avec N° VPA
+- [x] Programmation depuis consultés, hospitalisés et en attente
+- [x] N° VPA dans les trois listes, numéro de ligne conservé et modifiable, numéros multiples en +N
+- [x] Recherche respectant l'ordre des critères
+- [x] Vérification à l’écran

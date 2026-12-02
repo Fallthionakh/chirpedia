@@ -32,3 +32,7 @@
 - The surgical waiting list (attente_programmation) allows one active entry per patient via a partial unique index; any programmation save closes it, so duplicates and stale entries cannot appear.
 - Standard programming suggestions use a tested consultation-minus-active-programme set from complete permitted reads; cancelled, completed and deleted programmes do not block a new selection.
 - VPA number displays share one resolver over bounded permitted programme, VPA and prescription reads sorted by record update time; source clinical records are never rewritten during display.
+- The bloc follows one circuit (À programmer → Programmés → Au bloc → Opérés) shown by CircuitOperatoire above its lists; Express creation is removed while historic Express rows stay readable, so every operation traces back to a programme.
+- New interventions accept only patients with an active programme and a VPA number (guarded in picker and save); a row's own VPA number always wins over the patient's latest via vpaDisplay, other distinct numbers appear behind a discreet +N badge, so entered numbers are never replaced.
+- Programming candidates are consulted, hospitalised or waiting-list patients without an active programme.
+- Smart search favours rows where criteria appear in the typed order and weights earlier criteria more, without dropping order-independent matches.

@@ -14,3 +14,11 @@ describe("patients consultés non encore programmés", () => {
     }
   });
 });
+describe("sources à programmer", () => {
+  it("accepte les patients hospitalisés ou en attente même sans consultation", () => {
+    expect([...programmingPatientIds([], [], [{ patient_id: "hospi" }, { patient_id: "attente" }])].sort()).toEqual(["attente", "hospi"]);
+  });
+  it("exclut un patient hospitalisé déjà programmé", () => {
+    expect([...programmingPatientIds([], [{ patient_id: "hospi", statut: "programme" }], [{ patient_id: "hospi" }])]).toEqual([]);
+  });
+});

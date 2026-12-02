@@ -11,6 +11,9 @@ import { useListPagination } from "@/hooks/use-list-pagination";
 import { BEST_MATCH_ROW_CLASS, bestScoreIndex, searchAndScore } from "@/lib/smart-search";
 import { formatDate, ageDisplay } from "@/lib/medical";
 import { addToWaitingList, type WaitingRow } from "@/lib/attente-programmation";
+import { loadVpaNumbers } from "@/lib/load-vpa-numbers";
+import { vpaDisplay, vpaLabel, type VpaDisplay } from "@/lib/vpa-number";
+import { VpaBadge } from "@/components/VpaBadge";
 
 export function AttenteProgrammationSection({ canWrite, onProgrammer }: { canWrite: boolean; onProgrammer: (r: WaitingRow) => void }) {
   const [rows, setRows] = useState<WaitingRow[]>([]);
@@ -22,6 +25,7 @@ export function AttenteProgrammationSection({ canWrite, onProgrammer }: { canWri
   const [indication, setIndication] = useState("");
   const [note, setNote] = useState("");
   const [newPatient, setNewPatient] = useState(false);
+  const [vpa, setVpa] = useState<Map<string, VpaDisplay>>(new Map());
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -30,7 +34,12 @@ export function AttenteProgrammationSection({ canWrite, onProgrammer }: { canWri
       .eq("statut", "en_attente").order("created_at", { ascending: true }).limit(1000);
     setLoading(false);
     if (error) return toast.error("Impossible de charger la liste d'attente");
-    setRows((data ?? []) as unknown as WaitingRow[]);
+    const list = (data ?? []) as unknown as WaitingRow[];
+    setRows(list);
+    try {
+      const numbers = await loadVpaNumbers(list.map((r) => r.patient_id));
+      setVpa(new Map(list.map((r) => [r.patient_id, vpaDisplay({}, r.patient_id, numbers.programmes, numbers.vpas)])));
+    } catch { toast.error("Impossible de récupérer les numéros de VPA"); }
   }, []);
   useEffect(() => { void load(); }, [load]);
 
@@ -40,7 +49,8 @@ export function AttenteProgrammationSection({ canWrite, onProgrammer }: { canWri
     { get: (r) => r.patient?.ancien_numero_dossier, mode: "identifier", weight: 2 },
     { get: (r) => r.patient?.telephone_parent, mode: "identifier" },
     { get: (r) => r.diagnostic }, { get: (r) => r.indication }, { get: (r) => r.note },
-  ]), [rows, q]);
+    { get: (r) => { const d = vpa.get(r.patient_id); return d ? [vpaLabel(d.primary), ...d.others].join(" ") : ""; }, mode: "identifier", weight: 2 },
+  ]), [rows, q, vpa]);
   const list = scored.map((s) => s.row);
   const best = q.trim() ? list[bestScoreIndex(scored)]?.id : undefined;
   const pagination = useListPagination(list, q);
@@ -83,20 +93,21 @@ export function AttenteProgrammationSection({ canWrite, onProgrammer }: { canWri
           <div className="flex justify-end gap-2"><button onClick={() => setAdding(false)} className="rounded-md border px-3 py-2 text-sm">Annuler</button><button onClick={() => void ajouter()} className="rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground">Mettre en attente</button></div>
         </div>
       )}
-      <SmartSearch value={q} onSubmit={setQ} placeholder="Rechercher : nom, prénom, n° dossier, ancien n°, téléphone, diagnostic, indication…" resultsCount={q.trim() ? list.length : undefined} totalCount={rows.length} loading={loading} />
+      <SmartSearch value={q} onSubmit={setQ} placeholder="Rechercher : nom, prénom, n° dossier, ancien n°, téléphone, N° VPA, diagnostic, indication…" resultsCount={q.trim() ? list.length : undefined} totalCount={rows.length} loading={loading} />
       <div className="overflow-x-auto rounded-lg border bg-card">
         <table className="w-full text-sm">
           <thead className="bg-secondary/40 text-left text-xs uppercase text-muted-foreground">
-            <tr><th className="px-3 py-3">En attente depuis</th><th className="px-3 py-3">Patient</th><th className="px-3 py-3">Âge</th><th className="px-3 py-3">N° dossier</th><th className="px-3 py-3">Diagnostic</th><th className="px-3 py-3">Indication</th><th className="px-3 py-3">Note</th><th className="px-3 py-3 text-right">Actions</th></tr>
+            <tr><th className="px-3 py-3">En attente depuis</th><th className="px-3 py-3">Patient</th><th className="px-3 py-3">Âge</th><th className="px-3 py-3">N° dossier</th><th className="px-3 py-3">N° VPA</th><th className="px-3 py-3">Diagnostic</th><th className="px-3 py-3">Indication</th><th className="px-3 py-3">Note</th><th className="px-3 py-3 text-right">Actions</th></tr>
           </thead>
           <tbody className="divide-y">
-            {!loading && list.length === 0 && <tr><td colSpan={8} className="p-8 text-center text-muted-foreground">Aucun patient en attente de programmation.</td></tr>}
+            {!loading && list.length === 0 && <tr><td colSpan={9} className="p-8 text-center text-muted-foreground">Aucun patient en attente de programmation.</td></tr>}
             {pagination.rows.map((r) => (
               <tr key={r.id} className={r.id === best ? BEST_MATCH_ROW_CLASS : "hover:bg-accent/40"}>
                 <td className="px-3 py-3 whitespace-nowrap">{formatDate(r.created_at.slice(0, 10))}</td>
                 <td className="px-3 py-3 font-medium">{r.patient ? `${r.patient.prenom} ${r.patient.nom}` : "—"}{r.patient?.ancien_numero_dossier && <div className="text-xs font-normal text-muted-foreground">ancien : {r.patient.ancien_numero_dossier}</div>}</td>
                 <td className="px-3 py-3 whitespace-nowrap">{r.patient ? ageDisplay(r.patient) : "—"}</td>
                 <td className="px-3 py-3 font-mono text-xs">{r.patient?.numero_dossier ?? "—"}</td>
+                <td className="px-3 py-3 text-xs">{(() => { const d = vpa.get(r.patient_id); return <VpaBadge value={d?.primary ?? {}} others={d?.others ?? []} emptyLabel="VPA à faire" />; })()}</td>
                 <td className="px-3 py-3 max-w-[200px]"><span className="line-clamp-2">{r.diagnostic || "—"}</span></td>
                 <td className="px-3 py-3 max-w-[200px]"><span className="line-clamp-2">{r.indication || "—"}</span></td>
                 <td className="px-3 py-3 max-w-[160px]"><span className="line-clamp-2">{r.note || "—"}</span></td>

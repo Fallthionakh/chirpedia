@@ -110,6 +110,22 @@ function scoreIdentifierField(v: string, n: string): number {
   return 0;
 }
 
+// Bonus lorsque les critères apparaissent dans l'ordre où ils ont été saisis
+// (champs lus dans leur ordre de déclaration), et davantage s'ils se suivent.
+export function orderBonus(texts: string[], tokens: string[]): number {
+  if (tokens.length < 2) return 0;
+  const words = texts.filter(Boolean).join(" ").split(" ").filter(Boolean);
+  let pos = -1; let contiguous = true;
+  for (const t of tokens) {
+    let found = -1;
+    for (let i = pos + 1; i < words.length; i++) if (words[i]!.startsWith(t)) { found = i; break; }
+    if (found < 0) return 0;
+    if (pos >= 0 && found !== pos + 1) contiguous = false;
+    pos = found;
+  }
+  return tokens.length * (contiguous ? 600 : 300);
+}
+
 export type ScoredRow<T> = { row: T; score: number };
 
 export function searchAndScore<T>(
@@ -166,7 +182,7 @@ export function searchAndScore<T>(
     if (effectiveTokens.length > 0) {
       let allFound = true;
       let sum = 0;
-      for (const t of effectiveTokens) {
+      for (const [ti, t] of effectiveTokens.entries()) {
         let best = 0;
         for (const f of prepared) {
           if (f.mode !== "text") continue;
@@ -175,11 +191,12 @@ export function searchAndScore<T>(
           if (weighted > best) best = weighted;
         }
         if (best === 0) { allFound = false; break; }
-        sum += best;
+        // Le premier critère saisi compte davantage que les suivants.
+        sum += best * (1 + 0.15 * (effectiveTokens.length - 1 - ti));
       }
       if (allFound) {
         textMatched = true;
-        score += sum;
+        score += sum + orderBonus(prepared.filter((f) => f.mode === "text").map((f) => f.text), effectiveTokens);
       }
     }
 

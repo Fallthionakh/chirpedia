@@ -33,7 +33,9 @@ import { useListPagination } from "@/hooks/use-list-pagination";
 import { newestFirst } from "@/lib/list-pagination";
 import { fetchAllRows } from "@/lib/fetch-all-rows";
 import { loadVpaNumbers } from "@/lib/load-vpa-numbers";
-import { resolveVpaNumber } from "@/lib/vpa-number";
+import { resolveVpaNumber, vpaDisplay } from "@/lib/vpa-number";
+import { VpaBadge } from "@/components/VpaBadge";
+import { CircuitOperatoire, type CircuitTab } from "@/components/CircuitOperatoire";
 import { programmeVpaFields } from "@/lib/programme-vpa";
 
 const interventionsSearch = z.object({
@@ -72,14 +74,14 @@ function buildBackUrl(search: Record<string, unknown>) {
   return `/interventions${qs ? `?${qs}` : ""}`;
 }
 
-type Row = { id: string; date_operatoire: string; type_intervention: string | null; chirurgien: string | null; evolution: string | null; deleted_at: string | null; deletion_reason: string | null; patient: { id: string; prenom: string; nom: string; numero_dossier: string; ancien_numero_dossier: string | null; telephone_parent: string | null } | null; express?: boolean; express_statut?: string | null; temps_numero?: number | null; temps_groupe_id?: string | null; numero_vpa?: number | null; numero_vpa_texte?: string | null; date_vpa?: string | null };
+type Row = { id: string; date_operatoire: string; type_intervention: string | null; chirurgien: string | null; evolution: string | null; deleted_at: string | null; deletion_reason: string | null; patient: { id: string; prenom: string; nom: string; numero_dossier: string; ancien_numero_dossier: string | null; telephone_parent: string | null } | null; express?: boolean; express_statut?: string | null; temps_numero?: number | null; temps_groupe_id?: string | null; numero_vpa?: number | null; numero_vpa_texte?: string | null; date_vpa?: string | null; vpa_others?: string[] };
 
 type Prog = {
   id: string; patient_id: string; date_prevue: string; heure_prevue: string | null;
   type_intervention: string; chirurgien: string | null; salle: string | null; statut: string; commentaire: string | null;
   numero_vpa: number | null; date_vpa: string | null; responsable_vpa: string | null; note: string | null;
   diagnostic: string | null; indication: string | null;
-  express: boolean; numero_vpa_texte: string | null;
+  express: boolean; numero_vpa_texte: string | null; vpa_others?: string[];
   deleted_at: string | null; deletion_reason: string | null;
   patient: { id: string; prenom: string; nom: string; numero_dossier: string; ancien_numero_dossier: string | null; date_naissance: string | null; tranche_age: string | null } | null;
 };
@@ -108,10 +110,8 @@ function List() {
   const [progDialog, setProgDialog] = useState(false);
   const [progEdit, setProgEdit] = useState<Prog | null>(null);
   const [progPrefill, setProgPrefill] = useState<{ patientId?: string; diagnostic?: string; indication?: string } | null>(null);
-  const [expressDialog, setExpressDialog] = useState(false);
   const [croFor, setCroFor] = useState<{ id: string; patientId: string } | null>(null);
   const [focusDate, setFocusDate] = useState<string | null>(null);
-  const [expressEdit, setExpressEdit] = useState<Prog | null>(null);
   const [reload, setReload] = useState(0);
   const [filtreSup, setFiltreSup] = useState<"actifs" | "supprimes" | "tous">("actifs");
   const { ask: askDelete, dialog: deleteDialog } = useSoftDelete();
@@ -132,7 +132,7 @@ function List() {
         const { data, error } = await supabase.from("programmation_interventions").select("id,patient_id,date_prevue,heure_prevue,type_intervention,chirurgien,salle,statut,commentaire,numero_vpa,numero_vpa_texte,date_vpa,responsable_vpa,note,diagnostic,indication,express,deleted_at,deletion_reason,patient:patients(id,prenom,nom,numero_dossier,ancien_numero_dossier,date_naissance,tranche_age)").eq("id", id).maybeSingle();
         if (error || !data) { toast.error("Programmation introuvable"); return; }
         const p = data as unknown as Prog;
-        if (p.express) { setExpressEdit(p); setExpressDialog(true); } else { setProgEdit(p); setProgDialog(true); }
+        setProgEdit(p); setProgDialog(true);
       })();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -187,7 +187,7 @@ function List() {
       let list = [...baseList, ...expFiltered].sort((a, b) => (a.date_operatoire < b.date_operatoire ? 1 : a.date_operatoire > b.date_operatoire ? -1 : 0));
       try {
         const numbers = await loadVpaNumbers(list.flatMap((row) => row.patient ? [row.patient.id] : []));
-        list = list.map((row) => row.patient ? { ...row, ...resolveVpaNumber(row, row.patient.id, row.date_operatoire, row.express ? null : row.id, numbers.programmes, numbers.vpas) } : row);
+        list = list.map((row) => { if (!row.patient) return row; const d = vpaDisplay(row, row.patient.id, numbers.programmes, numbers.vpas); return { ...row, ...d.primary, vpa_others: d.others }; });
       } catch {
         toast.error("Impossible de récupérer les numéros de VPA ; veuillez actualiser la liste");
       }
@@ -249,10 +249,9 @@ function List() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Interventions chirurgicales</h1>
-          <p className="text-sm text-muted-foreground">Programme opératoire et historique.</p>
+          <p className="text-sm text-muted-foreground">Suivez le circuit : à programmer, programmés, au bloc puis opérés.</p>
         </div>
         <div className="flex gap-2">
-          <button onClick={() => { setExpressEdit(null); setExpressDialog(true); }} className="inline-flex items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-4 py-2 text-sm font-medium text-amber-700 hover:bg-amber-500/20"><Zap className="h-4 w-4" />Express</button>
           <button onClick={() => { setProgEdit(null); setProgDialog(true); }} className="inline-flex items-center gap-2 rounded-md border bg-card px-4 py-2 text-sm font-medium hover:bg-accent"><CalendarPlus className="h-4 w-4" />Programmer</button>
           {!isSecretaire && (
             <Link to="/interventions/nouveau" className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Plus className="h-4 w-4" />Nouvelle intervention</Link>
@@ -260,14 +259,10 @@ function List() {
         </div>
       </div>
 
-      {(
-        <div className="flex flex-wrap gap-1 border-b" role="tablist" aria-label="Interventions">
-          {((isSecretaire ? ["programme", "attente"] : ["programme", "attente", "anesthesie", "realisees"]) as ("programme" | "attente" | "anesthesie" | "realisees")[]).map(t => <Button key={t} role="tab" aria-selected={tab === t} variant="ghost" onClick={() => setTab(t)} className={`h-auto whitespace-normal rounded-none border-b-2 px-4 py-2 text-sm font-medium ${tab === t ? "border-primary text-primary" : "border-transparent text-muted-foreground"}`}>{t === "programme" ? "Programme opératoire" : t === "attente" ? "Attente de programmation" : t === "anesthesie" ? "Surveillance anesthésique" : "Interventions réalisées"}</Button>)}
-        </div>
-      )}
+      <CircuitOperatoire active={tab} reload={reload} tabs={isSecretaire ? ["attente", "programme"] : ["attente", "programme", "anesthesie", "realisees"]} onSelect={(t: CircuitTab) => setTab(t)} />
 
       {tab === "programme" ? (
-        <ProgrammeSection reload={reload} focusDate={focusDate} onReload={() => setReload((x) => x + 1)} onEdit={(p) => { if (p.express) { setExpressEdit(p); setExpressDialog(true); } else { setProgEdit(p); setProgDialog(true); } }} />
+        <ProgrammeSection reload={reload} focusDate={focusDate} onReload={() => setReload((x) => x + 1)} onEdit={(p) => { setProgEdit(p); setProgDialog(true); }} />
       ) : tab === "attente" ? <AttenteProgrammationSection canWrite onProgrammer={(r) => { setProgEdit(null); setProgPrefill({ patientId: r.patient_id, diagnostic: r.diagnostic ?? undefined, indication: r.indication ?? undefined }); setProgDialog(true); }} /> : tab === "anesthesie" ? <AnestheticMonitoringSection /> : (
         <>
           <SmartSearch
@@ -307,7 +302,7 @@ function List() {
                       </td>}
                       {gi === 0 && <td rowSpan={grp.length} className="px-4 py-3 align-top">{i.patient ? (<><div className="flex items-center gap-1.5"><span className="font-medium">{i.patient.prenom} {i.patient.nom}</span>{isExp && <span title="Programmation Express" className="inline-flex items-center rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-700"><Zap className="h-3 w-3" /></span>}</div><div className="text-xs font-mono text-muted-foreground">{i.patient.numero_dossier}{i.patient.ancien_numero_dossier && <span className="ml-2">· ancien : {i.patient.ancien_numero_dossier}</span>}</div>{grp.length > 1 && !isDeleted && !isSecretaire && <button onClick={() => setGroupCro({ ids: grp.map((g) => g.id), patientId: i.patient!.id })} className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary hover:bg-primary/20"><FileText className="h-3 w-3" />CRO des {grp.length} temps</button>}</>) : "—"}</td>}
                       <td className="px-4 py-3 whitespace-nowrap">{(() => { const tn = (i as { temps_numero?: number | null }).temps_numero; return isExp || !tn ? "—" : <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">{tn === 1 ? "1er" : `${tn}ème`} temps</span>; })()}</td>
-                      <td className="px-4 py-3 whitespace-nowrap text-xs">{i.numero_vpa_texte ? <span className="font-mono">{i.numero_vpa_texte}</span> : i.numero_vpa != null ? <span>N°{i.numero_vpa}{i.date_vpa && <span className="text-muted-foreground"> · {formatDate(i.date_vpa)}</span>}</span> : "—"}</td>
+                      <td className="px-4 py-3 whitespace-nowrap text-xs"><VpaBadge value={i} others={i.vpa_others ?? []} emptyLabel="—" /></td>
                       <td className="px-4 py-3">{i.type_intervention ?? "—"}</td>
                       <td className="px-4 py-3 text-muted-foreground">{i.chirurgien ?? "—"}</td>
                       <td className="px-4 py-3">
@@ -336,7 +331,7 @@ function List() {
                                     .select("id,patient_id,date_prevue,heure_prevue,type_intervention,chirurgien,salle,statut,commentaire,numero_vpa,numero_vpa_texte,date_vpa,responsable_vpa,note,diagnostic,indication,express,deleted_at,deletion_reason,patient:patients(id,prenom,nom,numero_dossier,ancien_numero_dossier,date_naissance,tranche_age)")
                                     .eq("id", i.id)
                                     .maybeSingle();
-                                  if (data) { setExpressEdit(data as unknown as Prog); setExpressDialog(true); }
+                                  if (data) { setProgEdit(data as unknown as Prog); setProgDialog(true); }
                                   else toast.error("Programmation Express introuvable");
                                 } else {
                                   navigate({ to: "/interventions/nouveau", search: { id: i.id } });
@@ -376,7 +371,6 @@ function List() {
       {deleteDialog}
 
       {progDialog && <ProgrammerDialog initial={progEdit} prefill={progPrefill} onClose={() => { setProgDialog(false); setProgPrefill(null); }} onSaved={(d) => { setProgDialog(false); setProgPrefill(null); if (d) setFocusDate(`${d}|${Date.now()}`); setReload((x) => x + 1); }} />}
-      {expressDialog && <ProgrammerExpressDialog initial={expressEdit} onClose={() => setExpressDialog(false)} onSaved={() => { setExpressDialog(false); setReload((x) => x + 1); }} />}
     </div>
   );
 }
@@ -443,7 +437,7 @@ function ProgrammeSection({ reload, focusDate, onReload, onEdit }: { reload: num
       const list = (data ?? []) as unknown as Prog[];
       try {
         const numbers = await loadVpaNumbers(list.map((row) => row.patient_id));
-        setRows(list.map((row) => ({ ...row, ...resolveVpaNumber(row, row.patient_id, row.date_prevue, null, numbers.programmes, numbers.vpas) })));
+        setRows(list.map((row) => { const d = vpaDisplay(row, row.patient_id, numbers.programmes, numbers.vpas); return { ...row, ...d.primary, vpa_others: d.others }; }));
       } catch {
         setRows(list);
         toast.error("Impossible de récupérer les numéros de VPA ; veuillez actualiser la liste");
@@ -651,7 +645,7 @@ function ProgrammeSection({ reload, focusDate, onReload, onEdit }: { reload: num
                   {(() => { const ind = r.indication?.trim() || vpaFallback.get(r.patient_id)?.indication || ""; return <td className="px-3 py-3 max-w-[180px] whitespace-normal" title={ind}><span className="line-clamp-2">{ind || "—"}</span></td>; })()}
                   <td className="px-3 py-3">{r.type_intervention === "À définir" ? <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-xs font-medium text-amber-700">À définir</span> : r.type_intervention}</td>
                   <td className="px-3 py-3 text-muted-foreground">{r.salle ?? "—"}</td>
-                  <td className="px-3 py-3 whitespace-nowrap text-xs">{r.numero_vpa_texte ? <span className="font-mono">{r.numero_vpa_texte}</span> : r.numero_vpa != null ? <span>N°{r.numero_vpa}{r.date_vpa && <span className="text-muted-foreground"> · {formatDate(r.date_vpa)}</span>}</span> : !isDeleted && r.statut !== "realise" && r.statut !== "annule" ? <button type="button" onClick={() => onEdit(r)} title="Aucun numéro VPA enregistré pour ce patient : cliquer pour le saisir" className="rounded-full bg-amber-500/10 px-2 py-0.5 font-medium text-amber-700 hover:bg-amber-500/20">+ Saisir N° VPA</button> : <span className="text-muted-foreground">Non renseigné</span>}</td>
+                  <td className="px-3 py-3 whitespace-nowrap text-xs"><VpaBadge value={r} others={r.vpa_others ?? []} emptyLabel="Non renseigné" {...(!isDeleted && r.statut !== "realise" && r.statut !== "annule" ? { onEdit: () => onEdit(r) } : {})} /></td>
                   <td className="px-3 py-3 text-muted-foreground">{r.chirurgien ?? "—"}</td>
                   <td className="px-3 py-3 max-w-[180px] whitespace-normal" title={r.commentaire ?? ""}><span className="line-clamp-2">{r.commentaire?.trim() || "—"}</span></td>
                   <td className="px-3 py-3">{isDeleted ? <span className="rounded-full bg-rose-500/15 px-2 py-0.5 text-xs font-medium text-rose-700" title={r.deletion_reason ?? ""}>Supprimé</span> : <StatutBadge s={st} />}</td>
@@ -904,6 +898,7 @@ function ProgrammerDialog({ initial, prefill, onClose, onSaved }: { initial: Pro
           {!addPatientMode ? (
             <>
               <PatientPicker value={patient} onChange={setPatient} programmingOnly={!initial} />
+              {!initial && !patient && <p className="text-xs text-muted-foreground">Sont proposés les patients consultés, hospitalisés ou en attente de programmation, non encore programmés.</p>}
             </>
           ) : (
             <NouveauPatientInline
@@ -983,137 +978,6 @@ function ProgrammerDialog({ initial, prefill, onClose, onSaved }: { initial: Pro
         <DialogFooter>
           <button onClick={onClose} className="rounded-md border px-4 py-2 text-sm">Annuler</button>
           <button onClick={save} disabled={saving} className="rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground disabled:opacity-60">{saving ? "…" : initial ? "Enregistrer" : "Programmer"}</button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-
-function ProgrammerExpressDialog({ initial, onClose, onSaved }: { initial: Prog | null; onClose: () => void; onSaved: () => void }) {
-  const [patient, setPatient] = useState<PickedPatient | null>(null);
-  const [addPatientMode, setAddPatientMode] = useState(false);
-  const [date, setDate] = useState(initial?.date_prevue ?? new Date().toISOString().slice(0, 10));
-  const [heure, setHeure] = useState(initial?.heure_prevue?.slice(0, 5) ?? "");
-  const [diagnostics, setDiagnostics] = useState<Pathologie[]>([]);
-  const [diagnosticText, setDiagnosticText] = useState(initial?.diagnostic ?? "");
-  const [numeroVpa, setNumeroVpa] = useState(initial?.numero_vpa_texte ?? "");
-  const [statut, setStatut] = useState<"realise" | "refuse">(initial?.statut === "refuse" ? "refuse" : "realise");
-  const [indication, setIndication] = useState(initial?.indication ?? "");
-  const [observation, setObservation] = useState(initial?.commentaire ?? "");
-  const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    if (!initial) return;
-    (async () => {
-      if (initial.patient_id) {
-        const { data } = await supabase.from("patients").select(PATIENT_PICKER_COLUMNS).eq("id", initial.patient_id).maybeSingle();
-        if (data) setPatient(data as unknown as PickedPatient);
-      }
-    })();
-  }, [initial]);
-
-  // Sync diagnostic text from picker selection
-  useEffect(() => {
-    if (diagnostics.length > 0) setDiagnosticText(diagnostics.map((d) => d.nom).join(", "));
-  }, [diagnostics]);
-
-  const submit = async () => {
-    if (!patient) return toast.error("Sélectionnez un patient");
-    if (!diagnosticText.trim()) return toast.error("Diagnostic requis");
-    if (!date) return toast.error("Date requise");
-    setSaving(true);
-    const { data: u } = await supabase.auth.getUser();
-    const payload = {
-      patient_id: patient.id,
-      date_prevue: date,
-      heure_prevue: heure || null,
-      type_intervention: "Express",
-      diagnostic: diagnosticText.trim(),
-      indication: indication.trim() || null,
-      commentaire: observation.trim() || null,
-      numero_vpa_texte: numeroVpa.trim() || null,
-      statut,
-      express: true,
-    };
-    let error;
-    if (initial) {
-      ({ error } = await supabase.from("programmation_interventions").update(payload).eq("id", initial.id));
-    } else {
-      ({ error } = await supabase.from("programmation_interventions").insert({ ...payload, created_by: u.user?.id }));
-      if (!error && payload.patient_id) await markWaitingProgrammed(payload.patient_id);
-    }
-    setSaving(false);
-    if (error) return toast.error(error.message);
-    toast.success(initial ? "Programmation Express modifiée" : "Programmation Express enregistrée");
-    onSaved();
-  };
-
-  const ageTxt = ageDisplay(patient ? { date_naissance: patient.date_naissance ?? null, tranche_age: patient.tranche_age ?? null } : null);
-
-  return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-2xl max-h-[92vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2"><Zap className="h-5 w-5 text-amber-600" />{initial ? "Modifier la programmation Express" : "Programmer Express"}</DialogTitle>
-        </DialogHeader>
-        {addPatientMode ? (
-          <div>
-            <button onClick={() => setAddPatientMode(false)} className="mb-3 text-xs text-muted-foreground hover:underline">← Retour à la recherche</button>
-            <PatientForm mode="dialog" onCreated={(p) => { setPatient(p); setAddPatientMode(false); }} onCancel={() => setAddPatientMode(false)} />
-          </div>
-        ) : (
-          <div className="grid gap-3">
-            <div>
-              <div className="mb-1.5 flex items-center justify-between">
-                <span className="text-sm font-medium">Patient *</span>
-                {!initial && <button onClick={() => setAddPatientMode(true)} className="text-xs text-primary hover:underline">+ Nouveau patient</button>}
-              </div>
-              <PatientPicker value={patient} onChange={setPatient} />
-              {patient && (
-                <div className="mt-2 rounded-md border bg-muted/30 p-2 text-xs">
-                  <div><b>Prénom :</b> {patient.prenom} · <b>Nom :</b> {patient.nom}</div>
-                  <div><b>Âge :</b> {ageTxt || "—"} · <b>N° :</b> {patient.numero_dossier}</div>
-                </div>
-              )}
-            </div>
-            <div className="grid gap-3 md:grid-cols-2">
-              <label className="block"><span className="mb-1 block text-xs font-medium">Date *</span>
-                <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
-              </label>
-              <label className="block"><span className="mb-1 block text-xs font-medium">Heure</span>
-                <input type="time" value={heure} onChange={(e) => setHeure(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
-              </label>
-            </div>
-            <div>
-              <span className="mb-1 block text-xs font-medium">Diagnostic *</span>
-              <DiagnosticsPicker value={diagnostics} onChange={setDiagnostics} label="" />
-              {diagnostics.length === 0 && (
-                <input value={diagnosticText} onChange={(e) => setDiagnosticText(e.target.value)} placeholder="ou saisir le diagnostic" className="mt-2 w-full rounded-md border bg-background px-3 py-2 text-sm" />
-              )}
-            </div>
-            <div className="grid gap-3 md:grid-cols-2">
-              <label className="block"><span className="mb-1 block text-xs font-medium">N° VPA (saisie libre)</span>
-                <input value={numeroVpa} onChange={(e) => setNumeroVpa(e.target.value)} placeholder="ex. VPA-2026-123" className="w-full rounded-md border bg-background px-3 py-2 text-sm font-mono" />
-              </label>
-              <label className="block"><span className="mb-1 block text-xs font-medium">Statut *</span>
-                <SearchableSelect value={statut} onChange={(e) => setStatut(e.target.value as "realise" | "refuse")} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
-                  <option value="realise">Opéré</option>
-                  <option value="refuse">Refusé</option>
-                </SearchableSelect>
-              </label>
-            </div>
-            <label className="block"><span className="mb-1 block text-xs font-medium">Indication</span>
-              <textarea value={indication} onChange={(e) => setIndication(e.target.value)} rows={2} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
-            </label>
-            <label className="block"><span className="mb-1 block text-xs font-medium">Observation</span>
-              <textarea value={observation} onChange={(e) => setObservation(e.target.value)} rows={2} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
-            </label>
-          </div>
-        )}
-        <DialogFooter>
-          <button onClick={onClose} className="rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent">Annuler</button>
-          <button onClick={submit} disabled={saving || addPatientMode} className="rounded-md bg-amber-600 px-4 py-2 text-sm font-medium text-white hover:bg-amber-700 disabled:opacity-60">{saving ? "Enregistrement…" : (initial ? "Modifier" : "Enregistrer")}</button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

@@ -35,3 +35,17 @@ describe("numéro VPA attribué au patient", () => {
     expect(resolve({ numero_vpa: 82 }).numero_vpa).toBe(82);
   });
 });
+import { vpaDisplay } from "../src/lib/vpa-number";
+describe("affichage du numéro VPA d'une ligne", () => {
+  const src = (extra: Partial<VpaNumberSource>): VpaNumberSource => ({ patient_id: "patient", created_at: "2026-12-01T10:00:00Z", ...extra });
+  it("ne remplace jamais le numéro déjà saisi sur la ligne", () => {
+    expect(vpaDisplay({ numero_vpa_texte: "P26/100" }, "patient", [], [src({ numero_vpa_libre: "P26/200" })]).primary.numero_vpa_texte).toBe("P26/100");
+  });
+  it("reprend le dernier numéro du patient quand la ligne n'en a pas", () => {
+    expect(vpaDisplay({}, "patient", [], [src({ numero_vpa_libre: "P26/200" })]).primary.numero_vpa_texte).toBe("P26/200");
+  });
+  it("liste les autres numéros distincts du patient sans doublon", () => {
+    const d = vpaDisplay({ numero_vpa_texte: "P26/100" }, "patient", [src({ numero_vpa_texte: "P26/100" }), src({ numero_vpa_texte: "p26/300" })], [src({ numero_vpa_libre: "P26/300" }), src({ patient_id: "autre", numero_vpa_libre: "X" })]);
+    expect(d.others).toEqual(["p26/300"]);
+  });
+});
