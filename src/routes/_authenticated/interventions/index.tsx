@@ -394,6 +394,8 @@ function rangeForMode(mode: PeriodMode, anchor: string): { debut: string; fin: s
   return { debut: anchor, fin: anchor };
 }
 
+type OpHist = { id: string; patient_id: string; date_operatoire: string; type_intervention: string | null; chirurgien: string | null; temps_numero: number };
+
 function ProgrammeSection({ reload, focusDate, onReload, onEdit }: { reload: number; focusDate?: string | null; onReload: () => void; onEdit: (p: Prog) => void }) {
   const isSecretaire = useIsSecretaire();
   const today = new Date().toISOString().slice(0, 10);
@@ -474,6 +476,26 @@ function ProgrammeSection({ reload, focusDate, onReload, onEdit }: { reload: num
   }, [debut, fin, statutF, filtreSup, reload, progQ]);
   const pagination = useListPagination(rows, JSON.stringify([debut, fin, statutF, filtreSup, progQ]));
   const [vpaFallback, setVpaFallback] = useState<Map<string, { numero_vpa: number | null; date: string | null; indication: string | null }>>(new Map());
+  const [opHistory, setOpHistory] = useState<Map<string, OpHist[]>>(new Map());
+  const [histPatient, setHistPatient] = useState<Prog["patient"] | null>(null);
+  useEffect(() => {
+    const pids = Array.from(new Set(allRows.map((r) => r.patient_id))).filter(Boolean);
+    if (!pids.length) { setOpHistory(new Map()); return; }
+    let cancelled = false;
+    (async () => {
+      const m = new Map<string, OpHist[]>();
+      for (let i = 0; i < pids.length; i += 150) {
+        const { data, error } = await fetchAllRows((from, to) => supabase.from("interventions")
+          .select("id,patient_id,date_operatoire,type_intervention,chirurgien,temps_numero")
+          .in("patient_id", pids.slice(i, i + 150)).is("deleted_at", null)
+          .order("date_operatoire", { ascending: false }).order("id").range(from, to));
+        if (error) return;
+        for (const h of (data ?? []) as OpHist[]) { const l = m.get(h.patient_id) ?? []; l.push(h); m.set(h.patient_id, l); }
+      }
+      if (!cancelled) setOpHistory(m);
+    })();
+    return () => { cancelled = true; };
+  }, [allRows]);
 
   const annuler = async (p: Prog) => {
     const motif = window.prompt("Motif d'annulation :", p.commentaire ?? "");
@@ -638,7 +660,7 @@ function ProgrammeSection({ reload, focusDate, onReload, onEdit }: { reload: num
                   <td className="px-2 py-3"><input type="checkbox" checked={selected.has(r.id)} onChange={() => toggleOne(r.id)} disabled={isDeleted} /></td>
                   <td className="px-3 py-3 whitespace-nowrap">{formatDate(r.date_prevue)}</td>
                   <td className="px-3 py-3 font-mono text-xs">{r.heure_prevue?.slice(0, 5) ?? "—"}</td>
-                  <td className="px-3 py-3">{r.patient ? (<><div className="flex items-center gap-1.5">{isSecretaire || isDeleted ? (<span className="font-medium">{r.patient.prenom} {r.patient.nom}</span>) : (<Link to="/patients/$id" params={{ id: r.patient.id }} className="font-medium text-primary hover:underline">{r.patient.prenom} {r.patient.nom}</Link>)}{r.express && (<span title="Programmation Express" className="inline-flex items-center rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-700"><Zap className="h-3 w-3" /></span>)}{bloodSet.has(r.patient_id) && (<span title="Besoin de produits sanguins — ne pas oublier le sang" className="inline-flex animate-pulse items-center rounded-full bg-red-600/10 px-1.5 py-0.5 text-red-600"><Droplet className="h-3.5 w-3.5 fill-red-600" /></span>)}</div>{r.patient.ancien_numero_dossier && <div className="text-xs text-muted-foreground">ancien : {r.patient.ancien_numero_dossier}</div>}</>) : "—"}</td>
+                  <td className="px-3 py-3">{r.patient ? (<><div className="flex items-center gap-1.5">{isSecretaire || isDeleted ? (<span className="font-medium">{r.patient.prenom} {r.patient.nom}</span>) : (<Link to="/patients/$id" params={{ id: r.patient.id }} className="font-medium text-primary hover:underline">{r.patient.prenom} {r.patient.nom}</Link>)}{r.express && (<span title="Programmation Express" className="inline-flex items-center rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-700"><Zap className="h-3 w-3" /></span>)}{bloodSet.has(r.patient_id) && (<span title="Besoin de produits sanguins — ne pas oublier le sang" className="inline-flex animate-pulse items-center rounded-full bg-red-600/10 px-1.5 py-0.5 text-red-600"><Droplet className="h-3.5 w-3.5 fill-red-600" /></span>)}</div>{r.patient.ancien_numero_dossier && <div className="text-xs text-muted-foreground">ancien : {r.patient.ancien_numero_dossier}</div>}{(opHistory.get(r.patient_id)?.length ?? 0) > 0 && (<button type="button" onClick={() => setHistPatient(r.patient)} title="Voir les interventions déjà opérées de ce patient" className="mt-1 inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-700 hover:bg-emerald-500/20"><Scissors className="h-3 w-3" />{opHistory.get(r.patient_id)!.length} déjà opérée{opHistory.get(r.patient_id)!.length > 1 ? "s" : ""}</button>)}</>) : "—"}</td>
                   <td className="px-3 py-3 whitespace-nowrap">{ageDisplay(r.patient)}</td>
                   <td className="px-3 py-3 font-mono text-xs">{r.patient?.numero_dossier ?? "—"}</td>
                   <td className="px-3 py-3 max-w-[180px] truncate" title={r.diagnostic ?? ""}>{r.diagnostic ?? "—"}</td>
@@ -676,6 +698,21 @@ function ProgrammeSection({ reload, focusDate, onReload, onEdit }: { reload: num
         </table>
         <ListPagination {...pagination} />
       </div>
+      {histPatient && (
+        <Dialog open onOpenChange={(o) => !o && setHistPatient(null)}>
+          <DialogContent>
+            <DialogHeader><DialogTitle>Interventions déjà opérées — {histPatient.prenom} {histPatient.nom}</DialogTitle></DialogHeader>
+            <ul className="divide-y rounded-md border text-sm">
+              {(opHistory.get(histPatient.id) ?? []).map((h) => (
+                <li key={h.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+                  <div className="min-w-0"><div className="font-medium">{h.type_intervention || "Intervention"}{h.temps_numero > 1 ? ` · temps ${h.temps_numero}` : ""}</div><div className="text-xs text-muted-foreground">{formatDate(h.date_operatoire)}{h.chirurgien ? ` · ${h.chirurgien}` : ""}</div></div>
+                </li>
+              ))}
+            </ul>
+            {!isSecretaire && <Link to="/patients/$id" params={{ id: histPatient.id }} className="text-sm font-medium text-primary hover:underline">Voir le dossier complet du patient</Link>}
+          </DialogContent>
+        </Dialog>
+      )}
       {voir && (
         <Dialog open onOpenChange={(o) => !o && setVoir(null)}>
           <DialogContent>
