@@ -10,7 +10,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useIsSecretaire } from "@/hooks/use-role";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDate, ageDisplay } from "@/lib/medical";
-import { Plus, Scissors, CalendarPlus, Download, Eye, Pencil, X, Check, Printer, Trash2, Droplet, Zap, FileText } from "lucide-react";
+import { Plus, Scissors, CalendarPlus, Download, Eye, Pencil, X, Check, Printer, Trash2, Droplet, Zap, FileText, Siren } from "lucide-react";
 import { OperativeReportDialog } from "@/components/OperativeReportDialog";
 import { GroupedCroDialog } from "@/components/GroupedCroDialog";
 import { SmartSearch, matchesQuery } from "@/components/SmartSearch";
@@ -74,7 +74,7 @@ function buildBackUrl(search: Record<string, unknown>) {
   return `/interventions${qs ? `?${qs}` : ""}`;
 }
 
-type Row = { id: string; date_operatoire: string; type_intervention: string | null; chirurgien: string | null; evolution: string | null; deleted_at: string | null; deletion_reason: string | null; patient: { id: string; prenom: string; nom: string; numero_dossier: string; ancien_numero_dossier: string | null; telephone_parent: string | null } | null; express?: boolean; express_statut?: string | null; temps_numero?: number | null; temps_groupe_id?: string | null; numero_vpa?: number | null; numero_vpa_texte?: string | null; date_vpa?: string | null; vpa_others?: string[] };
+type Row = { id: string; date_operatoire: string; type_intervention: string | null; chirurgien: string | null; evolution: string | null; deleted_at: string | null; deletion_reason: string | null; patient: { id: string; prenom: string; nom: string; numero_dossier: string; ancien_numero_dossier: string | null; telephone_parent: string | null } | null; urgence?: boolean; express?: boolean; express_statut?: string | null; temps_numero?: number | null; temps_groupe_id?: string | null; numero_vpa?: number | null; numero_vpa_texte?: string | null; date_vpa?: string | null; vpa_others?: string[] };
 
 type Prog = {
   id: string; patient_id: string; date_prevue: string; heure_prevue: string | null;
@@ -142,7 +142,7 @@ function List() {
     setLoading(true);
     const t = setTimeout(async () => {
       let req = supabase.from("interventions")
-        .select("id,date_operatoire,type_intervention,chirurgien,evolution,temps_numero,temps_groupe_id,deleted_at,deletion_reason,patient:patients!inner(id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent)")
+        .select("id,date_operatoire,type_intervention,chirurgien,evolution,urgence,temps_numero,temps_groupe_id,deleted_at,deletion_reason,patient:patients!inner(id,prenom,nom,numero_dossier,ancien_numero_dossier,telephone_parent)")
         .order("date_operatoire", { ascending: false })
         .order("temps_numero", { ascending: true })
         .order("created_at", { ascending: false }).order("id");
@@ -256,6 +256,9 @@ function List() {
           {!isSecretaire && (
             <Link to="/interventions/nouveau" className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Plus className="h-4 w-4" />Nouvelle intervention</Link>
           )}
+          {!isSecretaire && (
+            <Link to="/interventions/nouveau" search={{ urgence: 1 }} className="inline-flex items-center gap-2 rounded-md bg-destructive px-4 py-2 text-sm font-medium text-destructive-foreground hover:bg-destructive/90"><Siren className="h-4 w-4" />Bloc urgence</Link>
+          )}
         </div>
       </div>
 
@@ -300,7 +303,7 @@ function List() {
                         {isDeleted || isExp ? <span className="font-medium">{formatDate(i.date_operatoire)}</span> :
                           <button onClick={() => i.patient && navigate({ to: "/patients/$id", params: { id: i.patient.id }, search: { tab: "interventions", intervention_id: i.id, back: backUrl } })} className="font-medium text-primary hover:underline">{formatDate(i.date_operatoire)}</button>}
                       </td>}
-                      {gi === 0 && <td rowSpan={grp.length} className="px-4 py-3 align-top">{i.patient ? (<><div className="flex items-center gap-1.5"><span className="font-medium">{i.patient.prenom} {i.patient.nom}</span>{isExp && <span title="Programmation Express" className="inline-flex items-center rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-700"><Zap className="h-3 w-3" /></span>}</div><div className="text-xs font-mono text-muted-foreground">{i.patient.numero_dossier}{i.patient.ancien_numero_dossier && <span className="ml-2">· ancien : {i.patient.ancien_numero_dossier}</span>}</div>{grp.length > 1 && !isDeleted && !isSecretaire && <button onClick={() => setGroupCro({ ids: grp.map((g) => g.id), patientId: i.patient!.id })} className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary hover:bg-primary/20"><FileText className="h-3 w-3" />CRO des {grp.length} temps</button>}</>) : "—"}</td>}
+                      {gi === 0 && <td rowSpan={grp.length} className="px-4 py-3 align-top">{i.patient ? (<><div className="flex items-center gap-1.5"><span className="font-medium">{i.patient.prenom} {i.patient.nom}</span>{i.urgence && <span title="Opéré en urgence" className="inline-flex items-center rounded-full bg-destructive px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-destructive-foreground">Urgence</span>}{isExp && <span title="Programmation Express" className="inline-flex items-center rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-700"><Zap className="h-3 w-3" /></span>}</div><div className="text-xs font-mono text-muted-foreground">{i.patient.numero_dossier}{i.patient.ancien_numero_dossier && <span className="ml-2">· ancien : {i.patient.ancien_numero_dossier}</span>}</div>{grp.length > 1 && !isDeleted && !isSecretaire && <button onClick={() => setGroupCro({ ids: grp.map((g) => g.id), patientId: i.patient!.id })} className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary hover:bg-primary/20"><FileText className="h-3 w-3" />CRO des {grp.length} temps</button>}</>) : "—"}</td>}
                       <td className="px-4 py-3 whitespace-nowrap">{(() => { const tn = (i as { temps_numero?: number | null }).temps_numero; return isExp || !tn ? "—" : <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">{tn === 1 ? "1er" : `${tn}ème`} temps</span>; })()}</td>
                       <td className="px-4 py-3 whitespace-nowrap text-xs"><VpaBadge value={i} others={i.vpa_others ?? []} emptyLabel="—" /></td>
                       <td className="px-4 py-3">{i.type_intervention ?? "—"}</td>

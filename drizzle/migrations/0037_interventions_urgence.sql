@@ -1,0 +1,1 @@
+ALTER TABLE public.interventions ADD COLUMN IF NOT EXISTS urgence boolean NOT NULL DEFAULT false;

@@ -1137,6 +1137,7 @@ export type Database = {
           type_anesthesie: string | null
           type_intervention: string | null
           updated_at: string
+          urgence: boolean
         }
         ComputedFields: never
         Insert: {
@@ -1163,6 +1164,7 @@ export type Database = {
           type_anesthesie?: string | null
           type_intervention?: string | null
           updated_at?: string
+          urgence?: boolean
         }
         Update: {
           aide_operatoire?: string | null
@@ -1188,6 +1190,7 @@ export type Database = {
           type_anesthesie?: string | null
           type_intervention?: string | null
           updated_at?: string
+          urgence?: boolean
         }
         Relationships: [
           {

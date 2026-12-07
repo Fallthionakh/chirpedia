@@ -27,7 +27,7 @@ import { Button } from "@/components/ui/button";
 import { croReferenceOptions } from "@/lib/cro-reference";
 import { croTypeDefaults, fillEmptyCroFields } from "@/lib/cro-type-defaults";
 
-const schema = z.object({ patient_id: z.string().optional(), id: z.string().optional(), prog_id: z.string().optional(), from_patient: z.coerce.number().optional() });
+const schema = z.object({ patient_id: z.string().optional(), id: z.string().optional(), prog_id: z.string().optional(), from_patient: z.coerce.number().optional(), urgence: z.coerce.number().optional() });
 
 export const Route = createFileRoute("/_authenticated/interventions/nouveau")({
   head: () => ({ meta: [{ title: "Nouvelle intervention et compte rendu — CHIRPEDIA" }, { name: "description", content: "Choisir les types d'intervention et remplir les comptes rendus opératoires par temps." }, { property: "og:title", content: "Intervention et compte rendu — CHIRPEDIA" }, { property: "og:description", content: "Saisie des interventions et des comptes rendus opératoires multi-temps." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
@@ -61,6 +61,8 @@ function Page() {
   const search = Route.useSearch();
   const navigate = useNavigate();
   const editId = search.id ?? null;
+  // Bloc urgence : tout patient peut être opéré, sans programmation ni N° VPA préalable.
+  const isUrgence = !editId && search.urgence === 1;
   const queryClient = useQueryClient();
   const [patient, setPatient] = useState<PickedPatient | null>(null);
   const [patientInfo, setPatientInfo] = useState<{ date_naissance: string | null; tranche_age: string | null; sexe: string | null; atcd: string } | null>(null);
@@ -283,7 +285,7 @@ function Page() {
 
   const save = async () => {
     if (!patient) return toast.error("Sélectionnez un patient");
-    if (!editId && !search.prog_id && programmeIds && !programmeIds.includes(patient.id)) return toast.error("Ce patient doit être programmé et disposer d'un N° VPA avant l'intervention.");
+    if (!editId && !isUrgence && !search.prog_id && programmeIds && !programmeIds.includes(patient.id)) return toast.error("Ce patient doit être programmé et disposer d'un N° VPA avant l'intervention.");
     if (!confirmedCro) return toast.error("Confirmez les informations du compte rendu avant l’enregistrement.");
     const bad = temps.findIndex((x) => !x.date_operatoire);
     if (bad >= 0) { setActive(bad); return toast.error(`Date opératoire manquante (${ordinal(bad + 1)})`); }
@@ -314,7 +316,7 @@ function Page() {
         const { data: ex } = await supabase.from("interventions").select("temps_numero").eq("patient_id", patient.id).eq("date_operatoire", x.date_operatoire).is("deleted_at", null).order("temps_numero", { ascending: false }).limit(1).maybeSingle();
         const num = Math.max(i + 1, (ex?.temps_numero ?? 0) + 1);
         const { data: inserted, error } = await supabase.from("interventions").insert({
-          ...ivPayload(x), patient_id: patient.id, created_by: u.user?.id, temps_numero: num, temps_groupe_id: groupe,
+          ...ivPayload(x), ...(isUrgence ? { urgence: true } : {}), patient_id: patient.id, created_by: u.user?.id, temps_numero: num, temps_groupe_id: groupe,
         }).select("id").maybeSingle();
         if (error) throw new Error(`${ordinal(i + 1)} : ${error.message}`);
         if (!inserted?.id) continue;
@@ -374,7 +376,8 @@ function Page() {
     <div className="mx-auto max-w-4xl space-y-5">
       <div className="flex items-center gap-3">
         <BackButton fallback="/interventions" />
-        <h1 className="text-2xl font-semibold tracking-tight">{editId ? "Modifier l'intervention" : "Nouvelle intervention"}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{editId ? "Modifier l'intervention" : isUrgence ? "Bloc urgence" : "Nouvelle intervention"}</h1>
+        {isUrgence && <span className="rounded-full bg-destructive px-2.5 py-0.5 text-xs font-semibold text-destructive-foreground">Urgence</span>}
       </div>
       <div className="rounded-lg border bg-card p-5 shadow-sm">
         {editId ? (
@@ -388,7 +391,12 @@ function Page() {
             ) : <p className="text-sm text-muted-foreground">—</p>}
           </div>
         ) : (
-          <>
+          isUrgence ? (
+            <>
+              <p className="mb-2 rounded-md bg-destructive/10 px-3 py-2 text-xs text-destructive">Opération en urgence : tous les patients sont proposés, sans programmation ni N° VPA préalable. Rédigez ensuite le compte rendu opératoire comme d'habitude.</p>
+              <PatientPicker value={patient} onChange={setPatient} />
+            </>
+          ) : <>
             <p className="mb-2 text-xs text-muted-foreground">Seuls les patients programmés disposant d'un N° VPA sont proposés.</p>
             {programmeIds === null ? <p className="text-sm text-muted-foreground">Chargement des patients programmés…</p> : programmeIds.length === 0 && !patient ? (
               <p className="rounded-md bg-warning/15 px-3 py-2 text-sm">Aucun patient programmé avec N° VPA. Programmez d'abord le patient et renseignez son N° VPA dans Bloc → Programmés.</p>

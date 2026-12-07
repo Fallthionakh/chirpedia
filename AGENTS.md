@@ -36,3 +36,4 @@
 - New interventions accept only patients with an active programme and a VPA number (guarded in picker and save); a row's own VPA number always wins over the patient's latest via vpaDisplay, other distinct numbers appear behind a discreet +N badge, so entered numbers are never replaced.
 - Programming candidates are consulted, hospitalised or waiting-list patients without an active programme.
 - Smart search favours rows where criteria appear in the typed order and weights earlier criteria more, without dropping order-independent matches.
+- Emergency surgery uses the standard intervention form with ?urgence=1 and an additive interventions.urgence flag; it bypasses only the programme/VPA requirement so CRO entry stays identical.
