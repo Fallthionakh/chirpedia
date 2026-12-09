@@ -1,3 +1,5 @@
+import { isDecesHospitalisation } from "@/lib/deces";
+import { syncPatientDeces } from "@/lib/deces-patient";
 import { SearchableSelect } from "@/components/SearchableSelect";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, useCallback } from "react";
@@ -77,7 +79,7 @@ function statusBadge(h: Hospi) {
   const s = h.hospitalization_status;
   const isObs = h.type_sejour === "observation";
   if (s === "cloturee") {
-    if (h.discharge_reason === "Décès") return { label: "Décédé", cls: "bg-destructive/15 text-destructive" };
+    if (isDecesHospitalisation(h.discharge_reason)) return { label: "Décédé", cls: "bg-destructive/15 text-destructive" };
     if (h.discharge_reason === "Référence" || h.discharge_reason === "Transfert") return { label: "Référé/Transféré", cls: "bg-orange-500/15 text-orange-600" };
     return { label: "Exéat réalisé", cls: "bg-muted text-muted-foreground" };
   }
@@ -265,7 +267,7 @@ function HospiDetail() {
               <KV k="Heure" v={h.discharge_time} />
               <KV k="Motif" v={h.discharge_reason} />
               <KV k="Résumé de sortie" v={h.discharge_summary} />
-              <KV k={h.discharge_reason === "Décès" ? "Circonstances du décès" : "Traitement de sortie"} v={h.discharge_treatment} />
+              <KV k={isDecesHospitalisation(h.discharge_reason) ? "Circonstances du décès" : "Traitement de sortie"} v={h.discharge_treatment} />
               <div className="mt-3 border-t pt-3">
                 <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase text-muted-foreground">
                   <CalendarClock className="h-3.5 w-3.5" />Rendez-vous fixé
@@ -305,7 +307,7 @@ function HospiDetail() {
                   <p className="text-sm italic text-muted-foreground">Aucune consigne enregistrée.</p>
                 ) : null}
               </div>
-              {h.discharge_reason !== "Décès" && (
+              {!isDecesHospitalisation(h.discharge_reason) && (
                 <div className="pt-2">
                   <Button size="sm" variant="outline" onClick={async () => {
                     const treatments = await fetchTreatments({ patientId: h.patient_id, hospitalisationId: h.id, dischargeOnly: true });
@@ -671,6 +673,9 @@ function ExeatDialog({ open, onClose, hospitalisation, onSaved, editMode }: { op
           };
       const { error } = await supabase.from("hospitalisations").update(payload as never).eq("id", hospitalisation.id);
       if (error) throw error;
+      const etaitDeces = isDecesHospitalisation(hospitalisation.discharge_reason);
+      const estDeces = f.discharge_reason === "Décès";
+      if (etaitDeces || estDeces) await syncPatientDeces(hospitalisation.patient_id, { demarque: !estDeces });
       toast.success(editMode ? "Exéat modifié" : "Exéat enregistré, hospitalisation clôturée");
       onSaved(); onClose();
     } catch (e) { toast.error(e instanceof Error ? e.message : "Erreur"); }

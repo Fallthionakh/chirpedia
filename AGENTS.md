@@ -37,3 +37,4 @@
 - Programming candidates are consulted, hospitalised or waiting-list patients without an active programme.
 - Smart search favours rows where criteria appear in the typed order and weights earlier criteria more, without dropping order-independent matches.
 - Emergency surgery uses the standard intervention form with ?urgence=1 and an additive interventions.urgence flag; it bypasses only the programme/VPA requirement so CRO entry stays identical.
+- Deaths are recognised only through `src/lib/deces.ts` (consultation death statuses, discharge reason starting with Décès) so lists, reports and statistics count the same records; `syncPatientDeces` mirrors them onto the patient outcome best-effort and never blocks the clinical save.

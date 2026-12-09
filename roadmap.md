@@ -135,3 +135,9 @@
 - [x] N° VPA dans les trois listes, numéro de ligne conservé et modifiable, numéros multiples en +N
 - [x] Recherche respectant l'ordre des critères
 - [x] Vérification à l’écran
+
+## Gestion des décès
+- [x] Distinguer arrivé décédé, décès en cours de consultation et décès en hospitalisation
+- [x] Rattraper un décès non marqué en rouvrant la consultation ou l'exéat
+- [x] Compter les trois types dans les rapports d'activité
+- [x] Actualiser le guide, tester les règles et vérifier les écrans sans enregistrer sur un dossier réel

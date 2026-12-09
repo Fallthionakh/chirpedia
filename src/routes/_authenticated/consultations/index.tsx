@@ -1,3 +1,4 @@
+import { DECES_CONSULTATION_LABELS, isDecesConsultation } from "@/lib/deces";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -95,7 +96,7 @@ function ConsultationsList() {
       if (motif.trim()) list = searchAndScore(list, motif, [{ get: (c) => c.motif }]).map(({ row }) => row);
       if (diag.trim()) list = searchAndScore(list, diag, [{ get: (c) => c.diagnostic_principal }]).map(({ row }) => row);
       if (q.trim()) {
-        const statutLabel = (s: string) => s === "en_cours" ? "en cours" : s === "hospitalise" ? "hospitalisé hospitalise" : s === "cloturee" ? "clôturée cloturee terminée termine" : s;
+        const statutLabel = (s: string) => s === "en_cours" ? "en cours" : s === "hospitalise" ? "hospitalisé hospitalise" : s === "cloturee" ? "clôturée cloturee terminée termine" : isDecesConsultation(s) ? `décès deces décédé decede ${DECES_CONSULTATION_LABELS[s]}` : s;
         const fields: FieldSpec<Row>[] = [
           { get: (c) => c.patient?.nom, mode: "text", weight: 3 },
           { get: (c) => c.patient?.prenom, mode: "text", weight: 3 },
@@ -385,7 +386,9 @@ function ConsultationsList() {
                   <div className="flex flex-wrap gap-1.5">
                     {isDeleted
                       ? <span className="inline-flex items-center rounded-full bg-rose-500/15 px-2.5 py-0.5 text-xs font-medium text-rose-700 dark:text-rose-400" title={c.deletion_reason ?? ""}>Supprimé</span>
-                      : <StatutBadge statut={c.derived} />}
+                      : isDecesConsultation(c.statut)
+                        ? <span className="inline-flex items-center rounded-full bg-destructive/15 px-2.5 py-0.5 text-xs font-medium text-destructive">{c.statut === "arrive_decede" ? "Arrivé décédé" : "Décès en consultation"}</span>
+                        : <StatutBadge statut={c.derived} />}
                     {c.isDoublon && !isDeleted && <span className="inline-flex items-center rounded-full bg-orange-500/15 px-2.5 py-0.5 text-xs font-medium text-orange-700 dark:text-orange-400">Doublon</span>}
                     {c.modifie_le && !isDeleted && <span className="inline-flex items-center rounded-full bg-amber-500/10 px-2.5 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-400">Modifiée</span>}
                   </div>

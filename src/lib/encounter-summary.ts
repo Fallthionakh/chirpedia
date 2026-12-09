@@ -90,7 +90,7 @@ export function buildConsultationSummary(d: ConsultationSummaryData): string[] {
   }
 
   if (txt(c.conduite_a_tenir)) out.push(`Conduite à tenir : ${txt(c.conduite_a_tenir)}`);
-  out.push(`Statut de la consultation : ${c.statut === "termine" ? "terminée" : "en cours"}.`);
+  out.push(`Statut de la consultation : ${c.statut === "arrive_decede" ? "arrivé décédé" : c.statut === "deces_consultation" ? "décès en cours de consultation" : c.statut === "termine" ? "terminée" : "en cours"}.`);
   if (txt(c.date_deces)) out.push(`Décès constaté le ${formatDate(c.date_deces as string)}${txt(c.motif_deces) ? ` — ${txt(c.motif_deces)}` : ""}.`);
 
   return out;

@@ -1,0 +1,2 @@
+ALTER TABLE public.consultations DROP CONSTRAINT IF EXISTS consultations_statut_check;
+ALTER TABLE public.consultations ADD CONSTRAINT consultations_statut_check CHECK (statut = ANY (ARRAY['en_cours'::text, 'termine'::text, 'arrive_decede'::text, 'deces_consultation'::text, 'hospitalise'::text, 'observation'::text, 'attente_resultat'::text]));

@@ -11,6 +11,7 @@ import { PatientsCellDialog, type CellPatient } from "@/components/PatientsCellD
 import { RapportPastilles, type Pastille } from "@/components/RapportPastilles";
 import { RapportFiltres, filterGroups } from "@/components/RapportFiltres";
 import { fetchDiagnosticIndex } from "@/lib/diagnostic-reference";
+import { isDecesHospitalisation } from "@/lib/deces";
 import {
   TRANCHES_CONS,
   EMPTY_TRANCHES,
@@ -122,7 +123,7 @@ export function RapportSejour({ lockedType }: { lockedType: "hospitalisation" | 
         r.age[tr]++; push(`age:${tr}`);
         r.mldes++; push("mldes");
         r.journees += joursEntre(h.date_entree, h.date_sortie);
-        if (h.discharge_reason === "Décès") {
+        if (isDecesHospitalisation(h.discharge_reason)) {
           r.deces[tr]++; push(`deces:${tr}`);
           r.totDC++; push("totDC");
         }

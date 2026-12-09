@@ -1,3 +1,5 @@
+import { isDecesHospitalisation } from "@/lib/deces";
+import { syncPatientDeces } from "@/lib/deces-patient";
 import { SearchableSelect } from "@/components/SearchableSelect";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
@@ -30,7 +32,7 @@ type Pending = { id: string; date_entree: string; motif: string | null; diagnost
 
 function badgeFor(h: Row) {
   if (h.hospitalization_status === "cloturee") {
-    if (h.discharge_reason === "Décès") return { label: "Décédé", cls: "bg-destructive/15 text-destructive" };
+    if (isDecesHospitalisation(h.discharge_reason)) return { label: "Décédé", cls: "bg-destructive/15 text-destructive" };
     if (h.discharge_reason === "Référence" || h.discharge_reason === "Transfert") return { label: "Référé/Transféré", cls: "bg-orange-500/15 text-orange-600" };
     return { label: "Exéat réalisé", cls: "bg-muted text-muted-foreground" };
   }
@@ -127,7 +129,8 @@ function List() {
       if (typeSejour !== "tous") req = req.eq("type_sejour", typeSejour);
       if (statut === "en_cours") req = req.is("date_sortie", null);
       if (statut === "cloturee") req = req.eq("hospitalization_status", "cloturee");
-      if (motifSortie !== "tous") req = req.eq("discharge_reason", motifSortie);
+      if (motifSortie === "Décès") req = req.ilike("discharge_reason", "Décès%");
+      else if (motifSortie !== "tous") req = req.eq("discharge_reason", motifSortie);
       if (filtreSup === "actifs") req = req.is("deleted_at", null);
       if (filtreSup === "supprimes") req = req.not("deleted_at", "is", null);
       if (debut) req = req.gte("date_entree", debut);
@@ -141,7 +144,7 @@ function List() {
       if (q.trim()) {
         const statutLabel = (h: Row) => {
           if (h.hospitalization_status === "cloturee") {
-            if (h.discharge_reason === "Décès") return "décédé décès clôturée";
+            if (isDecesHospitalisation(h.discharge_reason)) return "décédé décès clôturée";
             if (h.discharge_reason === "Référence" || h.discharge_reason === "Transfert") return "référé transféré clôturée";
             return "exéat exeat clôturée terminée";
           }
@@ -199,6 +202,8 @@ function List() {
     const { error } = await (supabase.from("hospitalisations") as any).update({ hospitalization_status: "cloturee", discharge_reason: reason.trim(), date_sortie: today }).eq("id", id);
     if (error) { toast.error(error.message); return; }
     toast.success("Hospitalisation clôturée");
+    const patientId = items.find((h) => h.id === id)?.patient?.id;
+    if (patientId && isDecesHospitalisation(reason)) void syncPatientDeces(patientId);
     setItems((prev) => prev.map((h) => h.id === id ? { ...h, hospitalization_status: "cloturee", discharge_reason: reason.trim(), date_sortie: today, isDoublon: false } : h));
   };
 

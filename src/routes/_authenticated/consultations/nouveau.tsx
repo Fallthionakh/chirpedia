@@ -1,3 +1,5 @@
+import { DECES_CONSULTATION_LABELS, isDecesConsultation } from "@/lib/deces";
+import { syncPatientDeces } from "@/lib/deces-patient";
 import { SearchableSelect } from "@/components/SearchableSelect";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
@@ -58,7 +60,7 @@ function Page() {
     poids: "",
 
     conduite_a_tenir: "",
-    statut: "" as "" | "en_cours" | "termine" | "arrive_decede" | "hospitalise" | "observation" | "rdv" | "rdv_vpa" | "attente_resultat",
+    statut: "" as "" | "en_cours" | "termine" | "arrive_decede" | "deces_consultation" | "hospitalise" | "observation" | "rdv" | "rdv_vpa" | "attente_resultat",
   });
   const [saving, setSaving] = useState(false);
   const [savedId, setSavedId] = useState<string | null>(search.consultation_id ?? null);
@@ -72,6 +74,7 @@ function Page() {
   const [decesOpen, setDecesOpen] = useState(false);
   const [deces, setDeces] = useState<{ date: string; heure: string; motif: string }>({ date: "", heure: "", motif: "" });
   const [prevStatut, setPrevStatut] = useState<typeof f.statut>("");
+  const [statutInitial, setStatutInitial] = useState("");
 
 
 
@@ -102,7 +105,8 @@ function Page() {
         conduite_a_tenir: cc.conduite_a_tenir ?? "",
         statut: (cc.statut ?? "") as typeof f.statut,
       });
-      setDeces({ date: cc.date_deces ?? "", heure: cc.heure_deces ?? "", motif: cc.motif_deces ?? "" });
+      setStatutInitial(cc.statut ?? "");
+      setDeces({ date: cc.date_deces ?? "", heure: (cc.heure_deces ?? "").slice(0, 5), motif: cc.motif_deces ?? "" });
       const diags = await loadConsultDiagnostics(search.consultation_id!);
       setPrincipal(diags.principal);
       setSecondaire(diags.secondaire);
@@ -174,7 +178,7 @@ function Page() {
     if (!editing && activeConsult) return toast.error("Une consultation est déjà en cours pour ce patient.");
     if (principal.length === 0) return toast.error("Le diagnostic principal est obligatoire.");
     if (!f.statut) return toast.error("Veuillez choisir l'issue de la consultation.");
-    if (f.statut === "arrive_decede" && (!deces.date || !deces.heure || !deces.motif.trim())) {
+    if (isDecesConsultation(f.statut) && (!deces.date || !deces.heure || !deces.motif.trim())) {
       setDecesOpen(true);
       return toast.error("Renseignez les circonstances du décès.");
     }
@@ -196,9 +200,9 @@ function Page() {
         patient_id: patient.id,
         diagnostic_principal: diagnosticPrincipalTxt,
         diagnostic_principal_pathologie_id: principal[0]?.id ?? null,
-        date_deces: f.statut === "arrive_decede" ? deces.date : null,
-        heure_deces: f.statut === "arrive_decede" ? deces.heure : null,
-        motif_deces: f.statut === "arrive_decede" ? deces.motif.trim() : null,
+        date_deces: isDecesConsultation(f.statut) ? deces.date : null,
+        heure_deces: isDecesConsultation(f.statut) ? deces.heure : null,
+        motif_deces: isDecesConsultation(f.statut) ? deces.motif.trim() : null,
       };
       let consultId: string;
       if (editing && search.consultation_id) {
@@ -216,6 +220,9 @@ function Page() {
         toast.success("Consultation ajoutée");
       }
       await saveConsultDiagnostics(consultId, principal, secondaire);
+      if (isDecesConsultation(f.statut) || isDecesConsultation(statutInitial)) {
+        await syncPatientDeces(patient.id, { demarque: !isDecesConsultation(f.statut) });
+      }
       setSavedId(consultId);
       // Rattacher les prescriptions faites avant l'enregistrement (sans consultation liée) du jour
       if (patient) {
@@ -383,7 +390,7 @@ function Page() {
               setPrevStatut(f.statut);
               setF({ ...f, statut: v });
               if (v === "rdv" && patient) { setRdvSousMotif(null); setRdvMotifOpen(true); }
-              if (v === "arrive_decede") {
+              if (isDecesConsultation(v)) {
                 setDeces((d) => ({ date: d.date || today, heure: d.heure, motif: d.motif }));
                 setDecesOpen(true);
               }
@@ -397,12 +404,13 @@ function Page() {
               <option value="hospitalise">Hospitalisé</option>
               <option value="observation">Mise en Observation</option>
               <option value="arrive_decede">Arrivé décédé</option>
+              <option value="deces_consultation">Décès en cours de consultation</option>
             </SearchableSelect>
             {f.statut === "attente_resultat" && <p className="mt-1 text-xs text-muted-foreground">Aucune date à fixer : le patient apparaîtra en haut de la liste des consultations jusqu'à son retour avec ses résultats.</p>}
             {!f.statut && <p className="mt-1 text-xs font-medium text-destructive">L'issue de la consultation est obligatoire.</p>}
-            {f.statut === "arrive_decede" && deces.date && deces.heure && deces.motif && (
+            {isDecesConsultation(f.statut) && deces.date && deces.heure && deces.motif && (
               <p className="mt-1 text-xs text-muted-foreground">
-                Décès : {deces.date} à {deces.heure} — {deces.motif}{" "}
+                {DECES_CONSULTATION_LABELS[f.statut]} : {deces.date} à {deces.heure} — {deces.motif}{" "}
                 <button type="button" onClick={() => setDecesOpen(true)} className="underline">Modifier</button>
               </p>
             )}

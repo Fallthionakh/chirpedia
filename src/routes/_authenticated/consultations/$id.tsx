@@ -2,7 +2,7 @@ import { createFileRoute, Link, useRouter, useNavigate } from "@tanstack/react-r
 import { useEffect, useMemo, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDate, sexeLabel, ageDisplay } from "@/lib/medical";
-import { ArrowLeft, FileText, Printer, Download, Trash2, Pencil, CheckCircle2, Clock, Calendar, User, Stethoscope, ClipboardList, Activity, Lock, Eye, Phone, Cake, CalendarPlus, BedDouble, Pill } from "lucide-react";
+import { ArrowLeft, FileText, Printer, Download, Trash2, Pencil, CheckCircle2, Clock, Calendar, User, Stethoscope, ClipboardList, Activity, Lock, Eye, Phone, Cake, CalendarPlus, BedDouble, Pill, HeartCrack } from "lucide-react";
 import { toast } from "sonner";
 import { PrescriptionDialog } from "@/components/PrescriptionDialog";
 import { PrescriptionList } from "@/components/PrescriptionList";
@@ -13,6 +13,8 @@ import { downloadPrescriptionRecord, printPrescriptionRecord, viewPrescriptionRe
 import { downloadSpecialtyPrescription, printSpecialtyPrescription, viewSpecialtyPrescription, KIND_LABELS, type SpecialtyKind, type SpecialtyPrescription } from "@/lib/specialty-prescription-pdf";
 import { useSoftDeleteCtx } from "@/components/DeleteReasonDialog";
 import { BackButton } from "@/components/BackButton";
+import { DecesConsultationDialog } from "@/components/DecesConsultationDialog";
+import { DECES_CONSULTATION_LABELS, isDecesConsultation } from "@/lib/deces";
 import { buildConsultationSummary, downloadConsultationSummary, fetchConsultationSummary, printConsultationSummary, viewConsultationSummary } from "@/lib/encounter-summary";
 
 export const Route = createFileRoute("/_authenticated/consultations/$id")({
@@ -35,6 +37,9 @@ type Consult = {
   conduite_a_tenir: string | null;
   diagnostic_principal: string | null;
   statut: string;
+  date_deces: string | null;
+  heure_deces: string | null;
+  motif_deces: string | null;
   modifie_le: string | null;
   motif_modification: string | null;
   patient_id: string;
@@ -76,6 +81,7 @@ function Page() {
   const [open, setOpen] = useState(false);
   const [rdvOpen, setRdvOpen] = useState(false);
   const [trtOpen, setTrtOpen] = useState(false);
+  const [decesOpen, setDecesOpen] = useState(false);
   const [specEdit, setSpecEdit] = useState<{ kind: SpecialtyKind; id?: string } | null>(null);
   const [summary, setSummary] = useState<string[]>([]);
 
@@ -91,7 +97,7 @@ function Page() {
     if (!detailCache.has(id)) setLoading(true);
     const { data: cons } = await supabase
       .from("consultations")
-      .select("id,date_consultation,date_premiere_consultation,date_survenue,date_premier_soin,motif,plaintes,examen_clinique,conduite_a_tenir,diagnostic_principal,statut,modifie_le,motif_modification,patient_id,patient:patients!inner(id,prenom,nom,numero_dossier,telephone_parent,sexe,date_naissance,tranche_age)")
+      .select("id,date_consultation,date_premiere_consultation,date_survenue,date_premier_soin,motif,plaintes,examen_clinique,conduite_a_tenir,diagnostic_principal,statut,date_deces,heure_deces,motif_deces,modifie_le,motif_modification,patient_id,patient:patients!inner(id,prenom,nom,numero_dossier,telephone_parent,sexe,date_naissance,tranche_age)")
       .eq("id", id).maybeSingle();
     const consult = cons as unknown as Consult;
     setC(consult);
@@ -123,7 +129,7 @@ function Page() {
   };
 
   const toggleStatut = async () => {
-    if (!c) return;
+    if (!c || isDecesConsultation(c.statut)) return;
     const next = c.statut === "termine" ? "en_cours" : "termine";
     const { error } = await supabase.from("consultations").update({ statut: next }).eq("id", id);
     if (error) return toast.error(error.message);
@@ -153,6 +159,7 @@ function Page() {
   const principal = diag.filter((d) => d.type === "principal").map((d) => d.nom).join(", ") || c.diagnostic_principal;
   const secondaires = diag.filter((d) => d.type === "secondaire").map((d) => d.nom).join(", ");
   const isTermine = c.statut === "termine";
+  const isDeces = isDecesConsultation(c.statut);
 
   return (
     <div className="mx-auto max-w-4xl space-y-5 print:max-w-none">
@@ -166,7 +173,9 @@ function Page() {
               {c.modifie_le && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2.5 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-400"><Pencil className="h-3 w-3" />Modifiée</span>
               )}
-              {isTermine ? (
+              {isDecesConsultation(c.statut) ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-destructive/15 px-2.5 py-0.5 text-xs font-medium text-destructive"><HeartCrack className="h-3 w-3" />{DECES_CONSULTATION_LABELS[c.statut]}</span>
+              ) : isTermine ? (
                 <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-400"><CheckCircle2 className="h-3 w-3" />Terminée</span>
               ) : (
                 <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2.5 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-400"><Clock className="h-3 w-3" />En cours</span>
@@ -190,14 +199,35 @@ function Page() {
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button onClick={toggleStatut} className="inline-flex items-center gap-1.5 rounded-md border bg-card px-3 py-2 text-sm hover:bg-accent">
-            {isTermine ? <><Clock className="h-4 w-4" />Rouvrir</> : <><CheckCircle2 className="h-4 w-4" />Terminer</>}
-          </button>
+          {!isDeces && (
+            <button onClick={toggleStatut} className="inline-flex items-center gap-1.5 rounded-md border bg-card px-3 py-2 text-sm hover:bg-accent">
+              {isTermine ? <><Clock className="h-4 w-4" />Rouvrir</> : <><CheckCircle2 className="h-4 w-4" />Terminer</>}
+            </button>
+          )}
+          <button onClick={() => setDecesOpen(true)} className="inline-flex items-center gap-1.5 rounded-md border border-destructive/30 bg-card px-3 py-2 text-sm text-destructive hover:bg-destructive/10"><HeartCrack className="h-4 w-4" />{isDeces ? "Modifier le décès" : "Déclarer un décès"}</button>
           <button onClick={modifierConsultation} className="inline-flex items-center gap-1.5 rounded-md border bg-card px-3 py-2 text-sm hover:bg-accent"><Pencil className="h-4 w-4" />Modifier</button>
           <button onClick={imprimerFiche} className="inline-flex items-center gap-1.5 rounded-md border bg-card px-3 py-2 text-sm hover:bg-accent"><Printer className="h-4 w-4" />Imprimer</button>
           <button onClick={supprimerConsultation} className="inline-flex items-center gap-1.5 rounded-md border border-destructive/30 px-3 py-2 text-sm text-destructive hover:bg-destructive/10"><Trash2 className="h-4 w-4" />Supprimer</button>
         </div>
       </div>
+
+      {isDecesConsultation(c.statut) && (
+        <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm print:hidden">
+          <p className="flex items-center gap-2 font-semibold text-destructive"><HeartCrack className="h-4 w-4" />{DECES_CONSULTATION_LABELS[c.statut]}</p>
+          <p className="mt-1 text-muted-foreground">
+            {c.date_deces ? `Le ${formatDate(c.date_deces)}` : "Date non renseignée"}{c.heure_deces ? ` à ${c.heure_deces.slice(0, 5)}` : ""}{c.motif_deces ? ` — ${c.motif_deces}` : ""}
+          </p>
+        </div>
+      )}
+      <DecesConsultationDialog
+        open={decesOpen}
+        onClose={() => setDecesOpen(false)}
+        consultationId={c.id}
+        patientId={c.patient_id}
+        dateConsultation={c.date_consultation}
+        initial={{ statut: c.statut, date: c.date_deces, heure: c.heure_deces, motif: c.motif_deces }}
+        onSaved={load}
+      />
 
       {/* Hero card */}
       <section className="overflow-hidden rounded-xl border bg-gradient-to-br from-primary/5 via-card to-card shadow-sm">

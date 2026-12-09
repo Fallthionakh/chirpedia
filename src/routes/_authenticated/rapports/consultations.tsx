@@ -12,6 +12,7 @@ import { PatientsCellDialog, type CellPatient } from "@/components/PatientsCellD
 import { RapportPastilles, type Pastille } from "@/components/RapportPastilles";
 import { RapportFiltres, filterGroups } from "@/components/RapportFiltres";
 import { fetchDiagnosticIndex } from "@/lib/diagnostic-reference";
+import { isDecesConsultation } from "@/lib/deces";
 import {
   TRANCHES_CONS,
   TRANCHES_NOUV,
@@ -44,6 +45,8 @@ type Row = {
   nouv: Record<TrancheNouv, number>;
   totNouv: number;
   anciens: number;
+  arrives: number;
+  decesCslt: number;
   deces: number;
   total: number;
   patients: Record<string, CellPatient[]>;
@@ -57,7 +60,7 @@ function emptyRow(diag: string): Row {
     M: 0, F: 0,
     age: { ...EMPTY_TRANCHES },
     nouv: { ...EMPTY_TRANCHES },
-    totNouv: 0, anciens: 0, deces: 0, total: 0,
+    totNouv: 0, anciens: 0, arrives: 0, decesCslt: 0, deces: 0, total: 0,
     patients: {},
   };
 }
@@ -93,7 +96,9 @@ async function fetchRapport(from: string, to: string): Promise<GroupData[]> {
     } else {
       r.anciens++; push("anciens");
     }
-    if (c.statut === "arrive_decede") { r.deces++; push("deces"); }
+    if (c.statut === "arrive_decede") { r.arrives++; push("arrives"); }
+    if (c.statut === "deces_consultation") { r.decesCslt++; push("decesCslt"); }
+    if (isDecesConsultation(c.statut)) { r.deces++; push("deces"); }
     r.total++; push("total");
   };
 
@@ -147,7 +152,7 @@ function RapportConsultations() {
         t.M += r.M; t.F += r.F;
         TRANCHES_CONS.forEach((x) => (t.age[x.key] += r.age[x.key]));
         TRANCHES_NOUV.forEach((x) => (t.nouv[x.key] += r.nouv[x.key]));
-        t.totNouv += r.totNouv; t.anciens += r.anciens; t.deces += r.deces; t.total += r.total;
+        t.totNouv += r.totNouv; t.anciens += r.anciens; t.arrives += r.arrives; t.decesCslt += r.decesCslt; t.deces += r.deces; t.total += r.total;
         for (const [k, v] of Object.entries(r.patients)) (t.patients[k] ||= []).push(...v);
       }
     }
@@ -165,7 +170,8 @@ function RapportConsultations() {
     { label: "Consultations (Nouv+Anc)", valeur: totals.total, hint: "Total période", icon: Activity, tone: 1, patients: totals.patients.total },
     { label: "Total nouveaux", valeur: totals.totNouv, pct: pct(totals.totNouv), icon: UserPlus, tone: 2, patients: totals.patients.totNouv },
     { label: "Anciens malades", valeur: totals.anciens, pct: pct(totals.anciens), icon: History, tone: 3, patients: totals.patients.anciens },
-    { label: "Décès", valeur: totals.deces, pct: pct(totals.deces), icon: HeartCrack, tone: 5, patients: totals.patients.deces },
+    { label: "Arrivés décédés", valeur: totals.arrives, pct: pct(totals.arrives), icon: HeartCrack, tone: 5, patients: totals.patients.arrives },
+    { label: "Décès en consultation", valeur: totals.decesCslt, pct: pct(totals.decesCslt), icon: HeartCrack, tone: 5, patients: totals.patients.decesCslt },
     { label: "Garçons / Filles", valeur: totals.M, hint: `${totals.M} M · ${totals.F} F`, icon: Users, tone: 4, patients: totals.patients.M },
   ];
   const pastillesAge: Pastille[] = TRANCHES_CONS.map((t, i) => ({
@@ -185,7 +191,7 @@ function RapportConsultations() {
       "Sexe M", "Sexe F",
       ...TRANCHES_CONS.map((t) => "Age " + t.label),
       ...TRANCHES_NOUV.map((t) => "Nouv " + t.label),
-      "Total nouveaux", "Anciens malades", "Décès", "Total consultations",
+      "Total nouveaux", "Anciens malades", "Arrivés décédés", "Décès en consultation", "Total décès", "Total consultations",
     ];
     const sections = groupsData.map((g) => ({
       nom: g.name,
@@ -193,14 +199,14 @@ function RapportConsultations() {
         r.diag, r.M, r.F,
         ...TRANCHES_CONS.map((t) => r.age[t.key]),
         ...TRANCHES_NOUV.map((t) => r.nouv[t.key]),
-        r.totNouv, r.anciens, r.deces, r.total,
+        r.totNouv, r.anciens, r.arrives, r.decesCslt, r.deces, r.total,
       ] as (string | number)[]),
     }));
     const total = [
       totals.diag, totals.M, totals.F,
       ...TRANCHES_CONS.map((t) => totals.age[t.key]),
       ...TRANCHES_NOUV.map((t) => totals.nouv[t.key]),
-      totals.totNouv, totals.anciens, totals.deces, totals.total,
+      totals.totNouv, totals.anciens, totals.arrives, totals.decesCslt, totals.deces, totals.total,
     ];
     return {
       fichier: `rapport-consultations_${from}_${to}`,
@@ -214,7 +220,7 @@ function RapportConsultations() {
   }
 
 
-  const colSpan = 3 + TRANCHES_CONS.length + TRANCHES_NOUV.length + 4;
+  const colSpan = 3 + TRANCHES_CONS.length + TRANCHES_NOUV.length + 6;
 
   return (
     <div className="space-y-6">
@@ -269,7 +275,7 @@ function RapportConsultations() {
                 <th colSpan={TRANCHES_NOUV.length} className="border px-2 py-1">Nouveaux malades</th>
                 <th rowSpan={2} className="border px-2 py-1">Tot. nv</th>
                 <th rowSpan={2} className="border px-2 py-1">Anciens</th>
-                <th rowSpan={2} className="border px-2 py-1">Décès</th>
+                <th colSpan={3} className="border px-2 py-1">Décès</th>
                 <th rowSpan={2} className="border px-2 py-1">Csltations<br />Nouv+Anc</th>
               </tr>
               <tr className="bg-muted/40">
@@ -277,6 +283,9 @@ function RapportConsultations() {
                 <th className="border px-2 py-1">F</th>
                 {TRANCHES_CONS.map((t) => <th key={t.key} className="border px-2 py-1">{t.label}</th>)}
                 {TRANCHES_NOUV.map((t) => <th key={t.key} className="border px-2 py-1">{t.label}</th>)}
+                <th className="border px-2 py-1">Arrivés<br />décédés</th>
+                <th className="border px-2 py-1">En cours<br />de cslt</th>
+                <th className="border px-2 py-1">Total</th>
               </tr>
             </thead>
             <tbody>
@@ -312,6 +321,8 @@ function RapportConsultations() {
                           {TRANCHES_NOUV.map((t) => <Cell key={t.key} k={`nouv:${t.key}`} val={r.nouv[t.key]} />)}
                           <Cell k="totNouv" val={r.totNouv} className="font-medium" />
                           <Cell k="anciens" val={r.anciens} />
+                          <Cell k="arrives" val={r.arrives} />
+                          <Cell k="decesCslt" val={r.decesCslt} />
                           <Cell k="deces" val={r.deces} />
                           <Cell k="total" val={r.total} className="font-semibold" />
                         </tr>
@@ -325,6 +336,8 @@ function RapportConsultations() {
                       {TRANCHES_NOUV.map((t) => <GCell key={t.key} k={`nouv:${t.key}`} val={g.total.nouv[t.key]} />)}
                       <GCell k="totNouv" val={g.total.totNouv} />
                       <GCell k="anciens" val={g.total.anciens} />
+                      <GCell k="arrives" val={g.total.arrives} />
+                      <GCell k="decesCslt" val={g.total.decesCslt} />
                       <GCell k="deces" val={g.total.deces} />
                       <GCell k="total" val={g.total.total} />
                     </tr>
@@ -340,6 +353,8 @@ function RapportConsultations() {
                   {TRANCHES_NOUV.map((t) => <td key={t.key} className="border px-2 py-1 text-center"><button type="button" className="w-full text-primary hover:underline" onClick={() => openCell("TOTAL", `Nouv ${t.label}`, totals.patients[`nouv:${t.key}`])}>{totals.nouv[t.key]}</button></td>)}
                   <td className="border px-2 py-1 text-center"><button type="button" className="w-full text-primary hover:underline" onClick={() => openCell("TOTAL", "Nouveaux", totals.patients.totNouv)}>{totals.totNouv}</button></td>
                   <td className="border px-2 py-1 text-center"><button type="button" className="w-full text-primary hover:underline" onClick={() => openCell("TOTAL", "Anciens", totals.patients.anciens)}>{totals.anciens}</button></td>
+                  <td className="border px-2 py-1 text-center"><button type="button" className="w-full text-primary hover:underline" onClick={() => openCell("TOTAL", "Arrivés décédés", totals.patients.arrives)}>{totals.arrives}</button></td>
+                  <td className="border px-2 py-1 text-center"><button type="button" className="w-full text-primary hover:underline" onClick={() => openCell("TOTAL", "Décès en cours de consultation", totals.patients.decesCslt)}>{totals.decesCslt}</button></td>
                   <td className="border px-2 py-1 text-center"><button type="button" className="w-full text-primary hover:underline" onClick={() => openCell("TOTAL", "Décès", totals.patients.deces)}>{totals.deces}</button></td>
                   <td className="border px-2 py-1 text-center"><button type="button" className="w-full text-primary hover:underline" onClick={() => openCell("TOTAL", "Consultations", totals.patients.total)}>{totals.total}</button></td>
                 </tr>

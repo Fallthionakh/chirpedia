@@ -1,3 +1,4 @@
+import { isDecesHospitalisation } from "@/lib/deces";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -46,7 +47,7 @@ type Row = {
 function statusBadge(r: Row) {
   if (r.pending_admission) return { label: "À admettre", cls: "bg-amber-500/15 text-amber-700 dark:text-amber-300" };
   if (r.hospitalization_status === "cloturee") {
-    if (r.discharge_reason === "Décès") return { label: "Décédé", cls: "bg-destructive/15 text-destructive" };
+    if (isDecesHospitalisation(r.discharge_reason)) return { label: "Décédé", cls: "bg-destructive/15 text-destructive" };
     return { label: "Sorti", cls: "bg-muted text-muted-foreground" };
   }
   return { label: "En observation", cls: "bg-sky-500/15 text-sky-700 dark:text-sky-300" };
@@ -86,7 +87,7 @@ function List() {
     { get: (r) => r.lit, mode: "identifier" },
     { get: (r) => r.diagnostic_entree, mode: "text", weight: 2 },
     { get: (r) => r.motif, mode: "text" },
-    { get: (r) => r.pending_admission ? "à admettre attente" : r.hospitalization_status === "cloturee" ? (r.discharge_reason === "Décès" ? "décédé décès sorti" : "sorti clôturée") : "en observation actif", mode: "text" },
+    { get: (r) => r.pending_admission ? "à admettre attente" : r.hospitalization_status === "cloturee" ? (isDecesHospitalisation(r.discharge_reason) ? "décédé décès sorti" : "sorti clôturée") : "en observation actif", mode: "text" },
     { get: (r) => r.discharge_reason, mode: "text" },
     { get: (r) => r.date_entree ? `${r.date_entree} ${formatDate(r.date_entree)}` : "", mode: "text" },
     { get: (r) => r.date_sortie ? `${r.date_sortie} ${formatDate(r.date_sortie)}` : "", mode: "text" },

@@ -1,5 +1,6 @@
 // Recherche et statistiques : chargement des données, normalisation des libellés,
 // filtres cliniques combinés et calcul des indicateurs.
+import { isDecesConsultation, isDecesHospitalisation } from "@/lib/deces";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchAllRows } from "@/lib/fetch-all-rows";
 import { buildPathoGroupeIndex, resolvePathoGroupe, normalizeDiag, trancheAtDate, type TrancheCons } from "@/lib/rapports";
@@ -26,6 +27,7 @@ export type Hospitalisation = {
   motif: string | null; diagnostic_entree: string | null; diagnostic_sortie: string | null;
   service: string | null; lit: string | null; devenir: string | null;
   hospitalization_status: string; type_sejour: string; pending_admission: boolean;
+  discharge_reason?: string | null;
 };
 export type Intervention = {
   id: string; patient_id: string; hospitalisation_id: string | null; date_operatoire: string;
@@ -150,7 +152,7 @@ export async function fetchDataset(): Promise<Dataset> {
   const [patients, consultations, hospitalisations, interventions, programmations, rendezVous, b, pa, g, sy, archives] = await Promise.all([
     fetchAll<Patient>("patients", "id,numero_dossier,nom,prenom,sexe,date_naissance,adresse,telephone_parent,telephone_urgence,structure_reference,tranche_age,devenir,date_enregistrement,created_at", { aliveOnly: true }),
     fetchAll<Consultation>("consultations", "id,patient_id,date_consultation,motif,diagnostic_principal,statut,created_at,date_survenue,date_premier_soin", { aliveOnly: true }),
-    fetchAll<Hospitalisation>("hospitalisations", "id,patient_id,date_entree,date_sortie,motif,diagnostic_entree,diagnostic_sortie,service,lit,devenir,hospitalization_status,type_sejour,pending_admission", { aliveOnly: true }),
+    fetchAll<Hospitalisation>("hospitalisations", "id,patient_id,date_entree,date_sortie,motif,diagnostic_entree,diagnostic_sortie,service,lit,devenir,hospitalization_status,type_sejour,pending_admission,discharge_reason", { aliveOnly: true }),
     fetchAll<Intervention>("interventions", "id,patient_id,hospitalisation_id,date_operatoire,type_intervention,chirurgien,diagnostic_preop,diagnostic_postop,complications,evolution,compte_rendu,created_at", { aliveOnly: true }),
     fetchAll<Programmation>("programmation_interventions", "id,patient_id,date_prevue,type_intervention,chirurgien,statut,commentaire,diagnostic,express,intervention_id,created_at", { aliveOnly: true }),
     fetchAll<RendezVous>("rendez_vous", "id,patient_id,date_rdv,statut,type,motif", { aliveOnly: true }),
@@ -801,7 +803,7 @@ export function computeStats(ds: Dataset, nz: Normalizer, from: string, to: stri
   const hospByPatient = new Map<string, number>();
   for (const h of hosp) hospByPatient.set(h.patient_id, (hospByPatient.get(h.patient_id) ?? 0) + 1);
   const reAdmissions = [...hospByPatient.values()].filter((n) => n > 1).length;
-  const deces = hosp.filter((h) => h.devenir === "decede").length + cons.filter((c) => c.statut === "deces").length;
+  const deces = hosp.filter((h) => h.devenir === "decede" || isDecesHospitalisation(h.discharge_reason)).length + cons.filter((c) => isDecesConsultation(c.statut)).length;
 
   // Qualité des données
   const dossiersIncomplets = ds.patients.filter((p) => !p.date_naissance || !p.telephone_parent || !p.adresse).length;
