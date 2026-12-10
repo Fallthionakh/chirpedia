@@ -1,3 +1,4 @@
+import { sortByPatientName } from "@/lib/patient-sort";
 import { SearchableSelect } from "@/components/SearchableSelect";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
@@ -8,7 +9,6 @@ import { SmartSearch } from "@/components/SmartSearch";
 import { BEST_MATCH_ROW_CLASS, bestScoreIndex, searchAndScore, type FieldSpec } from "@/lib/smart-search";
 import { ListPagination } from "@/components/ListPagination";
 import { useListPagination } from "@/hooks/use-list-pagination";
-import { newestFirst } from "@/lib/list-pagination";
 import { fetchAllRows } from "@/lib/fetch-all-rows";
 import { toast } from "sonner";
 import { PatientPicker, type PickedPatient } from "@/components/PatientPicker";
@@ -321,7 +321,7 @@ function VpaList() {
     const idx = bestScoreIndex(scored);
     return idx >= 0 ? scored[idx].row.id : null;
   }, [enriched, statut, periodBounds, q, vpaFields, filtreSup]);
-  const orderedRows = useMemo(() => newestFirst(filtered, (r) => r.created_at), [filtered]);
+  const orderedRows = useMemo(() => sortByPatientName(filtered, (r) => r.patient, (r) => r.created_at), [filtered]);
   const pagination = useListPagination(orderedRows, JSON.stringify([q, statut, periode, dateFrom, dateTo, filtreSup]));
 
   const openDemande = (id: string) => navigate({ to: "/vpa/$id", params: { id }, search: { tab: "fiche" } });

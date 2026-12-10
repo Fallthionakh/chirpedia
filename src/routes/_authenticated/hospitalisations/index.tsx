@@ -1,3 +1,4 @@
+import { sortByPatientName } from "@/lib/patient-sort";
 import { isDecesHospitalisation } from "@/lib/deces";
 import { syncPatientDeces } from "@/lib/deces-patient";
 import { SearchableSelect } from "@/components/SearchableSelect";
@@ -16,7 +17,6 @@ import { BEST_MATCH_ROW_CLASS, bestScoreIndex, searchAndScore, type FieldSpec } 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ListPagination } from "@/components/ListPagination";
 import { useListPagination } from "@/hooks/use-list-pagination";
-import { newestFirst } from "@/lib/list-pagination";
 import { fetchAllRows } from "@/lib/fetch-all-rows";
 import { StayDurationBadge } from "@/components/StayDurationBadge";
 import { stayExitDate } from "@/lib/stay-duration";
@@ -189,10 +189,10 @@ function List() {
 
   const reset = () => { setStatut("tous"); setTypeSejour("tous"); setMotifSortie("tous"); setService(""); setDebut(""); setFin(""); setDiag(""); setFiltreSup("actifs"); };
   const hasF = statut !== "tous" || typeSejour !== "tous" || motifSortie !== "tous" || !!service || !!debut || !!fin || !!diag || filtreSup !== "actifs";
-  const orderedItems = useMemo(() => newestFirst(items, (h) => h.date_entree), [items]);
+  const orderedItems = useMemo(() => sortByPatientName(items, (h) => h.patient, (h) => h.date_entree), [items]);
   const pagination = useListPagination(orderedItems, JSON.stringify([q, statut, typeSejour, motifSortie, service, debut, fin, diag, filtreSup]));
-  const pendingPagination = useListPagination(searchAndScore(pending, q, [{ get: (p) => `${p.patient?.prenom ?? ""} ${p.patient?.nom ?? ""} ${p.patient?.numero_dossier ?? ""} ${p.patient?.telephone_parent ?? ""} ${p.motif ?? ""} ${p.diagnostic_entree ?? ""}` }]).map(({ row }) => row), q);
-  const vpaPagination = useListPagination(searchAndScore(vpaHosp, q, [{ get: (p) => `${p.patient?.prenom ?? ""} ${p.patient?.nom ?? ""} ${p.patient?.numero_dossier ?? ""} ${p.motif ?? ""} ${p.diagnostic ?? ""}` }]).map(({ row }) => row), q);
+  const pendingPagination = useListPagination(sortByPatientName(searchAndScore(pending, q, [{ get: (p) => `${p.patient?.prenom ?? ""} ${p.patient?.nom ?? ""} ${p.patient?.numero_dossier ?? ""} ${p.patient?.telephone_parent ?? ""} ${p.motif ?? ""} ${p.diagnostic_entree ?? ""}` }]).map(({ row }) => row), (p) => p.patient), q);
+  const vpaPagination = useListPagination(sortByPatientName(searchAndScore(vpaHosp, q, [{ get: (p) => `${p.patient?.prenom ?? ""} ${p.patient?.nom ?? ""} ${p.patient?.numero_dossier ?? ""} ${p.motif ?? ""} ${p.diagnostic ?? ""}` }]).map(({ row }) => row), (p) => p.patient), q);
 
   const handleCloturer = async (id: string) => {
     const reason = window.prompt("Motif de clôture (Exéat, Décès, Référence, Transfert) :", "Exéat");

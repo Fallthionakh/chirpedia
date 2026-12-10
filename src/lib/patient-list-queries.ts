@@ -15,7 +15,7 @@ export function patientPreviewOptions(userId: string, filters: PatientFilters) {
     staleTime: 30_000,
     queryFn: async ({ signal }) => {
       let req = supabase.from("patients").select(columns, { count: "exact" })
-        .order("date_enregistrement", { ascending: false }).order("created_at", { ascending: false }).order("id");
+        .order("prenom").order("nom").order("id");
       if (filters.sexe === "M" || filters.sexe === "F" || filters.sexe === "I") req = req.eq("sexe", filters.sexe);
       if (filters.tranche !== "toutes") req = req.eq("tranche_age", filters.tranche);
       if (filters.debut) req = req.gte("date_enregistrement", filters.debut);

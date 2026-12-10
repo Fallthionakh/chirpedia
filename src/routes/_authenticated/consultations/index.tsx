@@ -1,3 +1,4 @@
+import { sortByPatientName } from "@/lib/patient-sort";
 import { DECES_CONSULTATION_LABELS, isDecesConsultation } from "@/lib/deces";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -14,7 +15,6 @@ import { BEST_MATCH_ROW_CLASS, bestScoreIndex, searchAndScore, type FieldSpec } 
 import { useAuth, useRoles } from "@/hooks/use-auth";
 import { ListPagination } from "@/components/ListPagination";
 import { useListPagination } from "@/hooks/use-list-pagination";
-import { newestFirst } from "@/lib/list-pagination";
 import { fetchAllRows } from "@/lib/fetch-all-rows";
 
 export const Route = createFileRoute("/_authenticated/consultations/")({
@@ -177,7 +177,7 @@ function ConsultationsList() {
 
   const reset = () => { setDebut(""); setFin(""); setMotif(""); setDiag(""); setFiltreStatut("tous"); setFiltreSup("actifs"); };
   const hasF = !!debut || !!fin || !!motif || !!diag || filtreStatut !== "tous" || filtreSup !== "actifs";
-  const orderedItems = useMemo(() => newestFirst(items, (c) => c.date_consultation), [items]);
+  const orderedItems = useMemo(() => sortByPatientName(items, (c) => c.patient, (c) => c.date_consultation), [items]);
   const pagination = useListPagination(orderedItems, JSON.stringify([q, filtreStatut, filtreSup, debut, fin, motif, diag]));
 
   const stats = useMemo(() => {

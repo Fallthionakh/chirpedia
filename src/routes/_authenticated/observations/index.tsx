@@ -1,3 +1,4 @@
+import { sortByPatientName } from "@/lib/patient-sort";
 import { isDecesHospitalisation } from "@/lib/deces";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
@@ -10,7 +11,6 @@ import { SmartSearch } from "@/components/SmartSearch";
 import { BEST_MATCH_ROW_CLASS, bestScoreIndex, searchAndScore, type FieldSpec } from "@/lib/smart-search";
 import { ListPagination } from "@/components/ListPagination";
 import { useListPagination } from "@/hooks/use-list-pagination";
-import { newestFirst } from "@/lib/list-pagination";
 import { fetchAllRows } from "@/lib/fetch-all-rows";
 import { StayDurationBadge } from "@/components/StayDurationBadge";
 import { stayExitDate, formatStayDuration } from "@/lib/stay-duration";
@@ -119,9 +119,9 @@ function List() {
     return idx >= 0 ? scored[idx].row.id : null;
   }, [items, q, statut, obsFields]);
 
-  const pending = useMemo(() => filtered.filter((r) => r.pending_admission), [filtered]);
+  const pending = useMemo(() => sortByPatientName(filtered.filter((r) => r.pending_admission), (r) => r.patient), [filtered]);
   const nonPending = useMemo(() => filtered.filter((r) => !r.pending_admission), [filtered]);
-  const orderedRows = useMemo(() => newestFirst(nonPending, (r) => r.date_entree), [nonPending]);
+  const orderedRows = useMemo(() => sortByPatientName(nonPending, (r) => r.patient, (r) => r.date_entree), [nonPending]);
   const pagination = useListPagination(orderedRows, JSON.stringify([q, statut]));
   const pendingPagination = useListPagination(pending, JSON.stringify([q, statut]));
 

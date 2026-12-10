@@ -1,3 +1,4 @@
+import { sortByPatientName } from "@/lib/patient-sort";
 import { SearchableSelect } from "@/components/SearchableSelect";
 import { createFileRoute, Link, useNavigate, useRouter, type SearchSchemaInput } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
@@ -13,7 +14,7 @@ import { SmartSearch } from "@/components/SmartSearch";
 import { Highlight } from "@/components/Highlight";
 import { BEST_MATCH_ROW_CLASS, bestScoreIndex, searchAndScore, type FieldSpec } from "@/lib/smart-search";
 import { ListPagination } from "@/components/ListPagination";
-import { newestFirst, paginateRows } from "@/lib/list-pagination";
+import { paginateRows } from "@/lib/list-pagination";
 import { patientPreviewOptions, patientCompleteOptions, patientListKey, type Patient } from "@/lib/patient-list-queries";
 import { Button } from "@/components/ui/button";
 
@@ -98,7 +99,7 @@ function PatientsList() {
     const idx = bestScoreIndex(scored);
     return idx >= 0 ? scored[idx]?.row.id ?? null : null;
   }, [q, scored]);
-  const orderedPatients = useMemo(() => newestFirst(filteredPatients, (p) => p.date_enregistrement), [filteredPatients]);
+  const orderedPatients = useMemo(() => sortByPatientName(filteredPatients, (p) => p, (p) => p.date_enregistrement), [filteredPatients]);
   const pagination = { ...paginateRows(orderedPatients, page), setPage: (page: number) => { void navigate({ to: "/patients", search: (prev) => ({ ...prev, page }) }); } };
   const [sel, setSel] = useState<Set<string>>(new Set());
   const resultCount = complete.data ? filteredPatients.length : q.trim() ? null : preview.count;

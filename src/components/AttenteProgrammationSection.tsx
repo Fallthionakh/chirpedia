@@ -1,3 +1,4 @@
+import { sortByPatientName } from "@/lib/patient-sort";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { CalendarPlus, Trash2, UserPlus } from "lucide-react";
@@ -51,7 +52,7 @@ export function AttenteProgrammationSection({ canWrite, onProgrammer }: { canWri
     { get: (r) => r.diagnostic }, { get: (r) => r.indication }, { get: (r) => r.note },
     { get: (r) => { const d = vpa.get(r.patient_id); return d ? [vpaLabel(d.primary), ...d.others].join(" ") : ""; }, mode: "identifier", weight: 2 },
   ]), [rows, q, vpa]);
-  const list = scored.map((s) => s.row);
+  const list = sortByPatientName(scored.map((s) => s.row), (r) => r.patient);
   const best = q.trim() ? list[bestScoreIndex(scored)]?.id : undefined;
   const pagination = useListPagination(list, q);
   const waitingIds = useMemo(() => rows.map((r) => r.patient_id), [rows]);

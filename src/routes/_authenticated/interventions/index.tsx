@@ -1,3 +1,4 @@
+import { sortByPatientName } from "@/lib/patient-sort";
 import { PathologieCombobox } from "@/components/PathologieCombobox";
 import { SharedLabelSelect } from "@/components/SharedLabelSelect";
 const CHIRURGIENS = ["Dr DANIEL", "Dr GAKVANI", "Dr VANESSA", "Dr FATOU TRAORE"];
@@ -30,7 +31,6 @@ import { AnestheticMonitoringSection } from "@/components/AnestheticMonitoringSe
 import { Button } from "@/components/ui/button";
 import { ListPagination } from "@/components/ListPagination";
 import { useListPagination } from "@/hooks/use-list-pagination";
-import { newestFirst } from "@/lib/list-pagination";
 import { fetchAllRows } from "@/lib/fetch-all-rows";
 import { loadVpaNumbers } from "@/lib/load-vpa-numbers";
 import { resolveVpaNumber, vpaDisplay } from "@/lib/vpa-number";
@@ -229,7 +229,7 @@ function List() {
 
   const resetF = () => navigate({ search: (s: typeof search) => ({ ...s, debut: "", fin: "", type: "", chir: "", evo: "tous" }) });
   const hasF = !!debut || !!fin || !!typeF || !!chirF || evoF !== "tous";
-  const orderedItems = useMemo(() => newestFirst(items, (i) => i.date_operatoire), [items]);
+  const orderedItems = useMemo(() => sortByPatientName(items, (i) => i.patient, (i) => i.date_operatoire), [items]);
   // Regroupe les temps d'une même intervention (même patient) sur une seule entrée.
   const groupedItems = useMemo(() => {
     const map = new Map<string, Row[]>(); const out: Row[][] = [];
@@ -411,7 +411,7 @@ function ProgrammeSection({ reload, focusDate, onReload, onEdit }: { reload: num
   const [filtreSup, setFiltreSup] = useState<"actifs" | "supprimes" | "tous">("actifs");
   const [allRows, setRows] = useState<Prog[]>([]);
   const [progQ, setProgQ] = useState("");
-  const rows = useMemo(() => allRows.filter((r) => matchesQuery([r.patient?.prenom, r.patient?.nom, r.patient?.numero_dossier, r.patient?.ancien_numero_dossier, r.type_intervention, r.diagnostic, r.indication, r.chirurgien, r.salle, r.numero_vpa, r.numero_vpa_texte, r.responsable_vpa, r.commentaire, r.statut, r.date_prevue, formatDate(r.date_prevue)], progQ)), [allRows, progQ]);
+  const rows = useMemo(() => sortByPatientName(allRows.filter((r) => matchesQuery([r.patient?.prenom, r.patient?.nom, r.patient?.numero_dossier, r.patient?.ancien_numero_dossier, r.type_intervention, r.diagnostic, r.indication, r.chirurgien, r.salle, r.numero_vpa, r.numero_vpa_texte, r.responsable_vpa, r.commentaire, r.statut, r.date_prevue, formatDate(r.date_prevue)], progQ)), (r) => r.patient, (r) => r.date_prevue), [allRows, progQ]);
   const [bloodSet, setBloodSet] = useState<Set<string>>(new Set());
   const [voir, setVoir] = useState<Prog | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
