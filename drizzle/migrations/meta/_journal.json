@@ -274,6 +274,20 @@
       "when": 1796821039049,
       "tag": "0038_consultations_deces_consultation",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1796915023921,
+      "tag": "0039_beds_manage_by_poste",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1796915093563,
+      "tag": "0040_beds_manage_by_access_grid",
+      "breakpoints": true
     }
   ]
 }

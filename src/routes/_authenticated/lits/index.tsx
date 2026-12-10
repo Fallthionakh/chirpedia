@@ -9,6 +9,7 @@ import { SmartSearch } from "@/components/SmartSearch";
 import { bestScoreIndex, searchAndScore, type FieldSpec } from "@/lib/smart-search";
 import { formatDate } from "@/lib/medical";
 import { sortBedsByOccupancy } from "@/lib/bed-order";
+import { BED_DENIED_MESSAGE, bedWriteApplied } from "@/lib/bed-access";
 import { ConsignesDialog, fetchConsigneSummaries, type ConsigneSummary } from "@/components/ConsignesDialog";
 
 function initials(prenom: string, nom: string) {
@@ -53,6 +54,12 @@ function LitsPage() {
   const [summaries, setSummaries] = useState<Map<string, ConsigneSummary>>(new Map());
   const [reload, setReload] = useState(0);
   const [consigneReload, setConsigneReload] = useState(0);
+  // Gestion des lits (créer, modifier, hors service, supprimer) : même règle que la base.
+  const [canManage, setCanManage] = useState(false);
+
+  useEffect(() => {
+    void supabase.rpc("can_manage_beds").then(({ data }) => setCanManage(data === true));
+  }, []);
 
   useEffect(() => {
     setLoading(true);
@@ -123,14 +130,16 @@ function LitsPage() {
 
   const remove = async (b: Bed) => {
     if (!confirm(`Supprimer le lit ${b.label} (${b.service}) ?`)) return;
-    const { error } = await supabase.from("beds").delete().eq("id", b.id);
+    const { data, error } = await supabase.from("beds").delete().eq("id", b.id).select("id");
     if (error) return toast.error(error.message);
+    if (!bedWriteApplied(data)) return toast.error(BED_DENIED_MESSAGE);
     toast.success("Lit supprimé"); setReload((x) => x + 1);
   };
   const toggle = async (b: Bed) => {
     const next = b.status === "actif" ? "hors_service" : "actif";
-    const { error } = await supabase.from("beds").update({ status: next }).eq("id", b.id);
+    const { data, error } = await supabase.from("beds").update({ status: next }).eq("id", b.id).select("id");
     if (error) return toast.error(error.message);
+    if (!bedWriteApplied(data)) return toast.error(BED_DENIED_MESSAGE);
     toast.success(next === "actif" ? "Lit réactivé" : "Lit mis hors service"); setReload((x) => x + 1);
   };
 
@@ -141,7 +150,7 @@ function LitsPage() {
           <h1 className="text-2xl font-semibold tracking-tight">Gestion des lits</h1>
           <p className="text-sm text-muted-foreground">Occupation en temps réel par service.</p>
         </div>
-        <button onClick={() => setCreating(true)} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Plus className="h-4 w-4" />Nouveau lit</button>
+        {canManage && <button onClick={() => setCreating(true)} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"><Plus className="h-4 w-4" />Nouveau lit</button>}
       </div>
 
       <div className="flex flex-wrap gap-3">
@@ -365,10 +374,10 @@ function LitsPage() {
                         )}
 
                         <div className={`mt-auto flex flex-wrap gap-1 pt-1 transition ${o ? "opacity-100" : "opacity-0 group-hover:opacity-100 focus-within:opacity-100"}`} onClick={(e) => e.stopPropagation()}>
-                          <button onClick={() => setEditing(b)} className="rounded-lg border px-2 py-1 text-[11px] hover:bg-accent" title="Modifier le lit"><Pencil className="h-3 w-3" /></button>
+                          {canManage && <button onClick={() => setEditing(b)} className="rounded-lg border px-2 py-1 text-[11px] hover:bg-accent" title="Modifier le lit"><Pencil className="h-3 w-3" /></button>}
                           {o && <button onClick={() => setTransferring(o)} className="rounded-lg border px-2 py-1 text-[11px] hover:bg-accent" title="Changer de lit"><ArrowRightLeft className="h-3 w-3" /></button>}
-                          <button onClick={() => toggle(b)} className="rounded-lg border px-2 py-1 text-[11px] hover:bg-accent" title={hs ? "Réactiver" : "Mettre hors service"}><Power className="h-3 w-3" /></button>
-                          <button onClick={() => remove(b)} disabled={!!o} className="rounded-lg border px-2 py-1 text-[11px] text-destructive hover:bg-destructive/10 disabled:opacity-40" title={o ? "Lit occupé" : "Supprimer"}><Trash2 className="h-3 w-3" /></button>
+                          {canManage && <button onClick={() => toggle(b)} className="rounded-lg border px-2 py-1 text-[11px] hover:bg-accent" title={hs ? "Réactiver" : "Mettre hors service"}><Power className="h-3 w-3" /></button>}
+                          {canManage && <button onClick={() => remove(b)} disabled={!!o} className="rounded-lg border px-2 py-1 text-[11px] text-destructive hover:bg-destructive/10 disabled:opacity-40" title={o ? "Lit occupé" : "Supprimer"}><Trash2 className="h-3 w-3" /></button>}
                         </div>
                       </div>
                     </div>
@@ -383,7 +392,7 @@ function LitsPage() {
       {(creating || editing) && (
         <BedDialog bed={editing} onClose={() => { setCreating(false); setEditing(null); }} onSaved={() => { setCreating(false); setEditing(null); setReload((x) => x + 1); }} services={services} />
       )}
-      {viewingHospId && <HospInfoDialog id={viewingHospId} onClose={() => setViewingHospId(null)} onTransfer={(occ) => { setViewingHospId(null); setTransferring(occ); }} onEditBed={(bed) => { setViewingHospId(null); setEditing(bed); }} beds={beds} />}
+      {viewingHospId && <HospInfoDialog id={viewingHospId} onClose={() => setViewingHospId(null)} onTransfer={(occ) => { setViewingHospId(null); setTransferring(occ); }} onEditBed={(bed) => { setViewingHospId(null); setEditing(bed); }} canManage={canManage} beds={beds} />}
       {transferring && <TransferBedDialog hosp={transferring} onClose={() => setTransferring(null)} onSaved={() => { setTransferring(null); setReload((x) => x + 1); }} />}
       {admitBed && <AdmitDialog bed={admitBed} onClose={() => setAdmitBed(null)} onSaved={() => { setAdmitBed(null); setReload((x) => x + 1); }} />}
       {consigneFor && consigneFor.patient && (
@@ -421,11 +430,12 @@ function BedDialog({ bed, onClose, onSaved, services }: { bed: Bed | null; onClo
     setSaving(true);
     const { data: u } = await supabase.auth.getUser();
     const payload = { service: f.service.trim(), room: f.room.trim() || null, label: f.label.trim(), status: f.status, notes: f.notes.trim() || null };
-    const { error } = bed
-      ? await supabase.from("beds").update(payload).eq("id", bed.id)
-      : await supabase.from("beds").insert({ ...payload, created_by: u.user?.id });
+    const { data, error } = bed
+      ? await supabase.from("beds").update(payload).eq("id", bed.id).select("id")
+      : await supabase.from("beds").insert({ ...payload, created_by: u.user?.id }).select("id");
     setSaving(false);
-    if (error) return toast.error(error.message);
+    if (error) return toast.error(error.code === "42501" ? BED_DENIED_MESSAGE : error.message);
+    if (!bedWriteApplied(data)) return toast.error(BED_DENIED_MESSAGE);
     toast.success(bed ? "Lit modifié" : "Lit créé"); onSaved();
   };
 
@@ -471,7 +481,7 @@ type HospFull = {
   patient: { id: string; prenom: string; nom: string; numero_dossier: string; telephone_parent: string | null } | null;
 };
 
-function HospInfoDialog({ id, onClose, onTransfer, onEditBed, beds }: { id: string; onClose: () => void; onTransfer: (occ: OccRow) => void; onEditBed: (bed: Bed) => void; beds: Bed[] }) {
+function HospInfoDialog({ id, onClose, onTransfer, onEditBed, canManage, beds }: { id: string; onClose: () => void; onTransfer: (occ: OccRow) => void; onEditBed: (bed: Bed) => void; canManage: boolean; beds: Bed[] }) {
   const [h, setH] = useState<HospFull | null>(null);
   const [loading, setLoading] = useState(true);
   useEffect(() => {
@@ -512,7 +522,7 @@ function HospInfoDialog({ id, onClose, onTransfer, onEditBed, beds }: { id: stri
             {h.observations && <Info label="Observations" value={h.observations} block />}
             {h.devenir && <Info label="Devenir" value={`${h.devenir}${h.devenir_commentaire ? ` — ${h.devenir_commentaire}` : ""}`} block />}
             <div className="flex flex-wrap justify-end gap-2 pt-2">
-              {h.service && h.lit && (() => {
+              {canManage && h.service && h.lit && (() => {
                 const currentBed = beds.find((b) => b.service === h.service && b.label === h.lit);
                 return currentBed ? (
                   <button onClick={() => onEditBed(currentBed)} className="rounded-md border px-3 py-1.5 text-xs hover:bg-accent inline-flex items-center gap-1"><Pencil className="h-3 w-3" />Modifier le lit</button>

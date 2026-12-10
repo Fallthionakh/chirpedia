@@ -3665,6 +3665,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      can_manage_beds: { Args: Record<PropertyKey, never>; Returns: boolean }
       can_manage_password_resets: {
         Args: { _user_id: string }
         Returns: boolean
