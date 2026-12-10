@@ -1,3 +1,4 @@
+import { upperName } from "@/lib/patient-name";
 import { useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -41,8 +42,8 @@ export function NouveauPatientInline({ onCancel, onCreated }: { onCancel: () => 
         <button type="button" onClick={onCancel} className="text-xs text-muted-foreground hover:text-foreground">Annuler</button>
       </div>
       <div className="grid grid-cols-2 gap-2">
-        <label className="block"><span className="mb-1 block text-xs">Prénom *</span><input value={prenom} onChange={(e) => setPrenom(e.target.value)} className="w-full rounded-md border bg-background px-2 py-1.5 text-sm" /></label>
-        <label className="block"><span className="mb-1 block text-xs">Nom *</span><input value={nom} onChange={(e) => setNom(e.target.value)} className="w-full rounded-md border bg-background px-2 py-1.5 text-sm" /></label>
+        <label className="block"><span className="mb-1 block text-xs">Prénom *</span><input value={prenom} onChange={(e) => setPrenom(upperName(e.target.value))} className="w-full rounded-md border bg-background px-2 py-1.5 text-sm" /></label>
+        <label className="block"><span className="mb-1 block text-xs">Nom *</span><input value={nom} onChange={(e) => setNom(upperName(e.target.value))} className="w-full rounded-md border bg-background px-2 py-1.5 text-sm" /></label>
         <label className="block"><span className="mb-1 block text-xs">Sexe *</span>
           <SearchableSelect value={sexe} onChange={(e) => setSexe(e.target.value as "M" | "F" | "I" | "")} className="w-full rounded-md border bg-background px-2 py-1.5 text-sm">
             <option value="">—</option><option value="M">Masculin</option><option value="F">Féminin</option><option value="I">Indéterminé</option>

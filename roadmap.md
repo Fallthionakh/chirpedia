@@ -141,3 +141,7 @@
 - [x] Rattraper un décès non marqué en rouvrant la consultation ou l'exéat
 - [x] Compter les trois types dans les rapports d'activité
 - [x] Actualiser le guide, tester les règles et vérifier les écrans sans enregistrer sur un dossier réel
+
+## Noms et prénoms en majuscules
+- [x] Patients : dossiers existants convertis, saisie forcée en majuscules
+- [x] Archives, comptes utilisateurs et agents RH : même règle

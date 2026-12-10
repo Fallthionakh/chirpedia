@@ -1,3 +1,4 @@
+import { upperName } from "@/lib/patient-name";
 import { SearchableSelect } from "@/components/SearchableSelect";
 import { SharedLabelSelect } from "@/components/SharedLabelSelect";
 import { useEffect, useState } from "react";
@@ -402,8 +403,8 @@ export function PatientForm({ mode = "route", onCreated, onCancel }: {
         <Section title="Informations administratives">
           <Grid>
             <F label="Numéro de dossier" value={form.ancien_numero_dossier} onChange={(v) => set("ancien_numero_dossier", v)} />
-            <F label="Prénom *" value={form.prenom} onChange={(v) => set("prenom", v)} required />
-            <F label="Nom *" value={form.nom} onChange={(v) => set("nom", v)} required />
+            <F label="Prénom *" value={form.prenom} onChange={(v) => set("prenom", upperName(v))} required />
+            <F label="Nom *" value={form.nom} onChange={(v) => set("nom", upperName(v))} required />
             <Select label="Sexe *" value={form.sexe} onChange={(v) => set("sexe", v as "M" | "F" | "I")} options={[{ value: "M", label: "Garçon" }, { value: "F", label: "Fille" }, { value: "I", label: "Indéterminé" }]} />
             <div className="md:col-span-2 rounded-md border bg-secondary/30 p-3">
               <div className="mb-2 flex flex-wrap items-center gap-4 text-sm">

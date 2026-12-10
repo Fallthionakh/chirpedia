@@ -1,3 +1,4 @@
+import { upperName } from "@/lib/patient-name";
 import { SearchableSelect } from "@/components/SearchableSelect";
 import { loadVpaNumbers } from "@/lib/load-vpa-numbers";
 import { resolveVpaNumber } from "@/lib/vpa-number";
@@ -456,8 +457,8 @@ function IdentityCard({ patient, onSaved }: { patient: Patient; onSaved: () => v
     )}>
       {editing ? (
         <div className="grid gap-3 md:grid-cols-2">
-          <label className="block"><span className="mb-1.5 block text-sm font-medium">Prénom</span><input value={v.prenom} onChange={(e) => setV({ ...v, prenom: e.target.value })} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
-          <label className="block"><span className="mb-1.5 block text-sm font-medium">Nom</span><input value={v.nom} onChange={(e) => setV({ ...v, nom: e.target.value })} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
+          <label className="block"><span className="mb-1.5 block text-sm font-medium">Prénom</span><input value={v.prenom} onChange={(e) => setV({ ...v, prenom: upperName(e.target.value) })} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
+          <label className="block"><span className="mb-1.5 block text-sm font-medium">Nom</span><input value={v.nom} onChange={(e) => setV({ ...v, nom: upperName(e.target.value) })} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
           <label className="block"><span className="mb-1.5 block text-sm font-medium">Sexe</span>
             <SearchableSelect value={v.sexe} onChange={(e) => setV({ ...v, sexe: e.target.value as "M" | "F" | "I" })} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
               <option value="M">Garçon</option><option value="F">Fille</option><option value="I">Indéterminé</option>

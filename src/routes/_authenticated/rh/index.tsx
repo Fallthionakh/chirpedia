@@ -1,3 +1,4 @@
+import { upperName } from "@/lib/patient-name";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -95,7 +96,7 @@ function Personnel() {
       <Dialog open={open} onOpenChange={setOpen}><DialogContent><DialogHeader><DialogTitle>Nouvel agent</DialogTitle></DialogHeader>
         <div className="grid grid-cols-2 gap-3">
           {(["prenom", "nom", "fonction", "poste", "telephone"] as const).map((k) => (
-            <div key={k} className={k === "telephone" ? "col-span-2" : ""}><Label>{({ prenom: "Prénom *", nom: "Nom", fonction: "Fonction", poste: "Poste", telephone: "Téléphone" })[k]}</Label><Input value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} placeholder={k === "fonction" ? "Infirmier, aide-soignant…" : k === "poste" ? "Hospitalisation, bloc…" : ""} /></div>
+            <div key={k} className={k === "telephone" ? "col-span-2" : ""}><Label>{({ prenom: "Prénom *", nom: "Nom", fonction: "Fonction", poste: "Poste", telephone: "Téléphone" })[k]}</Label><Input value={f[k]} onChange={(e) => setF({ ...f, [k]: k === "prenom" || k === "nom" ? upperName(e.target.value) : e.target.value })} placeholder={k === "fonction" ? "Infirmier, aide-soignant…" : k === "poste" ? "Hospitalisation, bloc…" : ""} /></div>
           ))}
           <div className="col-span-2"><Label>Sexe</Label><select className="h-9 w-full rounded-md border bg-background px-2 text-sm" value={f.sexe} onChange={(e) => setF({ ...f, sexe: e.target.value })}><option value="">—</option><option value="M">Masculin</option><option value="F">Féminin</option></select></div>
         </div>

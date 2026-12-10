@@ -1,3 +1,4 @@
+import { upperName } from "@/lib/patient-name";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -122,7 +123,7 @@ function AgentPage() {
       <Dialog open={!!identity} onOpenChange={(open) => { if (!open) setIdentity(null); }}><DialogContent>
         <DialogHeader><DialogTitle>Modifier la fiche agent</DialogTitle></DialogHeader>
         {identity && <div className="grid gap-3 sm:grid-cols-2">
-          {(["prenom", "nom", "fonction", "telephone"] as const).map((field) => <div key={field}><Label>{({ prenom: "Prénom *", nom: "Nom", fonction: "Fonction", telephone: "Téléphone" })[field]}</Label><Input value={identity[field]} onChange={(e) => setIdentity({ ...identity, [field]: e.target.value })} /></div>)}
+          {(["prenom", "nom", "fonction", "telephone"] as const).map((field) => <div key={field}><Label>{({ prenom: "Prénom *", nom: "Nom", fonction: "Fonction", telephone: "Téléphone" })[field]}</Label><Input value={identity[field]} onChange={(e) => setIdentity({ ...identity, [field]: field === "prenom" || field === "nom" ? upperName(e.target.value) : e.target.value })} /></div>)}
           <div><Label>Sexe</Label><select className="h-9 w-full rounded-md border bg-background px-2 text-sm" value={identity.sexe} onChange={(e) => setIdentity({ ...identity, sexe: e.target.value })}><option value="">—</option><option value="M">Masculin</option><option value="F">Féminin</option></select></div>
         </div>}
         <DialogFooter><Button onClick={saveIdentity}>Enregistrer</Button></DialogFooter>

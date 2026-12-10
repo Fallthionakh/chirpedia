@@ -1,3 +1,4 @@
+import { upperName } from "@/lib/patient-name";
 import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -314,8 +315,8 @@ function RenameDialog({ a, onClose, onSaved }: { a: Agent | null; onClose: () =>
     <Dialog open={!!a} onOpenChange={(o) => { if (!o) { onClose(); setF(null); } }}><DialogContent>
       <DialogHeader><DialogTitle>Modifier le nom</DialogTitle></DialogHeader>
       {cur && <div className="grid grid-cols-2 gap-3">
-        <div><Label>Prénom *</Label><Input value={cur.prenom} onChange={(e) => setF({ ...cur, prenom: e.target.value })} /></div>
-        <div><Label>Nom</Label><Input value={cur.nom} onChange={(e) => setF({ ...cur, nom: e.target.value })} /></div>
+        <div><Label>Prénom *</Label><Input value={cur.prenom} onChange={(e) => setF({ ...cur, prenom: upperName(e.target.value) })} /></div>
+        <div><Label>Nom</Label><Input value={cur.nom} onChange={(e) => setF({ ...cur, nom: upperName(e.target.value) })} /></div>
       </div>}
       <DialogFooter><Button onClick={async () => {
         if (!a || !cur?.prenom.trim()) return toast.error("Prénom obligatoire");

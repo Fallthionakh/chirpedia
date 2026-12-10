@@ -1313,6 +1313,31 @@ export type Database = {
         }
         Relationships: []
       }
+      noms_avant_majuscules: {
+        Row: {
+          nom: string | null
+          prenom: string | null
+          row_id: string
+          saved_at: string
+          table_name: string
+        }
+        ComputedFields: never
+        Insert: {
+          nom?: string | null
+          prenom?: string | null
+          row_id: string
+          saved_at?: string
+          table_name: string
+        }
+        Update: {
+          nom?: string | null
+          prenom?: string | null
+          row_id?: string
+          saved_at?: string
+          table_name?: string
+        }
+        Relationships: []
+      }
       operative_reports: {
         Row: {
           abord: string | null
@@ -1801,6 +1826,28 @@ export type Database = {
           telephone_urgence?: string | null
           tranche_age?: string | null
           updated_at?: string
+        }
+        Relationships: []
+      }
+      patients_noms_avant_majuscules: {
+        Row: {
+          nom: string | null
+          patient_id: string
+          prenom: string | null
+          saved_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          nom?: string | null
+          patient_id: string
+          prenom?: string | null
+          saved_at?: string
+        }
+        Update: {
+          nom?: string | null
+          patient_id?: string
+          prenom?: string | null
+          saved_at?: string
         }
         Relationships: []
       }

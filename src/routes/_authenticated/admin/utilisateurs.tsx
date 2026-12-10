@@ -1,3 +1,4 @@
+import { upperName } from "@/lib/patient-name";
 import { SmartSearch, matchesQuery } from "@/components/SmartSearch";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -207,8 +208,8 @@ function AdminUsersPage() {
               <TabsTrigger value="perms">Permissions</TabsTrigger>
             </TabsList>
             <TabsContent value="infos" className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
-              <Field label="Prénom" value={prenom} onChange={setPrenom} required />
-              <Field label="Nom" value={nom} onChange={setNom} required />
+              <Field label="Prénom" value={prenom} onChange={(v) => setPrenom(upperName(v))} required />
+              <Field label="Nom" value={nom} onChange={(v) => setNom(upperName(v))} required />
               <Field label="Email" type="email" value={email} onChange={setEmail} required />
               <PasswordField label="Mot de passe" value={password} onChange={setPassword} show={showPwd} onToggle={() => setShowPwd((s) => !s)} />
             </TabsContent>
@@ -375,8 +376,8 @@ function AdminUsersPage() {
                 </TabsList>
 
                 <TabsContent value="infos" className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
-                  <Field label="Prénom" value={editing.prenom} onChange={(v) => setEditing({ ...editing, prenom: v })} />
-                  <Field label="Nom" value={editing.nom} onChange={(v) => setEditing({ ...editing, nom: v })} />
+                  <Field label="Prénom" value={editing.prenom} onChange={(v) => setEditing({ ...editing, prenom: upperName(v) })} />
+                  <Field label="Nom" value={editing.nom} onChange={(v) => setEditing({ ...editing, nom: upperName(v) })} />
                   <Field label="Email" type="email" value={editing.email} onChange={(v) => setEditing({ ...editing, email: v })} required disabled={editing.id === user?.id} />
                   {editing.id !== user?.id && <label className="block">
                     <span className="mb-1.5 block text-sm font-medium">Nouveau mot de passe (optionnel)</span>
