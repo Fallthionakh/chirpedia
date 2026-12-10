@@ -66,7 +66,7 @@ function LitsPage() {
     (async () => {
       const [{ data: b }, { data: h }] = await Promise.all([
         supabase.from("beds").select("id,service,room,label,status,notes").order("service").order("label"),
-        supabase.from("hospitalisations").select("id,lit,service,date_entree,patient:patients(id,prenom,nom,numero_dossier)").is("date_sortie", null).neq("hospitalization_status", "cloturee").not("lit", "is", null).neq("lit", "").not("service", "is", null).neq("service", ""),
+        supabase.from("hospitalisations").select("id,lit,service,date_entree,patient:patients(id,prenom,nom,numero_dossier)").is("date_sortie", null).is("deleted_at", null).neq("hospitalization_status", "cloturee").not("lit", "is", null).neq("lit", "").not("service", "is", null).neq("service", ""),
       ]);
       setBeds((b ?? []) as Bed[]);
       setOcc((h ?? []) as unknown as OccRow[]);
@@ -565,7 +565,7 @@ function TransferBedDialog({ hosp, onClose, onSaved }: { hosp: OccRow; onClose: 
     (async () => {
       const [{ data: bs }, { data: hs }] = await Promise.all([
         supabase.from("beds").select("id,service,room,label,status,notes").eq("status", "actif").order("service").order("label"),
-        supabase.from("hospitalisations").select("id,lit,service").is("date_sortie", null).neq("hospitalization_status", "cloturee"),
+        supabase.from("hospitalisations").select("id,lit,service").is("date_sortie", null).is("deleted_at", null).neq("hospitalization_status", "cloturee"),
       ]);
       setBeds((bs ?? []) as Bed[]);
       const occ = new Set<string>();
@@ -587,8 +587,13 @@ function TransferBedDialog({ hosp, onClose, onSaved }: { hosp: OccRow; onClose: 
     if (!service.trim() || !lit.trim()) return toast.error("Service et lit cibles requis");
     if (service === hosp.service && lit === hosp.lit) return toast.error("Ce patient est déjà dans ce lit");
     setSaving(true);
-    const { error } = await supabase.from("hospitalisations").update({ service, lit }).eq("id", hosp.id);
-    if (error) { setSaving(false); return toast.error(error.message); }
+    const { data: moved, error } = await supabase.from("hospitalisations").update({ service, lit }).eq("id", hosp.id).select("id");
+    if (error) {
+      setSaving(false);
+      return toast.error(error.code === "23505" ? "Ce lit vient d'être occupé par un autre patient. Choisissez un autre lit." : error.message);
+    }
+    // Une modification refusée ne renvoie aucune ligne : ne jamais annoncer un transfert qui n'a pas eu lieu.
+    if (!bedWriteApplied(moved)) { setSaving(false); return toast.error("Droits insuffisants pour changer ce patient de lit. Aucun changement n'a été enregistré."); }
     await supabase.rpc("log_audit", {
       _action: "bed_transfer",
       _module: "hospitalisations",

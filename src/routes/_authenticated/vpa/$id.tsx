@@ -202,7 +202,7 @@ function VpaDetail() {
     const { data: hosp } = await (supabase.from("hospitalisations") as any)
       .select("id,date_entree,service,lit")
       .eq("patient_id", v.patient_id)
-      .is("date_sortie", null)
+      .is("date_sortie", null).is("deleted_at", null)
       .neq("hospitalization_status", "cloturee")
       .order("date_entree", { ascending: false })
       .limit(1)

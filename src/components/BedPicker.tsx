@@ -19,7 +19,7 @@ export function BedPicker({ service, value, onChange, onServiceChange, excludeHo
       setLoaded(false);
       let bedsQ = supabase.from("beds").select("id,service,room,label,status").eq("status", "actif").order("service").order("label");
       if (service.trim()) bedsQ = bedsQ.eq("service", service);
-      let hospQ = supabase.from("hospitalisations").select("id,lit,service").is("date_sortie", null).neq("hospitalization_status", "cloturee");
+      let hospQ = supabase.from("hospitalisations").select("id,lit,service").is("date_sortie", null).is("deleted_at", null).neq("hospitalization_status", "cloturee");
       if (service.trim()) hospQ = hospQ.eq("service", service);
       const [{ data: bs }, { data: hs }] = await Promise.all([bedsQ, hospQ]);
       setBeds((bs ?? []) as Bed[]);

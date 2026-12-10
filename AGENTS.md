@@ -34,8 +34,9 @@
 - VPA number displays share one resolver over bounded permitted programme, VPA and prescription reads sorted by record update time; source clinical records are never rewritten during display.
 - The bloc follows one circuit (À programmer → Programmés → Au bloc → Opérés) shown by CircuitOperatoire above its lists; Express creation is removed while historic Express rows stay readable, so every operation traces back to a programme.
 - New interventions accept only patients with an active programme and a VPA number (guarded in picker and save); a row's own VPA number always wins over the patient's latest via vpaDisplay, other distinct numbers appear behind a discreet +N badge, so entered numbers are never replaced.
-- Programming candidates are consulted, hospitalised or waiting-list patients without an active programme.
 - Smart search favours rows where criteria appear in the typed order and weights earlier criteria more, without dropping order-independent matches.
 - Emergency surgery uses the standard intervention form with ?urgence=1 and an additive interventions.urgence flag; it bypasses only the programme/VPA requirement so CRO entry stays identical.
 - Deaths are recognised only through `src/lib/deces.ts` (consultation death statuses, discharge reason starting with Décès) so lists, reports and statistics count the same records; `syncPatientDeces` mirrors them onto the patient outcome best-effort and never blocks the clinical save.
-- Bed management follows `can_manage_beds()` (admin, nurse, surgeons regardless of grid, or `lits` set to write on an active poste or in the account's access grid), used by both RLS and the UI; bed writes report success only when a row was actually returned, so denied writes never look successful.
+- Bed management follows `can_manage_beds()` (admin, nurse, any surgeon, or `lits` write on an active poste or the access grid), shared by RLS and the UI.
+- Programming candidates are consulted, hospitalised or waiting-list patients without an active programme.
+- Ongoing-stay reads (empty `date_sortie`) exclude soft-deleted stays (`tests/active-stay-queries.test.ts`); bed writes and transfers succeed only when a row is returned.
