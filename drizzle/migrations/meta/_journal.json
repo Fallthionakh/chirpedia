@@ -288,6 +288,13 @@
       "when": 1796915093563,
       "tag": "0040_beds_manage_by_access_grid",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1796915966926,
+      "tag": "0041_beds_manage_all_surgeons",
+      "breakpoints": true
     }
   ]
 }
