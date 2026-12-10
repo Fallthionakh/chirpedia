@@ -1,27 +1,18 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { Stethoscope, Eye, EyeOff, LockKeyhole, Mail } from "lucide-react";
+import { Stethoscope, Eye, EyeOff, Mail, MailCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 
 
 export const Route = createFileRoute("/auth")({
   head: () => ({ meta: [
     { title: "Connexion — CHIRPED" },
-    { name: "description", content: "Connectez-vous à votre espace soignant CHIRPED ou demandez un nouveau mot de passe." },
+    { name: "description", content: "Connectez-vous à votre espace soignant CHIRPED ou recevez un lien pour choisir un nouveau mot de passe." },
     { property: "og:title", content: "Connexion — CHIRPED" },
-    { property: "og:description", content: "Accès à votre espace soignant et demande de renouvellement du mot de passe." },
+    { property: "og:description", content: "Accès à votre espace soignant et récupération du mot de passe par e-mail." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary" },
   ] }),
@@ -30,9 +21,6 @@ export const Route = createFileRoute("/auth")({
   }),
   component: AuthPage,
 });
-
-const CONFIRM_MESSAGE =
-  "Votre nouveau mot de passe a été transmis à l'administrateur. Il sera actif dès son approbation ; l'ancien sera alors supprimé. Pour toute information, veuillez vous rapprocher de Dr DANIEL. Merci";
 
 function AuthPage() {
   const navigate = useNavigate();
@@ -43,11 +31,6 @@ function AuthPage() {
   const [showPwd, setShowPwd] = useState(false);
   const [forgotOpen, setForgotOpen] = useState(false);
   const [forgotEmail, setForgotEmail] = useState("");
-  const [forgotSending, setForgotSending] = useState(false);
-  const [newPwd, setNewPwd] = useState("");
-  const [newPwd2, setNewPwd2] = useState("");
-  const [showNew, setShowNew] = useState(false);
-  const [confirmOpen, setConfirmOpen] = useState(false);
   const [recoverySending, setRecoverySending] = useState(false);
   const [recoverySent, setRecoverySent] = useState(false);
 
@@ -70,28 +53,6 @@ function AuthPage() {
       setRecoverySending(false);
     }
   };
-
-  const submitForgot = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (newPwd.length < 8) { toast.error("Le mot de passe doit contenir au moins 8 caractères."); return; }
-    if (newPwd !== newPwd2) { toast.error("Les deux mots de passe ne correspondent pas."); return; }
-    setForgotSending(true);
-    try {
-      await fetch("/api/public/password-reset-request", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ email: forgotEmail.trim(), password: newPwd }),
-      });
-    } catch {
-      /* message identique quoi qu'il arrive */
-    } finally {
-      setForgotSending(false);
-      setForgotOpen(false);
-      setNewPwd(""); setNewPwd2("");
-      setConfirmOpen(true);
-    }
-  };
-
 
   const goNext = () => {
     if (next) {
@@ -207,75 +168,43 @@ function AuthPage() {
       </div>
 
       <Dialog open={forgotOpen} onOpenChange={setForgotOpen}>
-        <DialogContent className="max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-y-auto rounded-lg sm:max-w-md" onOpenAutoFocus={(event) => event.preventDefault()}>
+        <DialogContent className="max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-y-auto rounded-lg sm:max-w-sm" onOpenAutoFocus={(event) => event.preventDefault()}>
           <DialogHeader className="gap-2 text-left">
-            <DialogTitle className="pr-6 leading-snug">Créer un nouveau mot de passe</DialogTitle>
-            <DialogDescription className="text-justify leading-relaxed">
-              Saisissez l’adresse e-mail utilisée lors de la création de votre compte, puis choisissez et confirmez votre nouveau mot de passe.
+            <DialogTitle className="pr-6 leading-snug">Mot de passe oublié ?</DialogTitle>
+            <DialogDescription className="leading-relaxed">
+              Recevez un lien par e-mail et choisissez vous-même votre nouveau mot de passe.
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-3 border-b pb-4">
-            <p className="text-justify text-sm leading-relaxed text-muted-foreground">Vous ne pouvez plus vous connecter, même en tant qu’administrateur ? Recevez un lien personnel par e-mail pour choisir un nouveau mot de passe sans attendre une approbation.</p>
-            <Field label="Adresse e-mail pour le lien" type="email" value={forgotEmail} onChange={setForgotEmail} autoComplete="off" />
-            <Button type="button" variant="outline" className="h-auto min-h-11 w-full whitespace-normal" disabled={recoverySending || forgotSending} onClick={sendRecoveryEmail}>
-              <Mail className="mr-2 h-4 w-4 shrink-0" />
-              {recoverySending ? "Envoi du lien…" : "Recevoir un lien de réinitialisation"}
-            </Button>
-            {recoverySent && <p role="status" className="text-justify text-sm leading-relaxed text-success">Si cette adresse correspond à un compte, un lien de réinitialisation vous sera envoyé. Consultez votre boîte de réception et les courriers indésirables.</p>}
-          </div>
-          <form onSubmit={submitForgot} autoComplete="off" className="space-y-4">
-            <p className="text-sm font-medium">Ou soumettre un mot de passe à approbation</p>
-            <Field label="Adresse e-mail du compte" type="email" value={forgotEmail} onChange={setForgotEmail} autoComplete="off" required />
-            <label className="block">
-              <span className="mb-1.5 block text-sm font-medium text-foreground">Nouveau mot de passe</span>
-              <div className="relative">
-                <input type={showNew ? "text" : "password"} value={newPwd} onChange={(e) => setNewPwd(e.target.value)} required minLength={8} autoComplete="new-password" autoCapitalize="none"
-                  className="w-full rounded-md border bg-background px-3 py-2 pr-10 text-sm outline-none ring-ring focus:border-ring focus:ring-2" />
-                <Button variant="ghost" size="icon" type="button" onClick={() => setShowNew((v) => !v)} aria-label={showNew ? "Masquer le mot de passe" : "Afficher le mot de passe"} className="absolute right-1 top-0.5 text-muted-foreground">
-                  {showNew ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </Button>
+          {recoverySent ? (
+            <div className="space-y-4">
+              <div role="status" className="flex gap-3 rounded-lg bg-success/10 p-4 text-sm leading-relaxed">
+                <MailCheck className="mt-0.5 h-5 w-5 shrink-0 text-success" aria-hidden="true" />
+                <p>Si cette adresse correspond à un compte, le lien vient d’être envoyé. Regardez aussi vos courriers indésirables.</p>
               </div>
-            </label>
-            <label className="block">
-              <span className="mb-1.5 block text-sm font-medium text-foreground">Confirmer le mot de passe</span>
-              <input type={showNew ? "text" : "password"} value={newPwd2} onChange={(e) => setNewPwd2(e.target.value)} required minLength={8} autoComplete="new-password" autoCapitalize="none"
-                className="w-full rounded-md border bg-background px-3 py-2 text-sm outline-none ring-ring focus:border-ring focus:ring-2" />
-              {newPwd2 && (
-                <span className={`mt-1 block text-xs font-medium ${newPwd === newPwd2 ? "text-success" : "text-destructive"}`}>
-                  {newPwd === newPwd2 ? "Les mots de passe correspondent" : "Les mots de passe ne correspondent pas"}
-                </span>
-              )}
-            </label>
-            <div className="rounded-md border border-border bg-muted/50 p-4 text-sm leading-relaxed">
-              <div className="mb-2 flex items-center gap-2 font-semibold text-foreground">
-                <LockKeyhole className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
-                Votre mot de passe est confidentiel
-              </div>
-              <p className="text-justify text-foreground">Veuillez noter et conserver ce mot de passe dans un endroit sûr. Il est personnel et strictement confidentiel : ne le communiquez à personne.</p>
-              <p className="mt-2 text-justify text-muted-foreground">Après approbation de votre demande, ce nouveau mot de passe remplacera l’ancien.</p>
+              <Button type="button" className="h-11 w-full" onClick={() => setForgotOpen(false)}>Fermer</Button>
+              <button type="button" className="block w-full text-center text-sm font-medium text-primary hover:underline" onClick={() => setRecoverySent(false)}>
+                Renvoyer le lien
+              </button>
             </div>
-            <Button
-              type="submit"
-              disabled={forgotSending}
-              className="h-11 w-full"
-            >
-              {forgotSending ? "Envoi…" : "Créer le mot de passe"}
-            </Button>
-          </form>
+          ) : (
+            <form onSubmit={(e) => { e.preventDefault(); void sendRecoveryEmail(); }} className="space-y-4">
+              <Field label="Adresse e-mail de votre compte" type="email" value={forgotEmail} onChange={setForgotEmail} autoComplete="email" required />
+              <Button type="submit" className="h-11 w-full" disabled={recoverySending}>
+                <Mail className="mr-2 h-4 w-4 shrink-0" />
+                {recoverySending ? "Envoi du lien…" : "Recevoir le lien"}
+              </Button>
+              <ol className="space-y-2 text-sm text-muted-foreground">
+                {["Ouvrez l’e-mail reçu.", "Choisissez votre nouveau mot de passe.", "Connectez-vous : il est actif tout de suite."].map((step, n) => (
+                  <li key={step} className="flex items-center gap-2.5">
+                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">{n + 1}</span>
+                    {step}
+                  </li>
+                ))}
+              </ol>
+            </form>
+          )}
         </DialogContent>
       </Dialog>
-
-      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Demande envoyée</AlertDialogTitle>
-            <AlertDialogDescription className="text-justify leading-relaxed">{CONFIRM_MESSAGE}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogAction onClick={() => setConfirmOpen(false)}>OK</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </div>
   );
 }

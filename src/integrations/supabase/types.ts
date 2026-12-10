@@ -1465,6 +1465,34 @@ export type Database = {
           },
         ]
       }
+      password_change_notices: {
+        Row: {
+          changed_at: string
+          email: string | null
+          id: string
+          seen_at: string | null
+          seen_by: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          changed_at?: string
+          email?: string | null
+          id?: string
+          seen_at?: string | null
+          seen_by?: string | null
+          user_id: string
+        }
+        Update: {
+          changed_at?: string
+          email?: string | null
+          id?: string
+          seen_at?: string | null
+          seen_by?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       password_reset_requests: {
         Row: {
           created_at: string

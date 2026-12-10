@@ -17,7 +17,18 @@ export const listPasswordResetRequests = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { data: ok } = await context.supabase.rpc("can_manage_password_resets", { _user_id: context.userId });
-    if (!ok) return { allowed: false, requests: [] as { id: string; email: string; created_at: string; nom: string | null; proposed: boolean }[] };
+    type Notice = { id: string; user_id: string; email: string | null; changed_at: string; nom: string | null };
+    if (!ok) return { allowed: false, isAdmin: false, requests: [] as { id: string; email: string; created_at: string; nom: string | null; proposed: boolean }[], notices: [] as Notice[] };
+    const { data: isAdmin } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "administrateur" });
+    // Changements faits par les agents eux-mêmes : simple information, à marquer « Vu ».
+    const { data: noticeRows, error: nErr } = await context.supabase
+      .from("password_change_notices")
+      .select("id, user_id, email, changed_at")
+      .is("seen_at", null)
+      .neq("user_id", context.userId)
+      .order("changed_at", { ascending: false })
+      .limit(50);
+    if (nErr) throw new Error(nErr.message);
     const { data, error } = await context.supabase
       .from("password_reset_requests")
       .select("id, email, user_id, created_at")
@@ -25,7 +36,7 @@ export const listPasswordResetRequests = createServerFn({ method: "GET" })
       .order("created_at", { ascending: false })
       .limit(50);
     if (error) throw new Error(error.message);
-    const ids = (data ?? []).map((r) => r.user_id).filter(Boolean) as string[];
+    const ids = [...new Set([...(data ?? []).map((r) => r.user_id), ...(noticeRows ?? []).map((n) => n.user_id)].filter(Boolean) as string[])];
     const names = new Map<string, string>();
     if (ids.length) {
       const { data: staff } = await context.supabase.rpc("staff_names", { _ids: ids });
@@ -35,6 +46,8 @@ export const listPasswordResetRequests = createServerFn({ method: "GET" })
     }
     return {
       allowed: true,
+      isAdmin: !!isAdmin,
+      notices: (noticeRows ?? []).map((n): Notice => ({ ...n, nom: names.get(n.user_id) || null })),
       requests: await Promise.all((data ?? []).map(async (r) => ({ id: r.id, email: r.email, created_at: r.created_at, nom: (r.user_id && names.get(r.user_id)) || null, proposed: await hasProposal(r.id) }))),
     };
   });
@@ -100,5 +113,30 @@ export const replaceOwnPassword = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     const { completePasswordResetRequests } = await import("./password-reset-completion.server");
     await completePasswordResetRequests(supabaseAdmin, context.userId, context.userId, cutoff);
+    // Aucune validation requise : les responsables sont seulement informés.
+    let email: string | null = null;
+    try { email = (await supabaseAdmin.auth.admin.getUserById(context.userId)).data.user?.email ?? null; } catch { /* information facultative */ }
+    const { recordPasswordChangeNotice } = await import("./password-change-notices.server");
+    await recordPasswordChangeNotice(supabaseAdmin, context.userId, email);
+    try { await supabaseAdmin.from("audit_log").insert({ action: "self_password_change", table_name: "auth", user_id: context.userId, details: { email } }); } catch { /* journal facultatif */ }
+    return { ok: true };
+  });
+
+/** A manager ticks « Vu »: the notice stops showing for every manager. */
+export const markPasswordChangeSeen = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { noticeId: string }) => {
+    if (!/^[0-9a-f-]{36}$/i.test(input.noticeId ?? "")) throw new Error("Information introuvable");
+    return { noticeId: input.noticeId };
+  })
+  .handler(async ({ context, data }) => {
+    await assertManager(context);
+    const { data: rows, error } = await context.supabase
+      .from("password_change_notices")
+      .update({ seen_at: new Date().toISOString(), seen_by: context.userId })
+      .eq("id", data.noticeId)
+      .select("id");
+    if (error) throw new Error(error.message);
+    if (!rows?.length) throw new Error("Droits insuffisants pour marquer cette information comme vue.");
     return { ok: true };
   });

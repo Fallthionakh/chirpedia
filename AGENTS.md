@@ -1,6 +1,6 @@
 # Architecture decisions
-- Successful password replacements close all older pending requests for that account through a shared server helper; failed replacements and newer requests remain pending to prevent stale banners without hiding genuine requests.
-- Password recovery offers a Cloud Auth email link independently of staff approval; the reset page requires a recovery callback and validated user, so locked-out administrators can recover without exposing or bypassing credentials.
+- Any successful password replacement closes that account's older pending requests via a shared server helper; newer requests stay pending.
+- Passwords are self-chosen only through the Cloud Auth recovery link (validated recovery session), never via an unauthenticated form; self-changes need no approval and add a best-effort manager notice cleared by « Vu ».
 - CRO references live in additive, versioned, role-protected tables; both type selectors share tested defaults and fill only empty clinical fields from service templates or exact imported matches; missing-model notices remain placeholders so they never become patient facts, and final confirmation remains required.
 - Reference editing and CRO medical validation use separate capabilities mirrored by RLS; expanding editing never implicitly grants deletion or validation.
 - Intervention selectors merge the supplied catalogue with all permitted reference rows and current values using spelling-only deduplication; additions persist through existing RLS without rewriting clinical records.
