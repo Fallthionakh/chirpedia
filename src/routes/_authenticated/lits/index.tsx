@@ -1,5 +1,6 @@
 import { SearchableSelect } from "@/components/SearchableSelect";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { sortByPatientName } from "@/lib/patient-sort";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -176,9 +177,7 @@ function LitsPage() {
         const libres = actifs.length - occupes;
         const hs = total - actifs.length;
         const taux = actifs.length > 0 ? Math.round((occupes / actifs.length) * 100) : 0;
-        const hospitalises = occ
-          .filter((o) => o.patient)
-          .sort((a, b) => (a.service ?? "").localeCompare(b.service ?? "") || (a.lit ?? "").localeCompare(b.lit ?? ""));
+        const hospitalises = sortByPatientName(occ.filter((o) => o.patient), (o) => o.patient);
         return (
           <div className="space-y-4">
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
