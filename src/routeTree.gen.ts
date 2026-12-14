@@ -20,6 +20,7 @@ import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } fr
 import { Route as AuthenticatedAgendaRouteImport } from './routes/_authenticated/agenda'
 import { Route as AuthenticatedAideRouteImport } from './routes/_authenticated/aide'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
+import { Route as AuthenticatedEchangesRouteImport } from './routes/_authenticated/echanges'
 import { Route as AuthenticatedPathologiesRouteImport } from './routes/_authenticated/pathologies'
 import { Route as AuthenticatedRechercheRouteImport } from './routes/_authenticated/recherche'
 import { Route as AuthenticatedReferentielBiologiqueRouteImport } from './routes/_authenticated/referentiel-biologique'
@@ -114,6 +115,11 @@ const AuthenticatedAideRoute = AuthenticatedAideRouteImport.update({
 const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedEchangesRoute = AuthenticatedEchangesRouteImport.update({
+  id: '/echanges',
+  path: '/echanges',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedPathologiesRoute =
@@ -353,6 +359,7 @@ export interface FileRoutesByFullPath {
   '/agenda': typeof AuthenticatedAgendaRoute
   '/aide': typeof AuthenticatedAideRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
+  '/echanges': typeof AuthenticatedEchangesRoute
   '/pathologies': typeof AuthenticatedPathologiesRoute
   '/recherche': typeof AuthenticatedRechercheRoute
   '/referentiel-biologique': typeof AuthenticatedReferentielBiologiqueRoute
@@ -404,6 +411,7 @@ export interface FileRoutesByTo {
   '/agenda': typeof AuthenticatedAgendaRoute
   '/aide': typeof AuthenticatedAideRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
+  '/echanges': typeof AuthenticatedEchangesRoute
   '/pathologies': typeof AuthenticatedPathologiesRoute
   '/recherche': typeof AuthenticatedRechercheRoute
   '/referentiel-biologique': typeof AuthenticatedReferentielBiologiqueRoute
@@ -457,6 +465,7 @@ export interface FileRoutesById {
   '/_authenticated/agenda': typeof AuthenticatedAgendaRoute
   '/_authenticated/aide': typeof AuthenticatedAideRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
+  '/_authenticated/echanges': typeof AuthenticatedEchangesRoute
   '/_authenticated/pathologies': typeof AuthenticatedPathologiesRoute
   '/_authenticated/recherche': typeof AuthenticatedRechercheRoute
   '/_authenticated/referentiel-biologique': typeof AuthenticatedReferentielBiologiqueRoute
@@ -510,6 +519,7 @@ export interface FileRouteTypes {
     | '/agenda'
     | '/aide'
     | '/dashboard'
+    | '/echanges'
     | '/pathologies'
     | '/recherche'
     | '/referentiel-biologique'
@@ -561,6 +571,7 @@ export interface FileRouteTypes {
     | '/agenda'
     | '/aide'
     | '/dashboard'
+    | '/echanges'
     | '/pathologies'
     | '/recherche'
     | '/referentiel-biologique'
@@ -613,6 +624,7 @@ export interface FileRouteTypes {
     | '/_authenticated/agenda'
     | '/_authenticated/aide'
     | '/_authenticated/dashboard'
+    | '/_authenticated/echanges'
     | '/_authenticated/pathologies'
     | '/_authenticated/recherche'
     | '/_authenticated/referentiel-biologique'
@@ -745,6 +757,13 @@ declare module '@tanstack/react-router' {
       path: '/dashboard'
       fullPath: '/dashboard'
       preLoaderRoute: typeof AuthenticatedDashboardRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/echanges': {
+      id: '/_authenticated/echanges'
+      path: '/echanges'
+      fullPath: '/echanges'
+      preLoaderRoute: typeof AuthenticatedEchangesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/pathologies': {
@@ -1041,6 +1060,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAgendaRoute: typeof AuthenticatedAgendaRoute
   AuthenticatedAideRoute: typeof AuthenticatedAideRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
+  AuthenticatedEchangesRoute: typeof AuthenticatedEchangesRoute
   AuthenticatedPathologiesRoute: typeof AuthenticatedPathologiesRoute
   AuthenticatedRechercheRoute: typeof AuthenticatedRechercheRoute
   AuthenticatedReferentielBiologiqueRoute: typeof AuthenticatedReferentielBiologiqueRoute
@@ -1082,6 +1102,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAgendaRoute: AuthenticatedAgendaRoute,
   AuthenticatedAideRoute: AuthenticatedAideRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
+  AuthenticatedEchangesRoute: AuthenticatedEchangesRoute,
   AuthenticatedPathologiesRoute: AuthenticatedPathologiesRoute,
   AuthenticatedRechercheRoute: AuthenticatedRechercheRoute,
   AuthenticatedReferentielBiologiqueRoute:

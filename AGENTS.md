@@ -41,3 +41,4 @@
 - Programming candidates are consulted, hospitalised or waiting-list patients without an active programme.
 - Ongoing-stay reads (empty `date_sortie`) exclude soft-deleted stays (tested); bed writes and transfers succeed only when a row is returned.
 - Person names: DB triggers upper-case; `upperName` on inputs.
+- Échanges (internal messaging) live in additive echange_* tables and a private `echanges` bucket (50 MB/file, folder = message id); visibility is author-or-recipient via `echange_peut_lire`, recipients are inserted last so partial sends never appear, replies hang off the root message, and authors withdraw through `echange_retirer` (soft delete) rather than direct updates.

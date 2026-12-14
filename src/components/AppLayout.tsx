@@ -4,7 +4,7 @@ import {
   Menu, X, FileBarChart2, ClipboardList, ShieldCheck, CalendarClock, History,
   HeartPulse, ChevronRight, ChevronLeft, ChevronDown, Trash2, Eye, Archive, BarChart3,
   Activity, BookOpenCheck, BriefcaseMedical, Settings2, CalendarDays,
-  UserCog,
+  UserCog, MessagesSquare,
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -16,6 +16,7 @@ import { ROLE_LABELS, type AppRole, type Permission } from "@/lib/permissions";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { DisplayModeToggle } from "@/components/DisplayModeToggle";
 import { useRhAccess } from "@/hooks/use-rh-access";
+import { useEchangesNonLus } from "@/hooks/use-echanges-non-lus";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -36,7 +37,10 @@ const groupStyles: Record<GroupName, { icon: typeof Users; color: string; soft: 
   Archives: { icon: Archive, color: "text-nav-archives", soft: "bg-nav-archives/10", border: "before:bg-nav-archives" },
   Administration: { icon: Settings2, color: "text-nav-administration", soft: "bg-nav-administration/10", border: "before:bg-nav-administration" },
 };
+// « Échanges » est ouvert à tous les comptes connectés et affiché tout en haut du menu (hors rubriques).
+const ECHANGES_ITEM: NavItem = { to: "/echanges", label: "Échanges", icon: MessagesSquare, perm: "dashboard.view" };
 const navItems: NavItem[] = [
+  ECHANGES_ITEM,
   { to: "/dashboard", label: "Tableau de bord", icon: LayoutDashboard, perm: "dashboard.view", group: "Pilotage" },
   { to: "/agenda", label: "Agenda", icon: CalendarDays, perm: "dashboard.view", group: "Pilotage" },
   { to: "/recherche", label: "Recherche et statistiques", icon: BarChart3, perm: "recherche.view", group: "Pilotage" },
@@ -92,6 +96,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const { roles, can } = useRoles(user?.id);
   const { canRead: canReadRh } = useRhAccess();
+  const nonLus = useEchangesNonLus(user?.id);
   const { endSession } = useSessionHeartbeat(user?.id);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [signOutOpen, setSignOutOpen] = useState(false);
@@ -152,8 +157,8 @@ export function AppLayout({ children }: { children: ReactNode }) {
     }
   };
 
-  const visible = navItems.filter((i) => i.to === "/rh" ? canReadRh : can(i.perm));
-  const homeTo = visible[0]?.to ?? "/dashboard";
+  const visible = navItems.filter((i) => i.to === "/echanges" ? !!user : i.to === "/rh" ? canReadRh : can(i.perm));
+  const homeTo = visible.find((i) => i.to !== "/echanges")?.to ?? "/dashboard";
   // Profils sans tableau de bord (ex. SSI) : rediriger vers leur première page autorisée
   useEffect(() => {
     if (!roles.length) return;
@@ -211,6 +216,32 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
         <nav className="flex max-h-[calc(100dvh-4rem)] flex-col gap-2 overflow-y-auto px-2.5 py-3" aria-label="Navigation principale">
           <TooltipProvider delayDuration={150}>
+            {(() => {
+              const active = isActive(ECHANGES_ITEM);
+              const badge = nonLus > 0 ? (nonLus > 99 ? "99+" : String(nonLus)) : null;
+              if (collapsed) {
+                return (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Link to="/echanges" aria-label={`Échanges${badge ? ` (${badge} non lus)` : ""}`}
+                        className={`relative mx-auto grid h-11 w-11 place-items-center rounded-lg text-primary transition-colors ${active ? "bg-primary/10" : "hover:bg-sidebar-accent"}`}>
+                        <MessagesSquare className="h-5 w-5" />
+                        {badge && <span className="absolute -right-1 -top-1 min-w-5 rounded-full bg-destructive px-1 text-center text-[10px] font-bold leading-5 text-destructive-foreground">{badge}</span>}
+                      </Link>
+                    </TooltipTrigger>
+                    <TooltipContent side="right">Échanges</TooltipContent>
+                  </Tooltip>
+                );
+              }
+              return (
+                <Link to="/echanges"
+                  className={`flex h-11 items-center gap-2 rounded-lg border px-3 text-sm transition-colors ${active ? "border-primary/40 bg-primary/10 font-bold text-primary" : "border-sidebar-border/70 bg-sidebar/70 hover:bg-sidebar-accent"}`}>
+                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md bg-primary/10 text-primary"><MessagesSquare className="h-4 w-4" /></span>
+                  <span className="min-w-0 flex-1 truncate text-xs font-bold uppercase">Échanges</span>
+                  {badge && <span className="min-w-5 rounded-full bg-destructive px-1.5 py-0.5 text-center text-[10px] font-bold text-destructive-foreground" aria-label={`${badge} messages non lus`}>{badge}</span>}
+                </Link>
+              );
+            })()}
             {groupOrder.filter((group) => grouped[group]?.length).map((group) => {
               const items = grouped[group] ?? [];
               const style = groupStyles[group];

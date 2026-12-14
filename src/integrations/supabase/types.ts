@@ -715,6 +715,111 @@ export type Database = {
         }
         Relationships: []
       }
+      echange_destinataires: {
+        Row: {
+          lu_at: string | null
+          message_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          lu_at?: string | null
+          message_id: string
+          user_id: string
+        }
+        Update: {
+          lu_at?: string | null
+          message_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "echange_destinataires_message_id_fkey"
+            columns: ["message_id"]
+            isOneToOne: false
+            referencedRelation: "echange_messages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      echange_messages: {
+        Row: {
+          auteur_id: string
+          corps: string
+          created_at: string
+          deleted_at: string | null
+          id: string
+          parent_id: string | null
+          sujet: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          auteur_id?: string
+          corps?: string
+          created_at?: string
+          deleted_at?: string | null
+          id?: string
+          parent_id?: string | null
+          sujet?: string | null
+        }
+        Update: {
+          auteur_id?: string
+          corps?: string
+          created_at?: string
+          deleted_at?: string | null
+          id?: string
+          parent_id?: string | null
+          sujet?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "echange_messages_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "echange_messages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      echange_pieces_jointes: {
+        Row: {
+          created_at: string
+          id: string
+          message_id: string
+          mime_type: string | null
+          nom: string
+          storage_path: string
+          taille: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          message_id: string
+          mime_type?: string | null
+          nom: string
+          storage_path: string
+          taille?: number | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          message_id?: string
+          mime_type?: string | null
+          nom?: string
+          storage_path?: string
+          taille?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "echange_pieces_jointes_message_id_fkey"
+            columns: ["message_id"]
+            isOneToOne: false
+            referencedRelation: "echange_messages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       exam_files: {
         Row: {
           deleted_at: string | null
@@ -3745,6 +3850,20 @@ export type Database = {
         Args: { _user_id: string }
         Returns: boolean
       }
+      echange_annuaire: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          id: string
+          is_active: boolean
+          nom: string
+          poste_ids: string[]
+          postes: string[]
+          prenom: string
+        }[]
+      }
+      echange_est_auteur: { Args: { _message_id: string }; Returns: boolean }
+      echange_peut_lire: { Args: { _message_id: string }; Returns: boolean }
+      echange_retirer: { Args: { _message_id: string }; Returns: boolean }
       has_any_role: {
         Args: {
           _roles: Database["public"]["Enums"]["app_role"][]
