@@ -113,9 +113,9 @@ function LigneFil({ fil, actif, moi, parId, onClick }: { fil: Fil; actif: boolea
   const auteur = fil.root.auteur_id === moi ? "Moi" : nomContact(parId.get(fil.root.auteur_id));
   return (
     <button type="button" onClick={onClick}
-      className={`block w-full border-b px-3 py-2.5 text-left transition-colors last:border-0 hover:bg-accent/50 ${actif ? "bg-accent" : ""}`}>
+      className={`block w-full border-b border-l-4 px-3 py-2.5 text-left transition-colors last:border-b-0 hover:bg-accent/50 ${fil.root.auteur_id === moi ? "border-l-success" : "border-l-info"} ${actif ? "bg-accent" : ""}`}>
       <div className="flex items-center gap-2">
-        <span className={`min-w-0 flex-1 truncate text-sm ${fil.nonLus ? "font-bold" : "font-medium"}`}>{auteur}</span>
+        <span className={`min-w-0 flex-1 truncate text-sm ${fil.nonLus ? "font-bold" : "font-medium"} ${fil.root.auteur_id === moi ? "text-success" : "text-info"}`}>{auteur}</span>
         <span className="shrink-0 text-[11px] text-muted-foreground">{fmt(fil.derniereActivite)}</span>
       </div>
       <div className="flex items-center gap-1.5">
@@ -181,17 +181,22 @@ function FilDiscussion({ fil, moi, parId, piecesJointes, destinataires, onBack, 
           const dests = destDe(m.id);
           const lus = dests.filter((d) => d.lu_at).length;
           const pjs = pjDe(m.id);
+          const envoye = m.auteur_id === moi;
+          // Reçus à gauche (bleu, police sans empattement) ; envoyés à droite (vert, police à empattement).
           return (
-            <li key={m.id} className={`rounded-lg border p-3 ${m.auteur_id === moi ? "bg-primary/5" : "bg-background"}`}>
-              <div className="flex flex-wrap items-baseline gap-x-2 text-sm">
-                <span className="font-semibold">{nom(m.auteur_id)}</span>
+            <li key={m.id} className={`flex ${envoye ? "justify-end" : "justify-start"}`}>
+            <div className={`w-full max-w-[85%] rounded-2xl border p-3 shadow-xs ${envoye
+              ? "rounded-tr-sm border-success/30 border-r-4 border-r-success bg-success/10 font-serif"
+              : "rounded-tl-sm border-info/30 border-l-4 border-l-info bg-info/10 font-sans"}`}>
+              <div className={`flex flex-wrap items-baseline gap-x-2 text-sm ${envoye ? "flex-row-reverse" : ""}`}>
+                <span className={`font-semibold ${envoye ? "text-success" : "text-info"}`}>{envoye ? "Moi" : nom(m.auteur_id)}</span>
                 <span className="text-xs text-muted-foreground">{fmt(m.created_at)}</span>
-                <span className="ml-auto text-xs text-muted-foreground" title={dests.map((d) => nom(d.user_id)).join(", ")}>
+                <span className={`text-xs text-muted-foreground ${envoye ? "mr-auto" : "ml-auto"}`} title={dests.map((d) => nom(d.user_id)).join(", ")}>
                   À : {dests.length <= 3 ? dests.map((d) => nom(d.user_id)).join(", ") : `${dests.length} destinataires`}
-                  {m.auteur_id === moi && dests.length > 0 && ` · lu par ${lus}/${dests.length}`}
+                  {envoye && dests.length > 0 && ` · lu par ${lus}/${dests.length}`}
                 </span>
               </div>
-              {m.corps && <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed">{m.corps}</p>}
+              {m.corps && <p className={`mt-2 whitespace-pre-wrap break-words leading-relaxed ${envoye ? "text-right text-[0.95rem]" : "text-sm"}`}>{m.corps}</p>}
               {pjs.length > 0 && (
                 <ul className="mt-2 grid gap-1.5 sm:grid-cols-2">
                   {pjs.map((p) => (
@@ -210,6 +215,7 @@ function FilDiscussion({ fil, moi, parId, piecesJointes, destinataires, onBack, 
                 {(autres > 1 || (m.auteur_id === moi && autres === 1)) && <Button size="sm" variant="ghost" onClick={() => setReponse({ a: m, tous: true })}><Users className="h-4 w-4" />{autres > 1 ? "Répondre à tous" : "Répondre"}</Button>}
                 {m.auteur_id === moi && <Button size="sm" variant="ghost" className="ml-auto text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => void retirer(m)}><Trash2 className="h-4 w-4" />Retirer</Button>}
               </div>
+            </div>
             </li>
           );
         })}
