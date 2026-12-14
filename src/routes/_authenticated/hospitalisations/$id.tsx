@@ -23,6 +23,7 @@ import { DISCHARGE_TAG, fetchTreatments, generateOrdonnanceSortiePdf, openPdf, p
 import { buildHospitalisationSummary, downloadHospitalisationSummary, fetchHospitalisationSummary, printHospitalisationSummary, viewHospitalisationSummary } from "@/lib/encounter-summary";
 import { Download, Eye, Printer } from "lucide-react";
 import { RdvActionsDialog, type RdvActionRow } from "@/components/RdvActionsDialog";
+import { ExeatDocuments, exeatDocMarker, uploadExeatDocuments } from "@/components/ExeatDocuments";
 
 
 export const Route = createFileRoute("/_authenticated/hospitalisations/$id")({
@@ -590,6 +591,9 @@ function ExeatDialog({ open, onClose, hospitalisation, onSaved, editMode }: { op
   const [consignesOpen, setConsignesOpen] = useState(false);
   const [prescrireOpen, setPrescrireOpen] = useState(false);
   const [lignes, setLignes] = useState<TreatmentRow[]>([]);
+  const [docs, setDocs] = useState<File[]>([]);
+  const docMarker = exeatDocMarker(hospitalisation.id, hospitalisation.date_entree);
+  useEffect(() => { if (open) setDocs([]); }, [open]);
   const cfg = detailConfig(f.discharge_reason);
 
   // Correction d'un exéat déjà enregistré : on prérremplit avec les valeurs existantes
@@ -676,6 +680,10 @@ function ExeatDialog({ open, onClose, hospitalisation, onSaved, editMode }: { op
       const etaitDeces = isDecesHospitalisation(hospitalisation.discharge_reason);
       const estDeces = f.discharge_reason === "Décès";
       if (etaitDeces || estDeces) await syncPatientDeces(hospitalisation.patient_id, { demarque: !estDeces });
+      // Documents joints : enregistrés dans les documents du patient, après l'exéat (l'exéat n'est jamais bloqué par un fichier).
+      const echecs = await uploadExeatDocuments(hospitalisation.patient_id, docMarker, docs);
+      if (echecs.length) toast.error(`Document(s) non joint(s) : ${echecs.join(", ")}. Ajoutez-les depuis l'onglet Documents du patient.`);
+      else if (docs.length) toast.success(`${docs.length} document(s) joint(s) à l'exéat`);
       toast.success(editMode ? "Exéat modifié" : "Exéat enregistré, hospitalisation clôturée");
       onSaved(); onClose();
     } catch (e) { toast.error(e instanceof Error ? e.message : "Erreur"); }
@@ -683,7 +691,7 @@ function ExeatDialog({ open, onClose, hospitalisation, onSaved, editMode }: { op
   };
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-2xl">
+      <DialogContent className="max-h-[92vh] max-w-2xl overflow-y-auto">
         <DialogHeader><DialogTitle>{editMode ? "Modifier l'exéat" : "Exéat — Sortie du patient"}</DialogTitle></DialogHeader>
         <div className="grid gap-3 md:grid-cols-2">
           <div className="md:col-span-2 flex justify-end">
@@ -749,6 +757,9 @@ function ExeatDialog({ open, onClose, hospitalisation, onSaved, editMode }: { op
             <span className="mb-1.5 block text-sm font-medium">{f.discharge_reason === "Décès" ? "Circonstances du décès" : "Consignes complémentaires"}</span>
             <textarea value={f.discharge_treatment} onChange={(e) => setF({ ...f, discharge_treatment: e.target.value })} rows={4} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
           </label>
+          <div className="md:col-span-2">
+            <ExeatDocuments open={open} patientId={hospitalisation.patient_id} marker={docMarker} files={docs} onFilesChange={setDocs} />
+          </div>
         </div>
         <DialogFooter>
           <button onClick={onClose} className="rounded-md border bg-card px-4 py-2 text-sm hover:bg-accent">Annuler</button>

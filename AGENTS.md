@@ -42,3 +42,4 @@
 - Ongoing-stay reads (empty `date_sortie`) exclude soft-deleted stays (tested); bed writes and transfers succeed only when a row is returned.
 - Person names: DB triggers upper-case; `upperName` on inputs.
 - Échanges (internal messaging) live in additive echange_* tables and a private `echanges` bucket (50 MB/file, folder = message id); visibility is author-or-recipient via `echange_peut_lire`, recipients are inserted last so partial sends never appear, replies hang off the root message, and authors withdraw through `echange_retirer` (soft delete) rather than direct updates.
+- Exéat documents (any format, 50 MB/file) are ordinary patient_documents (type « Document de sortie », categorie document) tied to the stay by a deterministic description marker from `exeatDocMarker`; they upload only after the exéat save succeeds so a file can never block or half-save a discharge.
