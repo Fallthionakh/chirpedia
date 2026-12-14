@@ -1,5 +1,6 @@
 // Accès aux données de la rubrique « Échanges » (tables echange_*, bucket privé « echanges »).
 import { supabase } from "@/integrations/supabase/client";
+import { echangesDb } from "@/lib/echanges-client";
 import { fetchAllRows } from "@/lib/fetch-all-rows";
 import {
   ECHANGES_BUCKET, ECHANGES_MAX_FICHIER, cheminPieceJointe,
@@ -7,19 +8,19 @@ import {
 } from "@/lib/echanges";
 
 export async function chargerAnnuaire(): Promise<Contact[]> {
-  const { data, error } = await supabase.rpc("echange_annuaire");
+  const { data, error } = await echangesDb.rpc("echange_annuaire");
   if (error) throw error;
   return ((data ?? []) as Contact[]).map((c) => ({ ...c, poste_ids: c.poste_ids ?? [], postes: c.postes ?? [] }));
 }
 
 export async function chargerBoite() {
   const [m, d, p] = await Promise.all([
-    fetchAllRows<EchangeMessage>((from, to) => supabase.from("echange_messages")
+    fetchAllRows<EchangeMessage>((from, to) => echangesDb.from("echange_messages")
       .select("id,auteur_id,parent_id,sujet,corps,created_at")
       .order("created_at", { ascending: false }).order("id").range(from, to)),
-    fetchAllRows<EchangeDestinataire>((from, to) => supabase.from("echange_destinataires")
+    fetchAllRows<EchangeDestinataire>((from, to) => echangesDb.from("echange_destinataires")
       .select("message_id,user_id,lu_at").order("message_id").order("user_id").range(from, to)),
-    fetchAllRows<EchangePieceJointe>((from, to) => supabase.from("echange_pieces_jointes")
+    fetchAllRows<EchangePieceJointe>((from, to) => echangesDb.from("echange_pieces_jointes")
       .select("id,message_id,nom,storage_path,mime_type,taille")
       .order("created_at").order("id").range(from, to)),
   ]);
@@ -30,7 +31,7 @@ export async function chargerBoite() {
 
 /** Nombre de messages reçus non lus (messages retirés exclus par les règles d'accès). */
 export async function compterNonLus(userId: string): Promise<number> {
-  const { data, error } = await supabase.from("echange_destinataires")
+  const { data, error } = await echangesDb.from("echange_destinataires")
     .select("message_id, echange_messages!inner(id)")
     .eq("user_id", userId).is("lu_at", null).limit(1000);
   if (error) throw error;
@@ -39,7 +40,7 @@ export async function compterNonLus(userId: string): Promise<number> {
 
 export async function marquerLus(userId: string, messageIds: string[]) {
   if (!messageIds.length) return;
-  const { error } = await supabase.from("echange_destinataires")
+  const { error } = await echangesDb.from("echange_destinataires")
     .update({ lu_at: new Date().toISOString() })
     .eq("user_id", userId).is("lu_at", null).in("message_id", messageIds);
   if (error) throw error;
@@ -64,7 +65,7 @@ export async function envoyerMessage(args: {
   const tropLourd = verifierFichiers(args.fichiers);
   if (tropLourd) throw new Error(tropLourd);
 
-  const { data: msg, error } = await supabase.from("echange_messages")
+  const { data: msg, error } = await echangesDb.from("echange_messages")
     .insert({ auteur_id: args.auteurId, parent_id: args.parentId ?? null, sujet: args.sujet?.trim() || null, corps: args.corps.trim() })
     .select("id").single();
   if (error || !msg) throw error ?? new Error("Message non créé");
@@ -77,20 +78,20 @@ export async function envoyerMessage(args: {
       const up = await supabase.storage.from(ECHANGES_BUCKET).upload(path, f, { contentType: f.type || undefined, upsert: false });
       if (up.error) throw new Error(`${f.name} : ${up.error.message}`);
       deposes.push(path);
-      const pj = await supabase.from("echange_pieces_jointes")
+      const pj = await echangesDb.from("echange_pieces_jointes")
         .insert({ message_id: id, nom: f.name, storage_path: path, mime_type: f.type || null, taille: f.size });
       if (pj.error) throw new Error(`${f.name} : ${pj.error.message}`);
     }
     args.onProgress?.("Distribution aux destinataires…");
     for (let i = 0; i < destinataires.length; i += 500) {
       const lot = destinataires.slice(i, i + 500).map((user_id) => ({ message_id: id, user_id }));
-      const r = await supabase.from("echange_destinataires").insert(lot);
+      const r = await echangesDb.from("echange_destinataires").insert(lot);
       if (r.error) throw r.error;
     }
     return id;
   } catch (e) {
     if (deposes.length) await supabase.storage.from(ECHANGES_BUCKET).remove(deposes);
-    await supabase.rpc("echange_retirer", { _message_id: id });
+    await echangesDb.rpc("echange_retirer", { _message_id: id });
     throw e;
   }
 }
@@ -98,7 +99,7 @@ export async function envoyerMessage(args: {
 export async function retirerMessage(messageId: string, chemins: string[]) {
   // Fichiers d'abord : une fois le message retiré, son auteur ne le voit plus et ne pourrait plus les supprimer.
   if (chemins.length) await supabase.storage.from(ECHANGES_BUCKET).remove(chemins); // meilleur effort
-  const { data, error } = await supabase.rpc("echange_retirer", { _message_id: messageId });
+  const { data, error } = await echangesDb.rpc("echange_retirer", { _message_id: messageId });
   if (error) throw error;
   if (!data) throw new Error("Seul l'auteur peut retirer ce message");
 }
