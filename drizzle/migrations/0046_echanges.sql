@@ -112,9 +112,7 @@ CREATE POLICY "echange_pj_insert" ON public.echange_pieces_jointes FOR INSERT TO
   WITH CHECK ((select public.echange_est_auteur(message_id)) AND storage_path LIKE message_id::text || '/%');
 
 -- Stockage privé des pièces jointes : dossier = identifiant du message, 50 Mo par fichier.
-INSERT INTO storage.buckets (id, name, public, file_size_limit)
-VALUES ('echanges', 'echanges', false, 52428800)
-ON CONFLICT (id) DO UPDATE SET public = false, file_size_limit = 52428800;
+-- Le bucket « echanges » (privé, 50 Mo) est créé par l'outil de stockage de Lovable, pas par cette migration.
 
 CREATE POLICY "echanges_storage_select" ON storage.objects FOR SELECT TO authenticated
   USING (bucket_id = 'echanges'
