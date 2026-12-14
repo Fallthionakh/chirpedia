@@ -16,7 +16,6 @@ import { ROLE_LABELS, type AppRole, type Permission } from "@/lib/permissions";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { DisplayModeToggle } from "@/components/DisplayModeToggle";
 import { useRhAccess } from "@/hooks/use-rh-access";
-import { PasswordResetAlerts } from "@/components/PasswordResetAlerts";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -348,7 +347,6 @@ export function AppLayout({ children }: { children: ReactNode }) {
             </div>
           </div>
         </header>
-        <PasswordResetAlerts userId={user?.id} />
 
 
         <main className="min-w-0 flex-1 px-3 py-4 sm:px-4 sm:py-6 lg:px-8 lg:py-8">
