@@ -1,0 +1,1 @@
+-- Déclenche uniquement l'application des migrations déjà en attente.
