@@ -28,7 +28,6 @@ import { Route as AuthenticatedReferentielCroRouteImport } from './routes/_authe
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
 import { Route as Char91DotmcpChar93InvokeToolToolRouteImport } from './routes/[.mcp]/invoke-tool/$tool'
 import { Route as AuthenticatedAdminAuditRouteImport } from './routes/_authenticated/admin/audit'
-import { Route as AuthenticatedAdminExportFichiersRouteImport } from './routes/_authenticated/admin/export-fichiers'
 import { Route as AuthenticatedAdminModelesPermissionsRouteImport } from './routes/_authenticated/admin/modeles-permissions'
 import { Route as AuthenticatedAdminPostesRouteImport } from './routes/_authenticated/admin/postes'
 import { Route as AuthenticatedAdminUtilisateursRouteImport } from './routes/_authenticated/admin/utilisateurs'
@@ -162,12 +161,6 @@ const AuthenticatedAdminAuditRoute = AuthenticatedAdminAuditRouteImport.update({
   path: '/admin/audit',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AuthenticatedAdminExportFichiersRoute =
-  AuthenticatedAdminExportFichiersRouteImport.update({
-    id: '/admin/export-fichiers',
-    path: '/admin/export-fichiers',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
 const AuthenticatedAdminModelesPermissionsRoute =
   AuthenticatedAdminModelesPermissionsRouteImport.update({
     id: '/admin/modeles-permissions',
@@ -374,7 +367,6 @@ export interface FileRoutesByFullPath {
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/admin/audit': typeof AuthenticatedAdminAuditRoute
-  '/admin/export-fichiers': typeof AuthenticatedAdminExportFichiersRoute
   '/admin/modeles-permissions': typeof AuthenticatedAdminModelesPermissionsRoute
   '/admin/postes': typeof AuthenticatedAdminPostesRoute
   '/admin/utilisateurs': typeof AuthenticatedAdminUtilisateursRoute
@@ -427,7 +419,6 @@ export interface FileRoutesByTo {
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/admin/audit': typeof AuthenticatedAdminAuditRoute
-  '/admin/export-fichiers': typeof AuthenticatedAdminExportFichiersRoute
   '/admin/modeles-permissions': typeof AuthenticatedAdminModelesPermissionsRoute
   '/admin/postes': typeof AuthenticatedAdminPostesRoute
   '/admin/utilisateurs': typeof AuthenticatedAdminUtilisateursRoute
@@ -482,7 +473,6 @@ export interface FileRoutesById {
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/_authenticated/admin/audit': typeof AuthenticatedAdminAuditRoute
-  '/_authenticated/admin/export-fichiers': typeof AuthenticatedAdminExportFichiersRoute
   '/_authenticated/admin/modeles-permissions': typeof AuthenticatedAdminModelesPermissionsRoute
   '/_authenticated/admin/postes': typeof AuthenticatedAdminPostesRoute
   '/_authenticated/admin/utilisateurs': typeof AuthenticatedAdminUtilisateursRoute
@@ -537,7 +527,6 @@ export interface FileRouteTypes {
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
     | '/admin/audit'
-    | '/admin/export-fichiers'
     | '/admin/modeles-permissions'
     | '/admin/postes'
     | '/admin/utilisateurs'
@@ -590,7 +579,6 @@ export interface FileRouteTypes {
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
     | '/admin/audit'
-    | '/admin/export-fichiers'
     | '/admin/modeles-permissions'
     | '/admin/postes'
     | '/admin/utilisateurs'
@@ -644,7 +632,6 @@ export interface FileRouteTypes {
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
     | '/_authenticated/admin/audit'
-    | '/_authenticated/admin/export-fichiers'
     | '/_authenticated/admin/modeles-permissions'
     | '/_authenticated/admin/postes'
     | '/_authenticated/admin/utilisateurs'
@@ -826,13 +813,6 @@ declare module '@tanstack/react-router' {
       path: '/admin/audit'
       fullPath: '/admin/audit'
       preLoaderRoute: typeof AuthenticatedAdminAuditRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/admin/export-fichiers': {
-      id: '/_authenticated/admin/export-fichiers'
-      path: '/admin/export-fichiers'
-      fullPath: '/admin/export-fichiers'
-      preLoaderRoute: typeof AuthenticatedAdminExportFichiersRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/admin/modeles-permissions': {
@@ -1086,7 +1066,6 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedReferentielBiologiqueRoute: typeof AuthenticatedReferentielBiologiqueRoute
   AuthenticatedReferentielCroRoute: typeof AuthenticatedReferentielCroRoute
   AuthenticatedAdminAuditRoute: typeof AuthenticatedAdminAuditRoute
-  AuthenticatedAdminExportFichiersRoute: typeof AuthenticatedAdminExportFichiersRoute
   AuthenticatedAdminModelesPermissionsRoute: typeof AuthenticatedAdminModelesPermissionsRoute
   AuthenticatedAdminPostesRoute: typeof AuthenticatedAdminPostesRoute
   AuthenticatedAdminUtilisateursRoute: typeof AuthenticatedAdminUtilisateursRoute
@@ -1130,7 +1109,6 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
     AuthenticatedReferentielBiologiqueRoute,
   AuthenticatedReferentielCroRoute: AuthenticatedReferentielCroRoute,
   AuthenticatedAdminAuditRoute: AuthenticatedAdminAuditRoute,
-  AuthenticatedAdminExportFichiersRoute: AuthenticatedAdminExportFichiersRoute,
   AuthenticatedAdminModelesPermissionsRoute:
     AuthenticatedAdminModelesPermissionsRoute,
   AuthenticatedAdminPostesRoute: AuthenticatedAdminPostesRoute,
