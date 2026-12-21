@@ -169,6 +169,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     ],
     scripts: [
       {
+        // CHIRPED a déménagé sur Cloudflare : toute autre adresse publiée (Lovable ou domaine personnalisé) renvoie vers la nouvelle
+        // (même chemin). L'aperçu de l'éditeur Lovable (id-preview--, preview--) reste accessible comme sauvegarde.
+        children: `(function(){try{var h=location.hostname;var N='chirped.wommatsn.workers.dev';if(h!==N&&!/^(localhost|127\\.0\\.0\\.1)$/.test(h)&&!/^(id-)?preview--/.test(h)&&!/lovableproject\\.com$/.test(h)){location.replace('https://'+N+location.pathname+location.search+location.hash);}}catch(e){}})();`,
+      },
+      {
         children: `(function(){try{var t=localStorage.getItem('chirpedia-theme');var d=t?t==='dark':window.matchMedia('(prefers-color-scheme: dark)').matches;if(d)document.documentElement.classList.add('dark');}catch(e){}})();`,
       },
       {
