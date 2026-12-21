@@ -16,7 +16,7 @@ function translateAuthError(msg: string): string {
     return "Mot de passe trop faible ou compromis. Choisissez-en un autre (mélangez majuscules, minuscules, chiffres et symboles).";
   }
   if (m.includes("should be at least")) return "Mot de passe trop court.";
-  if (m.includes("already registered") || m.includes("already been registered")) return "Cet email est déjà utilisé.";
+  if (m.includes("already registered") || m.includes("already been registered")) return "Cet email est déjà utilisé (éventuellement par une autre application de l'hôpital). Utilisez une autre adresse email.";
   return msg;
 }
 
@@ -114,7 +114,9 @@ export const createAppUser = createServerFn({ method: "POST" })
       email: data.email.trim().toLowerCase(),
       password: data.password.trim(),
       email_confirm: true,
-      user_metadata: { prenom: data.prenom, nom: data.nom },
+      // app: 'chirped' — la base est partagée avec d'autres applications de l'hôpital :
+      // seuls les comptes marqués « chirped » reçoivent automatiquement un profil CHIRPED.
+      user_metadata: { prenom: data.prenom, nom: data.nom, app: "chirped" },
     });
     if (error) throw new Error(translateAuthError(error.message));
     const uid = created.user!.id;
