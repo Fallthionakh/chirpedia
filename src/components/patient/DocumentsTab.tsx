@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { FileText, Image as ImageIcon, Download, Trash2, Plus, X, Upload, FlaskConical, Scan, FileImage, FolderOpen, Eye, Pencil } from "lucide-react";
 import { useSoftDeleteCtx } from "@/components/DeleteReasonDialog";
+import DocumentViewer, { isImageDoc } from "@/components/patient/DocumentViewer";
 import { useIsSecretaire } from "@/hooks/use-role";
 
 type Categorie = "imagerie" | "laboratoire" | "document" | "image";
@@ -39,7 +40,7 @@ export default function DocumentsTab({ patientId, onChange }: { patientId: strin
   const [types, setTypes] = useState<DocType[]>([]);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [viewer, setViewer] = useState<{ doc: Doc; url: string } | null>(null);
+  const [viewerIndex, setViewerIndex] = useState<number | null>(null);
   const [editing, setEditing] = useState<Doc | null>(null);
 
   const load = useCallback(async () => {
@@ -61,14 +62,16 @@ export default function DocumentsTab({ patientId, onChange }: { patientId: strin
     return out;
   }, [docs]);
 
-  const signedUrl = async (path: string) => {
-    const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(path, 60 * 10);
+  // Ordre d'affichage (par catégorie) : la visionneuse permet de passer d'un document à l'autre
+  const ordered = useMemo(() => (Object.keys(CAT_META) as Categorie[]).flatMap((c) => grouped[c]), [grouped]);
+  const getUrl = useCallback(async (d: { storage_path: string }) => {
+    const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(d.storage_path, 60 * 10);
     if (error || !data) { toast.error("Impossible d'ouvrir le document"); return null; }
     return data.signedUrl;
-  };
-  const viewFile = async (d: Doc) => {
-    const url = await signedUrl(d.storage_path);
-    if (url) setViewer({ doc: d, url });
+  }, []);
+  const viewFile = (d: Doc) => {
+    const i = ordered.findIndex((x) => x.id === d.id);
+    if (i >= 0) setViewerIndex(i);
   };
   const downloadFile = async (path: string, name: string) => {
     const { data, error } = await supabase.storage.from(BUCKET).download(path);
@@ -119,7 +122,7 @@ export default function DocumentsTab({ patientId, onChange }: { patientId: strin
               </header>
               <ul className="divide-y">
                 {list.map((d) => {
-                  const isImg = (d.mime_type ?? "").startsWith("image/");
+                  const isImg = isImageDoc(d);
                   return (
                     <li key={d.id} className="flex items-center gap-3 px-4 py-3">
                       <div className="flex h-10 w-10 items-center justify-center rounded-md bg-muted">
@@ -183,44 +186,15 @@ export default function DocumentsTab({ patientId, onChange }: { patientId: strin
         />
       )}
 
-      {viewer && <ViewerDialog doc={viewer.doc} url={viewer.url} onClose={() => setViewer(null)} onDownload={() => downloadFile(viewer.doc.storage_path, viewer.doc.titre || "document")} />}
-    </div>
-  );
-}
-
-function ViewerDialog({ doc, url, onClose, onDownload }: { doc: Doc; url: string; onClose: () => void; onDownload: () => void }) {
-  const mime = doc.mime_type ?? "";
-  const isImg = mime.startsWith("image/");
-  const isPdf = mime === "application/pdf";
-  const isVideo = mime.startsWith("video/");
-  const isAudio = mime.startsWith("audio/");
-  return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-black/80">
-      <header className="flex items-center gap-3 border-b border-white/10 bg-black/60 px-4 py-2.5 text-white">
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-sm font-medium">{doc.titre || doc.storage_path.split("/").pop()}</div>
-          <div className="truncate text-xs opacity-70">{doc.type} · {formatSize(doc.taille)}</div>
-        </div>
-        <button onClick={onDownload} className="inline-flex items-center gap-1 rounded-md bg-white/10 px-3 py-1.5 text-sm hover:bg-white/20"><Download className="h-4 w-4" /> Télécharger</button>
-        <a href={url} target="_blank" rel="noreferrer" className="rounded-md bg-white/10 px-3 py-1.5 text-sm hover:bg-white/20">Ouvrir</a>
-        <button onClick={onClose} className="rounded-md p-1.5 hover:bg-white/20"><X className="h-5 w-5" /></button>
-      </header>
-      <div className="flex flex-1 items-center justify-center overflow-auto p-4">
-        {isImg ? (
-          <img src={url} alt={doc.titre ?? ""} className="max-h-full max-w-full object-contain" />
-        ) : isPdf ? (
-          <iframe src={url} className="h-full w-full rounded-md bg-white" title={doc.titre ?? "PDF"} />
-        ) : isVideo ? (
-          <video src={url} controls className="max-h-full max-w-full" />
-        ) : isAudio ? (
-          <audio src={url} controls />
-        ) : (
-          <div className="text-center text-white">
-            <p className="mb-3">Aperçu non disponible pour ce type de fichier.</p>
-            <a href={url} target="_blank" rel="noreferrer" className="rounded-md bg-white/20 px-4 py-2 text-sm hover:bg-white/30">Ouvrir dans un nouvel onglet</a>
-          </div>
-        )}
-      </div>
+      {viewerIndex !== null && ordered[viewerIndex] && (
+        <DocumentViewer
+          docs={ordered}
+          startIndex={viewerIndex}
+          getUrl={getUrl}
+          onClose={() => setViewerIndex(null)}
+          onDownload={(d) => downloadFile(d.storage_path, d.titre || "document")}
+        />
+      )}
     </div>
   );
 }
