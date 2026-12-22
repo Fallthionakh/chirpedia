@@ -12,6 +12,8 @@ import { downloadCsv } from "@/lib/csv-export";
 import { exportHospitalisationsPdf, exportHospitalisationsXlsx } from "@/lib/hospitalisations-export";
 import { useIsSecretaire } from "@/hooks/use-role";
 import { useSoftDelete } from "@/components/DeleteReasonDialog";
+import { ModifierHospitalisationDialog, useCanManageHospitalisations } from "@/components/HospitalisationActions";
+import { Pencil } from "lucide-react";
 import { SmartSearch } from "@/components/SmartSearch";
 import { BEST_MATCH_ROW_CLASS, bestScoreIndex, searchAndScore, type FieldSpec } from "@/lib/smart-search";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -41,6 +43,8 @@ function badgeFor(h: Row) {
 
 function List() {
   const isSecretaire = useIsSecretaire();
+  const canManage = useCanManageHospitalisations();
+  const [editing, setEditing] = useState<{ id: string; label: string } | null>(null);
   const { ask: askDelete, dialog: deleteDialog } = useSoftDelete();
   const [items, setItems] = useState<Row[]>([]);
   const [bestMatchId, setBestMatchId] = useState<string | null>(null);
@@ -428,7 +432,15 @@ function List() {
                   </div>
                 </td>
                 <td className="px-4 py-3 text-right whitespace-nowrap">
-                  {!isSecretaire && !isDeleted && (
+                  {canManage && !isDeleted && (
+                    <button
+                      onClick={() => setEditing({ id: h.id, label: `Hospitalisation du ${formatDate(h.date_entree)}${h.patient ? " — " + h.patient.prenom + " " + h.patient.nom : ""}` })}
+                      title="Modifier"
+                      aria-label="Modifier"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-md hover:bg-accent"
+                    ><Pencil className="h-4 w-4" /></button>
+                  )}
+                  {canManage && !isDeleted && (
                     <button
                       onClick={() => askDelete("hospitalisations", h.id, {
                         label: `Hospitalisation du ${formatDate(h.date_entree)}${h.patient ? " — " + h.patient.prenom + " " + h.patient.nom : ""}`,
@@ -447,6 +459,7 @@ function List() {
         {!loading && <ListPagination {...pagination} />}
       </div>
       {deleteDialog}
+      {editing && <ModifierHospitalisationDialog hospitalisationId={editing.id} label={editing.label} onClose={() => setEditing(null)} />}
 
       <Dialog open={drill !== null} onOpenChange={(o) => !o && setDrill(null)}>
         <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto">

@@ -27,6 +27,7 @@ import { useIsSecretaire } from "@/hooks/use-role";
 import { CalendarPlus } from "lucide-react";
 import DocumentsTab from "@/components/patient/DocumentsTab";
 import { ResumeTab } from "@/components/patient/ResumeTab";
+import { ModifierHospitalisationDialog, useCanManageHospitalisations } from "@/components/HospitalisationActions";
 
 function diffJours(a?: string | null, b?: string | null) {
   if (!a || !b) return null;
@@ -784,15 +785,18 @@ function ConsultationEditDialog({ consult, onClose }: { consult: Consult; onClos
 }
 
 // ============ HOSPITALISATIONS ============
-type Hospi = { id: string; date_entree: string; date_sortie: string | null; service: string | null; lit: string | null; motif: string | null; diagnostic_entree: string | null; diagnostic_sortie: string | null; observations: string | null; devenir: string | null; devenir_commentaire: string | null; hospitalization_status: string | null; discharge_date: string | null; discharge_reason: string | null; discharge_summary: string | null; discharge_treatment: string | null; modifie_le: string | null };
+type Hospi = { id: string; date_entree: string; date_sortie: string | null; service: string | null; lit: string | null; motif: string | null; diagnostic_entree: string | null; diagnostic_sortie: string | null; observations: string | null; devenir: string | null; devenir_commentaire: string | null; hospitalization_status: string | null; discharge_date: string | null; discharge_reason: string | null; discharge_summary: string | null; discharge_treatment: string | null; modifie_le: string | null; motif_modification?: string | null };
 
 function HospitalisationsTab({ patientId, onChange }: { patientId: string; onChange: () => void }) {
   const isSecretaire = useIsSecretaire();
+  const canManage = useCanManageHospitalisations();
+  const ask = useSoftDeleteCtx();
   const [items, setItems] = useState<Hospi[]>([]);
   const [reporting, setReporting] = useState<Hospi | null>(null);
+  const [editing, setEditing] = useState<Hospi | null>(null);
 
   const load = useCallback(async () => {
-    const { data } = await supabase.from("hospitalisations").select("*").eq("patient_id", patientId).order("date_entree", { ascending: false });
+    const { data } = await supabase.from("hospitalisations").select("*").eq("patient_id", patientId).is("deleted_at", null).order("date_entree", { ascending: false });
     setItems((data ?? []) as unknown as Hospi[]);
   }, [patientId]);
   useEffect(() => { load(); }, [load]);
@@ -821,21 +825,31 @@ function HospitalisationsTab({ patientId, onChange }: { patientId: string; onCha
             </div>
           );
           const subtitle = h.diagnostic_entree && <div className="mt-1 text-sm text-muted-foreground"><span className="font-medium text-foreground">Diag. entrée : </span>{h.diagnostic_entree}</div>;
-          if (cloturee) {
-            return (
-              <button key={h.id} type="button" onClick={() => setReporting(h)} className="w-full rounded-lg border bg-card p-4 text-left shadow-sm transition hover:border-primary/50 hover:bg-accent/30">
-                {inner}{subtitle}
-              </button>
-            );
-          }
-          return (
-            <Link key={h.id} to="/hospitalisations/$id" params={{ id: h.id }} className="block w-full rounded-lg border bg-card p-4 text-left shadow-sm transition hover:border-primary/50 hover:bg-accent/30">
+          const label = `Hospitalisation du ${formatDate(h.date_entree)}${h.diagnostic_entree ? " — " + h.diagnostic_entree : ""}`;
+          const main = cloturee ? (
+            <button type="button" onClick={() => setReporting(h)} className="min-w-0 flex-1 p-4 text-left">
+              {inner}{subtitle}
+            </button>
+          ) : (
+            <Link to="/hospitalisations/$id" params={{ id: h.id }} className="block min-w-0 flex-1 p-4 text-left">
               {inner}{subtitle}
             </Link>
+          );
+          return (
+            <div key={h.id} className="flex items-stretch rounded-lg border bg-card shadow-sm transition hover:border-primary/50 hover:bg-accent/30">
+              {main}
+              {canManage && (
+                <div className="flex items-center gap-1 border-l px-2">
+                  <button type="button" onClick={() => setEditing(h)} title="Modifier cette hospitalisation" aria-label="Modifier cette hospitalisation" className="inline-flex h-9 w-9 items-center justify-center rounded-md hover:bg-accent"><Pencil className="h-4 w-4" /></button>
+                  <button type="button" onClick={() => ask("hospitalisations", h.id, { label, onDone: () => { load(); onChange(); } })} title="Supprimer cette hospitalisation" aria-label="Supprimer cette hospitalisation" className="inline-flex h-9 w-9 items-center justify-center rounded-md text-destructive hover:bg-destructive/10"><Trash2 className="h-4 w-4" /></button>
+                </div>
+              )}
+            </div>
           );
         })}
       </div>
       {reporting && <HospiReportingDialog hospi={reporting} onClose={() => setReporting(null)} />}
+      {editing && <ModifierHospitalisationDialog hospitalisationId={editing.id} label={`Hospitalisation du ${formatDate(editing.date_entree)}${editing.diagnostic_entree ? " — " + editing.diagnostic_entree : ""}`} motifActuel={editing.motif_modification} onClose={() => setEditing(null)} />}
     </div>
   );
 }

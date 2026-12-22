@@ -24,6 +24,7 @@ import { buildHospitalisationSummary, downloadHospitalisationSummary, fetchHospi
 import { Download, Eye, Printer } from "lucide-react";
 import { RdvActionsDialog, type RdvActionRow } from "@/components/RdvActionsDialog";
 import { ExeatDocuments, exeatDocMarker, uploadExeatDocuments } from "@/components/ExeatDocuments";
+import { ModifierHospitalisationDialog, useCanManageHospitalisations } from "@/components/HospitalisationActions";
 
 
 export const Route = createFileRoute("/_authenticated/hospitalisations/$id")({
@@ -98,6 +99,8 @@ function HospiDetail() {
   const [survOpen, setSurvOpen] = useState(false);
   const [exeatOpen, setExeatOpen] = useState(false);
   const [exeatEditOpen, setExeatEditOpen] = useState(false);
+  const [modifOpen, setModifOpen] = useState(false);
+  const canManage = useCanManageHospitalisations();
   const [trtOpen, setTrtOpen] = useState(false);
   const [summary, setSummary] = useState<string[]>([]);
   const [consOpen, setConsOpen] = useState(false);
@@ -191,12 +194,6 @@ function HospiDetail() {
     ask("hospital_surveillance", sid, { label: `Surveillance du ${dateLabel}`, onDone: load });
   };
 
-  const modifierHospitalisation = () => {
-    const motif = window.prompt("Motif de modification de l'hospitalisation", h.motif_modification ?? "");
-    if (motif === null) return;
-    if (!motif.trim()) return toast.error("Motif de modification requis");
-    navigate({ to: "/hospitalisations/nouveau", search: { hospitalisation_id: id, motif_modification: motif.trim() } });
-  };
 
   return (
     <div className="mx-auto max-w-6xl space-y-5">
@@ -216,7 +213,7 @@ function HospiDetail() {
         </div>
         <div className="flex items-center gap-2">
           <span className={`rounded-full px-3 py-1 text-xs font-medium ${badge.cls}`}>{badge.label}</span>
-          <button onClick={modifierHospitalisation} className="inline-flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm hover:bg-accent"><Pencil className="h-4 w-4" />Modifier</button>
+          {canManage && <button onClick={() => setModifOpen(true)} className="inline-flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm hover:bg-accent"><Pencil className="h-4 w-4" />Modifier</button>}
           <button onClick={() => setTrtOpen(true)} disabled={closed} className="inline-flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm hover:bg-accent disabled:opacity-50"><Pill className="h-4 w-4" />Traitement</button>
           <button onClick={() => setSurvOpen(true)} disabled={closed} className="inline-flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm hover:bg-accent disabled:opacity-50"><Activity className="h-4 w-4" />Surveillance</button>
           <button onClick={() => setConsOpen(true)} className="inline-flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm hover:bg-accent"><ClipboardList className="h-4 w-4" />Consignes</button>
@@ -470,6 +467,7 @@ function HospiDetail() {
 
       <SurveillanceDialog open={survOpen} onClose={() => setSurvOpen(false)} hospitalisationId={id} patientId={h.patient_id} onSaved={load} />
       <ExeatDialog open={exeatOpen} onClose={() => setExeatOpen(false)} hospitalisation={h} onSaved={load} />
+      {modifOpen && <ModifierHospitalisationDialog hospitalisationId={id} label={`Hospitalisation du ${formatDate(h.date_entree)}`} motifActuel={h.motif_modification} onClose={() => setModifOpen(false)} />}
       {exeatEditOpen && <ExeatDialog open editMode onClose={() => setExeatEditOpen(false)} hospitalisation={h} onSaved={load} />}
       <TraitementHospitalisationDialog open={trtOpen} onClose={() => setTrtOpen(false)} patientId={h.patient_id} patientLabel={h.patient ? `${h.patient.prenom} ${h.patient.nom}` : undefined} hospitalisationId={id} onSaved={load} />
       {consOpen && (
