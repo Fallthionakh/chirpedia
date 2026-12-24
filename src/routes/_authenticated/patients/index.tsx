@@ -1,3 +1,4 @@
+import { WhatsAppBouton } from "@/components/WhatsAppEnvoi";
 import { sortByPatientName } from "@/lib/patient-sort";
 import { SearchableSelect } from "@/components/SearchableSelect";
 import { createFileRoute, Link, useNavigate, useRouter, type SearchSchemaInput } from "@tanstack/react-router";
@@ -129,6 +130,7 @@ function PatientsList() {
           </div>
         </div>
         <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <WhatsAppBouton candidats={orderedPatients.map((p) => ({ patientId: p.id }))} titre="Contacter des patients par WhatsApp" />
           <Button variant="outline" size="icon" title="Actualiser la liste" aria-label="Actualiser la liste" onClick={refresh} disabled={complete.isFetching}><RefreshCw className={complete.isFetching ? "animate-spin" : ""} /></Button>
           <Button variant="outline"
             type="button"

@@ -1,3 +1,4 @@
+import { WhatsAppBouton } from "@/components/WhatsAppEnvoi";
 import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
@@ -93,7 +94,7 @@ export function AttenteResultatsPanel({ canAct, query = "" }: { canAct: boolean;
       </Button>
       {open && (
         <div className="border-t border-info/20">
-          <div className="px-4 py-2"><SmartSearch value={localQuery} onSubmit={setLocalQuery} includeArchives={false} placeholder="Rechercher : patient, dossier, téléphone, diagnostic…" /></div>
+          <div className="flex items-center gap-2 px-4 py-2"><WhatsAppBouton modele="resultats" titre="Relancer par WhatsApp les patients en attente de résultats" candidats={filtered.filter((r) => r.patient).map((r) => ({ patientId: r.patient!.id, date: r.date_consultation, contexte: `Vu le ${formatDate(r.date_consultation)}` }))} /><div className="min-w-0 flex-1"><SmartSearch value={localQuery} onSubmit={setLocalQuery} includeArchives={false} placeholder="Rechercher : patient, dossier, téléphone, diagnostic…" /></div></div>
           {filtered.length === 0 && <p className="px-4 py-3 text-sm text-muted-foreground">Aucune attente correspondant à la recherche.</p>}
           {renderRows(visible)}
           {remaining.length > 0 && (

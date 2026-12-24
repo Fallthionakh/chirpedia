@@ -1,3 +1,4 @@
+import { WhatsAppBouton } from "@/components/WhatsAppEnvoi";
 import { sortByPatientName } from "@/lib/patient-sort";
 import { isDecesHospitalisation } from "@/lib/deces";
 import { syncPatientDeces } from "@/lib/deces-patient";
@@ -219,6 +220,11 @@ function List() {
           <p className="text-sm text-muted-foreground">Séjours en cours et passés.</p>
         </div>
         <div className="flex items-center gap-2">
+          <WhatsAppBouton
+            modele="hospitalisation"
+            titre="Contacter les familles des hospitalisés par WhatsApp"
+            candidats={orderedItems.filter((h) => h.patient).map((h) => ({ patientId: h.patient!.id, date: h.date_entree, contexte: `${h.date_sortie ? "Sorti le " + formatDate(h.date_sortie) : "En cours"} · entrée le ${formatDate(h.date_entree)}` }))}
+          />
           <button
             type="button"
             disabled={items.length === 0}

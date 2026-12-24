@@ -1,3 +1,4 @@
+import { WhatsAppBouton } from "@/components/WhatsAppEnvoi";
 import { SearchableSelect } from "@/components/SearchableSelect";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
@@ -937,6 +938,11 @@ function ListeRendezVous({ rdvsMois, annee, mois, onChange }: { rdvsMois: Rdv[];
         <div className="flex items-center gap-3">
           <h2 className="font-semibold">Liste des rendez-vous</h2>
           <span className="text-xs text-muted-foreground">{liste.length} résultat{liste.length > 1 ? "s" : ""}</span>
+          <WhatsAppBouton
+            modele="rdv"
+            titre="Rappeler les rendez-vous par WhatsApp"
+            candidats={liste.filter((r) => r.statut !== "annule").map((r) => ({ patientId: r.patient_id, date: r.date_rdv, heure: r.heure_rdv, contexte: `RDV ${formatDate(r.date_rdv)}${r.heure_rdv ? " à " + r.heure_rdv.slice(0, 5) : ""}${r.motif ? " · " + r.motif : ""}` }))}
+          />
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex rounded-md border bg-background p-0.5 text-xs">
