@@ -3,7 +3,7 @@ import { FileText, Mic, Music, Paperclip, Square, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 
-export type Piece = { id: string; type: "audio" | "document"; fichier: File; url: string };
+export type Piece = { id: string; type: "audio" | "document"; fichier: File; url: string; duree?: number };
 
 const BUCKET = "whatsapp-pieces";
 const TAILLE_MAX = 25 * 1024 * 1024;
@@ -35,10 +35,10 @@ export async function televerserPieces(pieces: Piece[]): Promise<string> {
     if (error) throw new Error(`Envoi de « ${p.fichier.name} » impossible : ${error.message}`);
     const code = codeCourt();
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { error: e2 } = await (supabase.from("whatsapp_liens" as never) as any).insert({ code, chemin, nom: p.fichier.name, type: p.type, mime: p.fichier.type || null, taille: p.fichier.size, cree_par: u.user.id });
+    const { error: e2 } = await (supabase.from("whatsapp_liens" as never) as any).insert({ code, chemin, nom: p.fichier.name, type: p.type, mime: p.fichier.type || null, taille: p.fichier.size, duree: p.duree ? Math.round(p.duree) : null, cree_par: u.user.id });
     if (e2) throw new Error("Création du lien impossible");
     const lien = `${origine}/f/${code}`;
-    lignes.push(p.type === "audio" ? `Message vocal, appuyez pour écouter :\n${lien}` : `Document « ${p.fichier.name} » :\n${lien}`);
+    lignes.push(p.type === "audio" ? `▶ Message vocal${p.duree ? ` (${Math.floor(p.duree / 60)}:${String(Math.round(p.duree % 60)).padStart(2, "0")})` : ""} :\n${lien}` : `Document « ${p.fichier.name} » :\n${lien}`);
   }
   return lignes.join("\n\n");
 }
@@ -55,6 +55,7 @@ export function PiecesJointes({ pieces, onChange }: { pieces: Piece[]; onChange:
   const recRef = useRef<MediaRecorder | null>(null);
   const morceaux = useRef<Blob[]>([]);
   const minuterie = useRef<number | null>(null);
+  const debut = useRef(0);
   const audioInput = useRef<HTMLInputElement>(null);
   const docInput = useRef<HTMLInputElement>(null);
   const piecesRef = useRef(pieces);
@@ -65,9 +66,19 @@ export function PiecesJointes({ pieces, onChange }: { pieces: Piece[]; onChange:
     if (minuterie.current) window.clearInterval(minuterie.current);
   }, []);
 
-  const ajouter = (fichier: File, type: Piece["type"]) => {
+  const ajouter = (fichier: File, type: Piece["type"], dureeConnue?: number) => {
     if (fichier.size > TAILLE_MAX) return toast.error(`« ${fichier.name} » dépasse 25 Mo`);
-    onChange([...piecesRef.current, { id: crypto.randomUUID(), type, fichier, url: URL.createObjectURL(fichier) }]);
+    const piece: Piece = { id: crypto.randomUUID(), type, fichier, url: URL.createObjectURL(fichier), duree: dureeConnue };
+    onChange([...piecesRef.current, piece]);
+    if (type === "audio" && !dureeConnue) {
+      // Durée d'un fichier audio choisi : lue dans ses métadonnées
+      const a = new Audio();
+      a.preload = "metadata";
+      a.onloadedmetadata = () => {
+        if (Number.isFinite(a.duration) && a.duration > 0) onChange(piecesRef.current.map((x) => x.id === piece.id ? { ...x, duree: a.duration } : x));
+      };
+      a.src = piece.url;
+    }
   };
   const retirer = (id: string) => {
     const p = pieces.find((x) => x.id === id);
@@ -88,9 +99,10 @@ export function PiecesJointes({ pieces, onChange }: { pieces: Piece[]; onChange:
         const ext = type.includes("mp4") ? "m4a" : type.includes("ogg") ? "ogg" : "webm";
         const blob = new Blob(morceaux.current, { type });
         const nom = `message-vocal-${new Date().toLocaleTimeString("fr-FR").replace(/:/g, "h").slice(0, 5)}.${ext}`;
-        if (blob.size) ajouter(new File([blob], nom, { type: type.split(";")[0] }), "audio");
+        if (blob.size) ajouter(new File([blob], nom, { type: type.split(";")[0] }), "audio", Math.max(1, (Date.now() - debut.current) / 1000));
       };
       rec.start();
+      debut.current = Date.now();
       recRef.current = rec;
       setSecondes(0); setEnregistre(true);
       minuterie.current = window.setInterval(() => setSecondes((s) => s + 1), 1000);

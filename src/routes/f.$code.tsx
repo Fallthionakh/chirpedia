@@ -6,25 +6,39 @@ import { lireLienWhatsApp } from "@/lib/whatsapp-liens.functions";
 export const Route = createFileRoute("/f/$code")({
   loader: ({ params }) => lireLienWhatsApp({ data: { code: params.code } }).catch(() => ({ ok: false as const, raison: "introuvable" as const })),
   head: ({ loaderData }) => {
-    const titre = loaderData?.ok
-      ? loaderData.type === "audio" ? "Message vocal — Chirurgie pédiatrique, CHR de Thiès" : `Document : ${loaderData.nom}`
+    const d = loaderData;
+    const site = "https://chirped.wommatsn.workers.dev";
+    const titre = d?.ok
+      ? d.type === "audio" ? `Message vocal${d.duree ? " · " + duree(d.duree) : ""}` : `${d.nom}${d.taille ? " · " + taille(d.taille) : ""}`
       : "Chirurgie pédiatrique — CHR de Thiès";
-    const desc = loaderData?.ok
-      ? loaderData.type === "audio" ? "Appuyez pour écouter le message du service." : "Appuyez pour ouvrir ou télécharger le document envoyé par le service."
+    const desc = d?.ok
+      ? `Service de Chirurgie pédiatrique — CHR de Thiès. ${d.type === "audio" ? "Appuyez pour écouter." : "Appuyez pour ouvrir ou télécharger."}`
       : "Lien du service de Chirurgie pédiatrique du CHR de Thiès.";
+    // Aperçu WhatsApp : la vraie photo pour une image, sinon une vignette « lecteur audio » ou « document »
+    const image = d?.ok && (d.mime ?? "").startsWith("image/") ? d.url
+      : `${site}/og/${d?.ok && d.type === "audio" ? "whatsapp-audio" : "whatsapp-document"}.png`;
     return {
       meta: [
         { title: titre },
         { name: "description", content: desc },
         { name: "robots", content: "noindex, nofollow" },
+        { property: "og:site_name", content: "CHIRPED · CHR de Thiès" },
         { property: "og:title", content: titre },
         { property: "og:description", content: desc },
         { property: "og:type", content: "website" },
+        { property: "og:image", content: image },
+        { property: "og:image:width", content: "1200" },
+        { property: "og:image:height", content: "630" },
+        { name: "twitter:card", content: "summary_large_image" },
       ],
     };
   },
   component: PieceWhatsApp,
 });
+
+function duree(s: number) {
+  return `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
+}
 
 function taille(n: number | null) {
   if (!n) return "";
@@ -60,7 +74,7 @@ function PieceWhatsApp() {
                 <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#1f8f4e]/10"><Headphones className="h-6 w-6 text-[#1f8f4e]" /></div>
                 <div>
                   <p className="text-lg font-semibold">Message vocal</p>
-                  <p className="text-sm text-slate-600">Appuyez sur ▶ pour écouter</p>
+                  <p className="text-sm text-slate-600">Appuyez sur ▶ pour écouter{d.duree ? ` · ${duree(d.duree)}` : ""}</p>
                 </div>
               </div>
               <audio src={d.url} controls preload="metadata" className="w-full" />

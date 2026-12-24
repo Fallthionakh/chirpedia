@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { Check, CheckCircle2, ChevronLeft, Copy, ExternalLink, Loader2, Search, Send, Share2 } from "lucide-react";
 import { PiecesJointes, televerserPieces, type Piece } from "@/components/WhatsAppPieces";
 import { toast } from "sonner";
@@ -141,7 +141,8 @@ function WhatsAppDialog({ candidats, modeleInitial, direct, onClose }: { candida
 
   const ouvrir = (d: Destinataire) => {
     if (!d.numero) return;
-    window.open(lienWhatsApp(d.numero, messagePour(d)), "_blank", "noopener");
+    window.open(lienWhatsApp(d.numero, messagePour(d)), "chirped-whatsapp");
+    attendreRetour.current = true;
     setEnvoyes((s) => new Set(s).add(d.cle));
   };
 
@@ -156,7 +157,7 @@ function WhatsAppDialog({ candidats, modeleInitial, direct, onClose }: { candida
     }
     if (selection.length === 1) {
       const d = selection[0];
-      if (d.numero) window.open(lienWhatsApp(d.numero, messagePour(d, ajout)), "_blank", "noopener");
+      if (d.numero) { window.open(lienWhatsApp(d.numero, messagePour(d, ajout)), "chirped-whatsapp"); attendreRetour.current = true; }
       setEnvoyes(new Set([d.cle]));
     }
     setEtape("envoi");
@@ -172,6 +173,23 @@ function WhatsAppDialog({ candidats, modeleInitial, direct, onClose }: { candida
   };
 
   const prochain = selection.find((d) => !envoyes.has(d.cle));
+
+  // Retour depuis WhatsApp : quand l'utilisateur revient dans CHIRPED après le dernier envoi, on referme
+  // la fenêtre et il retrouve la page d'origine (liste, fiche…). Pour un envoi groupé, il revient au suivant.
+  const attendreRetour = useRef(false);
+  const toutEnvoye = etape === "envoi" && selection.length > 0 && !prochain;
+  useEffect(() => {
+    if (!toutEnvoye) return;
+    const retour = () => {
+      if (document.visibilityState !== "visible" || !attendreRetour.current) return;
+      attendreRetour.current = false;
+      toast.success(selection.length > 1 ? `${selection.length} messages WhatsApp préparés` : "Message WhatsApp préparé");
+      onClose();
+    };
+    window.addEventListener("focus", retour);
+    document.addEventListener("visibilitychange", retour);
+    return () => { window.removeEventListener("focus", retour); document.removeEventListener("visibilitychange", retour); };
+  }, [toutEnvoye, selection.length, onClose]);
   const copier = async (t: string, quoi: string) => {
     try { await navigator.clipboard.writeText(t); toast.success(`${quoi} copié`); } catch { toast.error("Copie impossible"); }
   };
@@ -250,7 +268,7 @@ function WhatsAppDialog({ candidats, modeleInitial, direct, onClose }: { candida
               {selection[0] && (
                 <div>
                   <span className="mb-1 block text-xs font-medium">Aperçu pour {selection[0].prenom} {selection[0].nom}</span>
-                  <div className="whitespace-pre-line rounded-lg rounded-tl-none bg-[#dcf8c6] px-3 py-2 text-[13px] leading-relaxed text-[#111b21] shadow-sm">{messagePour(selection[0], pieces.length ? pieces.map((p) => p.type === "audio" ? "Message vocal, appuyez pour écouter :\nchirped.wommatsn.workers.dev/f/…" : `Document « ${p.fichier.name} » :\nchirped.wommatsn.workers.dev/f/…`).join("\n\n") : "")}</div>
+                  <div className="whitespace-pre-line rounded-lg rounded-tl-none bg-[#dcf8c6] px-3 py-2 text-[13px] leading-relaxed text-[#111b21] shadow-sm">{messagePour(selection[0], pieces.length ? pieces.map((p) => p.type === "audio" ? "▶ Message vocal :\nchirped.wommatsn.workers.dev/f/…" : `Document « ${p.fichier.name} » :\nchirped.wommatsn.workers.dev/f/…`).join("\n\n") : "")}</div>
                 </div>
               )}
             </div>

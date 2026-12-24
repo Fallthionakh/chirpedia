@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 
 export type LienWhatsApp =
-  | { ok: true; nom: string; type: "audio" | "document"; mime: string | null; taille: number | null; url: string; expireLe: string }
+  | { ok: true; nom: string; type: "audio" | "document"; mime: string | null; taille: number | null; duree: number | null; url: string; expireLe: string }
   | { ok: false; raison: "introuvable" | "expire" };
 
 /**
@@ -17,10 +17,10 @@ export const lireLienWhatsApp = createServerFn({ method: "GET" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { data: lien } = await (supabaseAdmin as any).from("whatsapp_liens")
-      .select("chemin,nom,type,mime,taille,expire_le").eq("code", data.code).maybeSingle();
+      .select("chemin,nom,type,mime,taille,duree,expire_le").eq("code", data.code).maybeSingle();
     if (!lien) return { ok: false, raison: "introuvable" };
     if (new Date(lien.expire_le).getTime() < Date.now()) return { ok: false, raison: "expire" };
     const { data: signe, error } = await supabaseAdmin.storage.from("whatsapp-pieces").createSignedUrl(lien.chemin, 3600);
     if (error || !signe) return { ok: false, raison: "introuvable" };
-    return { ok: true, nom: lien.nom, type: lien.type, mime: lien.mime, taille: lien.taille, url: signe.signedUrl, expireLe: lien.expire_le };
+    return { ok: true, nom: lien.nom, type: lien.type, mime: lien.mime, taille: lien.taille, duree: lien.duree ?? null, url: signe.signedUrl, expireLe: lien.expire_le };
   });
