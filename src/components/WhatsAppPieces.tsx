@@ -7,34 +7,45 @@ export type Piece = { id: string; type: "audio" | "document"; fichier: File; url
 
 const BUCKET = "whatsapp-pieces";
 const TAILLE_MAX = 25 * 1024 * 1024;
-const DUREE_LIEN = 7 * 24 * 3600; // 7 jours
 
 function taille(n: number) {
   return n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} Ko` : `${(n / 1024 / 1024).toFixed(1)} Mo`;
 }
 
+function codeCourt() {
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
+  const octets = crypto.getRandomValues(new Uint8Array(10));
+  return [...octets].map((b) => alphabet[b % alphabet.length]).join("");
+}
+
 /**
  * Envoie les pièces jointes dans l'espace privé « whatsapp-pieces » et renvoie le texte à ajouter au message :
- * un lien temporaire (7 jours) par fichier. WhatsApp ne permet pas de joindre un fichier par lien wa.me.
+ * un lien court par fichier (https://…/f/<code>, valable 30 jours) vers une page qui lit l'audio ou montre le document.
+ * WhatsApp ne permet pas de joindre un fichier par lien wa.me.
  */
 export async function televerserPieces(pieces: Piece[]): Promise<string> {
   const { data: u } = await supabase.auth.getUser();
   if (!u.user) throw new Error("Session expirée : reconnectez-vous");
+  const origine = /workers\.dev$|localhost/.test(window.location.hostname) ? window.location.origin : "https://chirped.wommatsn.workers.dev";
   const lignes: string[] = [];
   for (const p of pieces) {
     const ext = (p.fichier.name.split(".").pop() || (p.type === "audio" ? "webm" : "bin")).toLowerCase().replace(/[^a-z0-9]/g, "");
     const chemin = `${u.user.id}/${new Date().toISOString().slice(0, 10)}/${crypto.randomUUID()}.${ext}`;
     const { error } = await supabase.storage.from(BUCKET).upload(chemin, p.fichier, { contentType: p.fichier.type || undefined, upsert: false });
     if (error) throw new Error(`Envoi de « ${p.fichier.name} » impossible : ${error.message}`);
-    const { data, error: e2 } = await supabase.storage.from(BUCKET).createSignedUrl(chemin, DUREE_LIEN, p.type === "document" ? { download: p.fichier.name } : undefined);
-    if (e2 || !data) throw new Error("Création du lien impossible");
-    lignes.push(`${p.type === "audio" ? "🎧 Message vocal" : `📎 ${p.fichier.name}`} : ${data.signedUrl}`);
+    const code = codeCourt();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { error: e2 } = await (supabase.from("whatsapp_liens" as never) as any).insert({ code, chemin, nom: p.fichier.name, type: p.type, mime: p.fichier.type || null, taille: p.fichier.size, cree_par: u.user.id });
+    if (e2) throw new Error("Création du lien impossible");
+    const lien = `${origine}/f/${code}`;
+    lignes.push(p.type === "audio" ? `Message vocal, appuyez pour écouter :\n${lien}` : `Document « ${p.fichier.name} » :\n${lien}`);
   }
-  return lignes.join("\n");
+  return lignes.join("\n\n");
 }
 
 function choisirTypeAudio() {
-  const types = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"];
+  // MP4 d'abord : lisible aussi sur iPhone
+  const types = ["audio/mp4", "audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus"];
   return types.find((t) => typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported(t)) ?? "";
 }
 
@@ -125,7 +136,7 @@ export function PiecesJointes({ pieces, onChange }: { pieces: Piece[]; onChange:
         </ul>
       )}
       <p className="text-[11px] leading-snug text-muted-foreground">
-        Un lien de téléchargement, valable 7 jours, est ajouté au message pour chaque fichier. Sur téléphone, le bouton « Partager les fichiers » permet aussi de les envoyer directement dans WhatsApp.
+        Un lien court (valable 30 jours) est ajouté au message pour chaque fichier : la famille l'ouvre pour écouter l'audio ou voir le document. Sur téléphone, le bouton « Partager les fichiers » permet aussi de les envoyer directement dans WhatsApp.
       </p>
     </div>
   );

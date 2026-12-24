@@ -250,7 +250,7 @@ function WhatsAppDialog({ candidats, modeleInitial, direct, onClose }: { candida
               {selection[0] && (
                 <div>
                   <span className="mb-1 block text-xs font-medium">Aperçu pour {selection[0].prenom} {selection[0].nom}</span>
-                  <div className="whitespace-pre-line rounded-lg rounded-tl-none bg-[#dcf8c6] px-3 py-2 text-[13px] leading-relaxed text-[#111b21] shadow-sm">{messagePour(selection[0], pieces.length ? pieces.map((p) => `${p.type === "audio" ? "🎧 Message vocal" : "📎 " + p.fichier.name} : (lien ajouté à l'envoi)`).join("\n") : "")}</div>
+                  <div className="whitespace-pre-line rounded-lg rounded-tl-none bg-[#dcf8c6] px-3 py-2 text-[13px] leading-relaxed text-[#111b21] shadow-sm">{messagePour(selection[0], pieces.length ? pieces.map((p) => p.type === "audio" ? "Message vocal, appuyez pour écouter :\nchirped.wommatsn.workers.dev/f/…" : `Document « ${p.fichier.name} » :\nchirped.wommatsn.workers.dev/f/…`).join("\n\n") : "")}</div>
                 </div>
               )}
             </div>
