@@ -29,10 +29,12 @@ export function WhatsAppIcon({ className = "h-4 w-4" }: { className?: string }) 
 }
 
 /** Bouton WhatsApp à placer au-dessus d'une liste : ouvre le choix des patients puis l'envoi. */
-export function WhatsAppBouton({ candidats, modele = "libre", titre = "Contacter par WhatsApp" }: {
+export function WhatsAppBouton({ candidats, modele = "libre", titre = "Contacter par WhatsApp", direct = false }: {
   candidats: WhatsAppCandidat[];
   modele?: string;
   titre?: string;
+  /** Fiche d'un seul patient : on passe directement au message. */
+  direct?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   return (
@@ -48,12 +50,12 @@ export function WhatsAppBouton({ candidats, modele = "libre", titre = "Contacter
         <WhatsAppIcon className="h-5 w-5" />
         <span className="hidden sm:inline">WhatsApp</span>
       </button>
-      {open && <WhatsAppDialog candidats={candidats} modeleInitial={modele} onClose={() => setOpen(false)} />}
+      {open && <WhatsAppDialog candidats={candidats} modeleInitial={modele} direct={direct} onClose={() => setOpen(false)} />}
     </>
   );
 }
 
-function WhatsAppDialog({ candidats, modeleInitial, onClose }: { candidats: WhatsAppCandidat[]; modeleInitial: string; onClose: () => void }) {
+function WhatsAppDialog({ candidats, modeleInitial, direct, onClose }: { candidats: WhatsAppCandidat[]; modeleInitial: string; direct: boolean; onClose: () => void }) {
   const [etape, setEtape] = useState<"choix" | "message" | "envoi">("choix");
   const [liste, setListe] = useState<Destinataire[] | null>(null);
   const [q, setQ] = useState("");
@@ -89,6 +91,11 @@ function WhatsAppDialog({ candidats, modeleInitial, onClose }: { candidats: What
         out.push({ ...c, cle: cle || String(i), prenom: p.prenom, nom: p.nom, dossier: p.numero_dossier, numero: np ?? nu, source: np ? "parent" : nu ? "urgence" : null });
       });
       setListe(out);
+      if (direct) {
+        const ok = out.filter((d) => d.numero);
+        if (ok.length) { setChoisis(new Set(ok.map((d) => d.cle))); setEtape("message"); }
+        else toast.error("Ce patient n'a pas de numéro WhatsApp valide (téléphone du parent ou d'urgence).");
+      }
     })();
     return () => { alive = false; };
     // La liste est figée à l'ouverture de la fenêtre.
@@ -97,9 +104,15 @@ function WhatsAppDialog({ candidats, modeleInitial, onClose }: { candidats: What
 
   const filtres = useMemo(() => {
     if (!liste) return [];
-    const t = q.trim().toLowerCase();
-    if (!t) return liste;
-    return liste.filter((d) => `${d.prenom} ${d.nom} ${d.dossier ?? ""} ${d.numero ?? ""} ${d.contexte ?? ""}`.toLowerCase().includes(t));
+    const norm = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    const mots = norm(q).split(/\s+/).filter(Boolean);
+    if (!mots.length) return liste;
+    // Chaque mot doit être trouvé, dans n'importe quel ordre (« test clinique » trouve « CLINIQUE TEST »)
+    return liste.filter((d) => {
+      const h = norm(`${d.prenom} ${d.nom} ${d.dossier ?? ""} ${d.numero ?? ""} ${d.contexte ?? ""}`);
+      const chiffres = h.replace(/\s/g, "");
+      return mots.every((m) => h.includes(m) || (/^\+?\d+$/.test(m) && chiffres.includes(m.replace("+", ""))));
+    });
   }, [liste, q]);
   const joignables = filtres.filter((d) => d.numero);
   const selection = (liste ?? []).filter((d) => choisis.has(d.cle));

@@ -1,3 +1,4 @@
+import { WhatsAppBouton } from "@/components/WhatsAppEnvoi";
 import { upperName } from "@/lib/patient-name";
 import { SearchableSelect } from "@/components/SearchableSelect";
 import { loadVpaNumbers } from "@/lib/load-vpa-numbers";
@@ -145,6 +146,7 @@ function PatientDetail() {
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
+          <WhatsAppBouton candidats={[{ patientId: id }]} direct titre="Envoyer un message WhatsApp à la famille" />
           <button
             onClick={() => setOpenRdv(true)}
             className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
