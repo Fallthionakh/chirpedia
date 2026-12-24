@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
-import { Check, CheckCircle2, ChevronLeft, Copy, ExternalLink, Loader2, Search, Send } from "lucide-react";
+import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import { Check, CheckCircle2, ChevronLeft, Copy, ExternalLink, Loader2, Search, Send, Share2 } from "lucide-react";
+import { PiecesJointes, televerserPieces, type Piece } from "@/components/WhatsAppPieces";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -18,7 +19,10 @@ type Destinataire = WhatsAppCandidat & {
   cle: string;
   prenom: string; nom: string; dossier: string | null;
   numero: string | null; source: "parent" | "urgence" | null;
+  recherche: string; // texte de recherche préparé une seule fois
 };
+
+const normaliser = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 export function WhatsAppIcon({ className = "h-4 w-4" }: { className?: string }) {
   return (
@@ -63,6 +67,9 @@ function WhatsAppDialog({ candidats, modeleInitial, direct, onClose }: { candida
   const [modeleId, setModeleId] = useState(modeleInitial);
   const [texte, setTexte] = useState(() => (MODELES_WHATSAPP.find((m) => m.id === modeleInitial) ?? MODELES_WHATSAPP[0]).texte);
   const [envoyes, setEnvoyes] = useState<Set<string>>(new Set());
+  const [pieces, setPieces] = useState<Piece[]>([]);
+  const [liens, setLiens] = useState<string>(""); // texte ajouté au message : liens des pièces jointes
+  const [televersement, setTeleversement] = useState(false);
 
   // Chargement des noms et numéros (téléphone du parent, sinon numéro d'urgence)
   useEffect(() => {
@@ -70,13 +77,14 @@ function WhatsAppDialog({ candidats, modeleInitial, direct, onClose }: { candida
     (async () => {
       const ids = [...new Set(candidats.map((c) => c.patientId))];
       const infos = new Map<string, { prenom: string; nom: string; numero_dossier: string | null; telephone_parent: string | null; telephone_urgence: string | null }>();
-      for (let i = 0; i < ids.length; i += 200) {
-        const { data, error } = await supabase.from("patients")
-          .select("id,prenom,nom,numero_dossier,telephone_parent,telephone_urgence")
-          .in("id", ids.slice(i, i + 200));
-        if (error) { toast.error("Impossible de charger les numéros"); break; }
-        for (const p of (data ?? []) as { id: string; prenom: string; nom: string; numero_dossier: string | null; telephone_parent: string | null; telephone_urgence: string | null }[]) infos.set(p.id, p);
-      }
+      // Lots de 150 identifiants chargés en parallèle (rapide même pour toute la liste des patients)
+      const lots: string[][] = [];
+      for (let i = 0; i < ids.length; i += 150) lots.push(ids.slice(i, i + 150));
+      const reponses = await Promise.all(lots.map((lot) => supabase.from("patients")
+        .select("id,prenom,nom,numero_dossier,telephone_parent,telephone_urgence")
+        .in("id", lot)));
+      if (reponses.some((r) => r.error)) toast.error("Impossible de charger certains numéros");
+      for (const r of reponses) for (const p of (r.data ?? []) as { id: string; prenom: string; nom: string; numero_dossier: string | null; telephone_parent: string | null; telephone_urgence: string | null }[]) infos.set(p.id, p);
       if (!alive) return;
       const vus = new Set<string>();
       const out: Destinataire[] = [];
@@ -88,7 +96,9 @@ function WhatsAppDialog({ candidats, modeleInitial, direct, onClose }: { candida
         vus.add(cle);
         const np = normaliserNumeroWhatsApp(p.telephone_parent);
         const nu = np ? null : normaliserNumeroWhatsApp(p.telephone_urgence);
-        out.push({ ...c, cle: cle || String(i), prenom: p.prenom, nom: p.nom, dossier: p.numero_dossier, numero: np ?? nu, source: np ? "parent" : nu ? "urgence" : null });
+        const numero = np ?? nu;
+        const texteRecherche = normaliser(`${p.prenom} ${p.nom} ${p.numero_dossier ?? ""} ${c.contexte ?? ""}`);
+        out.push({ ...c, cle: cle || String(i), prenom: p.prenom, nom: p.nom, dossier: p.numero_dossier, numero, source: np ? "parent" : nu ? "urgence" : null, recherche: `${texteRecherche} ${numero ?? ""} ${(numero ?? "").slice(3)}` });
       });
       setListe(out);
       if (direct) {
@@ -102,18 +112,14 @@ function WhatsAppDialog({ candidats, modeleInitial, direct, onClose }: { candida
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const qDiffere = useDeferredValue(q); // la saisie reste fluide pendant le filtrage
   const filtres = useMemo(() => {
     if (!liste) return [];
-    const norm = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-    const mots = norm(q).split(/\s+/).filter(Boolean);
+    const mots = normaliser(qDiffere).split(/\s+/).map((m) => m.replace(/^\+/, "")).filter(Boolean);
     if (!mots.length) return liste;
     // Chaque mot doit être trouvé, dans n'importe quel ordre (« test clinique » trouve « CLINIQUE TEST »)
-    return liste.filter((d) => {
-      const h = norm(`${d.prenom} ${d.nom} ${d.dossier ?? ""} ${d.numero ?? ""} ${d.contexte ?? ""}`);
-      const chiffres = h.replace(/\s/g, "");
-      return mots.every((m) => h.includes(m) || (/^\+?\d+$/.test(m) && chiffres.includes(m.replace("+", ""))));
-    });
-  }, [liste, q]);
+    return liste.filter((d) => mots.every((m) => d.recherche.includes(m)));
+  }, [liste, qDiffere]);
   const joignables = filtres.filter((d) => d.numero);
   const selection = (liste ?? []).filter((d) => choisis.has(d.cle));
   const toutCoche = joignables.length > 0 && joignables.every((d) => choisis.has(d.cle));
@@ -125,10 +131,13 @@ function WhatsAppDialog({ candidats, modeleInitial, direct, onClose }: { candida
     return n;
   });
 
-  const messagePour = (d: Destinataire) => remplirMessage(texte, {
-    prenom: d.prenom, nom: d.nom, dossier: d.dossier,
-    date: d.date ? formatDate(d.date) : "", heure: d.heure ? d.heure.slice(0, 5) : "",
-  });
+  const messagePour = (d: Destinataire, avecLiens = liens) => {
+    const corps = remplirMessage(texte, {
+      prenom: d.prenom, nom: d.nom, dossier: d.dossier,
+      date: d.date ? formatDate(d.date) : "", heure: d.heure ? d.heure.slice(0, 5) : "",
+    });
+    return avecLiens ? `${corps}\n\n${avecLiens}` : corps;
+  };
 
   const ouvrir = (d: Destinataire) => {
     if (!d.numero) return;
@@ -136,10 +145,30 @@ function WhatsAppDialog({ candidats, modeleInitial, direct, onClose }: { candida
     setEnvoyes((s) => new Set(s).add(d.cle));
   };
 
-  const commencerEnvoi = () => {
+  const commencerEnvoi = async () => {
     if (!texte.trim()) return toast.error("Écrivez le message");
-    if (selection.length === 1) { ouvrir(selection[0]); onClose(); return; }
+    let ajout = liens;
+    if (pieces.length && !liens) {
+      setTeleversement(true);
+      try { ajout = await televerserPieces(pieces); setLiens(ajout); }
+      catch (e) { toast.error(e instanceof Error ? e.message : "Envoi des pièces jointes impossible"); return; }
+      finally { setTeleversement(false); }
+    }
+    if (selection.length === 1) {
+      const d = selection[0];
+      if (d.numero) window.open(lienWhatsApp(d.numero, messagePour(d, ajout)), "_blank", "noopener");
+      setEnvoyes(new Set([d.cle]));
+    }
     setEtape("envoi");
+  };
+
+  // Sur téléphone : partager directement les fichiers (audio, document) dans WhatsApp
+  const peutPartagerFichiers = typeof navigator !== "undefined" && !!navigator.canShare && pieces.length > 0
+    && navigator.canShare({ files: pieces.map((p) => p.fichier) });
+  const partagerFichiers = async (d?: Destinataire) => {
+    try {
+      await navigator.share({ files: pieces.map((p) => p.fichier), text: d ? messagePour(d, "") : remplirMessage(texte, {}) });
+    } catch { /* partage annulé */ }
   };
 
   const prochain = selection.find((d) => !envoyes.has(d.cle));
@@ -176,7 +205,7 @@ function WhatsAppDialog({ candidats, modeleInitial, direct, onClose }: { candida
               {!liste && <div className="flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Chargement des numéros…</div>}
               {liste && filtres.length === 0 && <p className="py-10 text-center text-sm text-muted-foreground">Aucun patient.</p>}
               <ul className="divide-y">
-                {filtres.slice(0, 500).map((d) => (
+                {filtres.slice(0, 150).map((d) => (
                   <li key={d.cle}>
                     <label className={`flex items-center gap-3 px-5 py-2.5 ${d.numero ? "cursor-pointer hover:bg-accent/40" : "opacity-60"}`}>
                       <input type="checkbox" disabled={!d.numero} checked={choisis.has(d.cle)} onChange={() => basculer(d.cle)} className="h-4 w-4 accent-[#1f8f4e]" />
@@ -191,7 +220,7 @@ function WhatsAppDialog({ candidats, modeleInitial, direct, onClose }: { candida
                   </li>
                 ))}
               </ul>
-              {filtres.length > 500 && <p className="px-5 py-3 text-center text-xs text-muted-foreground">500 premiers affichés sur {filtres.length} : affinez la recherche (« Tout sélectionner » prend tous les patients trouvés).</p>}
+              {filtres.length > 150 && <p className="px-5 py-3 text-center text-xs text-muted-foreground">150 premiers affichés sur {filtres.length} : tapez un nom ou un n° de dossier pour affiner (« Tout sélectionner » prend tous les patients trouvés).</p>}
             </div>
             <div className="flex justify-end gap-2 border-t px-5 py-3">
               <button onClick={onClose} className="rounded-md border px-4 py-2 text-sm">Annuler</button>
@@ -217,17 +246,19 @@ function WhatsAppDialog({ candidats, modeleInitial, direct, onClose }: { candida
                 Remplis automatiquement pour chaque patient : <code>{"{prenom}"}</code> <code>{"{nom}"}</code> <code>{"{dossier}"}</code> <code>{"{date}"}</code> <code>{"{heure}"}</code>.
                 Par confidentialité, n'écrivez pas de diagnostic dans un message WhatsApp.
               </p>
+              <PiecesJointes pieces={pieces} onChange={(p) => { setPieces(p); setLiens(""); }} />
               {selection[0] && (
                 <div>
                   <span className="mb-1 block text-xs font-medium">Aperçu pour {selection[0].prenom} {selection[0].nom}</span>
-                  <div className="whitespace-pre-line rounded-lg rounded-tl-none bg-[#dcf8c6] px-3 py-2 text-[13px] leading-relaxed text-[#111b21] shadow-sm">{messagePour(selection[0])}</div>
+                  <div className="whitespace-pre-line rounded-lg rounded-tl-none bg-[#dcf8c6] px-3 py-2 text-[13px] leading-relaxed text-[#111b21] shadow-sm">{messagePour(selection[0], pieces.length ? pieces.map((p) => `${p.type === "audio" ? "🎧 Message vocal" : "📎 " + p.fichier.name} : (lien ajouté à l'envoi)`).join("\n") : "")}</div>
                 </div>
               )}
             </div>
             <div className="flex justify-between gap-2 border-t px-5 py-3">
               <button onClick={() => setEtape("choix")} className="inline-flex items-center gap-1 rounded-md border px-3 py-2 text-sm"><ChevronLeft className="h-4 w-4" />Retour</button>
-              <button onClick={commencerEnvoi} className="inline-flex items-center gap-2 rounded-md bg-[#1f8f4e] px-4 py-2 text-sm font-medium text-white hover:bg-[#187540]">
-                <Send className="h-4 w-4" />{selection.length === 1 ? "Ouvrir WhatsApp" : `Envoyer à ${selection.length} patients`}
+              <button onClick={commencerEnvoi} disabled={televersement} className="inline-flex items-center gap-2 rounded-md bg-[#1f8f4e] px-4 py-2 text-sm font-medium text-white hover:bg-[#187540] disabled:opacity-60">
+                {televersement ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                {televersement ? "Préparation des pièces jointes…" : selection.length === 1 ? "Ouvrir WhatsApp" : `Envoyer à ${selection.length} patients`}
               </button>
             </div>
           </>
@@ -265,8 +296,9 @@ function WhatsAppDialog({ candidats, modeleInitial, direct, onClose }: { candida
             </ul>
             <div className="flex flex-wrap justify-between gap-2 border-t px-5 py-3">
               <div className="flex flex-wrap gap-2">
+                {peutPartagerFichiers && <button onClick={() => partagerFichiers(selection.length === 1 ? selection[0] : undefined)} className="inline-flex items-center gap-1 rounded-md border border-[#1f8f4e] px-3 py-2 text-xs text-[#1f8f4e]"><Share2 className="h-3.5 w-3.5" />Partager les fichiers (téléphone)</button>}
                 <button onClick={() => copier(selection.map((d) => d.numero && `+${d.numero}`).filter(Boolean).join("\n"), "Numéros")} className="inline-flex items-center gap-1 rounded-md border px-3 py-2 text-xs"><Copy className="h-3.5 w-3.5" />Copier les numéros</button>
-                <button onClick={() => copier(remplirMessage(texte, {}), "Message")} className="inline-flex items-center gap-1 rounded-md border px-3 py-2 text-xs"><Copy className="h-3.5 w-3.5" />Copier le message</button>
+                <button onClick={() => copier([remplirMessage(texte, {}), liens].filter(Boolean).join("\n\n"), "Message")} className="inline-flex items-center gap-1 rounded-md border px-3 py-2 text-xs"><Copy className="h-3.5 w-3.5" />Copier le message</button>
               </div>
               <button onClick={onClose} className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">Terminer</button>
             </div>

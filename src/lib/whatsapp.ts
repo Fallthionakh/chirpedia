@@ -48,6 +48,11 @@ export const MODELES_WHATSAPP: { id: string; label: string; texte: string }[] = 
     texte: `Bonjour, ici le ${SIGNATURE.replace(" — ", " du ")}. \n\n\n${SIGNATURE}`,
   },
   {
+    id: "information",
+    label: "Information générale",
+    texte: `Bonjour, le ${SIGNATURE.replace(" — ", " du ")} vous informe : \n\n\n${SIGNATURE}`,
+  },
+  {
     id: "rdv",
     label: "Rappel de rendez-vous",
     texte: `Bonjour, le ${SIGNATURE.replace(" — ", " du ")} vous rappelle le rendez-vous de {prenom} {nom} (dossier {dossier}) le {date} à {heure}.\nMerci de venir avec le carnet de santé et les examens déjà faits. En cas d'empêchement, merci de nous prévenir.\n\n${SIGNATURE}`,
