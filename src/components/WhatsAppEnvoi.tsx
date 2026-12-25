@@ -7,6 +7,12 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { formatDate } from "@/lib/medical";
 import { MODELES_WHATSAPP, afficherNumero, lienWhatsApp, normaliserNumeroWhatsApp, remplirMessage } from "@/lib/whatsapp";
 
+/**
+ * Audio et documents joints : masqués en attendant l'API WhatsApp Business (décision du 25/12/2026).
+ * Passer à true pour les réactiver ; le code, l'espace de stockage et les liens /f restent en place.
+ */
+const PIECES_JOINTES_ACTIVES = false;
+
 /** Un patient proposé dans la liste, avec le contexte de la page (date de RDV, etc.). */
 export type WhatsAppCandidat = {
   patientId: string;
@@ -264,7 +270,7 @@ function WhatsAppDialog({ candidats, modeleInitial, direct, onClose }: { candida
                 Remplis automatiquement pour chaque patient : <code>{"{prenom}"}</code> <code>{"{nom}"}</code> <code>{"{dossier}"}</code> <code>{"{date}"}</code> <code>{"{heure}"}</code>.
                 Par confidentialité, n'écrivez pas de diagnostic dans un message WhatsApp.
               </p>
-              <PiecesJointes pieces={pieces} onChange={(p) => { setPieces(p); setLiens(""); }} />
+              {PIECES_JOINTES_ACTIVES && <PiecesJointes pieces={pieces} onChange={(p) => { setPieces(p); setLiens(""); }} />}
               {selection[0] && (
                 <div>
                   <span className="mb-1 block text-xs font-medium">Aperçu pour {selection[0].prenom} {selection[0].nom}</span>
