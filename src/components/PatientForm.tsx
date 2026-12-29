@@ -418,7 +418,7 @@ export function PatientForm({ mode = "route", onCreated, onCancel }: {
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground"><Hash className="h-5 w-5" /></div>
           <div className="min-w-0 flex-1">
             <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">N° d'identification du patient (automatique)</div>
-            <div className="font-mono text-xl font-bold text-primary">{prochainNumero ?? "CHP-……"}</div>
+            <div className="font-mono text-xl font-bold text-primary">{prochainNumero ?? `CHP-……/${new Date().getFullYear()}`}</div>
           </div>
           <p className="max-w-xs text-xs text-muted-foreground">Attribué automatiquement à l'enregistrement. Si un autre poste enregistre un patient au même moment, le numéro suivant est pris.</p>
         </div>
