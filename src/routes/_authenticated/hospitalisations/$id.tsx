@@ -97,6 +97,7 @@ function HospiDetail() {
   const [items, setItems] = useState<Surveillance[]>([]);
   const [loading, setLoading] = useState(true);
   const [survOpen, setSurvOpen] = useState(false);
+  const [constantesOpen, setConstantesOpen] = useState(false);
   const [exeatOpen, setExeatOpen] = useState(false);
   const [exeatEditOpen, setExeatEditOpen] = useState(false);
   const [modifOpen, setModifOpen] = useState(false);
@@ -394,9 +395,12 @@ function HospiDetail() {
 
 
       <PrescriptionList patientId={h.patient_id} hospitalisationId={h.id} refreshKey={Number(trtOpen) + Number(exeatOpen) + Number(exeatEditOpen)} />
-      <Card title={`Surveillances (${items.length})`}>
+      <Card
+        title={`Surveillances (${items.length})`}
+        action={<button onClick={() => setConstantesOpen(true)} disabled={closed} className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"><Activity className="h-4 w-4" />Prise de constantes</button>}
+      >
         {items.length === 0 ? (
-          <p className="text-sm italic text-muted-foreground">Aucun enregistrement. Cliquez sur « Surveillance » pour ajouter.</p>
+          <p className="text-sm italic text-muted-foreground">Aucun enregistrement. Cliquez sur « Prise de constantes » pour ajouter.</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
@@ -466,6 +470,7 @@ function HospiDetail() {
       )}
 
       <SurveillanceDialog open={survOpen} onClose={() => setSurvOpen(false)} hospitalisationId={id} patientId={h.patient_id} onSaved={load} />
+      <SurveillanceDialog open={constantesOpen} constantesSeules onClose={() => setConstantesOpen(false)} hospitalisationId={id} patientId={h.patient_id} onSaved={load} />
       <ExeatDialog open={exeatOpen} onClose={() => setExeatOpen(false)} hospitalisation={h} onSaved={load} />
       {modifOpen && <ModifierHospitalisationDialog hospitalisationId={id} label={`Hospitalisation du ${formatDate(h.date_entree)}`} motifActuel={h.motif_modification} onClose={() => setModifOpen(false)} />}
       {exeatEditOpen && <ExeatDialog open editMode onClose={() => setExeatEditOpen(false)} hospitalisation={h} onSaved={load} />}
@@ -488,10 +493,13 @@ function HospiDetail() {
   );
 }
 
-function Card({ title, children }: { title: string; children: React.ReactNode }) {
+function Card({ title, children, action }: { title: string; children: React.ReactNode; action?: React.ReactNode }) {
   return (
     <div className="rounded-lg border bg-card p-5 shadow-sm">
-      <h3 className="mb-3 text-sm font-bold uppercase tracking-wide text-primary">{title}</h3>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-sm font-bold uppercase tracking-wide text-primary">{title}</h3>
+        {action}
+      </div>
       <div className="space-y-1.5">{children}</div>
     </div>
   );
@@ -527,9 +535,34 @@ function Chart({ title, data, keys }: { title: string; data: Surveillance[]; key
   );
 }
 
-function SurveillanceDialog({ open, onClose, hospitalisationId, patientId, onSaved }: { open: boolean; onClose: () => void; hospitalisationId: string; patientId: string; onSaved: () => void }) {
+function SurveillanceDialog({ open, onClose, hospitalisationId, patientId, onSaved, constantesSeules = false }: { open: boolean; onClose: () => void; hospitalisationId: string; patientId: string; onSaved: () => void; constantesSeules?: boolean }) {
   const [f, setF] = useState({ observation_date: new Date().toISOString().slice(0, 16), systolic_bp: "", diastolic_bp: "", temperature: "", pulse: "", respiratory_rate: "", urine_output: "", poids: "", observations: "" });
   const [saving, setSaving] = useState(false);
+  // Poids proposé par défaut : premier poids enregistré pendant ce séjour, sinon dernier poids de consultation
+  const [poidsSource, setPoidsSource] = useState<string | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    let actif = true;
+    (async () => {
+      const { data: s1 } = await supabase.from("hospital_surveillance" as never)
+        .select("poids,observation_date").eq("hospitalisation_id", hospitalisationId).not("poids", "is", null)
+        .order("observation_date", { ascending: true }).limit(1);
+      let poids: number | null = null; let source: string | null = null;
+      const premier = (s1 as unknown as { poids: number; observation_date: string }[] | null)?.[0];
+      if (premier) { poids = premier.poids; source = `premier poids du séjour (${new Date(premier.observation_date).toLocaleDateString("fr-FR")})`; }
+      else {
+        const { data: c } = await supabase.from("consultations").select("poids,date_consultation")
+          .eq("patient_id", patientId).is("deleted_at", null).not("poids", "is", null)
+          .order("date_consultation", { ascending: false }).limit(1);
+        const dc = (c as { poids: number | null; date_consultation: string }[] | null)?.[0];
+        if (dc?.poids != null) { poids = dc.poids; source = `poids de la consultation du ${new Date(dc.date_consultation).toLocaleDateString("fr-FR")}`; }
+      }
+      if (!actif || poids == null) { if (actif) setPoidsSource(null); return; }
+      setF((x) => (x.poids === "" ? { ...x, poids: String(poids) } : x));
+      setPoidsSource(source);
+    })();
+    return () => { actif = false; };
+  }, [open, hospitalisationId, patientId]);
   const save = async () => {
     setSaving(true);
     try {
@@ -554,11 +587,13 @@ function SurveillanceDialog({ open, onClose, hospitalisationId, patientId, onSav
   };
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[94vh] w-[96vw] max-w-6xl overflow-y-auto">
-        <DialogHeader><DialogTitle>Nouvelle surveillance</DialogTitle></DialogHeader>
-        <div className="mb-4">
-          <SurveillanceTraitements patientId={patientId} hospitalisationId={hospitalisationId} />
-        </div>
+      <DialogContent className={`max-h-[94vh] w-[96vw] overflow-y-auto ${constantesSeules ? "max-w-3xl" : "max-w-6xl"}`}>
+        <DialogHeader><DialogTitle>{constantesSeules ? "Prise de constantes" : "Nouvelle surveillance"}</DialogTitle></DialogHeader>
+        {!constantesSeules && (
+          <div className="mb-4">
+            <SurveillanceTraitements patientId={patientId} hospitalisationId={hospitalisationId} />
+          </div>
+        )}
         <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Constantes</div>
         <div className="grid gap-3 md:grid-cols-2">
           <Field label="Date et heure" type="datetime-local" value={f.observation_date} onChange={(v) => setF({ ...f, observation_date: v })} />
@@ -569,7 +604,10 @@ function SurveillanceDialog({ open, onClose, hospitalisationId, patientId, onSav
           <Field label="Pouls (bpm)" type="number" value={f.pulse} onChange={(v) => setF({ ...f, pulse: v })} />
           <Field label="Fréquence respiratoire (cyc/min)" type="number" value={f.respiratory_rate} onChange={(v) => setF({ ...f, respiratory_rate: v })} />
           <Field label="Diurèse (ml)" type="number" value={f.urine_output} onChange={(v) => setF({ ...f, urine_output: v })} />
-          <Field label="Poids (kg)" type="number" step="0.1" value={f.poids} onChange={(v) => setF({ ...f, poids: v })} />
+          <div>
+            <Field label="Poids (kg)" type="number" step="0.1" value={f.poids} onChange={(v) => setF({ ...f, poids: v })} />
+            {poidsSource && <p className="mt-1 text-xs text-muted-foreground">Proposé : {poidsSource}. Modifiez-le si le poids a changé.</p>}
+          </div>
 
           <label className="block md:col-span-2"><span className="mb-1.5 block text-sm font-medium">Observations</span><textarea value={f.observations} onChange={(e) => setF({ ...f, observations: e.target.value })} rows={3} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
         </div>
