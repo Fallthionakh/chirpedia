@@ -6,7 +6,7 @@ import { useFormDraft, clearFormDraft } from "@/hooks/use-form-draft";
 import { useNavigate } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { AlertTriangle, Save, Stethoscope, BedDouble, FolderOpen, ClipboardList } from "lucide-react";
+import { AlertTriangle, Save, Stethoscope, BedDouble, FolderOpen, ClipboardList, Hash } from "lucide-react";
 import { STRUCTURES_REFERENCE, TRANCHES_AGE, typeFromTranche, trancheFromAgeUnit, sexeLabel, calculerAge, trancheLabel } from "@/lib/medical";
 import type { PickedPatient } from "@/components/PatientPicker";
 import { exactIdentityMatches } from "@/lib/patient-identity";
@@ -26,6 +26,20 @@ export function PatientForm({ mode = "route", onCreated, onCancel }: {
 }) {
   const navigate = useNavigate();
   const [saving, setSaving] = useState(false);
+  // Numéro d'identification CHIRPED : aperçu du prochain numéro, définitivement attribué à l'enregistrement
+  const [prochainNumero, setProchainNumero] = useState<string | null>(null);
+  useEffect(() => {
+    let actif = true;
+    const lire = async () => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { data } = await (supabase.rpc as any)("chirped_prochain_numero_dossier");
+      if (actif && typeof data === "string") setProchainNumero(data);
+    };
+    lire();
+    const t = window.setInterval(lire, 20000);
+    window.addEventListener("focus", lire);
+    return () => { actif = false; window.clearInterval(t); window.removeEventListener("focus", lire); };
+  }, []);
   const [doublons, setDoublons] = useState<Doublon[] | null>(null);
   const [matches, setMatches] = useState<Match[]>([]);
   const [phoneMatches, setPhoneMatches] = useState<Match[]>([]);
@@ -278,7 +292,7 @@ export function PatientForm({ mode = "route", onCreated, onCancel }: {
         await supabase.from("patients").update({ numero_dossier: nouveau }).eq("id", data.id);
         data.numero_dossier = nouveau;
       }
-      toast.success("Patient enregistré");
+      toast.success(`Patient enregistré — N° d'identification ${data.numero_dossier}`, { duration: 8000 });
       clearFormDraft(DRAFT_KEY);
       onCreated({
         id: data.id, prenom: data.prenom, nom: data.nom, numero_dossier: data.numero_dossier,
@@ -400,9 +414,17 @@ export function PatientForm({ mode = "route", onCreated, onCancel }: {
       {phoneMatches.length > 0 && renderMatchList(phoneMatches, "Patient(s) avec un téléphone strictement identique.", "warning")}
 
       <form onSubmit={onSubmit} className="space-y-6">
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 px-4 py-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground"><Hash className="h-5 w-5" /></div>
+          <div className="min-w-0 flex-1">
+            <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">N° d'identification du patient (automatique)</div>
+            <div className="font-mono text-xl font-bold text-primary">{prochainNumero ?? "CHP-……"}</div>
+          </div>
+          <p className="max-w-xs text-xs text-muted-foreground">Attribué automatiquement à l'enregistrement. Si un autre poste enregistre un patient au même moment, le numéro suivant est pris.</p>
+        </div>
         <Section title="Informations administratives">
           <Grid>
-            <F label="Numéro de dossier" value={form.ancien_numero_dossier} onChange={(v) => set("ancien_numero_dossier", v)} />
+            <F label="N° de dossier papier (facultatif)" value={form.ancien_numero_dossier} onChange={(v) => set("ancien_numero_dossier", v)} />
             <F label="Prénom *" value={form.prenom} onChange={(v) => set("prenom", upperName(v))} required />
             <F label="Nom *" value={form.nom} onChange={(v) => set("nom", upperName(v))} required />
             <Select label="Sexe *" value={form.sexe} onChange={(v) => set("sexe", v as "M" | "F" | "I")} options={[{ value: "M", label: "Garçon" }, { value: "F", label: "Fille" }, { value: "I", label: "Indéterminé" }]} />
