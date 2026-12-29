@@ -58,7 +58,7 @@ export function fmtDateTime(value?: string | null) {
 }
 
 export function statusOf(item: Exec, now: number): { status: Status; detail: string } {
-  if (item.statut === "non_administree") return { status: "non_administree", detail: item.motif_retard ? `Non administrée — ${item.motif_retard}` : "Non administrée" };
+  if (item.statut === "non_administree") return { status: "non_administree", detail: item.motif_retard ? `Non fait — ${item.motif_retard}` : "Non fait" };
   if (item.traitement?.suspended_at) return { status: "suspendu", detail: item.traitement.suspension_reason || "Traitement suspendu" };
   const scheduled = new Date(item.rattrapage_de ?? item.scheduled_at).getTime();
   if (item.done_at) {

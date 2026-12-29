@@ -114,9 +114,28 @@ export function TraitementPrescriptionForm({ patientId, consultationId, hospital
   const [infusionVolume, setInfusionVolume] = useState("500");
   const [infusionDuration, setInfusionDuration] = useState("360");
   const [infusionFlow, setInfusionFlow] = useState("");
+  // Durée saisie en heures ou en minutes ; stockée en minutes
+  const [dureeValeur, setDureeValeur] = useState("6");
+  const [dureeUnite, setDureeUnite] = useState<"h" | "min">("h");
+  // Perfuseur : 20 gouttes/ml (standard) ou 60 microgouttes/ml (pédiatrique)
+  const [facteurGouttes, setFacteurGouttes] = useState<20 | 60>(20);
+  const [debitManuel, setDebitManuel] = useState(false);
+  useEffect(() => {
+    const v = Number(String(dureeValeur).replace(",", "."));
+    setInfusionDuration(v > 0 ? String(Math.round(dureeUnite === "h" ? v * 60 : v)) : "");
+  }, [dureeValeur, dureeUnite]);
+  const debitCalcule = (() => {
+    const vol = Number(infusionVolume), min = Number(infusionDuration);
+    if (!(vol > 0) || !(min > 0)) return null;
+    return Math.round((vol * facteurGouttes / min) * 10) / 10; // gouttes/min = volume (ml) × facteur ÷ durée (min)
+  })();
+  const debitMlH = Number(infusionVolume) > 0 && Number(infusionDuration) > 0 ? Math.round((Number(infusionVolume) / Number(infusionDuration)) * 600) / 10 : null;
+  useEffect(() => {
+    if (!debitManuel) setInfusionFlow(debitCalcule != null ? String(debitCalcule) : "");
+  }, [debitCalcule, debitManuel]);
   const [additives, setAdditives] = useState<InfusionAdditive[]>([]);
   const [newAdditive, setNewAdditive] = useState({ product: "", amount: "", unit: "g" });
-  const [actId, setActId] = useState("");
+  const [actIds, setActIds] = useState<string[]>([]);
   const [textPrescription, setTextPrescription] = useState("");
   const [textStartDate, setTextStartDate] = useState(todayLocal());
   const [textDurationDays, setTextDurationDays] = useState("1");
@@ -242,7 +261,7 @@ export function TraitementPrescriptionForm({ patientId, consultationId, hospital
     if (guidedDurationDays(startAt, guidedRhythm) > 365) throw new Error("La durée ne doit pas dépasser 365 jours");
     if (schedule.length === 0) throw new Error("La fréquence ne permet pas de créer les prises");
     if (schedule.length >= MAX_SCHEDULE_OCCURRENCES) throw new Error("Le calendrier dépasse 500 administrations. Réduisez la durée ou la fréquence.");
-    if (tab === "acte" && !actId) throw new Error("Sélectionnez un acte");
+    if (tab === "acte" && actIds.length === 0) throw new Error("Sélectionnez au moins un acte");
     if (tab === "medicament") {
       if (!medicine.trim()) throw new Error("Renseignez le nom du médicament");
       if (!effectiveDose || effectiveDose <= 0) throw new Error("Renseignez un dosage valide");
@@ -253,7 +272,8 @@ export function TraitementPrescriptionForm({ patientId, consultationId, hospital
     if (relayEnabled && (!relay.medicine.trim() || !relay.dosage.trim() || relay.frequencyValue <= 0 || relay.durationDays <= 0)) throw new Error("Complétez toutes les informations du relais oral");
   };
 
-  const buildPrescription = async (): Promise<QueuedPrescription> => {
+  const buildPrescription = async (acteChoisi?: string): Promise<QueuedPrescription> => {
+    const actId = acteChoisi ?? actIds[0] ?? "";
     if (entryMode === "texte") {
       const text = textPrescription.trim();
       if (!text) throw new Error("Écrivez le traitement à administrer");
@@ -275,16 +295,16 @@ export function TraitementPrescriptionForm({ patientId, consultationId, hospital
       prescripteur_nom: prescriber.trim(),
     };
     const payload = tab === "acte" ? { ...common, type: "acte", acte_id: actId }
-      : tab === "perfusion" ? { ...common, type: "perfusion", medicament: infusionType.trim(), dosage_valeur: Number(infusionVolume), dosage_unite: "ml", perfusion_volume_ml: Number(infusionVolume), perfusion_duree_minutes: Number(infusionDuration), perfusion_debit_gouttes_min: Number(infusionFlow), perfusion_ajouts: additives, posologie: `${infusionVolume} ml sur ${infusionDuration} min · ${infusionFlow} gouttes/min` }
+      : tab === "perfusion" ? { ...common, type: "perfusion", medicament: infusionType.trim(), dosage_valeur: Number(infusionVolume), dosage_unite: "ml", perfusion_volume_ml: Number(infusionVolume), perfusion_duree_minutes: Number(infusionDuration), perfusion_debit_gouttes_min: Number(infusionFlow), perfusion_ajouts: additives, posologie: `${infusionVolume} ml sur ${dureeTexte(Number(infusionDuration))} · ${infusionFlow} gouttes/min${debitMlH ? ` (${debitMlH} ml/h)` : ""}` }
       : { ...common, type: "medicament", medicament: medicine.trim(), forme_id: formId || null, voie_id: routeId || null, dosage_valeur: effectiveDose, dosage_unite: doseUnit, poids_prescription: weight ? Number(weight) : null, dose_par_kg: dosePerKg ? Number(dosePerKg) : null, dose_calculee: calculatedDose, presentation: presentation.trim() || null, quantite_achat: Number(quantiteAchat) > 0 ? Number(quantiteAchat) : null, posologie: `${effectiveDose} ${doseUnit} par prise · ${guidedRhythmLabel(guidedRhythm)}`, relais_oral: relayEnabled ? relay : null, relais_statut: relayEnabled ? "planifie" : "aucun" };
     const summary = tab === "acte" ? `Acte : ${actes.find((item) => item.id === actId)?.libelle ?? "—"} · ${schedule.length} passage(s)`
-      : tab === "perfusion" ? `${infusionType.trim()} · ${infusionVolume} ml / ${infusionDuration} min · ${infusionFlow} gttes/min`
+      : tab === "perfusion" ? `${infusionType.trim()} · ${infusionVolume} ml / ${dureeTexte(Number(infusionDuration))} · ${infusionFlow} gttes/min`
       : `${medicine.trim()} · ${effectiveDose} ${doseUnit} · ${guidedRhythmLabel(guidedRhythm)}`;
     const forme = formes.find((f) => f.id === formId)?.libelle; const voie = voies.find((v) => v.id === routeId)?.libelle;
     const startLabel = new Date(startAt).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" });
     const rhythm = `${guidedRhythmLabel(guidedRhythm)}, début le ${startLabel}`;
     const lines = tab === "acte" ? [`Acte : ${actes.find((item) => item.id === actId)?.libelle ?? "—"}`, rhythm]
-      : tab === "perfusion" ? [`${infusionType.trim()} — ${infusionVolume} ml sur ${infusionDuration} min — ${infusionFlow} gouttes/min`, ...(additives.length ? [`Ajouts : ${additives.map((a) => `${a.product} ${a.amount} ${a.unit}`).join(", ")}`] : []), rhythm]
+      : tab === "perfusion" ? [`${infusionType.trim()} — ${infusionVolume} ml sur ${dureeTexte(Number(infusionDuration))} — ${infusionFlow} gouttes/min${debitMlH ? ` (${debitMlH} ml/h)` : ""}`, ...(additives.length ? [`Ajouts : ${additives.map((a) => `${a.product} ${a.amount} ${a.unit}`).join(", ")}`] : []), rhythm]
       : [[medicine.trim(), forme, voie].filter(Boolean).join(" — "), `${effectiveDose} ${doseUnit} par prise${dosePerKg ? ` (${dosePerKg} ${selectedPreset?.unite || "mg/kg"}${weight ? ` × ${weight} kg` : ""})` : ""}`, rhythm, ...(presentation.trim() ? [`À acheter : ${Number(quantiteAchat) > 0 ? `${Number(quantiteAchat)} ` : ""}${presentation.trim()}${Number(quantiteAchat) > 1 && !/s$|x$/i.test(presentation.trim()) ? "s" : ""}`] : []), ...(relayEnabled ? [`Relais per os : ${relay.medicine} ${relay.dosage}, ${relay.frequencyValue} ${relay.frequencyUnit === "jour" ? "fois/jour" : relay.frequencyUnit}, ${relay.durationDays} j`] : [])];
     if (notes.trim()) lines.push(`Instructions : ${notes.trim()}`);
     return { payload: payload as Record<string, unknown>, schedule, summary, lines };
@@ -295,7 +315,7 @@ export function TraitementPrescriptionForm({ patientId, consultationId, hospital
     setMedicinePreset(""); setMedicine(""); setFormId(""); setRouteId(""); setDosePerKg(""); setDoseValue(""); setPresentation(""); setQuantiteAchat("");
     setDailyDoses("1"); setFrequencyValue("1"); setFrequencyUnit("jour"); setDurationDays("1"); setDurationUnit("jour"); setNotes("");
     setRelayEnabled(false); setRelay({ medicine: "", dosage: "", frequencyValue: 1, frequencyUnit: "jour", durationDays: 1 });
-    setInfusionFlow(""); setAdditives([]); setNewAdditive({ product: "", amount: "", unit: "g" }); setActId("");
+    setInfusionFlow(""); setAdditives([]); setNewAdditive({ product: "", amount: "", unit: "g" }); setActIds([]); setDebitManuel(false);
   };
 
   const persist = async (items: QueuedPrescription[]) => {
@@ -314,12 +334,22 @@ export function TraitementPrescriptionForm({ patientId, consultationId, hospital
     return { total, ids };
   };
 
+  // Plusieurs actes choisis : une prescription par acte, avec le même rythme
+  const buildAll = async (): Promise<QueuedPrescription[]> => {
+    if (entryMode !== "texte" && tab === "acte" && actIds.length > 1) {
+      const out: QueuedPrescription[] = [];
+      for (const id of actIds) out.push(await buildPrescription(id));
+      return out;
+    }
+    return [await buildPrescription()];
+  };
+
   const addToQueue = async () => {
     try {
-      const item = await buildPrescription();
-      setQueue((current) => [...current, item]);
+      const nouveaux = await buildAll();
+      setQueue((current) => [...current, ...nouveaux]);
       resetForm();
-      toast.success("Prescription ajoutée à l'ordonnance");
+      toast.success(nouveaux.length > 1 ? `${nouveaux.length} actes ajoutés à l'ordonnance` : "Prescription ajoutée à l'ordonnance");
     } catch (error) { toast.error(error instanceof Error ? error.message : "Erreur"); }
   };
 
@@ -327,7 +357,7 @@ export function TraitementPrescriptionForm({ patientId, consultationId, hospital
     setSaving(true);
     try {
       const items = [...queue];
-      if (items.length === 0) items.push(await buildPrescription());
+      if (items.length === 0) items.push(...(await buildAll()));
       const { total, ids } = await persist(items);
       toast.success(ordonnance && total === 0 ? `${items.length} prescription${items.length > 1 ? "s" : ""} enregistrée${items.length > 1 ? "s" : ""}` : `${items.length} traitement${items.length > 1 ? "s" : ""} · ${total} administration${total > 1 ? "s" : ""} planifiée${total > 1 ? "s" : ""}`);
       setQueue([]);
@@ -407,13 +437,20 @@ export function TraitementPrescriptionForm({ patientId, consultationId, hospital
       </div>}
 
       {tab === "perfusion" && <section className="space-y-3"><SectionTitle icon={<Droplets />} title="Sérum glucosé et composition" />
-        <div className="grid gap-3 md:grid-cols-2"><SharedLabelSelect scope="infusion_solution" label="Type de sérum *" value={infusionType} onChange={setInfusionType} options={["Sérum glucosé 5 %", "Sérum glucosé 10 %", "NaCl 0,9 %", "Ringer lactate"].map(v => ({ id: v, libelle: v }))} /><TextField label="Volume (ml) *" value={infusionVolume} onChange={setInfusionVolume} type="number" /><TextField label="Durée (minutes) *" value={infusionDuration} onChange={setInfusionDuration} type="number" /><TextField label="Débit (gouttes/minute) *" value={infusionFlow} onChange={setInfusionFlow} type="number" step="0.1" /></div>
+        <div className="grid gap-3 md:grid-cols-2"><SharedLabelSelect scope="infusion_solution" label="Type de sérum *" value={infusionType} onChange={setInfusionType} options={["Sérum glucosé 5 %", "Sérum glucosé 10 %", "NaCl 0,9 %", "Ringer lactate"].map(v => ({ id: v, libelle: v }))} /><TextField label="Volume (ml) *" value={infusionVolume} onChange={setInfusionVolume} type="number" /><div><span className="mb-1.5 block text-sm font-medium">Durée *</span><div className="flex gap-2"><input type="number" min="0" step="0.5" value={dureeValeur} onChange={(e) => setDureeValeur(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" aria-label="Durée de la perfusion" /><select value={dureeUnite} onChange={(e) => { const u = e.target.value as "h" | "min"; const v = Number(dureeValeur); if (v > 0) setDureeValeur(String(u === "min" ? Math.round(v * 60) : Math.round((v / 60) * 100) / 100)); setDureeUnite(u); }} className="rounded-md border bg-background px-2 py-2 text-sm" aria-label="Unité de durée"><option value="h">heures</option><option value="min">minutes</option></select></div></div>
+          <div><span className="mb-1.5 block text-sm font-medium">Débit (gouttes/minute) *</span><input type="number" step="0.1" value={infusionFlow} onChange={(e) => { setDebitManuel(true); setInfusionFlow(e.target.value); }} className="w-full rounded-md border bg-background px-3 py-2 text-sm font-semibold" aria-label="Débit en gouttes par minute" />
+            <p className="mt-1 text-xs text-muted-foreground">{debitManuel ? <>Saisi à la main. <button type="button" className="text-primary underline" onClick={() => setDebitManuel(false)}>Recalculer ({debitCalcule ?? "—"})</button></> : debitCalcule != null ? <>Calculé : {infusionVolume} ml × {facteurGouttes} ÷ {infusionDuration} min{debitMlH ? ` · soit ${debitMlH} ml/h` : ""}</> : "Renseignez le volume et la durée"}</p></div>
+          <div className="md:col-span-2 flex flex-wrap items-center gap-3 text-sm"><span className="font-medium">Perfuseur :</span>
+            <label className="inline-flex items-center gap-1.5"><input type="radio" checked={facteurGouttes === 20} onChange={() => setFacteurGouttes(20)} />Standard (20 gouttes/ml)</label>
+            <label className="inline-flex items-center gap-1.5"><input type="radio" checked={facteurGouttes === 60} onChange={() => setFacteurGouttes(60)} />Pédiatrique / microgouttes (60 gouttes/ml)</label></div></div>
         <div className="rounded-md border p-3"><div className="mb-2 text-sm font-semibold">Produits ajoutés</div>{additives.map((item, index) => <div key={`${item.product}-${index}`} className="mb-2 flex items-center justify-between rounded bg-secondary/50 px-3 py-2 text-sm"><span>{item.product} · {item.amount} {item.unit}</span><Button type="button" variant="ghost" size="icon" onClick={() => setAdditives((current) => current.filter((_, i) => i !== index))} aria-label="Retirer"><Trash2 /></Button></div>)}
           <div className="grid gap-2 sm:grid-cols-[1fr_8rem_7rem_auto]"><SharedLabelSelect scope="infusion_product" label="Produit" value={newAdditive.product} onChange={(value) => setNewAdditive({ ...newAdditive, product: value })} options={["NaCl", "KCl", "Calcium"].map(v => ({ id: v, libelle: v }))} /><TextField label="Quantité" value={newAdditive.amount} onChange={(value) => setNewAdditive({ ...newAdditive, amount: value })} type="number" step="0.01" /><SelectField label="Unité" value={newAdditive.unit} onChange={(value) => setNewAdditive({ ...newAdditive, unit: value })} options={["g", "mg", "ml", "cc"].map((v) => ({ id: v, libelle: v }))} /><Button type="button" variant="outline" className="self-end" onClick={addAdditive}><Plus />Ajouter</Button></div>
         </div>
       </section>}
 
-      {tab === "acte" && <section className="space-y-3"><SectionTitle icon={<Stethoscope />} title="Acte infirmier" /><CreatableSelect label="Acte *" value={actId} onChange={setActId} options={actes} onCreate={(libelle) => createReference("actes_infirmiers", libelle)} placeholder="Rechercher ou ajouter un acte…" /></section>}
+      {tab === "acte" && <section className="space-y-3"><SectionTitle icon={<Stethoscope />} title="Acte infirmier" /><CreatableSelect label={actIds.length ? "Ajouter un autre acte" : "Acte *"} value="" empty="Choisir un acte…" onChange={(id) => { if (id) setActIds((l) => l.includes(id) ? l : [...l, id]); }} options={actes.filter((a) => !actIds.includes(a.id))} onCreate={(libelle) => createReference("actes_infirmiers", libelle)} placeholder="Rechercher, ou taper un nouvel acte pour l'ajouter…" />
+        {actIds.length > 0 && <ul className="flex flex-wrap gap-2">{actIds.map((id) => <li key={id} className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 py-1 pl-3 pr-1 text-sm">{actes.find((a) => a.id === id)?.libelle ?? "Acte"}<button type="button" onClick={() => setActIds((l) => l.filter((x) => x !== id))} aria-label="Retirer cet acte" className="rounded-full px-1.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive">×</button></li>)}</ul>}
+        {actIds.length > 1 && <p className="text-xs text-muted-foreground">{actIds.length} actes : chacun aura son propre suivi avec le rythme choisi ci-dessous.</p>}</section>}
 
       <section className="space-y-3 border-t pt-4"><SectionTitle icon={<Clock3 />} title="Rythme et calendrier" />
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5"><TextField label="Nombre de prises (fois)" value={dailyDoses} onChange={setDailyDoses} type="number" step="1" /><TextField label="Intervalle (par)" value={frequencyValue} onChange={setFrequencyValue} type="number" step="0.1" /><SelectField label="Unité de fréquence" value={frequencyUnit} onChange={(v) => { const parsed = rhythmUnitSchema.safeParse(v); if (parsed.success) setFrequencyUnit(parsed.data); }} options={RHYTHM_UNITS} /><TextField label="Durée (pendant)" value={durationDays} onChange={setDurationDays} type="number" step="0.1" /><SelectField label="Unité de durée" value={durationUnit} onChange={(v) => { const parsed = rhythmUnitSchema.safeParse(v); if (parsed.success) setDurationUnit(parsed.data); }} options={RHYTHM_UNITS} /></div>
@@ -457,6 +494,12 @@ function RelayFields({ value, onChange }: { value: OralRelay; onChange: (value: 
 function TypeButton({ active, onClick, icon, label }: { active: boolean; onClick: () => void; icon: React.ReactNode; label: string }) { return <Button type="button" variant={active ? "default" : "ghost"} onClick={onClick} className="w-full">{icon}{label}</Button>; }
 function SectionTitle({ icon, title }: { icon: React.ReactNode; title: string }) { return <h3 className="flex items-center gap-2 text-sm font-semibold text-primary">{icon}{title}</h3>; }
 function TextField({ label, value, onChange, type = "text", step, placeholder }: { label: string; value: string; onChange: (value: string) => void; type?: string; step?: string; placeholder?: string }) { return <label className="block"><span className="mb-1.5 block text-sm font-medium">{label}</span><input type={type} min={type === "number" ? 0 : undefined} step={step} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>; }
+function dureeTexte(min: number) {
+  if (!(min > 0)) return "—";
+  if (min % 60 === 0) return `${min / 60} h`;
+  return min > 60 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${min} min`;
+}
+
 function SelectField({ label, value, onChange, options, empty }: { label: string; value: string; onChange: (value: string) => void; options: Option[]; empty?: string }) { return <label className="block"><span className="mb-1.5 block text-sm font-medium">{label}</span><SearchableSelect value={value} onChange={(e) => onChange(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm"><option value="">{empty ?? "—"}</option>{options.map((option) => <option key={option.id} value={option.id}>{option.libelle}</option>)}</SearchableSelect></label>; }
 function OrdonnanceDialog({ patientId, treatmentIds, entries, prescripteur, onClose }: { patientId: string; treatmentIds: string[]; entries?: string[][]; prescripteur: string; onClose: () => void }) {
   const [busy, setBusy] = useState(false);

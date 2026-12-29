@@ -80,7 +80,7 @@ export function SurveillanceTraitements({ patientId, hospitalisationId }: { pati
       <FilterButton active={filter === "a_faire"} onClick={() => setFilter("a_faire")} label="À faire" count={counts.a_faire} tone="warning" />
       <FilterButton active={filter === "en_retard"} onClick={() => setFilter("en_retard")} label="En retard" count={counts.en_retard} tone="danger" />
       <FilterButton active={filter === "fait"} onClick={() => setFilter("fait")} label="Fait" count={counts.fait} tone="success" />
-      <FilterButton active={filter === "non_administree"} onClick={() => setFilter("non_administree")} label="Non administrée" count={counts.non_administree} tone="danger" />
+      <FilterButton active={filter === "non_administree"} onClick={() => setFilter("non_administree")} label="Non fait" count={counts.non_administree} tone="danger" />
       <FilterButton active={filter === "suspendu"} onClick={() => setFilter("suspendu")} label="Suspendu" count={counts.suspendu} />
     </div>
     {counts.en_retard > 0 && <div role="alert" className="flex items-center gap-2 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive"><AlertTriangle className="h-5 w-5" /><b>{counts.en_retard} administration{counts.en_retard > 1 ? "s" : ""} en retard</b> — régularisez-la avant la prise suivante.</div>}
@@ -99,7 +99,7 @@ export function SurveillanceTraitements({ patientId, hospitalisationId }: { pati
 }
 
 function StatusBadge({ status }: { status: Status }) {
-  const content = status === "fait" ? { icon: <CheckCircle2 />, label: "Fait", cls: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400" } : status === "en_retard" ? { icon: <AlertTriangle />, label: "En retard", cls: "bg-destructive/15 text-destructive" } : status === "non_administree" ? { icon: <AlertTriangle />, label: "Non administrée", cls: "bg-destructive/15 text-destructive" } : status === "suspendu" ? { icon: <CirclePause />, label: "Suspendu", cls: "bg-muted text-muted-foreground" } : { icon: <Clock3 />, label: "À faire", cls: "bg-amber-500/15 text-amber-700 dark:text-amber-400" };
+  const content = status === "fait" ? { icon: <CheckCircle2 />, label: "Fait", cls: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400" } : status === "en_retard" ? { icon: <AlertTriangle />, label: "En retard", cls: "bg-destructive/15 text-destructive" } : status === "non_administree" ? { icon: <AlertTriangle />, label: "Non fait", cls: "bg-destructive/15 text-destructive" } : status === "suspendu" ? { icon: <CirclePause />, label: "Suspendu", cls: "bg-muted text-muted-foreground" } : { icon: <Clock3 />, label: "À faire", cls: "bg-amber-500/15 text-amber-700 dark:text-amber-400" };
   return <span className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium [&_svg]:h-3 [&_svg]:w-3 ${content.cls}`}>{content.icon}{content.label}</span>;
 }
 
@@ -165,12 +165,58 @@ function FilterButton({ active, onClick, label, count, tone }: { active: boolean
 
 function ExecutionDialog({ item, onClose, onSaved }: { item: Exec; onClose: () => void; onSaved: () => void }) {
   const initial = item.done_at ? new Date(item.done_at) : new Date(); initial.setMinutes(initial.getMinutes() - initial.getTimezoneOffset());
-  const [done, setDone] = useState(Boolean(item.done_at)); const [date, setDate] = useState(initial.toISOString().slice(0, 16)); const [observation, setObservation] = useState(item.observation ?? ""); const [saving, setSaving] = useState(false);
+  // Fait (heure réelle → à l'heure / en avance / en retard) ou Non fait (motif obligatoire)
+  const [choix, setChoix] = useState<"fait" | "non_fait" | "a_faire">(item.done_at ? "fait" : "fait");
+  const [date, setDate] = useState(initial.toISOString().slice(0, 16)); const [observation, setObservation] = useState(item.observation ?? ""); const [saving, setSaving] = useState(false);
+  const [motif, setMotif] = useState(item.motif_retard ?? "");
   const [performer, setPerformer] = useState(item.executant_nom ?? "");
   useEffect(() => { let cancelled = false; void getCurrentUserName().then((name) => { if (!cancelled && name) setPerformer((current) => current || name); }); return () => { cancelled = true; }; }, []);
-  const save = async () => { if (done && !performer.trim()) return toast.error("Renseignez le nom de l’exécutant"); setSaving(true); const { data } = await supabase.auth.getUser(); const { error } = await supabase.from("traitement_executions").update((done ? { statut: "faite", done_at: new Date(date).toISOString(), done_by: data.user?.id ?? null, executant_nom: performer.trim(), observation: observation.trim() || null } : { statut: "planifiee", done_at: null, done_by: null, executant_nom: null, observation: observation.trim() || null }) as never).eq("id", item.id); setSaving(false); if (error) return toast.error(error.message); toast.success(done ? "Administration enregistrée" : "Administration remise à faire"); onSaved(); };
-  return <Dialog open onOpenChange={(open) => !open && onClose()}><DialogContent><DialogHeader><DialogTitle>{treatmentLabel(item.traitement)}</DialogTitle></DialogHeader><div className="space-y-3"><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={done} onChange={(e) => setDone(e.target.checked)} />Administration effectuée</label>{done && <Field label="Date et heure réelles" type="datetime-local" value={date} onChange={setDate} />}{done && <Field label="Exécutant *" type="text" value={performer} onChange={setPerformer} />}<label className="block"><span className="mb-1 block text-sm font-medium">Observation</span><textarea maxLength={1000} value={observation} onChange={(e) => setObservation(e.target.value)} rows={3} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label></div><DialogFooter><Button variant="outline" onClick={onClose}>Annuler</Button><Button onClick={save} disabled={saving}>{saving ? "Enregistrement…" : "Enregistrer"}</Button></DialogFooter></DialogContent></Dialog>;
+  const prevue = new Date(item.rattrapage_de ?? item.scheduled_at).getTime();
+  const ecart = Number.isFinite(new Date(date).getTime()) ? new Date(date).getTime() - prevue : 0;
+  const ecartTexte = Math.abs(ecart) < 60_000 ? "À l’heure" : ecart > 0 ? `En retard de ${formatDeltaCourt(ecart)}` : `En avance de ${formatDeltaCourt(-ecart)}`;
+  const save = async () => {
+    if (choix === "fait" && !performer.trim()) return toast.error("Renseignez le nom de l’exécutant");
+    if (choix === "non_fait" && !motif.trim()) return toast.error("Le motif est obligatoire quand l’acte n’est pas fait");
+    setSaving(true);
+    const { data } = await supabase.auth.getUser();
+    const maj = choix === "fait"
+      ? { statut: "faite", done_at: new Date(date).toISOString(), done_by: data.user?.id ?? null, executant_nom: performer.trim(), observation: observation.trim() || null, motif_retard: motif.trim() || null }
+      : choix === "non_fait"
+        ? { statut: "non_administree", done_at: null, done_by: null, executant_nom: null, observation: observation.trim() || null, motif_retard: motif.trim(), regularise_par: data.user?.id ?? null, regularise_le: new Date().toISOString() }
+        : { statut: "planifiee", done_at: null, done_by: null, executant_nom: null, observation: observation.trim() || null, motif_retard: null };
+    const { error } = await supabase.from("traitement_executions").update(maj as never).eq("id", item.id);
+    setSaving(false);
+    if (error) return toast.error(error.message);
+    toast.success(choix === "fait" ? `Fait — ${ecartTexte.toLowerCase()}` : choix === "non_fait" ? "Noté : non fait" : "Remis à faire");
+    onSaved();
+  };
+  return <Dialog open onOpenChange={(open) => !open && onClose()}><DialogContent className="max-h-[90vh] overflow-y-auto"><DialogHeader><DialogTitle>{treatmentLabel(item.traitement)}</DialogTitle></DialogHeader>
+    <p className="text-sm text-muted-foreground">Prévu le {formatTreatmentDate(item.rattrapage_de ?? item.scheduled_at)}</p>
+    <div className="space-y-2">
+      <Choice checked={choix === "fait"} onSelect={() => setChoix("fait")} title="Fait" description="Indiquez l’heure réelle : CHIRPED calcule s’il est à l’heure, en avance ou en retard." />
+      <Choice checked={choix === "non_fait"} onSelect={() => setChoix("non_fait")} title="Non fait" description="L’administration ou l’acte n’a pas été réalisé : le motif est obligatoire." />
+      {item.done_at && <Choice checked={choix === "a_faire"} onSelect={() => setChoix("a_faire")} title="Remettre à faire" description="Annule l’enregistrement « fait » (erreur de saisie)." />}
+    </div>
+    <div className="space-y-3">
+      {choix === "fait" && <><Field label="Date et heure réelles" type="datetime-local" value={date} onChange={setDate} />
+        <div className={`rounded-md px-3 py-2 text-sm font-medium ${Math.abs(ecart) < 60_000 ? "bg-emerald-500/10 text-emerald-700" : ecart > 0 ? "bg-destructive/10 text-destructive" : "bg-sky-500/10 text-sky-700"}`}>{ecartTexte}</div>
+        <Field label="Exécutant *" type="text" value={performer} onChange={setPerformer} /></>}
+      {(choix === "non_fait" || (choix === "fait" && Math.abs(ecart) >= 60_000)) && <label className="block"><span className="mb-1 block text-sm font-medium">{choix === "non_fait" ? "Motif *" : "Motif de l’écart (facultatif)"}</span><textarea value={motif} onChange={(e) => setMotif(e.target.value)} maxLength={500} rows={2} placeholder={choix === "non_fait" ? "Ex. : patient au bloc, refus, produit indisponible…" : ""} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>}
+      <label className="block"><span className="mb-1 block text-sm font-medium">Observation</span><textarea maxLength={1000} value={observation} onChange={(e) => setObservation(e.target.value)} rows={2} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>
+    </div>
+    <DialogFooter><Button variant="outline" onClick={onClose}>Annuler</Button><Button onClick={() => void save()} disabled={saving} variant={choix === "non_fait" ? "destructive" : "default"}>{saving ? "Enregistrement…" : "Enregistrer"}</Button></DialogFooter>
+  </DialogContent></Dialog>;
 }
+
+function formatDeltaCourt(ms: number) {
+  const min = Math.round(ms / 60000);
+  if (min < 60) return `${min} min`;
+  const h = Math.floor(min / 60), m = min % 60;
+  if (h < 24) return `${h} h${m ? ` ${m} min` : ""}`;
+  const j = Math.floor(h / 24), hr = h % 24;
+  return `${j} j${hr ? ` ${hr} h` : ""}`;
+}
+
 function SuspensionDialog({ treatment, onClose, onSaved }: { treatment: Treatment; onClose: () => void; onSaved: () => void }) { const [reason, setReason] = useState(""); const [saving, setSaving] = useState(false); const save = async () => { if (!reason.trim()) return toast.error("Le motif est obligatoire"); setSaving(true); const { data } = await supabase.auth.getUser(); const { error } = await supabase.from("traitements").update({ suspended_at: new Date().toISOString(), suspended_by: data.user?.id ?? null, suspension_reason: reason.trim() }).eq("id", treatment.id); setSaving(false); if (error) return toast.error(error.message); toast.success("Traitement suspendu"); onSaved(); }; return <Dialog open onOpenChange={(open) => !open && onClose()}><DialogContent><DialogHeader><DialogTitle>Suspendre le traitement</DialogTitle></DialogHeader><p className="text-sm text-muted-foreground">{treatmentLabel(treatment)}</p><label className="block"><span className="mb-1 block text-sm font-medium">Motif de suspension *</span><textarea value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} rows={3} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label><DialogFooter><Button variant="outline" onClick={onClose}>Annuler</Button><Button variant="destructive" onClick={save} disabled={saving}><CirclePause />Suspendre</Button></DialogFooter></DialogContent></Dialog>; }
 function RelayDialog({ treatment, onClose, onSaved }: { treatment: Treatment; onClose: () => void; onSaved: () => void }) { const relay = treatment.relais_oral; const [saving, setSaving] = useState(false); if (!relay) return null; const decide = async (confirm: boolean) => { setSaving(true); try { if (!confirm) { const { error } = await supabase.from("traitements").update({ relais_statut: "refuse" }).eq("id", treatment.id); if (error) throw error; toast.success("Relais oral refusé"); onSaved(); return; } const start = new Date(); const schedule = buildTreatmentSchedule(start.toISOString(), relay.frequencyValue, relay.frequencyUnit as FrequencyUnit, relay.frequencyUnit === "jour" ? relay.frequencyValue : 1, relay.durationDays); const { data: user } = await supabase.auth.getUser(); const { data: created, error } = await supabase.from("traitements").insert({ patient_id: treatment.patient_id, consultation_id: treatment.consultation_id, hospitalisation_id: treatment.hospitalisation_id, traitement_parent_id: treatment.id, type: "medicament", medicament: relay.medicine, posologie: relay.dosage, debut_at: start.toISOString(), frequence_valeur: relay.frequencyValue, frequence_unite: relay.frequencyUnit, frequence_heures: relay.frequencyUnit === "jour" ? 24 / relay.frequencyValue : relay.frequencyUnit === "heure" ? relay.frequencyValue : relay.frequencyValue / 60, nombre_prises: relay.frequencyUnit === "jour" ? relay.frequencyValue : 1, duree_jours: relay.durationDays, retard_valeur: 30, retard_unite: "minute", cree_par: user.user?.id }).select("id").single(); if (error) throw error; const { error: executionError } = await supabase.from("traitement_executions").insert(schedule.map((scheduled_at) => ({ traitement_id: created.id, scheduled_at }))); if (executionError) throw executionError; const { error: statusError } = await supabase.from("traitements").update({ relais_statut: "confirme" }).eq("id", treatment.id); if (statusError) throw statusError; toast.success("Relais oral démarré"); onSaved(); } catch (error) { toast.error(error instanceof Error ? error.message : "Erreur"); } finally { setSaving(false); } }; return <Dialog open onOpenChange={(open) => !open && onClose()}><DialogContent><DialogHeader><DialogTitle>Relais oral proposé</DialogTitle></DialogHeader><div className="rounded-md border bg-primary/5 p-4 text-sm"><b>{relay.medicine}</b><div>{relay.dosage}</div><div className="text-muted-foreground">{relay.frequencyUnit === "jour" ? `${relay.frequencyValue} fois par jour` : `toutes les ${relay.frequencyValue} ${relay.frequencyUnit}(s)`} pendant {relay.durationDays} jour(s)</div></div><DialogFooter><Button variant="outline" onClick={() => void decide(false)} disabled={saving}>Refuser</Button><Button onClick={() => void decide(true)} disabled={saving}><RotateCcw />Confirmer le relais</Button></DialogFooter></DialogContent></Dialog>; }
 function Field({ label, type, value, onChange }: { label: string; type: string; value: string; onChange: (value: string) => void }) { return <label className="block"><span className="mb-1 block text-sm font-medium">{label}</span><input type={type} value={value} onChange={(e) => onChange(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" /></label>; }

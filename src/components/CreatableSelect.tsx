@@ -87,7 +87,7 @@ export function CreatableSelect({ label, value, onChange, options, empty = "—"
           {allowEmpty && <Button type="button" variant="ghost" role="option" aria-selected={!value} disabled={creating} onClick={() => choose("")} className="h-auto min-h-9 w-full justify-start whitespace-normal rounded-sm font-normal text-muted-foreground">{empty}</Button>}
           {filtered.map((o, index) => <Button id={`${listId}-${index}`} key={o.id} type="button" variant="ghost" role="option" aria-selected={o.id === value} disabled={o.disabled || creating} onClick={() => choose(o.id)}
             className={cn("h-auto min-h-9 w-full justify-between whitespace-normal rounded-sm text-left font-normal", (index === active || o.id === value) && "bg-accent")}><span className="break-words">{o.libelle}</span>{o.id === value && <Check className="shrink-0 text-primary" />}</Button>)}
-          {!filtered.length && <p className="px-3 py-2 text-sm text-muted-foreground">Aucun choix correspondant.</p>}
+          {!filtered.length && <p className="px-3 py-2 text-sm text-muted-foreground">{onCreate && query.trim() ? "Pas encore dans la liste : cliquez sur « Ajouter » ci-dessous." : "Aucun choix correspondant."}</p>}
         </div>
         {onCreate && query.trim() && !exact && <div className="border-t bg-secondary/30 p-2">
           {confirm ? <div className="space-y-2 text-sm"><p>Un choix proche existe : <b>{confirm.libelle}</b>.</p><div className="flex flex-wrap gap-2"><Button type="button" size="sm" disabled={creating} onClick={() => choose(confirm.id)}>Utiliser l’existant</Button><Button type="button" size="sm" variant="outline" disabled={creating} onClick={() => void create(true)}>Ajouter quand même</Button></div></div>
