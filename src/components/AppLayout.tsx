@@ -17,6 +17,8 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import { DisplayModeToggle } from "@/components/DisplayModeToggle";
 import { useRhAccess } from "@/hooks/use-rh-access";
 import { useEchangesNonLus } from "@/hooks/use-echanges-non-lus";
+import { useTraitementsEnRetard } from "@/hooks/use-traitements-en-retard";
+import { BellRing } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -95,6 +97,9 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const { roles, can } = useRoles(user?.id);
+  // Pastille « traitements non faits en retard » pour le personnel soignant
+  const soignant = roles.some((r) => ["administrateur", "infirmier", "chirurgien", "medecin_anesthesiste"].includes(r));
+  const { count: enRetard } = useTraitementsEnRetard(soignant);
   const { canRead: canReadRh } = useRhAccess();
   const nonLus = useEchangesNonLus(user?.id);
   const { endSession } = useSessionHeartbeat(user?.id);
@@ -357,6 +362,21 @@ export function AppLayout({ children }: { children: ReactNode }) {
           </nav>
 
           <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
+            {soignant && (
+              <Link
+                to="/suivi-traitements"
+                className={`relative inline-flex h-10 w-10 items-center justify-center rounded-xl transition-colors ${enRetard ? "bg-destructive/10 text-destructive hover:bg-destructive/15" : "text-muted-foreground hover:bg-accent"}`}
+                aria-label={enRetard ? `${enRetard} traitement${enRetard > 1 ? "s" : ""} non fait${enRetard > 1 ? "s" : ""} en retard` : "Suivi des traitements : rien en retard"}
+                title={enRetard ? `${enRetard} traitement(s) non fait(s) en retard` : "Suivi des traitements"}
+              >
+                <BellRing className="h-5 w-5" />
+                {enRetard > 0 && (
+                  <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1 text-[11px] font-bold leading-none text-destructive-foreground ring-2 ring-card">
+                    {enRetard > 99 ? "99+" : enRetard}
+                  </span>
+                )}
+              </Link>
+            )}
             <DisplayModeToggle />
             <ThemeToggle />
             <div className="flex items-center gap-2.5 rounded-xl bg-accent/40 px-2 py-1.5">

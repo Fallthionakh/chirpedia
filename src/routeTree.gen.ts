@@ -25,6 +25,7 @@ import { Route as AuthenticatedPathologiesRouteImport } from './routes/_authenti
 import { Route as AuthenticatedRechercheRouteImport } from './routes/_authenticated/recherche'
 import { Route as AuthenticatedReferentielBiologiqueRouteImport } from './routes/_authenticated/referentiel-biologique'
 import { Route as AuthenticatedReferentielCroRouteImport } from './routes/_authenticated/referentiel-cro'
+import { Route as AuthenticatedSuiviTraitementsRouteImport } from './routes/_authenticated/suivi-traitements'
 import { Route as FCodeRouteImport } from './routes/f.$code'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
 import { Route as Char91DotmcpChar93InvokeToolToolRouteImport } from './routes/[.mcp]/invoke-tool/$tool'
@@ -144,6 +145,12 @@ const AuthenticatedReferentielCroRoute =
   AuthenticatedReferentielCroRouteImport.update({
     id: '/referentiel-cro',
     path: '/referentiel-cro',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedSuiviTraitementsRoute =
+  AuthenticatedSuiviTraitementsRouteImport.update({
+    id: '/suivi-traitements',
+    path: '/suivi-traitements',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const FCodeRoute = FCodeRouteImport.update({
@@ -370,6 +377,7 @@ export interface FileRoutesByFullPath {
   '/recherche': typeof AuthenticatedRechercheRoute
   '/referentiel-biologique': typeof AuthenticatedReferentielBiologiqueRoute
   '/referentiel-cro': typeof AuthenticatedReferentielCroRoute
+  '/suivi-traitements': typeof AuthenticatedSuiviTraitementsRoute
   '/f/$code': typeof FCodeRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
@@ -423,6 +431,7 @@ export interface FileRoutesByTo {
   '/recherche': typeof AuthenticatedRechercheRoute
   '/referentiel-biologique': typeof AuthenticatedReferentielBiologiqueRoute
   '/referentiel-cro': typeof AuthenticatedReferentielCroRoute
+  '/suivi-traitements': typeof AuthenticatedSuiviTraitementsRoute
   '/f/$code': typeof FCodeRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
@@ -478,6 +487,7 @@ export interface FileRoutesById {
   '/_authenticated/recherche': typeof AuthenticatedRechercheRoute
   '/_authenticated/referentiel-biologique': typeof AuthenticatedReferentielBiologiqueRoute
   '/_authenticated/referentiel-cro': typeof AuthenticatedReferentielCroRoute
+  '/_authenticated/suivi-traitements': typeof AuthenticatedSuiviTraitementsRoute
   '/f/$code': typeof FCodeRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
@@ -533,6 +543,7 @@ export interface FileRouteTypes {
     | '/recherche'
     | '/referentiel-biologique'
     | '/referentiel-cro'
+    | '/suivi-traitements'
     | '/f/$code'
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
@@ -586,6 +597,7 @@ export interface FileRouteTypes {
     | '/recherche'
     | '/referentiel-biologique'
     | '/referentiel-cro'
+    | '/suivi-traitements'
     | '/f/$code'
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
@@ -640,6 +652,7 @@ export interface FileRouteTypes {
     | '/_authenticated/recherche'
     | '/_authenticated/referentiel-biologique'
     | '/_authenticated/referentiel-cro'
+    | '/_authenticated/suivi-traitements'
     | '/f/$code'
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
@@ -805,6 +818,13 @@ declare module '@tanstack/react-router' {
       path: '/referentiel-cro'
       fullPath: '/referentiel-cro'
       preLoaderRoute: typeof AuthenticatedReferentielCroRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/suivi-traitements': {
+      id: '/_authenticated/suivi-traitements'
+      path: '/suivi-traitements'
+      fullPath: '/suivi-traitements'
+      preLoaderRoute: typeof AuthenticatedSuiviTraitementsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/f/$code': {
@@ -1085,6 +1105,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedRechercheRoute: typeof AuthenticatedRechercheRoute
   AuthenticatedReferentielBiologiqueRoute: typeof AuthenticatedReferentielBiologiqueRoute
   AuthenticatedReferentielCroRoute: typeof AuthenticatedReferentielCroRoute
+  AuthenticatedSuiviTraitementsRoute: typeof AuthenticatedSuiviTraitementsRoute
   AuthenticatedAdminAuditRoute: typeof AuthenticatedAdminAuditRoute
   AuthenticatedAdminModelesPermissionsRoute: typeof AuthenticatedAdminModelesPermissionsRoute
   AuthenticatedAdminPostesRoute: typeof AuthenticatedAdminPostesRoute
@@ -1128,6 +1149,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedReferentielBiologiqueRoute:
     AuthenticatedReferentielBiologiqueRoute,
   AuthenticatedReferentielCroRoute: AuthenticatedReferentielCroRoute,
+  AuthenticatedSuiviTraitementsRoute: AuthenticatedSuiviTraitementsRoute,
   AuthenticatedAdminAuditRoute: AuthenticatedAdminAuditRoute,
   AuthenticatedAdminModelesPermissionsRoute:
     AuthenticatedAdminModelesPermissionsRoute,
