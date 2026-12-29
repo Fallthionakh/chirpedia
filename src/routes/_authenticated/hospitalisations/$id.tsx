@@ -554,7 +554,7 @@ function SurveillanceDialog({ open, onClose, hospitalisationId, patientId, onSav
   };
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
+      <DialogContent className="max-h-[94vh] w-[96vw] max-w-6xl overflow-y-auto">
         <DialogHeader><DialogTitle>Nouvelle surveillance</DialogTitle></DialogHeader>
         <div className="mb-4">
           <SurveillanceTraitements patientId={patientId} hospitalisationId={hospitalisationId} />
